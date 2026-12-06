@@ -1,0 +1,10 @@
+package-as: GoingForASong
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+ignore:
+  - tests
+  - mockups
+  - release
+  - install.sh
+  - README.md

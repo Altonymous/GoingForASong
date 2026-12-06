@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: Going for a Song
+## Notes: Side panel at vendors: sell, ignore and auto-sell items, queue what the AH barely beats, and a history of sales.
+## Author: Altonymous
+## Version: 1.0
+## SavedVariables: SaibaSelloutDB
+## OptionalDeps: Auctionator, EllesmereUI, EllesmereUIBags, EllesmereUIBlizzardSkin, ElvUI, ForeverMail
+
+Logic.lua
+Core.lua
+Skin.lua
+UI.lua
+Options.lua
