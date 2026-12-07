@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="GOINGFORASONG_TOGGLE" header="GOINGFORASONG" category="ADDONS">
+        GoingForASong_Toggle()
+    </Binding>
+</Bindings>

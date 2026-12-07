@@ -1,13 +1,28 @@
 ## Interface: 16001
 ## Title: Going for a Song
-## Notes: Side panel at vendors: sell, ignore and auto-sell items, queue what the AH barely beats, and a history of sales.
+## Notes: Side panel at vendors, mailboxes and the auction house: sell, mail or post items, with advice on which is better and a history of each.
 ## Author: Altonymous
-## Version: 1.0
+## Version: 2.0
+## IconTexture: Interface\AddOns\GoingForASong\Media\icon.png
+## Category: Auctions
+## Category-deDE: Auktionen
+## Category-esES: Subastas
+## Category-esMX: Subastas
+## Category-frFR: Ventes
+## Category-itIT: Aste
+## Category-koKR: 경매
+## Category-ptBR: Leilões
+## Category-ruRU: Лоты
+## Category-zhCN: 拍卖
+## Category-zhTW: 拍賣
 ## SavedVariables: SaibaSelloutDB
-## OptionalDeps: Auctionator, EllesmereUI, EllesmereUIBags, EllesmereUIBlizzardSkin, ElvUI, ForeverMail
+## OptionalDeps: Auctionator, EllesmereUI, EllesmereUIBags, EllesmereUIBlizzardSkin, ElvUI
 
 Logic.lua
 Core.lua
 Skin.lua
 UI.lua
 Options.lua
+Mail.lua
+Auction.lua
+Minimap.lua

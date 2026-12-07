@@ -3,11 +3,123 @@ local Logic = ns.Logic
 
 ns.entries = {}
 ns.merchantOpen = false
+ns.mailOpen = false
+ns.ahOpen = false
 ns.session = tostring(time()) .. "-" .. tostring(math.random(1000, 9999))
 ns.stat = { scans = 0, sold = 0 }
 
-local function db() return SaibaSelloutDB end
+-- Settings, the ignore, auto-sell and warning lists belong to the character. History and prices are shared.
+local PROFILE_KEYS = { opts = true, auto = true, queue = true, noAsk = true, collapsed = true, lastTab = true, sold = true }
+local RULE_KEYS = { mailLog = true, auctionLog = true, auctionSeen = true, known = true, lastScan = true }
+
+-- WoW Forever has no realms and GetRealmName is empty there; the game says which ruleset is active.
+function ns.rulesetName()
+    local rules, enum = _G.C_GameRules, Enum and Enum.GameRule
+    if rules and rules.IsGameRuleActive and enum and enum.PvPRuleset then
+        local function on(rule) return rule and rules.IsGameRuleActive(rule) end
+        if on(enum.HardcoreRuleset) then return "Hardcore" end
+        local pvp, rp = on(enum.PvPRuleset), on(enum.RPRuleset)
+        if pvp and rp then return "RP PvP" end
+        if pvp then return "PvP" end
+        if rp then return "RP PvE" end
+        return "PvE"
+    end
+    local realm = GetRealmName and GetRealmName() or ""
+    return realm ~= "" and realm or "Unknown"
+end
+
+-- Ruleset and faction: the auction house, and so the mail and auction history, is split by both.
+function ns.ruleKey()
+    return ns.rulesetName() .. " " .. (UnitFactionGroup and UnitFactionGroup("player") or "")
+end
+
+-- Data kept before the ruleset could be read sits under "Unknown <faction>"; the first real ruleset takes it over.
+local function rules()
+    local key = ns.ruleKey()
+    local r = SaibaSelloutDB.rulesets[key]
+    if not r then
+        local legacyKey = "Unknown " .. (UnitFactionGroup and UnitFactionGroup("player") or "")
+        if legacyKey ~= key and SaibaSelloutDB.rulesets[legacyKey] then
+            r = SaibaSelloutDB.rulesets[legacyKey]
+            SaibaSelloutDB.rulesets[legacyKey] = nil
+        else
+            r = Logic.fillRule({})
+        end
+        SaibaSelloutDB.rulesets[key] = r
+    end
+    return r
+end
+
+local function profile()
+    local name = ns.me or UnitName("player") or "Unknown"
+    local p = SaibaSelloutDB.profiles[name]
+    if not p then
+        p = Logic.fillProfile({})
+        SaibaSelloutDB.profiles[name] = p
+    end
+    return p
+end
+
+local ignoreView = setmetatable({}, {
+    __index = function(_, id)
+        local v = profile().ignore[id]
+        if v ~= nil then return v end
+        return SaibaSelloutDB.ignoreAll[id]
+    end,
+    __newindex = function(_, id, v) profile().ignore[id] = v end,
+})
+
+local view = setmetatable({}, {
+    __index = function(_, k)
+        if k == "ignore" then return ignoreView end
+        if k == "ignoreOwn" then return profile().ignore end
+        if PROFILE_KEYS[k] then return profile()[k] end
+        if RULE_KEYS[k] then return rules()[k] end
+        return SaibaSelloutDB[k]
+    end,
+    __newindex = function(_, k, v)
+        if k == "ignore" or k == "ignoreOwn" then profile().ignore = v
+        elseif PROFILE_KEYS[k] then profile()[k] = v
+        elseif RULE_KEYS[k] then rules()[k] = v
+        else SaibaSelloutDB[k] = v end
+    end,
+})
+
+local function db() return view end
 ns.db = db
+
+-- Saved data from before settings were per character belongs to the character that first loads it;
+-- the old ignore list stays hidden on every character until the gamer narrows it.
+local function migrate()
+    local old = Logic.fillAccount(SaibaSelloutDB or {})
+    SaibaSelloutDB = old
+    if old.opts then
+        local p = {}
+        for _, k in ipairs({ "opts", "auto", "noAsk", "collapsed", "lastTab", "clickVer" }) do
+            p[k] = old[k]
+            old[k] = nil
+        end
+        p.ignore = {}
+        for id, v in pairs(old.ignore or {}) do old.ignoreAll[id] = v end
+        old.ignore = nil
+        old.profiles[ns.me] = Logic.fillProfile(p)
+    end
+    Logic.fillProfile(profile())
+    Logic.fillRule(rules())
+    -- history was shared by everyone before: sales go to this character, mail and auctions to this ruleset
+    local mine, shared = profile(), rules()
+    if old.sold then
+        if #mine.sold == 0 then mine.sold = old.sold end
+        old.sold = nil
+    end
+    for k in pairs(RULE_KEYS) do
+        if old[k] then
+            -- a scan time from before there were rulesets cannot be placed on one
+            if k ~= "lastScan" and next(shared[k]) == nil then shared[k] = old[k] end
+            old[k] = nil
+        end
+    end
+end
 
 local CALLER = "GoingForASong"
 
@@ -36,8 +148,13 @@ local function ahUnitPrice(link, itemID)
     if price and price > 0 then return price end
 end
 
+-- Auctionator keeps the age of a price in whole days; the time of its last scan fills in the hours and minutes.
 function ns.ahAge(e)
-    return ahLookup("GetAuctionAgeByItemLink", "GetAuctionAgeByItemID", e.link, e.itemID)
+    local days = ahLookup("GetAuctionAgeByItemLink", "GetAuctionAgeByItemID", e.link, e.itemID)
+    if days == nil then return nil end
+    if days >= 1 then return days * 86400 end
+    local scanned = db().lastScan
+    return scanned and math.max(0, time() - scanned) or 0
 end
 
 -- EllesmereUI Bags answers "which category is this item in"; nothing else does.
@@ -63,6 +180,24 @@ function ns.categoryNames()
     return names
 end
 
+function ns.groupModeFor(list)
+    if db().opts[list .. "GroupBy"] == "eui" and euiManager() then return "eui" end
+    return "day"
+end
+
+function ns.soldGroupMode() return ns.groupModeFor("sold") end
+
+function ns.classifyRecord(r)
+    local ok, category, order = pcall(ns.classifyForSold, r)
+    if ok then return category, order end
+end
+
+function ns.classifyForSold(e)
+    local mgr = euiManager()
+    if not mgr then return nil end
+    return classify(mgr, e.link, e.itemID, e.bag, e.slot, e.quality)
+end
+
 function ns.groupMode()
     local mode = db().opts.groupBy
     if mode == "eui" and not euiManager() then return "none" end
@@ -75,26 +210,45 @@ local function cannotUse(bag, slot)
     local data = C_TooltipInfo.GetBagItem(bag, slot)
     if not data or not data.lines then return false end
     for i = 2, #data.lines do
-        local c = data.lines[i].leftColor
-        if c and c.r > 0.9 and c.g < 0.25 and c.b < 0.25 then return true end
+        local line = data.lines[i]
+        for _, c in ipairs({ line.leftColor or false, line.rightColor or false }) do
+            if c and c.r > 0.9 and c.g < 0.25 and c.b < 0.25 then return true end
+        end
     end
     return false
 end
 
+-- A new visit starts a fresh order; until then sold items stay in their place as gone rows.
+function ns.resetLayout() ns.layout = nil end
+
+local HEARTHSTONE = 6948
+local QUEST_CLASS = Enum and Enum.ItemClass and Enum.ItemClass.Questitem or 12
+
+local function isQuestItem(bag, slot, itemID)
+    local q = C_Container.GetContainerItemQuestInfo and C_Container.GetContainerItemQuestInfo(bag, slot)
+    if type(q) == "table" and (q.isQuestItem or q.questID) then return true end
+    local instant = C_Item.GetItemInfoInstant or _G.GetItemInfoInstant
+    local classID = instant and select(6, instant(itemID))
+    return classID == QUEST_CLASS
+end
+
 function ns.scan()
     local C = C_Container
+    Logic.expireIgnores(db(), time(), UnitLevel and UnitLevel("player") or 1)
     local out, missing = {}, false
     local mgr = ns.groupMode() == "eui" and euiManager() or nil
     local lastBag = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
     for bag = 0, lastBag do
         for slot = 1, C.GetContainerNumSlots(bag) or 0 do
             local info = C.GetContainerItemInfo(bag, slot)
-            if info and info.itemID and not info.hasNoValue then
+            if info and info.itemID and info.itemID ~= HEARTHSTONE then
                 local name, link, quality, _, _, _, _, _, _, icon, sellPrice, _, _, bindType =
                     C_Item.GetItemInfo(info.hyperlink or info.itemID)
+                if info.hasNoValue then sellPrice = 0 end
                 if sellPrice == nil then
                     missing = true
-                elseif sellPrice > 0 then
+                elseif sellPrice == 0 and isQuestItem(bag, slot, info.itemID) then
+                else
                     local inSet, setList
                     if C.GetContainerItemEquipmentSetInfo then inSet, setList = C.GetContainerItemEquipmentSetInfo(bag, slot) end
                     local e = {
@@ -115,6 +269,8 @@ function ns.scan()
         end
     end
     Logic.sortByValue(out)
+    out = Logic.keepLayout(ns.layout, out)
+    ns.layout = out
     ns.entries = out
     ns.missingInfo = missing
     ns.stat.scans = ns.stat.scans + 1
@@ -122,21 +278,30 @@ function ns.scan()
     return out
 end
 
--- sold versus expired listings per item name, from ForeverMail's mail history
-function ns.sellsFor(e)
-    if ns.sellStats == nil then
-        local fm = ForeverMailDB and ForeverMailDB.profile and ForeverMailDB.profile.receivedHistory
-        ns.sellStats = fm and Logic.sellStats(fm) or false
+-- the window the gamer is working at: "auction", "mail", "vendor" or nil
+-- A close event can be missed, so a window counts as open only while its frame is still on screen.
+local function onScreen(flag, ...)
+    if not flag then return false end
+    local seen = false
+    for _, name in ipairs({ ... }) do
+        local fr = _G[name]
+        if fr and fr.IsShown then
+            seen = true
+            if fr:IsShown() then return true end
+        end
     end
-    if not ns.sellStats then return nil end
-    return ns.sellStats[e.name or ""]
-end
-ns.hasForeverMail = function()
-    return ForeverMailDB ~= nil and ForeverMailDB.profile ~= nil and ForeverMailDB.profile.receivedHistory ~= nil
+    return not seen
 end
 
-function ns.queue()
-    return Logic.queueList(ns.entries, db(), ns.ahAge)
+function ns.where()
+    if onScreen(ns.ahOpen, "AuctionHouseFrame", "AuctionFrame") then return "auction" end
+    if onScreen(ns.mailOpen, "MailFrame", "ForeverMailMainFrame") then return "mail" end
+    if onScreen(ns.merchantOpen, "MerchantFrame") then return "vendor" end
+    return nil
+end
+
+function ns.recommendation(e)
+    return Logic.recommend(e, db(), ns.ahAge(e))
 end
 
 -- the vendor's buyback list as it stood before a click, since the game removes the entry on purchase
@@ -167,9 +332,10 @@ local function recordOutsideSales(old)
                 own.claimed = true
             else
                 local quality = select(3, C_Item.GetItemInfo(n.link or n.itemID))
+                local category, order = ns.classifyForSold({ link = n.link, itemID = n.itemID, quality = quality or 1 })
                 Logic.addSold(db(), { t = now, session = ns.session, itemID = n.itemID, link = n.link,
                     name = n.name, quality = quality or 1, icon = n.icon, count = n.qty or 1,
-                    total = n.price or 0, how = "Other", claimed = true })
+                    total = n.price or 0, how = "Other", claimed = true, category = category, categoryOrder = order })
                 changed = true
             end
         end
@@ -199,10 +365,17 @@ function ns.sellOne(e, how)
         return false
     end
     if not stillThere(e) then return false end
+    if e.vendorUnit == 0 then
+        print("Going for a Song: " .. (e.name or "this item") .. " has no vendor price, so the vendor will not buy it.")
+        return false
+    end
     C_Container.UseContainerItem(e.bag, e.slot)
+    if db().queue[e.itemID] == "vendor" then db().queue[e.itemID] = nil end
+    local category, order = ns.classifyForSold(e)
     Logic.addSold(db(), {
         t = time(), session = ns.session, itemID = e.itemID, link = e.link, name = e.name,
         quality = e.quality, icon = e.icon, count = e.count, total = e.vendorUnit * e.count, how = how or "Click",
+        category = category, categoryOrder = order,
     })
     ns.stat.sold = ns.stat.sold + 1
     return true
@@ -229,7 +402,6 @@ function ns.sellMany(list, label)
     end)
 end
 
--- one click on a row: sells at once, or asks first when a warning applies
 function ns.requestSell(e, how)
     local warnings = Logic.warnings(e, db())
     if #warnings == 0 then
@@ -242,35 +414,33 @@ function ns.requestSell(e, how)
     end)
 end
 
-function ns.sellQueue()
-    local list = ns.queue()
-    if #list == 0 then return end
-    local flagged, plain = {}, {}
-    for _, e in ipairs(list) do
-        local w = Logic.warnings(e, db())
-        if #w > 0 then flagged[#flagged + 1] = { e = e, warnings = w } else plain[#plain + 1] = { e = e, how = "Queue" } end
-    end
-    if #flagged == 0 then
-        ns.sellMany(plain, "queue")
-        return
-    end
-    ns.confirmMany(flagged, function(chosen)
-        for _, e in ipairs(chosen) do plain[#plain + 1] = { e = e, how = "Queue" } end
-        ns.sellMany(plain, "queue")
-    end)
-end
-
 function ns.autoSell()
     local o = db().opts
-    if not (o.autoOnOpen or o.grayOn) then return end
     ns.scan()
-    local targets = Logic.autoTargets(ns.entries, db())
-    if not o.autoOnOpen then
-        local grays = {}
-        for _, t in ipairs(targets) do if t.how == "Gray" then grays[#grays + 1] = t end end
-        targets = grays
+    local targets = {}
+    for _, t in ipairs(Logic.autoTargets(ns.entries, db())) do
+        if t.how == "Queue" or (t.how == "Auto" and o.autoOnOpen) or t.how == "Gray" then targets[#targets + 1] = t end
     end
     ns.sellMany(targets, "auto-sell")
+end
+
+function ns.addAuto(itemID)
+    local name = C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID) or ("Item " .. itemID)
+    local sell = select(11, C_Item.GetItemInfo(itemID))
+    if sell == 0 then
+        print("Going for a Song: " .. name .. " has no vendor price, so it cannot be sold.")
+        return false
+    end
+    for _, e in ipairs(ns.entries) do
+        if e.itemID == itemID and e.inSet then
+            print("Going for a Song: " .. name .. " is in an equipment set, so it cannot go on the Auto-Sell List.")
+            return false
+        end
+    end
+    Logic.setAuto(db(), itemID, true)
+    print("Going for a Song: " .. name .. " is on the Auto-Sell List.")
+    if ns.updateUI then ns.updateUI() end
+    return true
 end
 
 function ns.refresh()
@@ -278,13 +448,53 @@ function ns.refresh()
     if ns.updateUI then ns.updateUI() end
 end
 
+function ns.toggleWindow()
+    local f = _G.GoingForASongFrame
+    if f and f:IsShown() then
+        f:Hide()
+    elseif ns.showUI then
+        ns.scan()
+        ns.showUI()
+    end
+end
+
+BINDING_HEADER_GOINGFORASONG = "Going for a Song"
+BINDING_NAME_GOINGFORASONG_TOGGLE = "Show or hide the window"
+
+function GoingForASong_Toggle() ns.toggleWindow() end
+
+-- An earlier version bound Shift-A to a game key binding; this addon no longer takes any game keys.
+function ns.releaseOldKey()
+    if GetBindingAction and SetBinding and SaveBindings and GetBindingAction("SHIFT-A", true) == "GOINGFORASONG_AUTO" then
+        SetBinding("SHIFT-A")
+        SaveBindings(GetCurrentBindingSet())
+    end
+end
+
+-- Auctionator fires its price update many times during a scan, so the list is read again once the scan reports
+-- it has finished, or once the updates have been quiet for a few seconds.
 local function registerScanHook()
     local api = auctionator()
     if not (api and api.RegisterForDBUpdate) then return end
-    pcall(api.RegisterForDBUpdate, CALLER, function()
-        db().lastScan = time()
-        if ns.updateUI then ns.updateUI() end
-    end)
+    local generation = 0
+    local function refreshAfter(seconds)
+        generation = generation + 1
+        local mine = generation
+        C_Timer.After(seconds, function()
+            if mine ~= generation then return end
+            db().lastScan = time()
+            ns.refresh()
+        end)
+    end
+    pcall(api.RegisterForDBUpdate, CALLER, function() refreshAfter(4) end)
+    local bus, A = _G.Auctionator and _G.Auctionator.EventBus, _G.Auctionator
+    local done = {}
+    for _, group in ipairs({ A and A.IncrementalScan, A and A.FullScan }) do
+        if group and group.Events and group.Events.ScanComplete then done[#done + 1] = group.Events.ScanComplete end
+    end
+    if bus and bus.Register and #done > 0 then
+        pcall(bus.Register, bus, { ReceiveEvent = function() refreshAfter(1) end }, done)
+    end
 end
 
 local frame = CreateFrame("Frame")
@@ -293,13 +503,38 @@ frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("MERCHANT_SHOW")
 frame:RegisterEvent("MERCHANT_CLOSED")
 frame:RegisterEvent("MERCHANT_UPDATE")
+frame:RegisterEvent("MAIL_SHOW")
+frame:RegisterEvent("MAIL_CLOSED")
+frame:RegisterEvent("AUCTION_HOUSE_SHOW")
+frame:RegisterEvent("AUCTION_HOUSE_CLOSED")
 frame:RegisterEvent("BAG_UPDATE_DELAYED")
 frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 frame:RegisterEvent("EQUIPMENT_SETS_CHANGED")
 
+local function closeIfIdle()
+    if ns.where() then
+        if ns.updateUI then ns.updateUI() end
+    elseif ns.hideUI then
+        ns.hideUI()
+    end
+end
+ns.closeIfIdle = closeIfIdle
+
+-- the panel follows the mailbox and the auction house as it does the vendor; the Auction items are handled once the bags are read
+function ns.openedAt(where)
+    if ns.resetFilter then ns.resetFilter() end
+    if ns.showUI then ns.showUI() end
+    C_Timer.After(0.4, function()
+        if ns.where() ~= where then return end
+        ns.refresh()
+        if ns.autoAuction then ns.autoAuction(where) end
+    end)
+end
+
 local refreshPending = false
 local function refreshSoon()
-    if refreshPending or not ns.merchantOpen then return end
+    local open = _G.GoingForASongFrame and _G.GoingForASongFrame:IsShown()
+    if refreshPending or not (ns.where() or open) then return end
     refreshPending = true
     C_Timer.After(0.2, function()
         refreshPending = false
@@ -309,10 +544,17 @@ end
 
 frame:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" then
-        if arg1 ~= "GoingForASong" then return end
-        SaibaSelloutDB = Logic.fillDefaults(SaibaSelloutDB or {})
+        if arg1 ~= "GoingForASong" then
+            if ns.hookCraftFrames then ns.hookCraftFrames() end
+            return
+        end
+        ns.me = UnitName("player") or "Unknown"
+        migrate()
     elseif event == "PLAYER_LOGIN" then
         registerScanHook()
+        if ns.rememberCharacter then ns.rememberCharacter() end
+        if ns.buildMinimap then ns.buildMinimap() end
+        ns.releaseOldKey()
         hookBuyback()
         Logic.pruneSold(db(), time())
     elseif event == "MERCHANT_SHOW" then
@@ -326,7 +568,21 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         end)
     elseif event == "MERCHANT_CLOSED" then
         ns.merchantOpen = false
-        if ns.hideUI then ns.hideUI() end
+        ns.closeIfIdle()
+    elseif event == "MAIL_SHOW" then
+        ns.mailOpen = true
+        ns.openedAt("mail")
+    elseif event == "MAIL_CLOSED" then
+        ns.mailOpen = false
+        if ns.mailClosed then ns.mailClosed() end
+        ns.closeIfIdle()
+    elseif event == "AUCTION_HOUSE_SHOW" then
+        ns.ahOpen = true
+        if ns.ahShown then ns.ahShown() end
+        ns.openedAt("auction")
+    elseif event == "AUCTION_HOUSE_CLOSED" then
+        ns.ahOpen = false
+        ns.closeIfIdle()
     elseif event == "MERCHANT_UPDATE" then
         recordOutsideSales(snapshotBuyback())
     elseif event == "GET_ITEM_INFO_RECEIVED" then
@@ -335,24 +591,3 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         refreshSoon()
     end
 end)
-
-SLASH_SELLOUT1 = "/song"
-SLASH_SELLOUT2 = "/sellout"
-SlashCmdList.SELLOUT = function(msg)
-    msg = (msg or ""):lower()
-    if msg == "debug" then
-        ns.scan()
-        local withAH, sets, bound = 0, 0, 0
-        for _, e in ipairs(ns.entries) do
-            if e.ahUnit then withAH = withAH + 1 end
-            if e.inSet then sets = sets + 1 end
-            if e.bound then bound = bound + 1 end
-        end
-        print(("Going for a Song: merchant=%s items=%d withAH=%d inSet=%d bound=%d queue=%d auctionator=%s eui=%s forevermail=%s skin=%s sold=%d"):format(
-            tostring(ns.merchantOpen), #ns.entries, withAH, sets, bound, #ns.queue(),
-            tostring(auctionator() ~= nil), tostring(euiManager() ~= nil), tostring(ns.hasForeverMail()),
-            tostring(ns.skinName or "none"), #db().sold))
-    else
-        print("Going for a Song opens beside the vendor window. /sellout debug prints counts.")
-    end
-end

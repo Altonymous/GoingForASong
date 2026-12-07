@@ -40,6 +40,15 @@ function Skin.fs(parent, size, role, justify)
     return f
 end
 
+-- Blizzard-template widgets bring their own font; this puts them in the same one as the rest of the window.
+function Skin.font(fs, size, role, keepColor)
+    if not fs then return end
+    fs:SetFont(style.font, size, style.fontFlag)
+    local c = style[role or "text"]
+    if not keepColor then fs:SetTextColor(c[1], c[2], c[3], c[4] or 1) end
+    texts[#texts + 1] = { fs, size, role or "text", keepColor }
+end
+
 function Skin.border(frame, role)
     role = role or "border"
     local function line(a, b, w, h)
@@ -60,7 +69,7 @@ function Skin.repaint()
     for _, t in ipairs(texts) do
         t[1]:SetFont(style.font, t[2], style.fontFlag)
         local c = style[t[3]]
-        t[1]:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+        if not t[4] then t[1]:SetTextColor(c[1], c[2], c[3], c[4] or 1) end
     end
 end
 
@@ -136,7 +145,6 @@ local function useElvUI()
     return true
 end
 
--- EllesmereUI wins when both are present; the plain look is the fallback.
 function Skin.detect()
     for k, v in pairs(BLIZZARD) do style[k] = v end
     ns.skinName = "blizzard"
