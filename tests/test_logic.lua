@@ -56,21 +56,6 @@ eq(L.needPct(item({ vendorUnit = 11, ahUnit = 18 }), db.opts), 27, "needPct poti
 eq(L.needPct(item({ vendorUnit = 5000, ahUnit = 5500 }), db.opts), 82, "needPct robe")
 eq(L.needPct(item({ ahUnit = 90 }), db.opts), nil, "needPct nil when AH pays less")
 
--- warnings and per-item do not ask again
-local e = item({ itemID = 7, inSet = true, setNames = "Feral", bound = true, quality = 3, vendorUnit = 100 })
-local w = L.warnings(e, db)
-eq(#w, 3, "set, bound, quality")
-L.acknowledge(db, 7, w)
-eq(#L.warnings(e, db), 0, "acknowledged warnings stay quiet")
-e.setNames = "Balance"
-eq(#L.warnings(e, db), 1, "different set asks again")
-eq(#L.warnings(item({ itemID = 8 }), db), 0, "plain item no warnings")
-eq(#L.warnings(item({ itemID = 9, bound = true, unusable = true, quality = 4 }), db), 0, "bound item the character cannot use is not risky")
-db.opts.warnQualityOn = false
-eq(#L.warnings(item({ itemID = 9, quality = 5 }), db), 0, "quality never")
-db.opts.warnValueOn = true
-eq(#L.warnings(item({ itemID = 10, vendorUnit = 30000, count = 2 }), db), 1, "big stack value")
-
 -- auto-sell targets: gear set never, grays when enabled
 local list = { item({ itemID = 20, quality = 0 }), item({ itemID = 21, quality = 1 }), item({ itemID = 22, quality = 0, inSet = true }) }
 db.auto[21] = true
@@ -85,10 +70,70 @@ eq(L.ago(8040), "2h 14m ago", "ago hours")
 eq(L.ago(90061), "1d 1h ago", "ago days")
 
 -- grouping
-local es = { item({ category = "Armor", categoryOrder = 2 }), item({ category = "Consumables", categoryOrder = 3 }), item({ category = "Armor", categoryOrder = 2 }) }
-local g = L.groupByCategory(es, { "Weapons", "Armor", "Consumables" }, true)
-eq(#g, 2, "empty hidden"); eq(g[1].name, "Armor", "order"); eq(#g[1].items, 2, "items grouped")
-eq(#L.groupByCategory(es, { "Weapons", "Armor", "Consumables" }, false), 3, "empty shown")
+local cats = { { key = "weapons", name = "Weapons" }, { key = "armor", name = "Armor" }, { key = "supplies", name = "Supplies" },
+    { key = "miscellaneous", name = "Miscellaneous" } }
+local es = { item({ category = "armor" }), item({ category = "supplies" }), item({ category = "armor" }) }
+local g = L.groupByCategory(es, cats, true)
+eq(#g, 2, "empty hidden"); eq(g[1].name, "Armor", "order"); eq(g[1].key, "armor", "group key"); eq(#g[1].items, 2, "items grouped")
+eq(#L.groupByCategory(es, cats, false), 4, "empty shown")
+g = L.groupByCategory({ item({ category = nil }), item({ category = "custom:9" }) }, cats, true)
+eq(#g, 1, "loading and unknown keys share one group"); eq(g[1].key, "gfas:loading", "under Loading"); eq(#g[1].items, 2, "both there")
+local leaves = L.leafCategories({ { key = "field_kit", name = "Field Kit" }, { key = "camp", name = "Camp", parent = "field_kit" }, { key = "junk", name = "Junk" } })
+eq(#leaves, 2, "a parent gets no header"); eq(leaves[1].key, "camp", "its children do")
+
+-- history keeps Categorizor keys
+local recs = { { category = "Armor", categoryOrder = 2 }, { category = "armor" }, { category = "Camp Items" }, {} }
+L.convertCategoryKeys(recs, cats)
+eq(recs[1].category, "armor", "a name becomes its key"); eq(recs[1].categoryOrder, nil, "the old order goes")
+eq(recs[2].category, "armor", "a key stays"); eq(recs[3].category, nil, "an unknown name is cleared"); eq(recs[4].category, nil, "none stays none")
+
+-- EllesmereUI rule sets as one Categorizor rule
+local r, whole = L.ellesmereRule({ all = { classID = 4, subClassID = 2, quality = { [2] = true, [3] = true }, bind = "boe", ilvlMin = 20 } })
+eq(whole, true, "plain rule comes whole"); eq(r.classID, 4, "class"); eq(r.subClassID, 2, "subclass")
+eq(r.qualityMin, 2, "quality low"); eq(r.qualityMax, 3, "quality high"); eq(r.bind, "boe", "bind"); eq(r.ilvlMin, 20, "ilvl")
+r, whole = L.ellesmereRule({ all = { names = { { text = "Potion" }, { text = "Elixir" } } } })
+eq(whole, true, "any of several names"); eq(type(r.name), "table", "names become a list"); eq(r.name[2], "Elixir", "second name")
+r, whole = L.ellesmereRule({ all = { quality = { [0] = true, [3] = true } } })
+eq(r, nil, "a gap in qualities cannot be one range"); eq(whole, false, "and is reported")
+r, whole = L.ellesmereRule({ all = { classID = 2 }, any = { { quality = { [1] = true } } } })
+eq(whole, false, "Match Any Of cannot come")
+r, whole = L.ellesmereRule({ all = { inSet = true } })
+eq(whole, false, "an equipment set condition cannot come")
+r, whole = L.ellesmereRule({ all = { inSet = false, slots = {} } })
+eq(r, nil, "off conditions are no rule"); eq(whole, true, "and nothing is lost")
+eq(select(2, L.ellesmereRule(nil)), true, "no rule set is fine")
+local ccats = { { key = "junk", name = "Junk" }, { key = "camp", name = "Camp", parent = "field_kit" },
+    { key = "tools", name = "Tools" }, { key = "materials", name = "Materials" }, { key = "quest_items", name = "Quest Items" }, { key = "fishing", name = "Fishing" }, { key = "tackle", name = "Tackle", parent = "fishing" },
+    { key = "miscellaneous", name = "Miscellaneous" } }
+local now = { [6948] = "miscellaneous", [211527] = "miscellaneous", [7005] = "tools", [6256] = "tackle", [216483] = "miscellaneous" }
+local list, lost, left = L.ellesmereImport({
+    { key = "Junk", name = "Junk", items = { 3448, 7074 } },
+    { key = "Camp Items", name = "Camp Items", items = { 6948, 211527, 279950 } },
+    { key = "Trade Goods", name = "Trade Goods", items = { 7005 } },
+    { key = "Quest Items", name = "Quest Items", items = { 216483 } },
+    { key = "Custom_1", name = "Fishing", icon = 136245, user = true, items = { 6256 } },
+    { key = "Custom_2", name = " Herbs ", icon = 136065, user = true, set = { all = { classID = 7, subClassID = 9 } }, items = { 765 } },
+    { key = "Custom_3", name = "Odd", icon = "atlas-name", user = true, set = { all = { tracks = { hero = true } } } },
+    { key = "Custom_4", name = string.rep("x", 41), user = true },
+    { key = "Housing", name = "Housing", items = { 1 } },
+}, ccats, function(id) return now[id] end)
+local byName = {}
+for _, e in ipairs(list) do byName[e.name] = e end
+eq(byName.Junk, nil, "items marked junk go back to the defaults")
+eq(#byName.Camp.items, 2, "camp items the defaults leave in Miscellaneous come over, under the default's name")
+eq(byName.Camp.items[2], 211527, "the sleeping bag among them")
+eq(byName["Trade Goods"], nil, "an item the defaults already file elsewhere is left to them")
+eq(byName.Fishing, nil, "a player category named like a default merges into it, and its pole is already Tackle")
+eq(byName.Herbs and byName.Herbs.rule.subClassID, 9, "a new player category comes over with its rule")
+eq(byName.Herbs.items[1], 765, "and its items")
+eq(byName.Odd.icon, nil, "an atlas icon is left out"); eq(byName.Odd.rule, nil, "an unsupported rule is left out")
+eq(lost[1], "Odd", "and named"); eq(byName.Housing, nil, "a built-in with no Categorizor match is skipped")
+eq(byName["Quest Items"], nil, "quest items are never moved, even from Miscellaneous")
+eq(#list, 3, "Camp, Herbs, Odd"); eq(#left, 5, "five left to the defaults (279950 is still loading)")
+
+local pf = L.fillProfile({ opts = { groupBy = "eui", soldGroupBy = "eui", mailGroupBy = "day" } })
+eq(pf.opts.groupBy, "category", "EllesmereUI grouping becomes Categories"); eq(pf.opts.soldGroupBy, "category", "for history too")
+eq(pf.opts.mailGroupBy, "day", "other choices stay")
 
 -- sold history grouping and pruning
 local sdb = L.fillDefaults({})
@@ -241,6 +286,74 @@ do
     eq(L.findOwnSale(d, 2, 5, 103) ~= nil, true, "own recent sale found")
     eq(L.findOwnSale(d, 2, 5, 200), nil, "old sale not matched")
 end
+
+do
+    local function logOf(...) return { ... } end
+    local sold = function() return { kind = "sold", name = "Widget", count = 1, received = 140 } end
+    local expired = function() return { kind = "expired", name = "Widget", count = 1 } end
+    local function dbWith(log)
+        local d = L.fillDefaults({})
+        d.auctionLog = log
+        return d
+    end
+    local function recWith(log, over) return L.recommend(item(over or { name = "Widget", ahUnit = 150 }), dbWith(log)) end
+    -- ahUnit 150: 142.5 after the cut, profit 42.5c against a 20c deposit, so it must sell 32% of the time
+    eq(recWith({}), "auction", "no history leaves a good item on auction")
+    eq(recWith(logOf(sold(), sold())), "auction", "sales alone never block auction")
+    eq(recWith(logOf(expired())), "auction", "one failure alone does not block a profitable item")
+    eq(recWith(logOf(expired(), expired(), expired(), expired())), "vendor", "a record far under the break-even rate says vendor")
+    eq(recWith(logOf(sold(), expired(), expired())), "auction", "a record just above break-even stays on auction")
+    eq(recWith(logOf(expired(), expired(), expired(), expired()), { name = "Other", ahUnit = 150 }), "auction", "other items are not affected")
+    eq(recWith(logOf(expired(), expired(), expired(), expired()), { name = "Widget", ahUnit = 5000 }), "auction", "a huge profit outweighs failures")
+    eq(L.recommend(item({ name = "Widget", ahUnit = 150 }), { opts = L.fillDefaults({}).opts }), "auction", "no log is fine")
+
+    local e = item({ name = "Widget", ahUnit = 150 })
+    eq(L.failLines(e, dbWith(logOf(sold()))), nil, "no failures, no tooltip lines")
+    local lines = L.failLines(e, dbWith(logOf(sold(), expired(), expired(), expired(), expired())))
+    eq(lines[1], "Auction record: sold 1, failed 4.", "record line")
+    eq(lines[2], "At this price it has to sell 32% of the time to beat the vendor, and it has sold 20%.", "reason line")
+    eq(#L.failLines(e, dbWith(logOf(sold(), sold(), expired()))), 1, "no reason line while it still pays")
+    eq(L.losesOnAuction(item({ name = "Widget", vendorUnit = 0 }), dbWith(logOf(expired()))), false, "unsellable to the vendor is never flagged")
+
+    local text = table.concat(L.explain(item({ name = "Widget", ahUnit = 150 }), dbWith(logOf(expired(), expired(), expired(), expired()))), " ")
+    eq(text:find("safer choice", 1, true) ~= nil, true, "explain says why vendor won")
+end
+
+do
+    local opts = L.fillDefaults({}).opts
+    local function e(name, vendor, ah, count, extra)
+        local t = item({ name = name, vendorUnit = vendor, ahUnit = ah, count = count or 1 })
+        for k, v in pairs(extra or {}) do t[k] = v end
+        return t
+    end
+    local a, b, c, d = e("Bolt", 10, 100), e("Axe", 50, 80, 2), e("Cloth", 5, false), e("Dust", 5, 5000, 1, { bound = true })
+    local list = { a, b, c, d }
+    local function names(l) local out = {} for i, x in ipairs(l) do out[i] = x.name end return table.concat(out, ",") end
+    local function by(key, desc, rec)
+        return names(L.sortEntries(list, desc, function(x) return L.sortValue(key, x, opts, rec and rec[x.name]) end))
+    end
+    eq(by("name", false), "Axe,Bolt,Cloth,Dust", "name sorts A to Z")
+    eq(by("name", true), "Dust,Cloth,Bolt,Axe", "name sorts Z to A")
+    eq(by("vendor", true), "Axe,Bolt,Cloth,Dust", "vendor biggest stack total first, ties keep their order")
+    eq(by("ah", true), "Dust,Axe,Bolt,Cloth", "AH biggest first, no price last")
+    eq(by("ah", false), "Bolt,Axe,Dust,Cloth", "AH smallest first still puts no price last")
+    eq(by("flags", false), "Dust,Bolt,Axe,Cloth", "soulbound items come before untagged ones")
+    eq(by("rec", false, { Bolt = "vendor", Axe = "auction", Cloth = "scan", Dust = "" }), "Axe,Bolt,Cloth,Dust", "recommendation: auction, vendor, scan, then none")
+    eq(names(list), "Bolt,Axe,Cloth,Dust", "the original list is not changed")
+
+    local s = L.nextSort(nil, "name")
+    eq(s.key .. tostring(s.desc), "namefalse", "first click on a text column sorts A to Z")
+    s = L.nextSort(s, "name")
+    eq(tostring(s.desc), "true", "second click reverses it")
+    eq(L.nextSort(s, "name"), nil, "third click clears the sort")
+    s = L.nextSort(nil, "profit")
+    eq(tostring(s.desc), "true", "money columns sort biggest first")
+    s = L.nextSort(s, "profit")
+    eq(tostring(s.desc), "false", "second click on a money column reverses it")
+    eq(L.nextSort(s, "profit"), nil, "third click clears it")
+    eq(L.nextSort({ key = "name", desc = false }, "vendor").key, "vendor", "another column starts over")
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 
 do
@@ -253,6 +366,51 @@ do
     L.sortByValue(l)
     eq(l[1].itemID .. l[2].itemID .. l[3].itemID .. l[4].itemID, "1132", "stacks of one item sit together")
     eq(l[1].count, 8, "biggest stack first")
+end
+
+do
+    local d = L.fillDefaults({})
+    d.auto[7] = true
+    local stacks = { { itemID = 7, vendorUnit = 5, count = 20 }, { itemID = 7, vendorUnit = 5, count = 5 } }
+    d.keep[7] = 10
+    local t = L.autoTargets(stacks, d)
+    eq(#t, 1, "keep 10 of 25 sells one part-stack")
+    eq(t[1].take, 15, "the excess above the keep amount is sold")
+    eq(t[1].e.count, 20, "the biggest stack is used first")
+    d.keep[7] = 25
+    eq(#L.autoTargets(stacks, d), 0, "nothing is sold when the stock equals the keep amount")
+    d.keep[7] = 5
+    local whole = L.autoTargets(stacks, d)
+    eq(#whole, 1, "an excess equal to one stack sells that stack")
+    eq(whole[1].take, nil, "a whole stack carries no take")
+    d.keep[7] = 0
+    eq(#L.autoTargets(stacks, d), 2, "keep 0 sells everything")
+
+    d.auto[7] = nil
+    d.queue[7] = "always"
+    d.keep[7] = 25
+    eq(#L.auctionItems(stacks, d), 0, "an Always item at its keep amount is not queued")
+    d.keep[7] = 24
+    eq(#L.auctionItems(stacks, d), 2, "an Always item above its keep amount is queued")
+    d.queue[7] = "once"
+    d.keep[7] = 25
+    eq(#L.auctionItems(stacks, d), 2, "a once item ignores the keep amount")
+end
+do
+    local hist = {}
+    L.recordPrice(hist, 5, 100, 1000)
+    L.recordPrice(hist, 5, 90, 1000 + 3600)
+    eq(#hist[5], 1, "two checks within six hours are one record")
+    eq(hist[5][1].p, 90, "the newer check replaces the older")
+    L.recordPrice(hist, 5, 120, 1000 + 7 * 3600)
+    eq(#hist[5], 2, "a check six hours later is a new record")
+    for i = 1, 30 do L.recordPrice(hist, 5, 100 + i, 100000 + i * 7 * 3600) end
+    eq(#hist[5], L.HIST_KEEP, "history is capped")
+    eq(L.typicalPrice({ { p = 100 } }, nil), nil, "one price is not a usual price")
+    eq(L.typicalPrice({ { p = 100 }, { p = 200 } }, { 300 }), 200, "median of own and Auctionator prices")
+    eq(L.historyPrice(500, { { p = 400 } }), 500, "the last scan comes first")
+    eq(L.historyPrice(nil, { { p = 300 }, { p = 400 } }), 400, "the last price seen is the fallback")
+    eq(L.historyPrice(nil, nil), nil, "no history gives no price")
 end
 os.exit(fails == 0 and 0 or 1)
 do

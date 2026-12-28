@@ -67,6 +67,7 @@ SlashCmdList = {}
 function geterrorhandler() return function(e) error(e) end end
 date = os.date
 time = os.time
+GetTime = os.clock
 
 local tickers = {}
 C_Timer = {
@@ -126,9 +127,43 @@ Auctionator = { API = { v1 = {
     GetAuctionAgeByItemID = function(_, id) return 1 end,
     RegisterForDBUpdate = function(_, fn) _G.scanFire = fn end,
 } } }
+local catListeners, imported, runeLoaded = {}, {}, false
+Categorizor = { API = {
+    GetItemCategory = function(item)
+        local id = tonumber(tostring(item):match("%d+"))
+        if id == 5 and not runeLoaded then return nil end
+        if id == 3 then return "junk", "Junk" end
+        if id <= 2 then return "armor", "Armor" end
+        return "miscellaneous", "Miscellaneous"
+    end,
+    GetCategories = function()
+        return { { key = "junk", name = "Junk", builtin = true }, { key = "field_kit", name = "Field Kit", builtin = true },
+            { key = "camp", name = "Camp", builtin = true, parent = "field_kit" },
+            { key = "supplies", name = "Supplies", builtin = true, parent = "field_kit" },
+            { key = "equipment", name = "Equipment", builtin = true }, { key = "armor", name = "Armor", builtin = true, parent = "equipment" },
+            { key = "custom:1", name = "Herbs" }, { key = "miscellaneous", name = "Miscellaneous", builtin = true } }
+    end,
+    AddCategories = function(source, list)
+        if imported[source] then return nil, "Already imported from " .. source .. "." end
+        imported[source] = list
+        return #list
+    end,
+    AddListener = function(fn) catListeners[#catListeners + 1] = fn end,
+} }
 _G.EUI_CategoryManager = {
-    ClassifyItem = function(self, link, id) return id <= 2 and 1 or 2 end,
-    GetCategories = function() return { { name = "Armor" }, { name = "Miscellaneous" } } end,
+    GetCategories = function()
+        return { { _defaultName = "Camp Items", name = "Camp Items" },
+            { _defaultName = "user:1", name = "Fishing Spots", icon = 136245, isUserCreated = true },
+            { _defaultName = "Item Set Gear", name = "Item Set Gear", isSetGear = true } }
+    end,
+    RuleSet = function(_, key)
+        if key == "user:1" then return { all = { classID = 17, quality = { [1] = true, [2] = true } } } end
+    end,
+    AssignedItems = function(_, key)
+        if key == "user:1" then return { 6256 } end
+        if key == "Camp Items" then return { 4 } end
+        return {}
+    end,
 }
 ForeverMailDB = { profile = { receivedHistory = {
     { subject = "Auction successful: Linen Cloth" }, { subject = "Auction expired: Silk Robe" },
@@ -185,8 +220,22 @@ end
 
 fire("ADDON_LOADED", "GoingForASong")
 check(SaibaSelloutDB and ns.db().opts.grayOn == true, "defaults filled, gray selling on")
+local realPrint0 = print
+print = function() end
 fire("PLAYER_LOGIN")
+print = realPrint0
 if scanFire then scanFire() end
+do
+    local list = imported["GoingForASong:EllesmereUI"]
+    local byName = {}
+    for _, e in ipairs(list or {}) do byName[e.name] = e end
+    check(list and #list == 2, "EllesmereUI categories are brought into Categorizor, Item Set Gear left out")
+    check(byName.Camp and byName.Camp.items[1] == 4, "a hand-placed item the defaults leave in Miscellaneous moves to the new default")
+    local fishing = byName["Fishing Spots"]
+    check(fishing and fishing.name == "Fishing Spots" and fishing.icon == 136245 and fishing.items[1] == 6256, "a player category keeps its icon and items")
+    check(fishing and fishing.rule.classID == 17 and fishing.rule.qualityMin == 1 and fishing.rule.qualityMax == 2, "its rule comes over")
+    check(#catListeners == 1, "listens to Categorizor")
+end
 check(ns.db().lastScan ~= nil, "scan hook records the time for this ruleset")
 do
     local savedEnum, savedRules = Enum, C_GameRules
@@ -209,10 +258,28 @@ check(ns.merchantOpen, "merchant open")
 check(used[3] == true, "gray item sold on open")
 check(#ns.db().sold >= 1 and ns.db().sold[1].how == "Gray", "gray sale recorded in history")
 check(ns.ui.frame and ns.ui.frame:IsShown(), "window shown")
+do
+    local by = {}
+    for _, e in ipairs(ns.entries) do by[e.itemID] = e end
+    check(by[2].category == "gfas:setgear" and by[2].categoryName == "Item Set Gear", "gear in an equipment set goes under Item Set Gear")
+    check(by[1].category == "armor" and by[1].categoryName == "Armor", "other items take Categorizor's key and name")
+    check(by[5].category == nil, "an item still loading has no category yet")
+    runeLoaded = true
+    catListeners[1](5)
+    for _, e in ipairs(ns.entries) do by[e.itemID] = e end
+    check(by[5].category == "miscellaneous", "it gets one when Categorizor says it has loaded")
+    local sold = ns.db().sold
+    sold[#sold + 1] = { t = time(), itemID = 9, name = "Old", category = "Herbs", categoryOrder = 4, count = 1, total = 1 }
+    sold[#sold + 1] = { t = time(), itemID = 9, name = "Old", category = "Gone Category", count = 1, total = 1 }
+    catListeners[1]()
+    check(sold[#sold - 1].category == "custom:1" and sold[#sold - 1].categoryOrder == nil, "an EllesmereUI name in the history becomes the Categorizor key")
+    check(sold[#sold].category == nil, "a name with no category left is cleared to be asked again")
+    table.remove(sold); table.remove(sold)
+end
 
 local ui = ns.ui
 -- each primary tab and option sub-tab renders without error
-for _, tab in ipairs({ "sell", "sold", "mail", "auction", "auto", "ignored", "noask", "options" }) do
+for _, tab in ipairs({ "sell", "sold", "mail", "auction", "auto", "ignored", "options" }) do
     ui.setTab(tab); ns.updateUI()
 end
 check(ui.top == "options", "Options is a primary tab")
@@ -287,15 +354,11 @@ local linen = rowFor("Linen Cloth")
 ui.runAction(linen.rec.e, "auto")
 check(ns.db().auto[1] == true, "menu entry adds to auto-sell")
 
--- confirmation: bracers are set and bound, so the main action opens the window and sells only after Sell
+-- selling never opens a confirmation window, even for a gear set item
 local before = #ns.db().sold
-ui.onRowClick(bracers, "LeftButton")
-check(ui.modal and ui.modal:IsShown(), "confirmation opens for a gear set item")
-check(#ns.db().sold == before, "nothing sold before confirming")
-ui.modal.noAsk:SetChecked(true)
-ui.modal.ok.scripts.OnClick(); flush()
-check(#ns.db().sold == before + 1, "sold after confirming")
-check(ns.db().noAsk[2] and ns.db().noAsk[2].bound, "do not ask again saved")
+ui.onRowClick(bracers, "LeftButton"); flush()
+check(not (ui.modal and ui.modal:IsShown()), "no confirmation window opens")
+check(#ns.db().sold == before + 1, "the item sold at once")
 
 -- auto-sell on the next visit sells Linen Cloth, never the gear set item
 fire("MERCHANT_CLOSED"); used[1] = nil
@@ -304,20 +367,27 @@ check(used[1] == true, "auto-sell list sold on open")
 
 fire("MERCHANT_CLOSED"); used = {}
 ns.db().ignore = {}; ns.db().auto = {}
-ns.db().opts.grayOn = false; ns.db().opts.warnQuality = 2
+ns.db().opts.grayOn = false
 fire("MERCHANT_SHOW")
+
+-- the icon preview prints a heading and its candidates
+local printed = {}
+local realPrint = print
+print = function(...) printed[#printed + 1] = table.concat({ ... }, " ") end
+SlashCmdList.GOINGFORASONG("icons")
+print = realPrint
+check(#printed > 15 and printed[1]:find("candidate icons", 1, true), "/gfas icons lists the candidates")
 
 -- sold tab groups this session
 ns.db().opts.soldGroupBy = "day"
 ui.setTab("sold"); ns.updateUI()
 check(ui.rows[1].rec and ui.rows[1].rec.kind == "header" and ui.rows[1].rec.title == "This session", "sold tab starts with this session")
-ns.db().opts.soldGroupBy = "eui"
+ns.db().opts.soldGroupBy = "category"
 ns.updateUI()
 check(ui.rows[1].rec and ui.rows[1].rec.kind == "header" and ui.rows[1].rec.key:find("^soldcat:"), "sold tab can group by category")
 
 -- the mouse buttons are fixed: left acts, right opens the menu, middle ignores
 check(ns.Logic.clickAction(ns.db().opts, "LeftButton") == "main" and ns.Logic.clickAction(ns.db().opts, "RightButton") == "menu" and ns.Logic.clickAction(ns.db().opts, "MiddleButton") == "ignore", "the mouse buttons are fixed")
-ns.db().opts.warnQualityOn = false; ns.db().opts.warnValueOn = false; ns.db().opts.warnBound = false
 ui.setTab("sell"); ns.updateUI()
 local robe = rowFor("Silk Robe")
 if robe then
@@ -349,6 +419,8 @@ queuedRow.scripts.OnClick(queuedRow, "LeftButton")
 check(ui.mailPanel and ui.mailPanel:IsShown(), "clicking a queued row at the mailbox opens the Mail panel instead of sending")
 check(#sentMails == 0, "opening the panel sends nothing")
 ui.mailPanel:Hide()
+-- the game raises a mail event from inside ClearSendMail, before the run has sent anything
+ClearSendMail = function() fire("MAIL_SEND_SUCCESS") end
 ui.actionBtn.scripts.OnClick(); fire("MAIL_SEND_SUCCESS")
 check(#sentMails == 1 and sentMails[1].to == "Kyun", "one mail sent to the chosen character")
 check(#ns.db().mailLog >= 1, "mail history recorded")
@@ -368,9 +440,15 @@ ui.setTab("auction"); ns.updateUI()
 check(ui.rows[1].rec and ui.rows[1].rec.kind == "header" and ui.rows[2].rec.kind == "auction", "the Auctioned list groups by category with one row per item")
 ns.db().opts.auctionGroupBy = "day"; ns.updateUI()
 check(ui.rows[1].rec and ui.rows[1].rec.kind == "auction", "the Auctioned list can be a flat list")
-ns.db().opts.auctionGroupBy = "eui"
+ns.db().opts.auctionGroupBy = "category"
 fire("MAIL_CLOSED")
 check(not ns.mailOpen, "mailbox closed")
+fire("MAIL_SHOW")
+check(ns.mailOpen and ns.where() == "mail", "mailbox reopened")
+MailFrame:Hide()
+flush()
+check(not ns.mailOpen and ns.where() == nil, "the panel follows the mail window closing even when MAIL_CLOSED never arrives")
+check(not (_G.GoingForASongFrame and _G.GoingForASongFrame:IsShown()), "the panel is hidden when the mail window hides alone")
 
 ns.db().chars = { Other = { full = "Other Person", rule = ns.ruleKey() }, Far = { full = "Far Away", rule = "Other realm Alliance" }, Old = {} }
 local mailable = ns.mailCharacters()
@@ -456,8 +534,20 @@ check(ui.tab == "sell" and ui.filter == "auction" and ui.queuedOnly.auction, "th
 ns.updateUI()
 local function E() return rowFor("Smoldering Rune").rec.e end
 check(rowFor("Smoldering Rune") ~= nil, "queued item listed in the Advisor")
-check(#searched == 1 and searched[1] == 5, "the live price is searched when the queue opens")
+check(#searched == 0, "opening the auction house searches nothing until the gamer asks")
 check(#posted == 0 and ns.postBlock(E()) ~= nil, "no posting before the live price is in")
+do
+    local r = rowFor("Smoldering Rune"); r.scripts.OnClick(r, "LeftButton")
+    check(#searched == 1 and searched[1] == 5, "clicking the row searches the live price of that item")
+    local realCount = C_AuctionHouse.GetNumCommoditySearchResults
+    C_AuctionHouse.GetNumCommoditySearchResults = function() return 0 end
+    for _ = 1, 3 do fire("COMMODITY_SEARCH_RESULTS_UPDATED", 5) end
+    C_AuctionHouse.GetNumCommoditySearchResults = realCount
+    ns.updateUI()
+    check(ns.priceState(E()) == "none" and ui.priceFrame and ui.priceFrame:IsShown(), "a clicked item with no listings still opens the Prices panel")
+    ui.priceFrame:Hide()
+    ns.checkPrice(E(), true)
+end
 fire("COMMODITY_SEARCH_RESULTS_UPDATED", 5)
 ns.updateUI()
 check(ns.listingFor(E()) == 5999, "price follows the cheapest listing that is not mine, less the undercut")
@@ -502,6 +592,38 @@ check(posted[1].qty == 7, "a commodity posts with every stack at once")
 check(posted[1].unit ~= nil and posted[1].hours == 2, "listing has a price and the 8 hour code")
 if hooked.PostCommodity then hooked.PostCommodity({ bag = 0, slot = 5 }, 2, 1, 100) end
 check(#ns.db().auctionLog >= 3, "a listing is counted as posted")
+
+-- nobody selling: the last price seen is the price to post at
+do
+    local e = E()
+    local real = C_AuctionHouse.GetNumCommoditySearchResults
+    C_AuctionHouse.GetNumCommoditySearchResults = function() return 0 end
+    ns.checkPrice(e, true)
+    for _ = 1, 3 do fire("COMMODITY_SEARCH_RESULTS_UPDATED", 5) end
+    check(ns.priceState(e) == "none", "no listings found")
+    check(ns.postBlock(e) == nil and ns.listingFor(e) ~= nil and ns.usingHistory(e), "an unlisted item with history is priced from history")
+    C_AuctionHouse.GetNumCommoditySearchResults = real
+end
+
+-- keep an amount: only what is above it is posted
+do
+    local e = E()
+    ns.db().keep[5] = 3
+    check(ns.available(e) == 4, "keep 3 of 7 leaves 4 to post")
+    ns.db().keep[5] = 7
+    check(ns.postBlock(e) ~= nil, "nothing is posted when everything is kept")
+    ns.db().keep[5] = nil
+    -- the keep amount holds for an item queued once or not queued at all, not only for an Always item
+    local q = ns.db().queue[5]
+    for _, state in ipairs({ "once", "vendor", false }) do
+        ns.db().queue[5] = state or nil
+        ns.db().keep[5] = 3
+        check(ns.available(E()) == 4, "keep 3 of 7 leaves 4 to post when the queue is " .. tostring(state))
+    end
+    ns.db().queue[5] = q
+    ns.db().keep[5] = nil
+end
+
 fire("AUCTION_HOUSE_CLOSED")
 
 -- buying an item back marks its sale in the history
@@ -527,6 +649,39 @@ ns.euiS = { GetPanelColor = function() return 0.05, 0.05, 0.05, 0.95 end, GetAcc
 ns.Skin.detect()
 check(ns.skinName == "ellesmere", "EllesmereUI look applied")
 check(ns.Skin.style.accent[1] == 0.8, "accent colour taken from EllesmereUI")
+
+
+-- keep an amount at the vendor: only the excess is sold, split off the stack
+do
+    local saleCalls, pending = {}, nil
+    for k in pairs(used) do used[k] = nil end
+    bagItems[0][3] = nil
+    C_Container.SplitContainerItem = function(bag, slot, n) pending = { bag = bag, slot = slot, n = n } end
+    C_Container.PickupContainerItem = function(bag, slot)
+        if pending then
+            local src = bagItems[pending.bag][pending.slot]
+            src.count = src.count - pending.n
+            bagItems[bag][slot] = { itemID = src.itemID, name = src.name, quality = src.quality, count = pending.n, price = src.price }
+            pending = nil
+        end
+    end
+    C_Container.UseContainerItem = function(bag, slot)
+        saleCalls[#saleCalls + 1] = { itemID = bagItems[bag][slot].itemID, count = bagItems[bag][slot].count }
+        bagItems[bag][slot] = nil
+    end
+    local d = ns.db()
+    d.auto[1] = true
+    d.keep[1] = 8
+    ns.merchantOpen = true
+    ns.autoSell()
+    flush()
+    local linen
+    for _, c in ipairs(saleCalls) do if c.itemID == 1 then linen = c end end
+    check(linen and linen.count == 12, "keep 8 of 20 sells the other 12")
+    check(bagItems[0][1].count == 8, "the stack left behind is the keep amount")
+    local sold = d.sold[#d.sold]
+    check(sold.itemID == 1 and sold.count == 12 and sold.total == 12 * 13, "the sale is recorded with the part sold")
+end
 
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

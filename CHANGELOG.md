@@ -1,60 +1,87 @@
 # Changelog
 
-## 2.0
+## Unreleased
 
-A large redesign. The window now has four tabs: Advisor, History, Rules and Options.
+**Added**
+- Drag the corner at the bottom right to resize the window; double-click it to go back to the usual size.
+- Click a column header in the Advisor (Item, Tags, Vendor, AH, Profit, Recommendation) to sort inside each category; click again to reverse, a third time to reset.
+- Items that keep expiring unsold are no longer recommended for the auction house, and their row is tinted yellow with "Auction record: sold 1, failed 3" in the tooltip.
+- Right-click an item, then Keep an amount, to sell, post or mail only what is above that amount.
+- Item Set Gear and Reagent Bag groups in the Advisor, for gear in an equipment set and items in the reagent bag.
+- Your EllesmereUI Bags categories, with their icons, items and rules, are brought into Categorizor once.
 
-**Advisor**
-- One Advisor list with a Recommendation column (Vendor, Auction or Scan), search, and sub-tabs for All Items, Auction, Vendor and Scan, each with a count.
-- Left-click acts: it sells at a vendor, opens a Mail panel at a mailbox or a Prices panel at the auction house, and queues the item anywhere else. Right-click opens a menu. Middle-click ignores the item.
-- Queue items for the next vendor, mailbox or auction house visit, once or always. Tags show how long and where. Queued only narrows the list to what you queued. Actions has Queue All and Remove All for the rows shown.
-- Items that no vendor buys now show too, and quest items show only when a vendor buys them. New stacks of an item join the others instead of landing at the bottom, and a sale never moves the rows below it.
-- Bound and bind-on-equip show on the item icon.
+**Changed**
+- Keep an amount now holds wherever you post or mail from, whether the item is queued once, always or not at all.
+- An item nobody is selling is priced from history (the last Auctionator scan, else the last price seen) instead of being blocked.
+- Selling never asks for confirmation; the vendor's buyback tab covers a mistake.
+- Bind-on-pickup, quest and account-bound items always count as bound, so they are never recommended for the auction house.
+- Categories come from Categorizor, now a required addon, instead of EllesmereUI Bags; history keeps each sale's category through renames.
 
-**Mail and Auction**
-- A Mail panel with a quantity and who to send to. A part of a stack is split off first. Send all sends everything queued.
-- A Prices panel reads the live auction house listings, with retries, and lets you pick a price, quantity and duration before you post. The game allows one post per click, so Post is the only button that posts.
+**Fixed**
+- The window now closes with the mailbox, even when the game never says the mailbox closed.
 
-**History, Rules and Options**
-- History has Vendored, Mailed and Auctioned, each with its own search, keep time and grouping (day or EllesmereUI categories).
-- Rules holds the Auto-Sell, Ignored and Warnings Off lists. Drag an item from your bags onto any of them.
-- Ignored items can apply to one character, some, or all, and last for a time or some levels.
-- Settings are kept for each character, and mail and auction history for each ruleset (PvE, PvP, RP PvE, RP PvP) and faction.
-- Options is reorganized into Selling, Recommendations, Auction, History, Display and Keys. Keys for the item actions work only over an item in the window, so no game key bindings are touched.
+**Removed**
+- Post All: click an item to post it from its own window, as before.
+- The Actions button (Queue All, Remove All) in the Advisor, which did nothing.
+- The Ask before selling options, the "do not ask again" lists and the Warnings Off tab, since selling no longer asks.
 
-**Look**
-- Folder tabs and sub-tabs, a wider window, a search box with a clear button, and matching checkboxes and menus. The window follows EllesmereUI, ElvUI or the plain look.
-- A key binding to show or hide the window (Key Bindings, AddOns, Going for a Song), and an option to hide the minimap icon.
-- ForeverMail's Sells column is gone, and its mailbox window is recognised.
+## 2.0 (2026-12-07)
 
-## 1.0
+**Added**
+- Four tabs: Advisor, History, Rules and Options.
+- One Advisor list with a Recommendation column (Vendor, Auction or Scan), search, and All Items, Auction, Vendor and Scan sub-tabs with counts.
+- Left-click sells at a vendor, opens the Mail panel at a mailbox or the Prices panel at the auction house, and queues the item anywhere else.
+- Right-click opens a menu; middle-click ignores the item.
+- Queue items for your next vendor, mailbox or auction house visit, once or always, with tags saying how long and where.
+- A Mail panel with a quantity and a recipient, splitting off part of a stack first; Send all sends everything queued.
+- A Prices panel that reads live auction listings and lets you pick price, quantity and duration before you post.
+- History with Vendored, Mailed and Auctioned, each with its own search, keep time and grouping.
+- Rules with the Auto-Sell, Ignored and Warnings Off lists; drag an item from your bags onto any of them.
+- Ignored items can apply to one, some or all characters, for a time or some levels.
+- A key binding to show or hide the window, and an option to hide the minimap icon.
+- Bound and bind-on-equip marks on the item icon.
 
-- Gear now shows the correct Auctionator price. Before, gear with a suffix or a higher item level could show a much lower AH price, which wrongly put it in the Queue.
+**Changed**
+- Items no vendor buys now show too, and quest items show only when a vendor buys them.
+- New stacks join the others instead of landing at the bottom, and a sale never moves the rows below it.
+- Settings are kept per character, and mail and auction history per ruleset and faction.
+- Options is reorganized into Selling, Recommendations, Auction, History, Display and Keys; keys work only over an item in the window.
+- Folder tabs, a wider window, a search box with a clear button, and matching checkboxes and menus, following EllesmereUI, ElvUI or the plain look.
+- ForeverMail's mailbox window is recognised.
 
+**Removed**
+- ForeverMail's Sells column.
 
-## 0.3 (alpha)
+## 1.0 (2026-12-05)
 
-- The window no longer covers an open profession window. It moves to the right of it, and goes back beside the vendor window when there is no room.
+**Fixed**
+- Gear shows the correct Auctionator price; gear with a suffix or higher item level used to show a much lower price and land in the Queue.
 
+## 0.3 (date not recorded)
 
-## 0.2 (alpha)
+**Fixed**
+- The window no longer covers an open profession window: it moves to its right, and back beside the vendor when there is no room.
 
-- The Queue tab always shows. While the queue rule is off it explains the rule and has a button to turn it on.
-- Sales made another way (the game's junk button, other addons, bag right-clicks) now appear on the Sold tab as "Other".
-- Soulbound items your character cannot use no longer ask for a confirmation.
-- Stacks of the same item now sit next to each other in the lists, biggest stack first.
+## 0.2 (date not recorded)
+
+**Added**
+- Sales made another way (the junk button, other addons, bag right-clicks) appear on the Sold tab as "Other".
+
+**Changed**
+- The Queue tab always shows; while the queue rule is off it explains the rule and has a button to turn it on.
+- Stacks of the same item sit next to each other, biggest first.
+
+**Fixed**
+- Soulbound items your character cannot use no longer ask for confirmation.
 - The Group By dropdown no longer wraps onto two lines.
 
+## 0.1 (date not recorded)
 
-## 0.1 (alpha)
-
-First public release.
-
-- Vendor side panel with Sell, Queue, Sold and Options tabs.
-- Click actions that can be changed in Options: sell, hide, sell automatically, do nothing.
-- Confirmation window for gear set, soulbound, rare and better, bind-on-equip and high-value items.
-- Queue with a percent or amount limit, the 5% AH cut, a stale price skip, a failed listing safety option, and Sells and Needs columns.
-- Sold history with buyback marks and a keep-time setting.
+**Added**
+- First public release: a vendor side panel with Sell, Queue, Sold and Options tabs.
+- Click actions you can change: sell, hide, sell automatically or do nothing.
+- A confirmation window for gear set, soulbound, rare and better, bind-on-equip and high-value items.
+- A Queue with a percent or amount limit, the 5% AH cut, a stale price skip, a failed listing option, and Sells and Needs columns.
+- Sold history with buyback marks and a keep time.
 - Auto-sell for gray items and a list, never touching gear set items.
-- Grouping by EllesmereUI Bags categories.
-- Matches EllesmereUI, ElvUI or the plain look. Window size option.
+- Grouping by EllesmereUI Bags categories, and the EllesmereUI, ElvUI or plain look with a window size option.

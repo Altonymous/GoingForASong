@@ -12,7 +12,7 @@ end
 
 -- shared by the characters of one ruleset and faction, such as PvE and Horde: they share an auction house and mail
 function Logic.ruleDefaults()
-    return { mailLog = {}, auctionLog = {}, auctionSeen = {}, known = {} }
+    return { mailLog = {}, auctionLog = {}, auctionSeen = {}, known = {}, priceHist = {} }
 end
 
 function Logic.fillRule(r)
@@ -24,15 +24,13 @@ end
 
 function Logic.profileDefaults()
     return {
-        ignore = {}, auto = {}, queue = {}, noAsk = {}, collapsed = {}, lastTab = "sell", sold = {},
+        ignore = {}, auto = {}, queue = {}, keep = {}, collapsed = {}, lastTab = "sell", sold = {},
         opts = {
             grayOn = true, autoOnOpen = true,
             keepForever = true, keepNum = 30, keepUnit = "days",
             limitMode = "percent", limitPercent = 20, limitCopper = 200,
             basis = "item", cutOn = true, safety = false, staleOn = true, staleNum = 3, staleUnit = "days",
-            warnSet = true, warnBound = true, warnQualityOn = true, warnQuality = 3, warnBoE = false,
-            warnValueOn = true, warnValueCopper = 50000,
-            openOn = "sell", groupBy = "eui", hideEmpty = true, soldGroupBy = "eui", soldHideEmpty = true, mailGroupBy = "eui", mailHideEmpty = true, auctionGroupBy = "eui", auctionHideEmpty = true,
+            openOn = "sell", groupBy = "category", hideEmpty = true, soldGroupBy = "category", soldHideEmpty = true, mailGroupBy = "category", mailHideEmpty = true, auctionGroupBy = "category", auctionHideEmpty = true,
             mailOffer = true, postOffer = true, mailTo = "", mailAsk = true,
             postSource = "auctionator", postRule = "undercut", postUndercutNum = 1, postUndercutUnit = "copper", postHours = 8,
             mailHistForever = true, mailHistNum = 90, mailHistUnit = "days",
@@ -73,10 +71,6 @@ function Logic.fillProfile(p)
     end
     p.opts.postPercent = nil
     p.opts.postAsk = nil
-    if p.opts.warnQualityOn == nil and p.opts.warnQuality ~= nil then
-        p.opts.warnQualityOn = p.opts.warnQuality > 0
-        if p.opts.warnQuality == 0 then p.opts.warnQuality = 3 end
-    end
     local o2 = p.opts
     o2.auctionMode, o2.mailOn, o2.postOn = nil, nil, nil
     if o2.histForever ~= nil then
@@ -86,6 +80,9 @@ function Logic.fillProfile(p)
             end
         end
         o2.histForever, o2.histNum, o2.histUnit = nil, nil, nil
+    end
+    for _, k in ipairs({ "groupBy", "soldGroupBy", "mailGroupBy", "auctionGroupBy" }) do
+        if o2[k] == "eui" then o2[k] = "category" end
     end
     local o = d.opts
     d.opts = nil
@@ -359,8 +356,66 @@ function Logic.staleSeconds(o)
     return (o.staleNum or 3) * (Logic.STALE_UNITS[o.staleUnit] or 86400)
 end
 
+local totalsCache = {}
+
+-- Per item name: how many listings sold and expired, the gold the sales paid, and the items in each.
+function Logic.listingTotals(log)
+    if not log then return {} end
+    if totalsCache.log == log and totalsCache.n == #log then return totalsCache.by end
+    local by = {}
+    for _, r in ipairs(log) do
+        local t = by[r.name]
+        if not t then
+            t = { sold = 0, expired = 0, received = 0, soldItems = 0, expiredItems = 0 }
+            by[r.name] = t
+        end
+        local n = r.count or 1
+        if r.kind == "sold" then
+            t.sold, t.received, t.soldItems = t.sold + 1, t.received + (r.received or 0), t.soldItems + n
+        elseif r.kind == "expired" then
+            t.expired, t.expiredItems = t.expired + 1, t.expiredItems + n
+        end
+    end
+    totalsCache.log, totalsCache.n, totalsCache.by = log, #log, by
+    return by
+end
+
+-- Share of listings that sell, leaning toward 50% until the item has a record.
+local function sellRate(t) return (t.sold + 1) / (t.sold + t.expired + 2) end
+
+-- The share of listings that must sell for the auction house to beat the vendor, 0 to 1; nil when it never does.
+local function breakEven(e, opts)
+    local p = Logic.netAH(e.ahUnit, opts) - e.vendorUnit
+    local d = Logic.depositEa(e.vendorUnit)
+    if p <= 0 or d <= 0 then return nil end
+    return d / (p + d)
+end
+
+-- True when the item has failed before and its record says it sells less often than it needs to
+-- to beat the vendor at today's prices.
+function Logic.losesOnAuction(e, db)
+    if not e.name or not e.ahUnit or (e.vendorUnit or 0) <= 0 then return false end
+    local t = Logic.listingTotals(db.auctionLog)[e.name]
+    if not t or t.expired == 0 then return false end
+    local need = breakEven(e, db.opts)
+    return need ~= nil and sellRate(t) < need
+end
+
+-- Tooltip lines about the item's failed listings; nil when it has never failed.
+function Logic.failLines(e, db)
+    local t = e.name and Logic.listingTotals(db.auctionLog)[e.name]
+    if not t or t.expired == 0 then return nil end
+    local lines = { ("Auction record: sold %d, failed %d."):format(t.sold, t.expired) }
+    if Logic.losesOnAuction(e, db) then
+        lines[2] = ("At this price it has to sell %d%% of the time to beat the vendor, and it has sold %d%%."):format(
+            math.floor(breakEven(e, db.opts) * 100 + 0.5), math.floor(100 * t.sold / (t.sold + t.expired) + 0.5))
+    end
+    return lines
+end
+
 -- ageSecs: how long ago Auctionator saw this item's price (nil when unknown)
-function Logic.recommend(e, db, ageSecs)
+-- ignoreRecord: leave out what the item's past listings did
+function Logic.recommend(e, db, ageSecs, ignoreRecord)
     local o = db.opts
     if e.bound then return "" end
     if not (e.ahUnit and e.ahUnit > 0) then return "scan" end
@@ -374,7 +429,9 @@ function Logic.recommend(e, db, ageSecs)
         local scale = (o.basis == "stack") and (e.count or 1) or 1
         belowLimit = profit * scale < (o.limitCopper or 0)
     end
-    return belowLimit and "vendor" or "auction"
+    if belowLimit then return "vendor" end
+    if not ignoreRecord and Logic.losesOnAuction(e, db) then return "vendor" end
+    return "auction"
 end
 
 -- Rows keep the places they had, so a sale never moves the rows below it. Sold stacks stay as gone rows; a new stack joins the other stacks of its item, or goes last.
@@ -426,6 +483,48 @@ function Logic.keepLayout(old, fresh)
     return merged
 end
 
+-- Best recommendation first when a column sorts by it.
+local REC_RANK = { auction = 1, vendor = 2, scan = 3 }
+
+-- What a column sorts by for one entry; nil when the entry has no value there (it sorts last either way).
+function Logic.sortValue(key, e, opts, rec)
+    if key == "name" then return (e.name or ""):lower() end
+    if key == "vendor" then return (e.vendorUnit or 0) * (e.count or 1) end
+    if key == "ah" then return e.ahUnit and e.ahUnit * (e.count or 1) or nil end
+    if key == "profit" then
+        local p = Logic.profitEa(e, opts)
+        return p and p * (e.count or 1) or nil
+    end
+    if key == "rec" then return REC_RANK[rec] or 4 end
+    if key == "flags" then return e.inSet and 1 or e.bound and 2 or e.boe and 3 or 4 end
+end
+
+-- A sorted copy of the list. Equal values keep their order, and entries with no value come last.
+function Logic.sortEntries(list, desc, valueOf)
+    local ranked = {}
+    for i, e in ipairs(list) do ranked[i] = { e = e, v = valueOf(e), i = i } end
+    table.sort(ranked, function(a, b)
+        if (a.v == nil) ~= (b.v == nil) then return b.v == nil end
+        if a.v ~= b.v then
+            if desc then return a.v > b.v end
+            return a.v < b.v
+        end
+        return a.i < b.i
+    end)
+    local out = {}
+    for i, r in ipairs(ranked) do out[i] = r.e end
+    return out
+end
+
+-- Clicking a column: the first click sorts it (money columns biggest first), the second reverses it,
+-- the third goes back to the usual order.
+local DESCENDING = { vendor = true, ah = true, profit = true }
+function Logic.nextSort(current, key)
+    if not current or current.key ~= key then return { key = key, desc = DESCENDING[key] or false } end
+    if current.desc == (DESCENDING[key] or false) then return { key = key, desc = not current.desc } end
+    return nil
+end
+
 function Logic.sellList(entries, db, withGone)
     local out = {}
     for _, e in ipairs(entries) do
@@ -434,10 +533,48 @@ function Logic.sellList(entries, db, withGone)
     return out
 end
 
-function Logic.autoTargets(entries, db)
+-- Stacks to sell so that `keep` items stay: the biggest stacks go first and the last one may be a part of a stack.
+-- Returns { { e = stack, take = n }, ... }; an empty list when nothing is above the keep amount.
+function Logic.sellPlan(stacks, keep)
+    local total = 0
+    for _, s in ipairs(stacks) do total = total + s.count end
+    local left = total - (keep or 0)
+    local sorted = {}
+    for _, s in ipairs(stacks) do sorted[#sorted + 1] = s end
+    table.sort(sorted, function(a, b) return a.count > b.count end)
+    local plan = {}
+    for _, s in ipairs(sorted) do
+        if left <= 0 then break end
+        local take = math.min(s.count, left)
+        plan[#plan + 1] = { e = s, take = take }
+        left = left - take
+    end
+    return plan
+end
+
+local function stacksOf(entries, itemID, usable)
     local out = {}
     for _, e in ipairs(entries) do
-        if db.auto[e.itemID] and not e.inSet and not e.gone and e.vendorUnit > 0 then out[#out + 1] = { e = e, how = "Auto" } end
+        if e.itemID == itemID and usable(e) then out[#out + 1] = e end
+    end
+    return out
+end
+
+function Logic.autoTargets(entries, db)
+    local out, planned = {}, {}
+    local function sellable(e) return not e.inSet and not e.gone and e.vendorUnit > 0 end
+    for _, e in ipairs(entries) do
+        if db.auto[e.itemID] and sellable(e) then
+            local keep = db.keep and db.keep[e.itemID]
+            if not keep then
+                out[#out + 1] = { e = e, how = "Auto" }
+            elseif not planned[e.itemID] then
+                planned[e.itemID] = true
+                for _, t in ipairs(Logic.sellPlan(stacksOf(entries, e.itemID, sellable), keep)) do
+                    out[#out + 1] = { e = t.e, how = "Auto", take = t.take < t.e.count and t.take or nil }
+                end
+            end
+        end
     end
     for _, e in ipairs(entries) do
         if db.queue[e.itemID] == "vendor" and not e.inSet and not e.gone and e.vendorUnit > 0 and not db.auto[e.itemID] then
@@ -482,69 +619,39 @@ function Logic.sum(list)
     return total
 end
 
-local QUALITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary", "Artifact" }
-Logic.QUALITY_NAMES = QUALITY_NAMES
+Logic.LOADING = { key = "gfas:loading", name = "Loading" }
 
--- warnings that still need asking about, after the per-item "do not ask again"
-function Logic.warnings(e, db)
-    local o, out = db.opts, {}
-    if e.bound and e.unusable then return out end
-    if o.warnSet and e.inSet then
-        out[#out + 1] = { key = "set:" .. tostring(e.setNames or ""), kind = "set",
-            text = e.setNames and e.setNames ~= "" and ("This item is in your equipment set: " .. e.setNames .. ".") or "This item is in one of your equipment sets." }
+-- Categories that only hold other categories take no items themselves, so they get no header.
+function Logic.leafCategories(categories)
+    local isParent = {}
+    for _, c in ipairs(categories) do
+        if c.parent then isParent[c.parent] = true end
     end
-    if o.warnBound and e.bound then
-        out[#out + 1] = { key = "bound", kind = "bound", text = "This item is soulbound. You can buy it back only until the buyback list moves on." }
-    end
-    if o.warnQualityOn and (e.quality or 0) >= (o.warnQuality or 3) then
-        out[#out + 1] = { key = "quality", kind = "quality", text = "This item is " .. QUALITY_NAMES[e.quality] .. " quality." }
-    end
-    if o.warnBoE and e.boe then
-        out[#out + 1] = { key = "boe", kind = "boe", text = "This item is bind on equip. It can still be traded or sold on the AH." }
-    end
-    if o.warnValueOn and e.vendorUnit * e.count > (o.warnValueCopper or 0) then
-        out[#out + 1] = { key = "value", kind = "value", text = "This stack sells to the vendor for " .. Logic.plainMoney(e.vendorUnit * e.count) .. "." }
-    end
-    local accepted = db.noAsk[e.itemID]
-    if accepted then
-        local left = {}
-        for _, w in ipairs(out) do
-            if not accepted[w.key] then left[#left + 1] = w end
-        end
-        out = left
+    local out = {}
+    for _, c in ipairs(categories) do
+        if not isParent[c.key] then out[#out + 1] = c end
     end
     return out
 end
 
-function Logic.acknowledge(db, itemID, warnings)
-    local rec = db.noAsk[itemID] or {}
-    for _, w in ipairs(warnings) do rec[w.key] = true end
-    db.noAsk[itemID] = rec
-end
-
--- items to show under a category header. categories: ordered list of names or nil
+-- items to show under a category header, in the order of categories ({ key, name } each). An item whose key is
+-- not listed (still loading, or its category was deleted) goes under Loading until it is asked about again.
 function Logic.groupByCategory(entries, categories, hideEmpty)
-    local byName, order = {}, {}
-    if categories then
-        for i, name in ipairs(categories) do
-            byName[name] = { name = name, order = i, items = {} }
-            order[#order + 1] = byName[name]
-        end
-    end
-    for _, e in ipairs(entries) do
-        local name = e.category or "Other"
-        local g = byName[name]
+    local byKey, order = {}, {}
+    local function group(key, name)
+        local g = byKey[key]
         if not g then
-            g = { name = name, order = e.categoryOrder or 999, items = {} }
-            byName[name] = g
+            g = { key = key, name = name, items = {} }
+            byKey[key] = g
             order[#order + 1] = g
         end
+        return g
+    end
+    for _, c in ipairs(categories or {}) do group(c.key, c.name) end
+    for _, e in ipairs(entries) do
+        local g = (e.category and byKey[e.category]) or group(Logic.LOADING.key, Logic.LOADING.name)
         g.items[#g.items + 1] = e
     end
-    table.sort(order, function(a, b)
-        if a.order ~= b.order then return a.order < b.order end
-        return a.name < b.name
-    end)
     if hideEmpty then
         local kept = {}
         for _, g in ipairs(order) do
@@ -553,6 +660,126 @@ function Logic.groupByCategory(entries, categories, hideEmpty)
         order = kept
     end
     return order
+end
+
+-- History saved a category name from EllesmereUI; it now keeps a Categorizor key. A name that matches a category
+-- becomes its key; anything else is cleared, so the record is asked about again.
+function Logic.convertCategoryKeys(records, categories)
+    local known, byName = {}, {}
+    for _, c in ipairs(categories) do
+        known[c.key] = true
+        if type(c.name) == "string" then byName[c.name:lower()] = c.key end
+    end
+    for _, r in ipairs(records or {}) do
+        local was = r.category
+        if was ~= nil and not known[was] then
+            r.category = type(was) == "string" and byName[was:lower()] or nil
+        end
+        r.categoryOrder = nil
+    end
+end
+
+local EUI_SAME = { ilvlMin = true, ilvlMax = true, classID = true, subClassID = true }
+local BINDS = { bop = true, boe = true, warbound = true }
+
+-- An EllesmereUI rule set ({ all, any, none }) as one Categorizor rule. Returns the rule (nil for none) and
+-- whether it came over whole; false when it holds something a Categorizor rule cannot say.
+function Logic.ellesmereRule(set)
+    if type(set) ~= "table" then return nil, true end
+    if (type(set.any) == "table" and next(set.any)) or (type(set.none) == "table" and next(set.none)) then return nil, false end
+    local all = set.all
+    if type(all) ~= "table" then return nil, true end
+    local rule = {}
+    for field, v in pairs(all) do
+        local empty = v == false or (type(v) == "table" and next(v) == nil)
+        if empty or field == "namesAll" then
+        elseif EUI_SAME[field] and type(v) == "number" then
+            rule[field] = v
+        elseif field == "quality" and type(v) == "table" then
+            local lo, hi, n = nil, nil, 0
+            for q, on in pairs(v) do
+                if on and type(q) == "number" then
+                    n = n + 1
+                    lo, hi = math.min(lo or q, q), math.max(hi or q, q)
+                end
+            end
+            if n > 0 then
+                if hi - lo + 1 ~= n then return nil, false end
+                rule.qualityMin, rule.qualityMax = lo, hi
+            end
+        elseif field == "bind" and BINDS[v] then
+            rule.bind = v
+        elseif field == "expansion" and type(v) == "number" then
+            rule.expansion = v
+        elseif field == "name" and type(v) == "string" then
+            if rule.name then return nil, false end
+            rule.name = v
+        elseif field == "names" and type(v) == "table" then
+            local list = {}
+            for _, n in ipairs(v) do
+                if type(n) ~= "table" or n.how or type(n.text) ~= "string" then return nil, false end
+                list[#list + 1] = n.text
+            end
+            if rule.name or (all.namesAll and #list > 1) then return nil, false end
+            rule.name = #list == 1 and list[1] or list
+        else
+            return nil, false
+        end
+    end
+    if next(rule) == nil then return nil, true end
+    return rule, true
+end
+
+-- EllesmereUI's built-in categories and the Categorizor default that took their place
+Logic.EUI_TO_KEY = {
+    ["Junk"] = "junk", ["Camp Items"] = "camp", ["Consumables"] = "supplies", ["Gear Enhancements"] = "augments",
+    ["Professions"] = "tools", ["Trade Goods"] = "materials",
+    ["Weapons / Trinkets"] = "weapons", ["Armor"] = "armor", ["Miscellaneous"] = "miscellaneous",
+}
+
+-- raw: { key, name, icon, user, set, items } per EllesmereUI category. categories: Categorizor's list.
+-- currentOf(itemID): the item's Categorizor key now, or nil while it loads.
+-- A player's own category comes over whole, unless a default has its name. An item put by hand in a built-in
+-- one (or in such a same-named one) is moved only when Categorizor's defaults would leave it in Miscellaneous:
+-- the defaults now file the rest, quest items and junk among them, by what they are, and pinning would stop that.
+-- Quest items are never moved: asked about without a bag slot, Categorizor files some of them under
+-- Miscellaneous, and a pin would keep them out of Quest Starters and Finished.
+-- Returns the list for AddCategories, the names whose rule did not come, and the items left to the defaults.
+function Logic.ellesmereImport(raw, categories, currentOf)
+    local nameOf, keyByName = {}, {}
+    for _, c in ipairs(categories) do
+        nameOf[c.key] = c.name
+        if type(c.name) == "string" then keyByName[c.name:lower()] = c.key end
+    end
+    local list, lost, leftAlone = {}, {}, {}
+    local merged = {}
+    for _, c in ipairs(raw) do
+        local name = type(c.name) == "string" and c.name:match("^%s*(.-)%s*$") or ""
+        local items = type(c.items) == "table" and c.items or {}
+        local target = c.user and keyByName[name:lower()] or (not c.user and Logic.EUI_TO_KEY[c.key]) or nil
+        if c.user and not target and name ~= "" and #name <= 40 then
+            local entry = { name = name, icon = type(c.icon) == "number" and c.icon or nil, items = #items > 0 and items or nil }
+            local rule, whole = Logic.ellesmereRule(c.set)
+            entry.rule = rule
+            if not whole then lost[#lost + 1] = name end
+            list[#list + 1] = entry
+        elseif target and nameOf[target] then
+            for _, id in ipairs(items) do
+                if currentOf(id) == "miscellaneous" then
+                    local entry = merged[target]
+                    if not entry then
+                        entry = { name = nameOf[target], items = {} }
+                        merged[target] = entry
+                        list[#list + 1] = entry
+                    end
+                    entry.items[#entry.items + 1] = id
+                else
+                    leftAlone[#leftAlone + 1] = id
+                end
+            end
+        end
+    end
+    return list, lost, leftAlone
 end
 
 local UNIT_SECONDS = { hours = 3600, days = 86400, weeks = 604800, months = 2592000 }
@@ -625,7 +852,7 @@ function Logic.perItem(records)
         local a = by[k]
         if not a then
             a = { itemID = r.itemID, name = r.name, icon = r.icon, quality = r.quality, link = r.link, to = r.to,
-                category = r.category, categoryOrder = r.categoryOrder, sales = 0, count = 0, total = 0, back = 0, last = r.t }
+                category = r.category, sales = 0, count = 0, total = 0, back = 0, last = r.t }
             by[k] = a
             out[#out + 1] = a
         end
@@ -678,12 +905,49 @@ end
 
 -- The items the gamer queued for the Auction event. "once" leaves the queue after one mail or post; "always" stays.
 function Logic.auctionItems(entries, db)
-    local out = {}
+    local out, totals = {}, {}
+    for _, e in ipairs(entries) do
+        if not e.gone then totals[e.itemID] = (totals[e.itemID] or 0) + e.count end
+    end
     for _, e in ipairs(entries) do
         local q = db.queue and db.queue[e.itemID]
-        if not e.gone and not e.bound and q and q ~= "vendor" then out[#out + 1] = e end
+        local keep = q == "always" and db.keep and db.keep[e.itemID]
+        local held = keep and totals[e.itemID] <= keep
+        if not e.gone and not e.bound and q and q ~= "vendor" and not held then out[#out + 1] = e end
     end
     return out
+end
+
+-- What an auction house price is compared with: the lowest prices seen on earlier visits, newest last.
+Logic.HIST_KEEP, Logic.HIST_GAP = 20, 6 * 3600
+
+function Logic.recordPrice(hist, key, price, now)
+    if not key or not price or price <= 0 then return end
+    local list = hist[key] or {}
+    hist[key] = list
+    local last = list[#list]
+    if last and now - last.t < Logic.HIST_GAP then
+        last.t, last.p = now, price
+    else
+        list[#list + 1] = { t = now, p = price }
+    end
+    while #list > Logic.HIST_KEEP do table.remove(list, 1) end
+end
+
+-- The usual price: the middle of every earlier price known. Needs at least two, so one odd scan is never "usual".
+function Logic.typicalPrice(own, others)
+    local v = {}
+    for _, r in ipairs(own or {}) do v[#v + 1] = r.p end
+    for _, p in ipairs(others or {}) do if p and p > 0 then v[#v + 1] = p end end
+    if #v < 2 then return nil end
+    return Logic.median(v)
+end
+
+-- What to list at when nobody on the auction house sells the item: the last scan, else the last price this addon saw.
+function Logic.historyPrice(ahUnit, own)
+    if ahUnit and ahUnit > 0 then return ahUnit end
+    local last = own and own[#own]
+    return last and last.p or nil
 end
 
 function Logic.batches(list, size)
@@ -751,7 +1015,7 @@ function Logic.seenMail(seen, key)
     return false
 end
 
-local function median(v)
+function Logic.median(v)
     table.sort(v)
     local n = #v
     if n == 0 then return nil end
@@ -785,7 +1049,7 @@ function Logic.auctionStats(log, vendorFor, mode)
     end
     for _, s in ipairs(order) do
         local v = s.values
-        s.low, s.high, s.median = nil, nil, median(v)
+        s.low, s.high, s.median = nil, nil, Logic.median(v)
         for _, x in ipairs(v) do
             if not s.low or x < s.low then s.low = x end
             if not s.high or x > s.high then s.high = x end
@@ -799,9 +1063,10 @@ function Logic.auctionStats(log, vendorFor, mode)
     return order, by
 end
 
-function Logic.explain(e, db, ageSecs, stats)
+function Logic.explain(e, db, ageSecs)
     local o, lines = db.opts, {}
     local rec = Logic.recommend(e, db, ageSecs)
+    local byRecord = rec == "vendor" and Logic.recommend(e, db, ageSecs, true) == "auction"
     if rec == "" then
         lines[1] = "Soulbound items cannot be sold on the AH."
     elseif rec == "scan" then
@@ -809,7 +1074,9 @@ function Logic.explain(e, db, ageSecs, stats)
     else
         local p = Logic.profitEa(e, o)
         local cut = o.cutOn and " after the 5% cut" or ""
-        if rec == "vendor" then
+        if byRecord then
+            lines[1] = "Vendor is the safer choice. This item has not sold often enough at the auction house to beat the vendor."
+        elseif rec == "vendor" then
             lines[1] = ("Vendor is better. The AH pays %s more each%s, which is under your limit."):format(Logic.plainMoney(math.max(0, math.floor(p))), cut)
             local need = Logic.needPct(e, o)
             if need then lines[2] = ("It would have to sell %d%% of the time to beat the vendor."):format(need) end
@@ -818,9 +1085,6 @@ function Logic.explain(e, db, ageSecs, stats)
         else
             lines[1] = ("Auction is better. The AH pays %s more each than the vendor%s."):format(Logic.plainMoney(math.floor(p)), cut)
         end
-    end
-    if stats and (stats.sold + stats.expired) > 0 then
-        lines[#lines + 1] = ("Your own sales of this: %d sold, %d expired."):format(stats.sold, stats.expired)
     end
     return lines
 end

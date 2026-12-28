@@ -9,8 +9,8 @@ ns.session = tostring(time()) .. "-" .. tostring(math.random(1000, 9999))
 ns.stat = { scans = 0, sold = 0 }
 
 -- Settings, the ignore, auto-sell and warning lists belong to the character. History and prices are shared.
-local PROFILE_KEYS = { opts = true, auto = true, queue = true, noAsk = true, collapsed = true, lastTab = true, sold = true }
-local RULE_KEYS = { mailLog = true, auctionLog = true, auctionSeen = true, known = true, lastScan = true }
+local PROFILE_KEYS = { opts = true, auto = true, queue = true, keep = true, collapsed = true, lastTab = true, sold = true }
+local RULE_KEYS = { mailLog = true, auctionLog = true, auctionSeen = true, known = true, lastScan = true, priceHist = true }
 
 -- WoW Forever has no realms and GetRealmName is empty there; the game says which ruleset is active.
 function ns.rulesetName()
@@ -95,7 +95,7 @@ local function migrate()
     SaibaSelloutDB = old
     if old.opts then
         local p = {}
-        for _, k in ipairs({ "opts", "auto", "noAsk", "collapsed", "lastTab", "clickVer" }) do
+        for _, k in ipairs({ "opts", "auto", "collapsed", "lastTab", "clickVer" }) do
             p[k] = old[k]
             old[k] = nil
         end
@@ -157,51 +157,82 @@ function ns.ahAge(e)
     return scanned and math.max(0, time() - scanned) or 0
 end
 
--- EllesmereUI Bags answers "which category is this item in"; nothing else does.
-local function euiManager()
-    local m = _G.EUI_CategoryManager
-    if m and m.ClassifyItem and m.GetCategories then return m end
-end
-ns.hasEUICategories = function() return euiManager() ~= nil end
+local function categorizor() return _G.Categorizor and _G.Categorizor.API end
+ns.hasCategories = function() return categorizor() ~= nil end
 
-local function classify(mgr, link, itemID, bag, slot, quality)
-    local ok, idx = pcall(mgr.ClassifyItem, mgr, link, itemID, bag, slot, quality)
-    if not (ok and type(idx) == "number") then return nil end
-    local cats = mgr:GetCategories()
-    local cat = cats and cats[idx]
-    return cat and cat.name, idx
+-- Kept here, not in Categorizor, since they depend on where an item sits rather than what it is.
+local SET_GEAR = { key = "gfas:setgear", name = "Item Set Gear" }
+local REAGENT_BAG = { key = "gfas:reagentbag", name = "Reagent Bag" }
+local REAGENT_BAG_INDEX = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
+
+-- The categories in draw order; withBagPlaces adds Item Set Gear and Reagent Bag, which only the bags have.
+function ns.categoryList(withBagPlaces)
+    local out = {}
+    if withBagPlaces then out[1], out[2] = SET_GEAR, REAGENT_BAG end
+    local api = categorizor()
+    local ok, cats = false, nil
+    if api then ok, cats = pcall(api.GetCategories) end
+    for _, c in ipairs(Logic.leafCategories(ok and cats or {})) do out[#out + 1] = c end
+    return out
 end
 
-function ns.categoryNames()
-    local mgr = euiManager()
-    if not mgr then return nil end
-    local names = {}
-    for i, c in ipairs(mgr:GetCategories() or {}) do names[i] = c.name end
-    return names
+-- key, name; nil while the item's data loads (Categorizor then calls the listener)
+function ns.categoryOf(item, bag, slot)
+    local api = categorizor()
+    if not (api and item) then return nil end
+    local ok, key, name = pcall(api.GetItemCategory, item, bag, slot)
+    if ok then return key, name end
+end
+
+local function bagCategory(e, bag, slot)
+    if e.inSet then return SET_GEAR.key, SET_GEAR.name end
+    if REAGENT_BAG_INDEX and bag == REAGENT_BAG_INDEX then return REAGENT_BAG.key, REAGENT_BAG.name end
+    return ns.categoryOf(e.link or e.itemID, bag, slot)
 end
 
 function ns.groupModeFor(list)
-    if db().opts[list .. "GroupBy"] == "eui" and euiManager() then return "eui" end
+    if db().opts[list .. "GroupBy"] == "category" and categorizor() then return "category" end
     return "day"
 end
 
 function ns.soldGroupMode() return ns.groupModeFor("sold") end
 
 function ns.classifyRecord(r)
-    local ok, category, order = pcall(ns.classifyForSold, r)
-    if ok then return category, order end
+    return (ns.categoryOf(r.link or r.itemID))
 end
 
-function ns.classifyForSold(e)
-    local mgr = euiManager()
-    if not mgr then return nil end
-    return classify(mgr, e.link, e.itemID, e.bag, e.slot, e.quality)
-end
+ns.classifyForSold = ns.classifyRecord
 
 function ns.groupMode()
     local mode = db().opts.groupBy
-    if mode == "eui" and not euiManager() then return "none" end
+    if mode == "category" and not categorizor() then return "none" end
     return mode
+end
+
+-- Enum.ItemBind: 1 bind on pickup, 4 quest, 7 and 8 account or Battle.net bound. None of these can go on the auction house.
+local NEVER_AUCTIONED = { [1] = true, [4] = true, [7] = true, [8] = true }
+local BOUND_LINES = { "ITEM_SOULBOUND", "ITEM_ACCOUNTBOUND", "ITEM_BNETACCOUNTBOUND", "ITEM_BIND_TO_ACCOUNT", "ITEM_BIND_TO_BNETACCOUNT" }
+
+-- The container info can say not bound for an item whose tooltip says Soulbound or Warbound.
+local function tooltipSaysBound(bag, slot)
+    if not (C_TooltipInfo and C_TooltipInfo.GetBagItem) then return false end
+    local data = C_TooltipInfo.GetBagItem(bag, slot)
+    if not data or not data.lines then return false end
+    for i = 2, math.min(#data.lines, 8) do
+        local text = data.lines[i].leftText
+        if type(text) == "string" and not (issecretvalue and issecretvalue(text)) then
+            for _, name in ipairs(BOUND_LINES) do
+                local line = _G[name]
+                if line and text == line then return true end
+            end
+        end
+    end
+    return false
+end
+
+local function isBound(info, bindType, bag, slot)
+    if info.isBound or NEVER_AUCTIONED[bindType] then return true end
+    return bindType ~= nil and bindType ~= 0 and tooltipSaysBound(bag, slot)
 end
 
 -- the game paints requirements the character fails (class, armor type, level) in red
@@ -236,7 +267,7 @@ function ns.scan()
     local C = C_Container
     Logic.expireIgnores(db(), time(), UnitLevel and UnitLevel("player") or 1)
     local out, missing = {}, false
-    local mgr = ns.groupMode() == "eui" and euiManager() or nil
+    local grouped = ns.groupMode() == "category"
     local lastBag = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
     for bag = 0, lastBag do
         for slot = 1, C.GetContainerNumSlots(bag) or 0 do
@@ -256,13 +287,13 @@ function ns.scan()
                         link = link or info.hyperlink, name = name, quality = quality or info.quality or 1,
                         icon = info.iconFileID or icon, count = info.stackCount or 1,
                         vendorUnit = sellPrice, ahUnit = ahUnitPrice(info.hyperlink or link, info.itemID),
-                        bound = info.isBound and true or false,
-                        boe = (bindType == 2 and not info.isBound) and true or false,
+                        bound = isBound(info, bindType, bag, slot),
+                        boe = (bindType == 2 and not isBound(info, bindType, bag, slot)) and true or false,
                         inSet = inSet and true or false,
                         setNames = type(setList) == "string" and setList or nil,
                     }
                     if e.bound and not e.inSet then e.unusable = cannotUse(bag, slot) end
-                    if mgr then e.category, e.categoryOrder = classify(mgr, e.link, e.itemID, bag, slot, e.quality) end
+                    if grouped then e.category, e.categoryName = bagCategory(e, bag, slot) end
                     out[#out + 1] = e
                 end
             end
@@ -332,10 +363,10 @@ local function recordOutsideSales(old)
                 own.claimed = true
             else
                 local quality = select(3, C_Item.GetItemInfo(n.link or n.itemID))
-                local category, order = ns.classifyForSold({ link = n.link, itemID = n.itemID, quality = quality or 1 })
+                local category = ns.classifyForSold({ link = n.link, itemID = n.itemID })
                 Logic.addSold(db(), { t = now, session = ns.session, itemID = n.itemID, link = n.link,
                     name = n.name, quality = quality or 1, icon = n.icon, count = n.qty or 1,
-                    total = n.price or 0, how = "Other", claimed = true, category = category, categoryOrder = order })
+                    total = n.price or 0, how = "Other", claimed = true, category = category })
                 changed = true
             end
         end
@@ -354,63 +385,87 @@ local function hookBuyback()
     end)
 end
 
-local function stillThere(e)
+function ns.stillThere(e)
     local info = C_Container.GetContainerItemInfo(e.bag, e.slot)
     return info and info.itemID == e.itemID and not info.isLocked
 end
 
-function ns.sellOne(e, how)
-    if not ns.merchantOpen then
-        print("Going for a Song: open a vendor first.")
-        return false
-    end
-    if not stillThere(e) then return false end
-    if e.vendorUnit == 0 then
-        print("Going for a Song: " .. (e.name or "this item") .. " has no vendor price, so the vendor will not buy it.")
-        return false
-    end
-    C_Container.UseContainerItem(e.bag, e.slot)
-    if db().queue[e.itemID] == "vendor" then db().queue[e.itemID] = nil end
-    local category, order = ns.classifyForSold(e)
+local function recordSale(e, how, count)
+    local category = ns.classifyForSold(e)
     Logic.addSold(db(), {
         t = time(), session = ns.session, itemID = e.itemID, link = e.link, name = e.name,
-        quality = e.quality, icon = e.icon, count = e.count, total = e.vendorUnit * e.count, how = how or "Click",
-        category = category, categoryOrder = order,
+        quality = e.quality, icon = e.icon, count = count, total = e.vendorUnit * count, how = how or "Click",
+        category = category,
     })
     ns.stat.sold = ns.stat.sold + 1
+end
+
+-- Slots claimed by a split that has not landed yet, so two splits at once never pick the same empty slot.
+local reserved = {}
+
+local function emptySlot()
+    local C = C_Container
+    for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
+        for slot = 1, C.GetContainerNumSlots(bag) or 0 do
+            if not reserved[bag .. ":" .. slot] and not C.GetContainerItemInfo(bag, slot) then return bag, slot end
+        end
+    end
+end
+
+-- The vendor sells a whole stack per click, so part of a stack is first split into an empty slot.
+local function sellPart(e, take, how)
+    local bag, slot = emptySlot()
+    if not bag then return false end
+    local key = bag .. ":" .. slot
+    reserved[key] = true
+    C_Container.SplitContainerItem(e.bag, e.slot, take)
+    C_Container.PickupContainerItem(bag, slot)
+    local tries = 0
+    local function sell()
+        tries = tries + 1
+        local info = C_Container.GetContainerItemInfo(bag, slot)
+        if info and info.itemID == e.itemID and not info.isLocked then
+            reserved[key] = nil
+            if not ns.merchantOpen then return end
+            C_Container.UseContainerItem(bag, slot)
+            recordSale(e, how, take)
+            ns.refresh()
+        elseif tries < 20 then
+            C_Timer.After(0.1, sell)
+        else
+            reserved[key] = nil
+        end
+    end
+    C_Timer.After(0.1, sell)
+    return true
+end
+
+-- take sells only that many of the stack
+function ns.sellOne(e, how, take)
+    if not ns.merchantOpen then return false end
+    if not ns.stillThere(e) then return false end
+    if e.vendorUnit == 0 then return false end
+    if take and take < e.count then return sellPart(e, take, how) end
+    C_Container.UseContainerItem(e.bag, e.slot)
+    if db().queue[e.itemID] == "vendor" then db().queue[e.itemID] = nil end
+    recordSale(e, how, e.count)
     return true
 end
 
 -- list of { e = entry, how = "Queue" }
-function ns.sellMany(list, label)
+function ns.sellMany(list)
     if #list == 0 then return end
-    local queue, total = {}, 0
-    for _, t in ipairs(list) do
-        queue[#queue + 1] = t
-        total = total + t.e.vendorUnit * t.e.count
-    end
-    local sold, ticker = 0, nil
+    local queue = {}
+    for _, t in ipairs(list) do queue[#queue + 1] = t end
+    local ticker
     ticker = C_Timer.NewTicker(0.12, function()
         local t = table.remove(queue, 1)
-        if t and ns.sellOne(t.e, t.how) then sold = sold + 1 end
+        if t then ns.sellOne(t.e, t.how, t.take) end
         if #queue == 0 then
             ticker:Cancel()
             Logic.pruneSold(db(), time())
-            print(("Going for a Song: %s sold %d item(s), about %s."):format(label, sold, Logic.plainMoney(total)))
             ns.refresh()
         end
-    end)
-end
-
-function ns.requestSell(e, how)
-    local warnings = Logic.warnings(e, db())
-    if #warnings == 0 then
-        ns.sellOne(e, how)
-        return
-    end
-    ns.confirmOne(e, warnings, function(noAsk)
-        if noAsk then Logic.acknowledge(db(), e.itemID, warnings) end
-        ns.sellOne(e, how)
     end)
 end
 
@@ -421,26 +476,30 @@ function ns.autoSell()
     for _, t in ipairs(Logic.autoTargets(ns.entries, db())) do
         if t.how == "Queue" or (t.how == "Auto" and o.autoOnOpen) or t.how == "Gray" then targets[#targets + 1] = t end
     end
-    ns.sellMany(targets, "auto-sell")
+    ns.sellMany(targets)
 end
 
 function ns.addAuto(itemID)
     local name = C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID) or ("Item " .. itemID)
     local sell = select(11, C_Item.GetItemInfo(itemID))
-    if sell == 0 then
-        print("Going for a Song: " .. name .. " has no vendor price, so it cannot be sold.")
-        return false
-    end
+    if sell == 0 then return false end
     for _, e in ipairs(ns.entries) do
-        if e.itemID == itemID and e.inSet then
-            print("Going for a Song: " .. name .. " is in an equipment set, so it cannot go on the Auto-Sell List.")
-            return false
-        end
+        if e.itemID == itemID and e.inSet then return false end
     end
     Logic.setAuto(db(), itemID, true)
-    print("Going for a Song: " .. name .. " is on the Auto-Sell List.")
     if ns.updateUI then ns.updateUI() end
     return true
+end
+
+function ns.stackedRow(e)
+    local row = setmetatable({ count = 0, stacks = {} }, { __index = e })
+    for _, o in ipairs(ns.entries) do
+        if o.itemID == e.itemID and not o.gone then
+            row.count = row.count + o.count
+            row.stacks[#row.stacks + 1] = o
+        end
+    end
+    return row
 end
 
 function ns.refresh()
@@ -531,6 +590,54 @@ function ns.openedAt(where)
     end)
 end
 
+-- The game may close the mailbox without MAIL_CLOSED reaching this addon, so the mail window hiding also counts.
+local MAIL_FRAMES = { "MailFrame", "ForeverMailMainFrame" }
+local mailHooked = {}
+local mailTicker
+
+local function mailShowing()
+    for _, name in ipairs(MAIL_FRAMES) do
+        local fr = _G[name]
+        if fr and fr.IsShown and fr:IsShown() then return true end
+    end
+    return false
+end
+
+local function mailGone()
+    ns.mailOpen = false
+    if ns.mailClosed then ns.mailClosed() end
+    ns.closeIfIdle()
+end
+
+local function watchMail()
+    for _, name in ipairs(MAIL_FRAMES) do
+        local fr = _G[name]
+        if fr and fr.HookScript and not mailHooked[name] then
+            mailHooked[name] = true
+            fr:HookScript("OnHide", function()
+                C_Timer.After(0.2, function() if ns.mailOpen and not mailShowing() then mailGone() end end)
+            end)
+        end
+    end
+    if mailTicker then mailTicker:Cancel() end
+    local ticks, hidden, seen = 0, 0, false
+    local ticker
+    ticker = C_Timer.NewTicker(1, function()
+        ticks = ticks + 1
+        if not ns.mailOpen then return ticker:Cancel() end
+        if mailShowing() then
+            seen, hidden = true, 0
+        else
+            hidden = hidden + 1
+            if hidden >= 3 and (seen or ticks >= 5) then
+                ticker:Cancel()
+                mailGone()
+            end
+        end
+    end)
+    mailTicker = ticker
+end
+
 local refreshPending = false
 local function refreshSoon()
     local open = _G.GoingForASongFrame and _G.GoingForASongFrame:IsShown()
@@ -540,6 +647,73 @@ local function refreshSoon()
         refreshPending = false
         ns.refresh()
     end)
+end
+
+local function convertHistory()
+    local cats = ns.categoryList(false)
+    if #cats == 0 then return end
+    for _, p in pairs(SaibaSelloutDB.profiles) do Logic.convertCategoryKeys(p.sold, cats) end
+    for _, r in pairs(SaibaSelloutDB.rulesets) do Logic.convertCategoryKeys(r.mailLog, cats) end
+end
+
+-- The player's categories lived in EllesmereUI Bags before Categorizor; Categorizor takes each source once.
+-- Categorizor takes each source once, so an item whose data has not arrived would be judged wrongly for good;
+-- the import waits for it a few times first.
+function ns.importEllesmere(triesLeft)
+    triesLeft = triesLeft or 5
+    local api, mgr = categorizor(), _G.EUI_CategoryManager
+    if not (api and api.AddCategories and mgr and mgr.GetCategories) then return end
+    local ok, cats = pcall(mgr.GetCategories, mgr)
+    if not ok or type(cats) ~= "table" then return end
+    local raw = {}
+    for _, c in ipairs(cats) do
+        local key = c._defaultName
+        if key and not (c.isVirtual or c.isSetGear or c.isReagentBag or c.isSpecialBag or c.isRecent or c.isPinned
+            or c.isKeyring or c.isCatchAll) then
+            local okSet, set = false, nil
+            if mgr.RuleSet then okSet, set = pcall(mgr.RuleSet, mgr, key) end
+            local okItems, items = false, nil
+            if mgr.AssignedItems then okItems, items = pcall(mgr.AssignedItems, mgr, key) end
+            raw[#raw + 1] = { key = key, name = c.name, icon = c.icon, user = c.isUserCreated, set = okSet and set or nil,
+                items = okItems and items or nil }
+        end
+    end
+    local okCats, all = pcall(api.GetCategories)
+    if not okCats then return end
+    local pending = false
+    local list, lost = Logic.ellesmereImport(raw, all, function(id)
+        local key = ns.categoryOf(id)
+        if key == nil then pending = true end
+        return key
+    end)
+    if pending and triesLeft > 0 then
+        C_Timer.After(2, function() ns.importEllesmere(triesLeft - 1) end)
+        return
+    end
+    local added, message = api.AddCategories("GoingForASong:EllesmereUI", list)
+    if not added then
+        print("|cff66ccffGoing for a Song:|r " .. tostring(message))
+    elseif #list > 0 then
+        local moved = 0
+        for _, entry in ipairs(list) do moved = moved + #(entry.items or {}) end
+        print(("|cff66ccffGoing for a Song:|r brought your EllesmereUI categories into Categorizor (%d items placed by hand)."):format(moved))
+        if #lost > 0 then
+            print("|cff66ccffGoing for a Song:|r set these rules again in Categorizor: " .. table.concat(lost, ", "))
+        end
+    end
+end
+
+local function categoriesChanged(itemID)
+    if not itemID then convertHistory() end
+    refreshSoon()
+end
+
+local function startCategories()
+    local api = categorizor()
+    if not api then return end
+    ns.importEllesmere()
+    convertHistory()
+    api.AddListener(categoriesChanged)
 end
 
 frame:SetScript("OnEvent", function(_, event, arg1)
@@ -557,6 +731,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         ns.releaseOldKey()
         hookBuyback()
         Logic.pruneSold(db(), time())
+        startCategories()
     elseif event == "MERCHANT_SHOW" then
         ns.merchantOpen = true
         snapshotBuyback()
@@ -571,11 +746,10 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         ns.closeIfIdle()
     elseif event == "MAIL_SHOW" then
         ns.mailOpen = true
+        watchMail()
         ns.openedAt("mail")
     elseif event == "MAIL_CLOSED" then
-        ns.mailOpen = false
-        if ns.mailClosed then ns.mailClosed() end
-        ns.closeIfIdle()
+        mailGone()
     elseif event == "AUCTION_HOUSE_SHOW" then
         ns.ahOpen = true
         if ns.ahShown then ns.ahShown() end
@@ -591,3 +765,36 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         refreshSoon()
     end
 end)
+
+-- /gfas icons: the candidate icons for the action buttons, drawn in chat so they can be compared in the game.
+-- A green square means that texture does not exist on this client.
+local ICON_CANDIDATES = {
+    { "Auction", { atlas = "Auctioneer" }, { file = "INV_Hammer_20" }, { file = "INV_Misc_Coin_02" }, { file = "INV_Misc_Note_06" } },
+    { "Vendor", { atlas = "Vendor" }, { file = "INV_Misc_Coin_01" }, { file = "INV_Misc_Coin_17" }, { file = "INV_Misc_Bag_10" } },
+    { "Mail", { atlas = "Mailbox" }, { file = "INV_Letter_15" }, { file = "INV_Letter_02" }, { file = "INV_Letter_18" } },
+    { "Bank", { atlas = "Banker" }, { file = "INV_Box_02" }, { file = "INV_Misc_Bag_09" }, { file = "INV_Crate_01" } },
+    { "Disenchant", { spell = 13262 }, { file = "Spell_Holy_RemoveCurse" }, { file = "INV_Enchant_DustStrange" }, { file = "INV_Enchant_ShardGlimmeringLarge" } },
+}
+
+local function iconMarkup(c)
+    if c.atlas then return ("|A:%s:24:24|a atlas %s"):format(c.atlas, c.atlas) end
+    if c.spell then
+        local tex = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(c.spell)
+        return tex and ("|T%s:24|t the spell's own icon"):format(tex) or "spell icon not found"
+    end
+    return ("|TInterface\\Icons\\%s:24|t %s"):format(c.file, c.file)
+end
+
+function ns.previewIcons()
+    print("|cff66ccffGoing for a Song:|r candidate icons for the action buttons")
+    for _, row in ipairs(ICON_CANDIDATES) do
+        print("|cffffd100" .. row[1] .. "|r")
+        for i = 2, #row do print("   " .. iconMarkup(row[i])) end
+    end
+end
+
+SLASH_GOINGFORASONG1 = "/gfas"
+SlashCmdList.GOINGFORASONG = function(input)
+    if (input or ""):match("^%s*icons") then ns.previewIcons() end
+end
+

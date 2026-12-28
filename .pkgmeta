@@ -6,5 +6,7 @@ ignore:
   - tests
   - mockups
   - release
-  - install.sh
+  - tools
   - README.md
+required-dependencies:
+  - categorizor

@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Going for a Song
-## Notes: Side panel at vendors, mailboxes and the auction house: sell, mail or post items, with advice on which is better and a history of each.
+## Notes: Stop guessing what your loot is worth. Tells you whether to vendor it, mail it or auction it, then does it in a click.
 ## Author: Altonymous
 ## Version: 2.0
 ## IconTexture: Interface\AddOns\GoingForASong\Media\icon.png
@@ -16,6 +16,7 @@
 ## Category-zhCN: 拍卖
 ## Category-zhTW: 拍賣
 ## SavedVariables: SaibaSelloutDB
+## Dependencies: Categorizor
 ## OptionalDeps: Auctionator, EllesmereUI, EllesmereUIBags, EllesmereUIBlizzardSkin, ElvUI
 
 Logic.lua

@@ -6,7 +6,10 @@ local ui = {}
 ns.ui = ui
 
 local W, H = 780, 520
-local ROW_H, NROWS = 44, 14
+local MIN_W, MIN_H, MAX_W, MAX_H = 640, 420, 1400, 1000
+-- EllesmereUI's own arrow, so the indicator matches its lists; plain text arrows without it
+local SORT_ARROW = "Interface\\AddOns\\EllesmereUI\\media\\icons\\eui-arrow-left.png"
+local ROW_H, NROWS = 44, 30
 local GREEN, RED = "|cff7fd68a", "|cffff8a8a"
 
 ui.tab = "sell"
@@ -36,7 +39,7 @@ local function nameText(e, withCount)
     return t
 end
 
--- an item that is not in the bags (auto-sell, ignored, warnings lists) shown like a bag entry
+-- an item that is not in the bags (auto-sell and ignored lists) shown like a bag entry
 function ns.pseudo(itemID)
     local name, link, quality, _, _, _, _, _, _, icon, sellPrice = C_Item.GetItemInfo(itemID)
     if not name then ns.missingInfo = true end
@@ -306,7 +309,7 @@ function ui.money(parent, get, set)
 end
 
 local TABS = { { "sell", "Advisor" }, { "history", "History" }, { "rules", "Rules" }, { "options", "Options" } }
-local RSUBS = { { "auto", "Auto-Sell" }, { "ignored", "Ignored" }, { "noask", "Warnings Off" } }
+local RSUBS = { { "auto", "Auto-Sell" }, { "ignored", "Ignored" } }
 local HSUBS = { { "sold", "Vendored" }, { "mail", "Mailed" }, { "auction", "Auctioned" } }
 local SUBS = { { "selling", "Selling" },
     { "queueopt", "Recommendations" }, { "auctionopt", "Auction" }, { "history", "History" }, { "display", "Display" }, { "keys", "Keys" } }
@@ -394,7 +397,7 @@ local function layoutTabs(buttons, y, x0, fill, height)
     for _, b in ipairs(buttons) do
         if b:IsShown() then shown[#shown + 1] = b; total = total + b:GetWidth() + gap end
     end
-    local room = W - 2 * x0
+    local room = ui.frame:GetWidth() - 2 * x0
     local scale = (total > room or fill) and room / total or 1
     local x = x0
     for _, b in ipairs(shown) do
@@ -483,6 +486,9 @@ local function makeRow(i)
     r.setBar:SetPoint("TOPLEFT")
     r.setBar:SetPoint("BOTTOMLEFT")
     r.setBar:SetWidth(2)
+    r.failBg = r:CreateTexture(nil, "BACKGROUND", nil, 1)
+    r.failBg:SetAllPoints()
+    r.failBg:SetColorTexture(1, 0.82, 0, 0.13)
     r.hdrBg = Skin.tex(r, "BACKGROUND", "header")
     r.hdrBg:SetAllPoints()
     r.hl = r:CreateTexture(nil, "HIGHLIGHT")
@@ -504,6 +510,8 @@ local function makeRow(i)
     r:SetScript("OnReceiveDrag", function() ui.dropItem() end)
     r:SetScript("OnEnter", function(self)
         ui.rowTip(self)
+        -- the game forbids SetPropagateKeyboardInput in combat, and a row that cannot pass keys on would eat them
+        if InCombatLockdown() then return end
         self:EnableKeyboard(true)
         self:SetPropagateKeyboardInput(true)
     end)
@@ -520,6 +528,24 @@ local function inParentUnits(frame, edge)
     local v = frame[edge](frame)
     if not v then return nil end
     return v * frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+end
+
+local function paintCross(button, iconSize, glyphSize, restAlpha, hoverAlpha)
+    if _G.EllesmereUI then
+        button.icon = button:CreateTexture(nil, "OVERLAY")
+        button.icon:SetSize(iconSize, iconSize)
+        button.icon:SetPoint("CENTER")
+        button.icon:SetTexture("Interface\\AddOns\\EllesmereUI\\media\\icons\\eui-close.png")
+        button.icon:SetAlpha(restAlpha)
+        button:HookScript("OnEnter", function(self) self.icon:SetAlpha(hoverAlpha) end)
+        button:HookScript("OnLeave", function(self) self.icon:SetAlpha(restAlpha) end)
+    else
+        button.label = Skin.fs(button, glyphSize, "dim", "CENTER")
+        button.label:SetAllPoints()
+        button.label:SetText("\195\151")
+        button:HookScript("OnEnter", function(self) self.label:SetTextColor(1, 1, 1) end)
+        button:HookScript("OnLeave", function(self) self.label:SetTextColor(0.6, 0.6, 0.6) end)
+    end
 end
 
 function ui.build()
@@ -543,7 +569,37 @@ function ui.build()
     f.title:SetText("Going for a Song")
 
     f:SetMovable(true)
+    f:SetResizable(true)
+    if f.SetResizeBounds then f:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H) elseif f.SetMinResize then f:SetMinResize(MIN_W, MIN_H) end
     f:SetClampedToScreen(true)
+    local sizer = CreateFrame("Button", nil, f)
+    sizer:SetSize(16, 16)
+    sizer:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
+    sizer:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
+    sizer:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    sizer:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    sizer:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    sizer:SetScript("OnMouseDown", function() ui.sizing = true; f:StartSizing("BOTTOMRIGHT") end)
+    sizer:SetScript("OnMouseUp", function()
+        f:StopMovingOrSizing()
+        ui.sizing = nil
+        db().size = { w = f:GetWidth(), h = f:GetHeight() }
+        ns.updateUI()
+    end)
+    sizer:SetScript("OnDoubleClick", function()
+        db().size = nil
+        ui.applyScale()
+        ns.updateUI()
+    end)
+    ui.setTip(sizer, "Resize", "Drag to resize the window. Double-click to go back to the usual size.")
+    f:SetScript("OnSizeChanged", function()
+        if not ui.sizing or ui.resizePending then return end
+        ui.resizePending = true
+        C_Timer.After(0.05, function()
+            ui.resizePending = nil
+            ns.updateUI()
+        end)
+    end)
     local grip = CreateFrame("Frame", nil, f)
     grip:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
     grip:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, 0)
@@ -559,21 +615,8 @@ function ui.build()
     local close = CreateFrame("Button", nil, f)
     close:SetSize(20, 18)
     close:SetScript("OnClick", function() f:Hide() end)
-    if _G.EllesmereUI then
-        close:SetSize(12, 12)
-        close.icon = close:CreateTexture(nil, "OVERLAY")
-        close.icon:SetAllPoints()
-        close.icon:SetTexture("Interface\\AddOns\\EllesmereUI\\media\\icons\\eui-close.png")
-        close.icon:SetAlpha(0.7)
-        close:HookScript("OnEnter", function(self) self.icon:SetAlpha(0.9) end)
-        close:HookScript("OnLeave", function(self) self.icon:SetAlpha(0.7) end)
-    else
-        close.label = Skin.fs(close, 18, "dim", "CENTER")
-        close.label:SetAllPoints()
-        close.label:SetText("\195\151")
-        close:HookScript("OnEnter", function(self) self.label:SetTextColor(1, 1, 1) end)
-        close:HookScript("OnLeave", function(self) self.label:SetTextColor(0.6, 0.6, 0.6) end)
-    end
+    if _G.EllesmereUI then close:SetSize(12, 12) end
+    paintCross(close, 12, 18, 0.7, 0.9)
     close:SetPoint("TOPRIGHT", f, "TOPRIGHT", _G.EllesmereUI and -9 or -4, _G.EllesmereUI and -8 or -4)
     ui.setTip(close, "Close", "Closes this window until the next vendor, mailbox or auction house visit. Click the minimap icon to open it again. Drag the title to move the window.")
 
@@ -651,7 +694,35 @@ function ui.build()
     ui.colsBar.item:SetPoint("LEFT", 8, 0)
     ui.colsBar.item:SetText("Item")
     ui.colsBar.cells = {}
-    for c = 1, 6 do ui.colsBar.cells[c] = Skin.fs(ui.colsBar, 11, "dim", "RIGHT") end
+    ui.colsBar.btns = {}
+    for c = 1, 6 do
+        ui.colsBar.cells[c] = Skin.fs(ui.colsBar, 11, "dim", "RIGHT")
+        local b = CreateFrame("Button", nil, ui.colsBar)
+        b:SetScript("OnClick", function(self) ui.clickColumn(self.key) end)
+        b.arrow = b:CreateTexture(nil, "OVERLAY")
+        b.arrow:SetSize(8, 8)
+        b.arrow:SetTexture(SORT_ARROW)
+        b.arrow:Hide()
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:SetText("Sort by " .. (HEAD[self.key] or ""), 1, 0.82, 0)
+            local money = self.key == "vendor" or self.key == "ah" or self.key == "profit"
+            GameTooltip:AddLine(money and "Sorts by the whole stack's total, not the price of one item. Click again to reverse, a third time to go back." or "Click again to reverse, a third time to go back.", 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:Hide()
+        ui.colsBar.btns[c] = b
+    end
+    ui.colsBar.itemBtn = CreateFrame("Button", nil, ui.colsBar)
+    ui.colsBar.itemBtn:SetPoint("LEFT", ui.colsBar, "LEFT", 4, 0)
+    ui.colsBar.itemBtn:SetSize(60, 18)
+    ui.colsBar.itemBtn.key = "name"
+    ui.colsBar.itemBtn:SetScript("OnClick", function(self) ui.clickColumn(self.key) end)
+    ui.colsBar.itemBtn.arrow = ui.colsBar.itemBtn:CreateTexture(nil, "OVERLAY")
+    ui.colsBar.itemBtn.arrow:SetSize(8, 8)
+    ui.colsBar.itemBtn.arrow:SetTexture(SORT_ARROW)
+    ui.colsBar.itemBtn.arrow:Hide()
 
     ui.searchBar = CreateFrame("Frame", nil, ui.content)
     ui.searchBar:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, 0)
@@ -670,21 +741,7 @@ function ui.build()
     local clear = CreateFrame("Button", nil, box)
     clear:SetSize(16, 16)
     clear:SetPoint("RIGHT", box, "RIGHT", -4, 0)
-    if _G.EllesmereUI then
-        clear.icon = clear:CreateTexture(nil, "OVERLAY")
-        clear.icon:SetSize(10, 10)
-        clear.icon:SetPoint("CENTER")
-        clear.icon:SetTexture("Interface\\AddOns\\EllesmereUI\\media\\icons\\eui-close.png")
-        clear.icon:SetAlpha(0.6)
-        clear:SetScript("OnEnter", function(self) self.icon:SetAlpha(1) end)
-        clear:SetScript("OnLeave", function(self) self.icon:SetAlpha(0.6) end)
-    else
-        clear.label = Skin.fs(clear, 16, "dim", "CENTER")
-        clear.label:SetAllPoints()
-        clear.label:SetText("\195\151")
-        clear:SetScript("OnEnter", function(self) self.label:SetTextColor(1, 1, 1) end)
-        clear:SetScript("OnLeave", function(self) self.label:SetTextColor(0.6, 0.6, 0.6) end)
-    end
+    paintCross(clear, 10, 16, 0.6, 1)
     clear:Hide()
     ui.searchClear = clear
     clear:SetScript("OnClick", function()
@@ -712,8 +769,6 @@ function ui.build()
         function(v) ui.queuedOnly[ui.filter] = v and true or false; ui.offset = 0 end)
     Skin.font(ui.queuedCheck.label, 12, "dim")
     ui.queuedCheck:SetPoint("LEFT", box, "RIGHT", 14, 0)
-    ui.actionsBtn = ui.button(ui.searchBar, "Actions  v", 100, 22, function(self) ui.openActions(self) end)
-    ui.actionsBtn:SetPoint("RIGHT", ui.searchBar, "RIGHT", -8, 0)
     setTip(box, "Search", "Shows only the rows that match. Type part of an item name. In History, Mailed you can also type a character name to see what went to or came from them. Press Escape to clear.")
 
     ui.stripArea = CreateFrame("Frame", nil, ui.content)
@@ -722,6 +777,12 @@ function ui.build()
     ui.rowArea:SetScript("OnReceiveDrag", function() ui.dropItem() end)
     ui.rows = {}
     for i = 1, NROWS do ui.rows[i] = makeRow(i) end
+    -- a hovered row that last ate a key would go on eating keys all fight, as that cannot be undone in combat
+    local combatWatch = CreateFrame("Frame")
+    combatWatch:RegisterEvent("PLAYER_REGEN_DISABLED")
+    combatWatch:SetScript("OnEvent", function()
+        for _, r in ipairs(ui.rows) do r:EnableKeyboard(false) end
+    end)
 
     ui.footer = CreateFrame("Frame", nil, f)
     ui.footer:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1)
@@ -756,11 +817,7 @@ function ui.build()
     ui.actionBtn = ui.button(ui.footer, "", 210, 22, function()
         if ui.tab ~= "sell" or ns.where() ~= "mail" then return end
         local list = ns.mailCandidates()
-        if #list == 0 then
-            local first = Logic.auctionItems(ns.entries, db())[1]
-            print("Going for a Song: " .. ((first and ns.mailBlock(first)) or "nothing is queued."))
-            return
-        end
+        if #list == 0 then return end
         ns.mailItems(list)
     end)
     ui.actionBtn:SetPoint("RIGHT", -6, 0)
@@ -775,7 +832,7 @@ end
 function ui.startTab()
     local o = db().opts
     local pick = o.openOn == "last" and db().lastTab or o.openOn
-    if not ({ sell = 1, sold = 1, mail = 1, auction = 1, auto = 1, ignored = 1, noask = 1, options = 1 })[pick] then pick = "sell" end
+    if not ({ sell = 1, sold = 1, mail = 1, auction = 1, auto = 1, ignored = 1, options = 1 })[pick] then pick = "sell" end
     if pick == "history" then pick = ui.lastHistory end
     return pick
 end
@@ -793,7 +850,7 @@ end
 function ui.setTab(key, silent)
     ui.closeMenus()
     ui.tab = key
-    local isRules = key == "auto" or key == "ignored" or key == "noask"
+    local isRules = key == "auto" or key == "ignored"
     ui.top = (key == "sell" or key == "options") and key or isRules and "rules" or "history"
     if ui.top == "history" then ui.lastHistory = key end
     if isRules then ui.lastRules = key end
@@ -834,7 +891,12 @@ function ui.applyScale()
     local af = anchorFrame()
     local h = af and af:GetHeight()
     local base = (type(h) == "number" and h > 300) and math.min(math.max(h, 520), 600) or H
-    ui.frame:SetHeight(base / scale)
+    local size = db().size
+    if size and size.w and size.h then
+        ui.frame:SetSize(math.min(math.max(size.w, MIN_W), MAX_W), math.min(math.max(size.h, MIN_H), MAX_H))
+    else
+        ui.frame:SetSize(W, base / scale)
+    end
     ui.appliedScale = scale
 end
 
@@ -910,15 +972,33 @@ end
 local function dayKey(t) return date("%Y-%m-%d", t) end
 local function dayLabel(k) return k end
 
+local SORTABLE = { name = true, flags = true, vendor = true, ah = true, profit = true, rec = true }
+
+-- Sorts the Advisor list by the clicked column. The category groups stay; the order inside each changes.
+local function sortAdvisor(list)
+    local s = db().sort
+    if not (s and SORTABLE[s.key]) then return list end
+    local o = db().opts
+    return Logic.sortEntries(list, s.desc, function(e)
+        return Logic.sortValue(s.key, e, o, s.key == "rec" and ns.recommendation(e) or nil)
+    end)
+end
+
+function ui.clickColumn(key)
+    if ui.tab ~= "sell" or not SORTABLE[key] then return end
+    db().sort = Logic.nextSort(db().sort, key)
+    ns.updateUI()
+end
+
 local function addGrouped(out, entries, kind)
     local mode = ns.groupMode()
-    if mode == "eui" then
+    if mode == "category" then
         local collapsed = db().collapsed
-        for _, g in ipairs(Logic.groupByCategory(entries, ns.categoryNames(), db().opts.hideEmpty)) do
+        for _, g in ipairs(Logic.groupByCategory(entries, ns.categoryList(true), db().opts.hideEmpty)) do
             local total = Logic.sum(g.items)
-            out[#out + 1] = { kind = "header", title = g.name, key = g.name,
-                collapsed = collapsed[g.name] }
-            if not collapsed[g.name] then
+            out[#out + 1] = { kind = "header", title = g.name, key = g.key,
+                collapsed = collapsed[g.key] }
+            if not collapsed[g.key] then
                 for _, e in ipairs(g.items) do out[#out + 1] = { kind = kind, e = e } end
             end
         end
@@ -958,21 +1038,21 @@ function ui.buildData()
     if ui.tab == "sell" then
         local list = {}
         for _, e in ipairs(Logic.sellList(ns.entries, d)) do
-            if Logic.matches(ui.search.sell, e.name, e.category) and passesFilter(e) then list[#list + 1] = e end
+            if Logic.matches(ui.search.sell, e.name, e.categoryName) and passesFilter(e) then list[#list + 1] = e end
         end
-        addGrouped(out, list, "item")
+        addGrouped(out, sortAdvisor(list), "item")
     elseif ui.tab == "mail" then
         local list = {}
         for i = #d.mailLog, 1, -1 do
             local r = d.mailLog[i]
             if Logic.matches(ui.search.mail, r.name, r.from, r.to) then list[#list + 1] = r end
         end
-        if ns.groupModeFor("mail") == "eui" then
+        if ns.groupModeFor("mail") == "category" then
             for _, r in ipairs(list) do
-                if not r.category then r.category, r.categoryOrder = ns.classifyRecord(r) end
+                if not r.category then r.category = ns.classifyRecord(r) end
             end
-            for _, g in ipairs(Logic.groupByCategory(list, ns.categoryNames(), d.opts.mailHideEmpty)) do
-                local key = "mailcat:" .. g.name
+            for _, g in ipairs(Logic.groupByCategory(list, ns.categoryList(false), d.opts.mailHideEmpty)) do
+                local key = "mailcat:" .. g.key
                 out[#out + 1] = { kind = "header", title = g.name, key = key, collapsed = d.collapsed[key] }
                 if not d.collapsed[key] then
                     for _, r in ipairs(g.items) do out[#out + 1] = { kind = "mail", r = r } end
@@ -989,13 +1069,13 @@ function ui.buildData()
         for _, st in ipairs(Logic.auctionStats(d.auctionLog, ns.vendorPriceFor, d.opts.auctionProfit)) do
             if Logic.matches(ui.search.auction, st.name) then list[#list + 1] = st end
         end
-        if ns.groupModeFor("auction") == "eui" then
+        if ns.groupModeFor("auction") == "category" then
             for _, st in ipairs(list) do
                 local known = d.known[st.name] or {}
-                st.category, st.categoryOrder = ns.classifyRecord({ itemID = st.itemID or known.itemID, quality = known.quality or 1 })
+                st.category = ns.classifyRecord({ itemID = st.itemID or known.itemID })
             end
-            for _, g in ipairs(Logic.groupByCategory(list, ns.categoryNames(), d.opts.auctionHideEmpty)) do
-                local key = "auccat:" .. g.name
+            for _, g in ipairs(Logic.groupByCategory(list, ns.categoryList(false), d.opts.auctionHideEmpty)) do
+                local key = "auccat:" .. g.key
                 out[#out + 1] = { kind = "header", title = g.name, key = key, collapsed = d.collapsed[key] }
                 if not d.collapsed[key] then
                     for _, st in ipairs(g.items) do out[#out + 1] = { kind = "auction", s = st } end
@@ -1004,15 +1084,15 @@ function ui.buildData()
         else
             for _, st in ipairs(list) do out[#out + 1] = { kind = "auction", s = st } end
         end
-    elseif ui.tab == "sold" and ns.soldGroupMode() == "eui" then
+    elseif ui.tab == "sold" and ns.soldGroupMode() == "category" then
         local newest = {}
         for i = #d.sold, 1, -1 do
             local r = d.sold[i]
-            if not r.category then r.category, r.categoryOrder = ns.classifyForSold(r) end
+            if not r.category then r.category = ns.classifyForSold(r) end
             if Logic.matches(ui.search.sold, r.name) then newest[#newest + 1] = r end
         end
-        for _, g in ipairs(Logic.groupByCategory(newest, ns.categoryNames(), d.opts.soldHideEmpty)) do
-            local key = "soldcat:" .. g.name
+        for _, g in ipairs(Logic.groupByCategory(newest, ns.categoryList(false), d.opts.soldHideEmpty)) do
+            local key = "soldcat:" .. g.key
             out[#out + 1] = { kind = "header", title = g.name, key = key, collapsed = d.collapsed[key] }
             if not d.collapsed[key] then
                 for _, r in ipairs(Logic.perItem(g.items)) do out[#out + 1] = { kind = "sold", r = r } end
@@ -1030,8 +1110,7 @@ function ui.buildData()
     else
         local lm = ui.listMode()
         if lm == "auto" then out = listFrom(d.auto)
-        elseif lm == "ignored" then out = listFrom(Logic.ignoreList(d))
-        elseif lm == "noask" then out = listFrom(d.noAsk) end
+        elseif lm == "ignored" then out = listFrom(Logic.ignoreList(d)) end
     end
     return out
 end
@@ -1066,7 +1145,7 @@ local function cellValues(key, e, kind)
     if key == "mode" then return d.queue[e.itemID] == "always" and "Always" or "Once", "" end
     if key == "listp" then
         local p = ns.listingFor(e)
-        if p then return Logic.money(p), "" end
+        if p then return Logic.money(p), ns.usingHistory(e) and "|cff999999from history|r" or "" end
         if not ns.ahOpen then return "|cff999999Checked at the AH|r", "" end
         local state = ns.priceState(e)
         if state == "checking" or state == nil then
@@ -1096,7 +1175,8 @@ local function cellValues(key, e, kind)
             if state == "checking" or state == nil then
                 local n = ns.priceAttempt(e)
                 return "|cff999999" .. ((n and n > 1) and ("Checking " .. n .. " of 3") or "Checking...") .. "|r", ""
-            elseif state == "none" then return "|cffff8080Nobody selling|r", ""
+            elseif state == "none" then
+                return ns.usingHistory(e) and "|cffffd100No listings|r" or "|cffff8080Nobody selling|r", ""
             elseif state == "failed" then return "|cffff8080No answer|r", "" end
         end
         local r = ns.recommendation(e)
@@ -1119,6 +1199,7 @@ local function fillItemRow(row, rec, cols, view)
     row.name:SetText(nameText(e))
     row.setBg:SetShown(e.inSet and true or false)
     row.setBar:SetShown(e.inSet and true or false)
+    row.failBg:SetShown(not e.gone and ns.failWarn(e))
     row.bg:Show()
     for c, col in ipairs(cols) do
         local main, sub = cellValues(col[1], e, rec.kind == "list" and "item" or rec.kind)
@@ -1145,6 +1226,7 @@ local function fillSoldRow(row, rec, cols)
     row.icon:Set(r.icon, r.quality, r.count)
     row.setBg:Hide()
     row.setBar:Hide()
+    row.failBg:Hide()
     row.name:SetText(nameText({ name = r.name, quality = r.quality, itemID = r.itemID }))
     for c, col in ipairs(cols) do
         local cell = row.cells[c]
@@ -1177,6 +1259,7 @@ local function fillLogRow(row, rec, cols)
     row.icon:Set(info.icon, info.quality, r and r.count or 1)
     row.setBg:Hide()
     row.setBar:Hide()
+    row.failBg:Hide()
     row.name:SetText(nameText({ name = r and r.name or s.name, quality = info.quality }))
     for c, col in ipairs(cols) do
         local cell, k, main, sub = row.cells[c], col[1], "", ""
@@ -1206,6 +1289,7 @@ local function fillHeaderRow(row, rec)
     row.hdrBg:Show()
     row.setBg:Hide()
     row.setBar:Hide()
+    row.failBg:Hide()
     row.icon:Hide()
     row.name:ClearAllPoints()
     if not marks[row] then marks[row] = Skin.fs(row, 13, "text", "LEFT"); marks[row]:SetWidth(14) end
@@ -1215,7 +1299,7 @@ local function fillHeaderRow(row, rec)
     mark:SetText("|cffffd100" .. (rec.collapsed and "+" or (rec.key and not rec.key:find("^sold:") and "-" or "")) .. "|r")
     mark:Show()
     row.name:SetPoint("LEFT", row, "LEFT", 20, 0)
-    row.name:SetWidth(W - 40)
+    row.name:SetWidth(ui.frame:GetWidth() - 40)
     row.name:SetText("|cffffd100" .. rec.title .. "|r")
     for _, cell in ipairs(row.cells) do cell.main:Hide(); cell.sub:Hide() end
     local c1 = row.cells[1]
@@ -1225,6 +1309,36 @@ local function fillHeaderRow(row, rec)
     c1.main:SetPoint("RIGHT", row, "RIGHT", -8, 0)
     c1.main:SetWidth(240)
     c1.main:SetText("|cffb9a97f" .. (rec.right or "") .. "|r")
+end
+
+local function sortState(key)
+    local sort = db().sort
+    if ui.tab == "sell" and sort and sort.key == key then return sort end
+end
+
+-- The arrow sits beside the header text, on the side away from the text's edge, pointing down for a
+-- descending sort and up for an ascending one.
+local function paintArrow(btn, text, key, leftAligned)
+    local sort = sortState(key)
+    local arrow = btn.arrow
+    if not sort then
+        arrow:Hide()
+        return
+    end
+    if not _G.EllesmereUI then
+        text:SetText((text:GetText() or "") .. (sort.desc and " v" or " ^"))
+        arrow:Hide()
+        return
+    end
+    local width = text:GetStringWidth() or 0
+    arrow:ClearAllPoints()
+    if leftAligned then
+        arrow:SetPoint("LEFT", text, "LEFT", width + 3, 0)
+    else
+        arrow:SetPoint("RIGHT", btn, "RIGHT", -(width + 3), 0)
+    end
+    arrow:SetRotation(sort.desc and math.pi / 2 or -math.pi / 2)
+    arrow:Show()
 end
 
 local function layoutCols(cols)
@@ -1244,7 +1358,7 @@ local function layoutCols(cols)
         row.icon:ClearAllPoints()
         row.icon:SetPoint("LEFT", row, "LEFT", 6 + (ui.indent or 0), 0)
         row.name:SetPoint("LEFT", row, "LEFT", ui.iconSize() + 16 + (ui.indent or 0), 0)
-        row.name:SetWidth(W - ui.iconSize() - 22 - (ui.indent or 0) - total - 6)
+        row.name:SetWidth(ui.frame:GetWidth() - ui.iconSize() - 22 - (ui.indent or 0) - total - 6)
     end
     local hx = -8
     for c = #cols, 1, -1 do
@@ -1253,11 +1367,25 @@ local function layoutCols(cols)
         fsx:SetPoint("RIGHT", ui.colsBar, "RIGHT", hx, 0)
         fsx:SetWidth(cols[c][2])
         fsx:SetJustifyH(cols[c][1] == "flags" and "LEFT" or "RIGHT")
-        fsx:SetText(HEAD[cols[c][1]] or "")
+        local key = cols[c][1]
+        fsx:SetText(HEAD[key] or "")
         fsx:Show()
+        local b = ui.colsBar.btns[c]
+        b.key = key
+        b:ClearAllPoints()
+        b:SetAllPoints(fsx)
+        b:SetShown(ui.tab == "sell" and SORTABLE[key] and true or false)
+        paintArrow(b, fsx, key, key == "flags")
         hx = hx - cols[c][2] - 4
     end
-    for c = #cols + 1, #ui.colsBar.cells do ui.colsBar.cells[c]:Hide() end
+    for c = #cols + 1, #ui.colsBar.cells do
+        ui.colsBar.cells[c]:Hide()
+        ui.colsBar.btns[c]:Hide()
+        ui.colsBar.btns[c].arrow:Hide()
+    end
+    ui.colsBar.item:SetText("Item")
+    ui.colsBar.itemBtn:SetShown(ui.tab == "sell")
+    paintArrow(ui.colsBar.itemBtn, ui.colsBar.item, "name", true)
 end
 
 local function scanText()
@@ -1307,7 +1435,7 @@ function ui.updateTabs()
     end
     if advisorShown then layoutTabs(ui.filterButtons, -58, 8, false, 20) end
     local rulesShown = ui.top == "rules"
-    local ruleCounts = { auto = Logic.count(db().auto), ignored = #Logic.ignoreList(db()), noask = Logic.count(db().noAsk) }
+    local ruleCounts = { auto = Logic.count(db().auto), ignored = #Logic.ignoreList(db()) }
     for _, b in ipairs(ui.rulesButtons) do
         b:SetShown(rulesShown)
         b:SetOn(rulesShown and b.key == ui.tab)
@@ -1328,6 +1456,7 @@ function ns.updateUI()
     local showList = not isOptions
     ui.content:ClearAllPoints()
     ui.content:SetPoint("TOPLEFT", ui.frame, "TOPLEFT", 1, -84)
+    ui.footer:SetHeight(32)
     ui.content:SetPoint("BOTTOMRIGHT", ui.frame, "BOTTOMRIGHT", -1, 34)
 
     if ui.panels then
@@ -1348,7 +1477,7 @@ function ns.updateUI()
     if showList then
         local cols, view = viewFor()
         if lm then cols = ui.listCols(lm) end
-        ui.indent = ((ui.tab == "sell" and ns.groupMode() == "eui") or ui.tab == "sold" or ui.tab == "mail" or (ui.tab == "auction" and ns.groupModeFor("auction") == "eui")) and 17 or 0
+        ui.indent = ((ui.tab == "sell" and ns.groupMode() == "category") or ui.tab == "sold" or ui.tab == "mail" or (ui.tab == "auction" and ns.groupModeFor("auction") == "category")) and 17 or 0
         layoutCols(cols)
         local searchable = ui.tab == "sell" or ui.tab == "sold" or ui.tab == "mail" or ui.tab == "auction" or lm ~= nil
         local stripH = searchable and 28 or 0
@@ -1358,7 +1487,6 @@ function ns.updateUI()
         ui.queuedCheck:SetShown(showQueued)
         ui.queuedCheck.label:SetShown(showQueued)
         if onAdvisor then ui.queuedCheck:Refresh() end
-        ui.actionsBtn:SetShown(onAdvisor and ui.filter ~= "scan")
         if searchable then
             local want = ui.search[ui.tab] or ""
             if ui.searchBox:GetText() ~= want then ui.searchBox:SetText(want) end
@@ -1397,13 +1525,14 @@ function ns.updateUI()
         end
 
         local where = ns.where()
-        if ui.tab == "sell" and where == "auction" then ns.checkQueuePrices() end
         if ui.wantPrices and ns.ahOpen then
             for _, e in ipairs(ns.entries) do
                 if e.itemID == ui.wantPrices and not e.gone then
                     local row = ns.sellRow(e)
-                    if ns.priceTiers(row) then ui.wantPrices = nil; ui.showPrices(row)
-                    elseif ns.priceState(row) == nil then ns.checkPrice(row) end
+                    local state = ns.priceState(row)
+                    -- a check that found no listings still opens the panel: the last known price is offered there
+                    if ns.priceTiers(row) or state == "none" or state == "failed" then ui.wantPrices = nil; ui.showPrices(row)
+                    elseif state == nil then ns.checkPrice(row) end
                     break
                 end
             end
@@ -1415,7 +1544,7 @@ function ns.updateUI()
             local list = Logic.sellList(ns.entries, d)
             local sellable = {}
             for _, e in ipairs(list) do
-                if e.vendorUnit > 0 and Logic.matches(ui.search.sell, e.name, e.category) and passesFilter(e) then sellable[#sellable + 1] = e end
+                if e.vendorUnit > 0 and Logic.matches(ui.search.sell, e.name, e.categoryName) and passesFilter(e) then sellable[#sellable + 1] = e end
             end
             ui.footL:SetText(("Sellable: %d items, %s"):format(#sellable, Logic.money(Logic.sum(sellable))))
             ui.footM:SetText(scanText())
@@ -1443,7 +1572,7 @@ function ns.updateUI()
             ui.footM:SetText("|cff999999" .. (d.opts.auctionProfit == "gain" and "Gold shown is the profit over the vendor price." or "Gold shown is what you received after the AH cut.") .. "|r")
             ui.clearBtn:Show()
         else
-            local n = lm == "auto" and Logic.count(d.auto) or lm == "ignored" and #Logic.ignoreList(d) or Logic.count(d.noAsk)
+            local n = lm == "auto" and Logic.count(d.auto) or #Logic.ignoreList(d)
             ui.footL:SetText(n .. " items")
             ui.footM:SetText("|cff999999" .. (lm == "ignored" and "Click a row to remove it. Right-click to change who it applies to. Drag an item here to add it." or "Click a row to remove it. Drag an item here to add it.") .. "|r")
         end
@@ -1475,8 +1604,7 @@ function ui.onRowClick(row, button)
             else Logic.setIgnored(d, rec.e.itemID, false); ns.updateUI() end
             return
         end
-        if lm == "auto" then Logic.setAuto(d, rec.e.itemID, false)
-        elseif lm == "noask" then d.noAsk[rec.e.itemID] = nil end
+        if lm == "auto" then Logic.setAuto(d, rec.e.itemID, false) end
         ns.updateUI()
         return
     end
@@ -1499,7 +1627,7 @@ function ui.drawMail()
     if not (p and p:IsShown() and p.e) then return end
     if ui.tab ~= "sell" or ns.where() ~= "mail" then p:Hide() return end
     ui.mailBase = ui.mailBase or (p.e.stacks and p.e.stacks[1]) or p.e
-    p.e = ns.mailRowFor(ui.mailBase)
+    p.e = ns.stackedRow(ui.mailBase)
     if p.e.count == 0 then p:Hide() return end
     local e = p.e
     p.icon:Set(e.icon, e.quality, ns.mailQtyFor(e))
@@ -1594,8 +1722,15 @@ function ui.drawPrices()
     local p = ui.priceFrame
     if not (p and p:IsShown() and p.e) then return end
     local e = p.e
-    local tiers = ns.priceTiers(e)
-    if not tiers or ui.tab ~= "sell" or not ns.ahOpen then p:Hide() return end
+    if not ns.priceChecked(e) or ui.tab ~= "sell" or not ns.ahOpen then p:Hide() return end
+    local tiers = ns.priceTiers(e) or {}
+    if #tiers > 0 or ns.priceState(e) == "checking" then
+        p.note:SetText("Click a listing to price at it, less your undercut. Or type a price.")
+    elseif ns.listingFor(e) then
+        p.note:SetText("No listings found. The price is the last one seen for this item. Post at it, or type a price.")
+    else
+        p.note:SetText("No listings found and no earlier price is known. Type a price to post.")
+    end
     p.icon:Set(e.icon, e.quality, ns.saleQty(e))
     p.title:SetText(e.name or "Item")
     local avail = ns.available(e)
@@ -1717,7 +1852,7 @@ function ui.showPrices(e)
         p.post = ui.button(p, "Post", 100, 26, function()
             commitEdits({ p.qty, p.gold, p.silver, p.copper })
             local item = p.e
-            if ns.postBlock(item) then print("Going for a Song: " .. ns.postBlock(item)) return end
+            if ns.postBlock(item) then return end
             if ns.postOne(item) then ns.dequeue(item) end
             ns.refresh()
         end)
@@ -1765,11 +1900,10 @@ function ui.showPrices(e)
         p:EnableMouseWheel(true)
         p:SetScript("OnMouseWheel", function(_, delta) p.offset = p.offset - delta * 3; ui.drawPrices() end)
 
-        local note = Skin.fs(p, 12, "dim", "LEFT")
-        note:SetPoint("BOTTOMLEFT", 10, 40)
-        note:SetWidth(340)
-        note:SetJustifyH("LEFT")
-        note:SetText("Click a listing to price at it, less your undercut. Or type a price.")
+        p.note = Skin.fs(p, 12, "dim", "LEFT")
+        p.note:SetPoint("BOTTOMLEFT", 10, 40)
+        p.note:SetWidth(340)
+        p.note:SetJustifyH("LEFT")
         p.close = ui.button(p, "Close", 100, 26, function() p:Hide() end)
         p.close:SetPoint("BOTTOMRIGHT", -8, 10)
     end
@@ -1782,16 +1916,14 @@ end
 function ui.shownEntries()
     local out = {}
     for _, e in ipairs(Logic.sellList(ns.entries or {}, db())) do
-        if Logic.matches(ui.search.sell, e.name, e.category) and passesFilter(e) then out[#out + 1] = e end
+        if Logic.matches(ui.search.sell, e.name, e.categoryName) and passesFilter(e) then out[#out + 1] = e end
     end
     return out
 end
 
-local function itemWord(n) return n .. (n == 1 and " item" or " items") end
-
 -- Queue All: each item not already queued goes where its recommendation points. What cannot go there is counted, not forced.
 function ui.bulkQueue(list)
-    local d, seen, queued, skipped = db(), {}, 0, 0
+    local d, seen = db(), {}
     for _, e in ipairs(list) do
         if not seen[e.itemID] then
             seen[e.itemID] = true
@@ -1799,42 +1931,25 @@ function ui.bulkQueue(list)
                 local rec = ns.recommendation(e)
                 if rec == "auction" and not e.bound then
                     d.queue[e.itemID] = "once"
-                    queued = queued + 1
                 elseif rec == "vendor" and not e.inSet and e.vendorUnit > 0 then
                     d.queue[e.itemID] = "vendor"
-                    queued = queued + 1
-                else
-                    skipped = skipped + 1
                 end
             end
         end
     end
-    print(("Going for a Song: queued %s%s."):format(itemWord(queued), skipped > 0 and (", " .. skipped .. " skipped") or ""))
     ns.updateUI()
 end
 
 -- Remove All: takes the shown items out of the queue. The Auto-Sell List is a standing list and is left alone.
 function ui.bulkRemove(list)
-    local d, seen, removed = db(), {}, 0
+    local d, seen = db(), {}
     for _, e in ipairs(list) do
         if not seen[e.itemID] then
             seen[e.itemID] = true
-            if d.queue[e.itemID] ~= nil then
-                d.queue[e.itemID] = nil
-                removed = removed + 1
-            end
+            d.queue[e.itemID] = nil
         end
     end
-    print("Going for a Song: removed " .. itemWord(removed) .. " from the queue.")
     ns.updateUI()
-end
-
-function ui.openActions(anchor)
-    local list = ui.shownEntries()
-    ui.popup("Actions on " .. itemWord(#list), {
-        { "Queue All", function() ui.bulkQueue(list) end },
-        { "Remove All", function() ui.bulkRemove(list) end },
-    }, anchor)
 end
 
 function ns.resetFilter()
@@ -1874,21 +1989,20 @@ function ui.runAction(e, action, rule)
     if action == "auto" then action, rule = "sell", "always" end
     if action == "auctionalways" then action, rule = "auction", "always" end
     if action == "menu" then ui.openMenu(e) return end
+    if action == "keep" then ui.askKeep(e) return end
     if action == "none" then return end
     local d = db()
     if action == "unqueue" then
         d.queue[e.itemID] = nil
         Logic.setAuto(d, e.itemID, false)
-        print("Going for a Song: " .. (e.name or "The item") .. " is out of the queue.")
         ns.updateUI()
         return
     end
     local forceQueue = action == "queue"
     if action == "now" then
         local w = ns.where()
-        local why = (w == "mail" and ns.mailBlock(e)) or (w == "auction" and ns.postBlock(e))
         if w == "mail" and not e.bound then
-            ui.showMail(ns.mailRowFor(e))
+            ui.showMail(ns.stackedRow(e))
             return
         end
         if w == "auction" and not e.bound then
@@ -1897,21 +2011,20 @@ function ui.runAction(e, action, rule)
             ns.updateUI()
             return
         end
-        print("Going for a Song: " .. why .. " Queued for later.")
         action = "auction"
     end
     if action == "later" or forceQueue then
         local rec = ns.recommendation(e)
         if rec == "auction" or rec == "scan" then action = "auction"
         elseif e.vendorUnit > 0 then action = "sell"
-        else print("Going for a Song: " .. (e.name or "This item") .. " cannot be sold to a vendor or posted yet.") return end
+        else return end
     end
+    if ui.blockReason(e, action) then return end
     if action == "sell" and rule == "always" then
-        if e.inSet then print("Going for a Song: " .. (e.name or "The item") .. " is in an equipment set, so it cannot be sold automatically.") return end
+        if e.inSet then return end
         Logic.setAuto(d, e.itemID, true)
         d.queue[e.itemID] = nil
-        print("Going for a Song: " .. (e.name or "The item") .. " is on the Auto-Sell List. It sells every time you open a vendor.")
-        if ns.merchantOpen then ns.requestSell(e, "Click") end
+        if ns.merchantOpen then ns.sellOne(e, "Click") end
         ns.updateUI()
         return
     end
@@ -1925,47 +2038,29 @@ function ui.runAction(e, action, rule)
         Logic.setAuto(d, e.itemID, false)
     end
     if action == "sell" and (forceQueue or not ns.merchantOpen) then
-        local name = e.name or "The item"
         if d.queue[e.itemID] == "vendor" and rule == nil then
             d.queue[e.itemID] = nil
-            print("Going for a Song: " .. name .. " is out of the vendor queue.")
-        elseif e.inSet then
-            print("Going for a Song: " .. name .. " is in an equipment set, so it cannot be queued for a vendor.")
-        elseif e.vendorUnit == 0 then
-            print("Going for a Song: " .. name .. " has no vendor price.")
-        else
+        elseif not e.inSet and e.vendorUnit ~= 0 then
             d.queue[e.itemID] = "vendor"
-            print("Going for a Song: " .. name .. " will be sold the next time you open a vendor.")
         end
         ns.updateUI()
         return
     end
-    local why = ui.blockReason(e, action)
-    if why then print("Going for a Song: " .. why) return end
+    if ui.blockReason(e, action) then return end
     if action == "sell" then
-        ns.requestSell(e, "Click")
+        ns.sellOne(e, "Click")
     elseif action == "auction" then
         local w = ns.where()
         local queue = d.queue
-        local name = e.name or "The item"
         if rule == "remove" or (rule == nil and queue[e.itemID] and w ~= "mail" and w ~= "auction") then
             queue[e.itemID] = nil
-            print("Going for a Song: " .. name .. " is out of the Auction queue.")
             ns.updateUI()
             return
         end
         local mode = rule or "once"
         local kept = rule == nil and (queue[e.itemID] == "once" or queue[e.itemID] == "always") and queue[e.itemID]
         queue[e.itemID] = kept or mode
-        if d.auto[e.itemID] then
-            Logic.setAuto(d, e.itemID, false)
-            print("Going for a Song: " .. name .. " is off the Auto-Sell List, since it is going to the auction house.")
-        end
-        local why = (w == "mail" and ns.mailBlock(e)) or (w == "auction" and ns.postBlock(e))
-        local where = w == "mail" and "Mail" or w == "auction" and "Auction" or nil
-        print("Going for a Song: " .. name .. (mode == "always" and " is queued for every mailbox and auction house visit."
-            or " is queued for your next mailbox or auction house visit.") ..
-            (where and why == nil and (" Open the " .. where .. " tab's Queue to send it.") or (why and (" " .. why) or "")))
+        if d.auto[e.itemID] then Logic.setAuto(d, e.itemID, false) end
         ns.updateUI()
     elseif action == "auto" then
         Logic.setAuto(d, e.itemID, not d.auto[e.itemID])
@@ -2242,36 +2337,51 @@ end
 
 function ui.dropItem()
     local mode = ui.listMode()
-    if mode ~= "auto" and mode ~= "ignored" and mode ~= "noask" then return false end
+    if mode ~= "auto" and mode ~= "ignored" then return false end
     local kind, id = GetCursorInfo()
     if kind ~= "item" then return false end
     ClearCursor()
     if mode == "auto" then
         ns.addAuto(id)
-    elseif mode == "noask" then
-        local entry
-        for _, e in ipairs(ns.entries or {}) do
-            if e.itemID == id and not e.gone then entry = e break end
-        end
-        local warnings = Logic.warnings(entry or ns.pseudo(id), db())
-        local name = C_Item.GetItemNameByID and C_Item.GetItemNameByID(id) or ("Item " .. id)
-        if #warnings == 0 then
-            print("Going for a Song: " .. name .. " has no warnings to turn off.")
-        else
-            Logic.acknowledge(db(), id, warnings)
-            print("Going for a Song: warnings for " .. name .. " are turned off.")
-        end
-        ns.updateUI()
     else
         Logic.setIgnored(db(), id, true, nil, time(), UnitLevel("player"))
-        local name = C_Item.GetItemNameByID and C_Item.GetItemNameByID(id) or ("Item " .. id)
-        print("Going for a Song: " .. name .. " is on the Ignored list.")
         ns.updateUI()
     end
     return true
 end
 
-local MENU_ITEMS = { { "sell", "Sell to vendor", true }, { "auction", "Auction", true }, { "unqueue", "Remove from Queue" }, { "ignore", "Ignore Item", true } }
+local MENU_ITEMS = { { "sell", "Sell to vendor", true }, { "auction", "Auction", true }, { "keep", "Keep an amount..." }, { "unqueue", "Remove from Queue" }, { "ignore", "Ignore Item", true } }
+
+local function buildChoiceFlyout(menu, anchor, width, choices, action)
+    local fly = CreateFrame("Frame", nil, menu)
+    fly:SetFrameStrata("FULLSCREEN_DIALOG")
+    fly:EnableMouse(true)
+    fly:SetSize(width, 4 + #choices * 24)
+    fly.bg = Skin.tex(fly, "BACKGROUND", "field")
+    fly.bg:SetAllPoints()
+    Skin.border(fly)
+    fly.rows = {}
+    for i, choice in ipairs(choices) do
+        local b = CreateFrame("Button", nil, fly)
+        b:SetHeight(24)
+        b:SetPoint("TOPLEFT", fly, "TOPLEFT", 1, -2 - (i - 1) * 24)
+        b:SetPoint("TOPRIGHT", fly, "TOPRIGHT", -1, -2 - (i - 1) * 24)
+        b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+        b.hl:SetAllPoints()
+        b.hl:SetColorTexture(1, 1, 1, 0.1)
+        b.text = Skin.fs(b, 13, "text", "LEFT")
+        b.text:SetPoint("LEFT", 10, 0)
+        b.text:SetText(choice[1])
+        b:SetScript("OnClick", function()
+            menu:Hide()
+            ui.runAction(menu.e, action, choice[2])
+        end)
+        fly.rows[i] = b
+    end
+    fly:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 0, 0)
+    fly:Hide()
+    return fly
+end
 
 local function buildMenu()
     local m = CreateFrame("Frame", nil, UIParent)
@@ -2322,89 +2432,9 @@ local function buildMenu()
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         m.items[i] = b
     end
-    local fly = CreateFrame("Frame", nil, m)
-    fly:SetFrameStrata("FULLSCREEN_DIALOG")
-    fly:EnableMouse(true)
-    fly:SetSize(190, 4 + #IGNORE_FOR * 24)
-    fly.bg = Skin.tex(fly, "BACKGROUND", "field")
-    fly.bg:SetAllPoints()
-    Skin.border(fly)
-    for i, opt in ipairs(IGNORE_FOR) do
-        local b = CreateFrame("Button", nil, fly)
-        b:SetHeight(24)
-        b:SetPoint("TOPLEFT", fly, "TOPLEFT", 1, -2 - (i - 1) * 24)
-        b:SetPoint("TOPRIGHT", fly, "TOPRIGHT", -1, -2 - (i - 1) * 24)
-        b.hl = b:CreateTexture(nil, "HIGHLIGHT")
-        b.hl:SetAllPoints()
-        b.hl:SetColorTexture(1, 1, 1, 0.1)
-        b.text = Skin.fs(b, 13, "text", "LEFT")
-        b.text:SetPoint("LEFT", 10, 0)
-        b.text:SetText(opt[1])
-        b:SetScript("OnClick", function()
-            m:Hide()
-            ui.runAction(m.e, "ignore", opt[2])
-        end)
-    end
-    fly:SetPoint("TOPLEFT", m.items[#MENU_ITEMS], "TOPRIGHT", 0, 0)
-    fly:Hide()
-    m.fly = fly
-    local fly2 = CreateFrame("Frame", nil, m)
-    fly2:SetFrameStrata("FULLSCREEN_DIALOG")
-    fly2:EnableMouse(true)
-    fly2:SetSize(230, 76)
-    fly2.bg = Skin.tex(fly2, "BACKGROUND", "field")
-    fly2.bg:SetAllPoints()
-    Skin.border(fly2)
-    fly2.rows = {}
-    for i, opt in ipairs({ { "Once", "once" }, { "Always", "always" } }) do
-        local b = CreateFrame("Button", nil, fly2)
-        b:SetHeight(24)
-        b:SetPoint("TOPLEFT", fly2, "TOPLEFT", 1, -2 - (i - 1) * 24)
-        b:SetPoint("TOPRIGHT", fly2, "TOPRIGHT", -1, -2 - (i - 1) * 24)
-        b.hl = b:CreateTexture(nil, "HIGHLIGHT")
-        b.hl:SetAllPoints()
-        b.hl:SetColorTexture(1, 1, 1, 0.1)
-        b.text = Skin.fs(b, 13, "text", "LEFT")
-        b.text:SetPoint("LEFT", 10, 0)
-        b.text:SetText(opt[1])
-        b.label = opt[1]
-        b:SetScript("OnClick", function()
-            m:Hide()
-            ui.runAction(m.e, "auction", opt[2])
-        end)
-        fly2.rows[i] = b
-    end
-    fly2:SetPoint("TOPLEFT", m.items[2], "TOPRIGHT", 0, 0)
-    fly2:Hide()
-    m.fly2 = fly2
-    local fly3 = CreateFrame("Frame", nil, m)
-    fly3:SetFrameStrata("FULLSCREEN_DIALOG")
-    fly3:EnableMouse(true)
-    fly3:SetSize(250, 76)
-    fly3.bg = Skin.tex(fly3, "BACKGROUND", "field")
-    fly3.bg:SetAllPoints()
-    Skin.border(fly3)
-    fly3.rows = {}
-    for i, opt in ipairs({ { "Once", "once" }, { "Always", "always" } }) do
-        local b = CreateFrame("Button", nil, fly3)
-        b:SetHeight(24)
-        b:SetPoint("TOPLEFT", fly3, "TOPLEFT", 1, -2 - (i - 1) * 24)
-        b:SetPoint("TOPRIGHT", fly3, "TOPRIGHT", -1, -2 - (i - 1) * 24)
-        b.hl = b:CreateTexture(nil, "HIGHLIGHT")
-        b.hl:SetAllPoints()
-        b.hl:SetColorTexture(1, 1, 1, 0.1)
-        b.text = Skin.fs(b, 13, "text", "LEFT")
-        b.text:SetPoint("LEFT", 10, 0)
-        b.text:SetText(opt[1])
-        b:SetScript("OnClick", function()
-            m:Hide()
-            ui.runAction(m.e, "sell", opt[2])
-        end)
-        fly3.rows[i] = b
-    end
-    fly3:SetPoint("TOPLEFT", m.items[1], "TOPRIGHT", 0, 0)
-    fly3:Hide()
-    m.fly3 = fly3
+    m.fly = buildChoiceFlyout(m, m.items[#MENU_ITEMS], 190, IGNORE_FOR, "ignore")
+    m.fly2 = buildChoiceFlyout(m, m.items[2], 230, { { "Once", "once" }, { "Always", "always" } }, "auction")
+    m.fly3 = buildChoiceFlyout(m, m.items[1], 250, { { "Once", "once" }, { "Always", "always" } }, "sell")
     local catcher = CreateFrame("Button", nil, UIParent)
     catcher:SetAllPoints(UIParent)
     catcher:SetFrameStrata("FULLSCREEN")
@@ -2433,6 +2463,10 @@ function ui.openMenu(e)
         if it[1] == "unqueue" then
             local always = db().auto[e.itemID] ~= nil or db().queue[e.itemID] == "always"
             label = always and "Remove from Always" or "Remove from Queue"
+        end
+        if it[1] == "keep" then
+            local n = db().keep[e.itemID]
+            label = n and ("Keep an amount (" .. n .. ")...") or it[2]
         end
         if it[1] == "auction" then
             local q = db().queue[e.itemID]
@@ -2475,6 +2509,7 @@ local MODIFIER_KEYS = { LSHIFT = 1, RSHIFT = 1, LCTRL = 1, RCTRL = 1, LALT = 1, 
 
 -- A key the gamer gave to an action works while the mouse is over an item here; any other key goes on to the game.
 function ui.rowKey(row, key)
+    if InCombatLockdown() then return end
     local rec = row.rec
     local action, rule
     if rec and rec.kind == "item" and not rec.e.gone and not MODIFIER_KEYS[key] then
@@ -2523,12 +2558,15 @@ function ui.rowTip(row)
             if key and key ~= "" then GameTooltip:AddLine("|cffffd100" .. Logic.keyName(key) .. "|r " .. a.label:lower(), 0.7, 0.85, 1) end
         end
         if ns.hasAuctionator() and db().opts.colRec ~= false then
-            local lines = Logic.explain(e, db(), ns.ahAge(e), ns.auctionStatsFor(e))
+            local lines = Logic.explain(e, db(), ns.ahAge(e))
             GameTooltip:AddLine(" ")
             for _, l in ipairs(lines) do GameTooltip:AddLine(l, 1, 1, 1, true) end
         end
-        local w = Logic.warnings(e, db())
-        if #w > 0 then GameTooltip:AddLine("Selling this item asks first.", 1, 0.6, 0.2) end
+        local failed = Logic.failLines(e, db())
+        if failed then
+            GameTooltip:AddLine(" ")
+            for _, l in ipairs(failed) do GameTooltip:AddLine(l, 1, 0.82, 0, true) end
+        end
         local tags = {}
         if e.inSet then tags[#tags + 1] = "|cff4cff6aSet|r: in an equipment set" .. ((e.setNames and e.setNames ~= "") and (" (" .. e.setNames .. ")") or "") end
         if e.bound then tags[#tags + 1] = "|cffff8a1fBound|r: soulbound" end
@@ -2560,23 +2598,10 @@ local function buildModal()
     m.icon:SetSize(22, 22)
     m.name = Skin.fs(m, 13, "text", "LEFT")
     m.value = Skin.fs(m, 13, "text", "RIGHT")
-    m.warn = {}
-    for i = 1, 6 do
-        local w = Skin.fs(m, 13, "text", "LEFT")
-        w:SetWidth(380)
-        w:SetWordWrap(true)
-        m.warn[i] = w
-    end
     m.lead = Skin.fs(m, 12, "dim", "LEFT")
     m.lead:SetWordWrap(true)
     m.foot = Skin.fs(m, 11, "dim", "LEFT")
     m.foot:SetWordWrap(true)
-    m.noAsk = CreateFrame("CheckButton", nil, m, "UICheckButtonTemplate")
-    m.noAsk:SetSize(20, 20)
-    Skin.widget("check", m.noAsk)
-    m.noAskLabel = Skin.fs(m, 13, "dim", "LEFT")
-    m.noAskLabel:SetPoint("LEFT", m.noAsk, "RIGHT", 2, 0)
-    m.noAskLabel:SetText("Do not ask again for this item.")
     m.rows = {}
     for i = 1, 10 do
         local r = {}
@@ -2603,8 +2628,7 @@ local function buildModal()
 end
 
 local function hideAll(m)
-    m.icon:Hide(); m.name:Hide(); m.value:Hide(); m.noAsk:Hide(); m.noAskLabel:Hide(); m.more:Hide(); m.lead:Hide(); m.foot:Hide()
-    for _, w in ipairs(m.warn) do w:Hide() end
+    m.icon:Hide(); m.name:Hide(); m.value:Hide(); m.more:Hide(); m.lead:Hide(); m.foot:Hide()
     for _, r in ipairs(m.rows) do r.check:Hide(); r.icon:Hide(); r.name:Hide(); r.why:Hide() end
 end
 
@@ -2613,50 +2637,68 @@ local function place(m)
     if ui.frame and ui.frame:IsShown() then m:SetPoint("CENTER", ui.frame, "CENTER", 0, 20) else m:SetPoint("CENTER") end
 end
 
-function ns.confirmOne(e, warnings, onConfirm)
-    local m = buildModal()
-    hideAll(m)
-    m:SetWidth(420)
-    m:EnableMouseWheel(false)
-    m.title:SetText("Sell this item?")
+-- Asks how many of an item to keep; selling, posting and mailing then deal only with the amount above it.
+local function buildKeep()
+    local m = CreateFrame("Frame", "GoingForASongKeep", UIParent)
+    m:SetSize(380, 190)
+    m:SetFrameStrata("DIALOG")
+    m:SetClampedToScreen(true)
+    m:SetToplevel(true)
+    m:EnableMouse(true)
+    m.bg = Skin.tex(m, "BACKGROUND", "bg")
+    m.bg:SetAllPoints()
+    Skin.border(m, "accent")
+    m.title = Skin.fs(m, 14, "accent", "LEFT")
+    m.title:SetPoint("TOPLEFT", 14, -12)
+    m.title:SetText("Keep an amount")
+    m.icon = m:CreateTexture(nil, "ARTWORK")
+    m.icon:SetSize(22, 22)
     m.icon:SetPoint("TOPLEFT", 14, -38)
-    m.icon:SetTexture(e.icon or 134400)
-    m.icon:Show()
-    m.name:ClearAllPoints()
+    m.name = Skin.fs(m, 13, "text", "LEFT")
     m.name:SetPoint("LEFT", m.icon, "RIGHT", 8, 0)
-    m.name:SetText(nameText(e, true))
-    m.name:Show()
-    m.value:ClearAllPoints()
-    m.value:SetPoint("TOPRIGHT", -14, -42)
-    m.value:SetText(Logic.money(e.vendorUnit * e.count))
-    m.value:Show()
-    local y = -72
-    for i, w in ipairs(warnings) do
-        local line = m.warn[i]
-        if not line then break end
-        line:ClearAllPoints()
-        line:SetPoint("TOPLEFT", 14, y)
-        line:SetText("|cffffa500!|r " .. w.text)
-        line:Show()
-        y = y - line:GetStringHeight() - 6
-    end
-    m.noAsk:ClearAllPoints()
-    m.noAsk:SetPoint("TOPLEFT", 12, y - 4)
-    m.noAsk:SetChecked(false)
-    m.noAsk:Show()
-    m.noAskLabel:Show()
-    m.cancel:ClearAllPoints()
+    m.name:SetWidth(330)
+    m.name:SetWordWrap(false)
+    m.lead = Skin.fs(m, 12, "dim", "LEFT")
+    m.lead:SetPoint("TOPLEFT", 14, -70)
+    m.lead:SetWidth(352)
+    m.lead:SetWordWrap(true)
+    m.label = Skin.fs(m, 13, "text", "LEFT")
+    m.label:SetPoint("BOTTOMLEFT", 14, 56)
+    m.label:SetText("Keep")
+    m.edit = ui.edit(m, 60, function() return m.start or 0 end, function() end, 5)
+    m.edit:SetPoint("LEFT", m.label, "RIGHT", 10, 0)
+    m.status = Skin.fs(m, 11, "dim", "LEFT")
+    m.status:SetPoint("LEFT", m.edit, "RIGHT", 12, 0)
+    m.status:SetWidth(220)
+    m.status:SetWordWrap(false)
+    m.cancel = ui.button(m, "Cancel", 90, 24, function() m:Hide() end)
     m.cancel:SetPoint("BOTTOMRIGHT", -14, 12)
-    m.ok:ClearAllPoints()
-    m.ok:SetPoint("RIGHT", m.cancel, "LEFT", -8, 0)
-    m.ok:SetText("Sell")
-    m.ok:SetScript("OnClick", function()
-        local noAsk = m.noAsk:GetChecked() and true or false
+    m.ok = ui.button(m, "Save", 90, 24, function()
+        local n = tonumber(m.edit:GetText())
+        db().keep[m.e.itemID] = (n and n > 0) and n or nil
         m:Hide()
-        onConfirm(noAsk)
+        ns.refresh()
     end)
-    m:SetHeight(-y + 62)
-    place(m)
+    m.ok:SetPoint("RIGHT", m.cancel, "LEFT", -8, 0)
+    if UISpecialFrames then tinsert(UISpecialFrames, "GoingForASongKeep") end
+    m:Hide()
+    return m
+end
+
+function ui.askKeep(e)
+    ui.keepDialog = ui.keepDialog or buildKeep()
+    local m = ui.keepDialog
+    local d = db()
+    m.e = e
+    m.start = d.keep[e.itemID] or 0
+    m.icon:SetTexture(e.icon or 134400)
+    m.name:SetText(nameText(e))
+    m.lead:SetText("Anything above this amount is sold when you use Always for this item, to the vendor or at the auction house. Leave it at 0 to sell everything.")
+    m.edit:Refresh()
+    local on = d.auto[e.itemID] and "Always sell to vendor" or d.queue[e.itemID] == "always" and "Always auction"
+    m.status:SetText(on and ("|cff999999" .. on .. "|r") or "|cffff8080Not on an Always list yet|r")
+    m:ClearAllPoints()
+    if ui.frame and ui.frame:IsShown() then m:SetPoint("CENTER", ui.frame, "CENTER", 0, 20) else m:SetPoint("CENTER") end
     m:Show()
 end
 

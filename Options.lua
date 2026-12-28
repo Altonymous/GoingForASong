@@ -128,36 +128,6 @@ function ns.buildOptions(ui)
         "Sells every item on the Auto-Sell List (the Rules tab) as soon as you open a vendor. Items in an equipment set are never sold this way.\n\nExample: add Linen Cloth to the list and it sells on every visit.",
         getter("autoOnOpen"), setter("autoOnOpen"))
     closeBox(b)
-    b = openBox(f, "Ask before selling")
-    check(b, 0, "Gear set items.", "Ask about gear set items",
-        "Opens a confirmation window before an item that belongs to an equipment set is sold. Sets are read from the game's equipment manager.", getter("warnSet"), setter("warnSet"))
-    check(b, 0, "Soulbound items.", "Ask about soulbound items",
-        "Opens a confirmation window before a soulbound item is sold. A bound item cannot be bought again once the vendor's buyback list moves on.", getter("warnBound"), setter("warnBound"))
-    check(b, 0, "Bind-on-equip items.", "Ask about bind-on-equip items",
-        "Opens a confirmation window before an item that is bind on equip is sold. These can often be sold to other players.", getter("warnBoE"), setter("warnBoE"))
-    local qualityCheck = check(b, 0, "Items of quality", "Ask about item quality",
-        "Opens a confirmation window before an item of the chosen quality or better is sold. Untick it to skip this check.",
-        getter("warnQualityOn"), setter("warnQualityOn"))
-    local quality = ui.dropdown(b.p, 120, function()
-        return { { value = 1, label = "Common" }, { value = 2, label = "Uncommon" }, { value = 3, label = "Rare" },
-            { value = 4, label = "Epic" }, { value = 5, label = "Legendary" }, { value = 6, label = "Artifact" } }
-    end, getter("warnQuality"), setter("warnQuality"))
-    ui.setTip(quality, "Item quality", "Items of this quality or any better one ask first.")
-    quality:SetPoint("LEFT", qualityCheck.label, "RIGHT", 8, 0)
-    track(quality)
-    local better = Skin.fs(b.p, 13, "text", "LEFT")
-    better:SetPoint("LEFT", quality, "RIGHT", 8, 0)
-    better:SetText("or better.")
-    ui.qualityParts = { quality, better }
-    local valueCheck = check(b, 0, "Stacks worth more than", "Ask about valuable stacks",
-        "Opens a confirmation window when a stack would sell to the vendor for more than this amount.", getter("warnValueOn"), setter("warnValueOn"))
-    local valueMoney = ui.money(b.p, getter("warnValueCopper"), setter("warnValueCopper"))
-    valueMoney:SetPoint("LEFT", valueCheck.label, "RIGHT", 8, 0)
-    for _, part in ipairs(valueMoney.parts) do
-        ui.setTip(part, "Ask about valuable stacks", "Opens a confirmation window when a stack would sell to the vendor for more than this amount.")
-    end
-    track(valueMoney)
-    closeBox(b)
 
     f = newForm("queueopt")
     f.y = -14
@@ -269,9 +239,9 @@ function ns.buildOptions(ui)
     local function listGroup(b, key, hideKey, flatLabel, tipName, noun)
         local dd = ui.dropdown(b.p, 214, function()
             return { { value = "day", label = flatLabel },
-                { value = "eui", label = "EllesmereUI categories", disabled = not ns.hasEUICategories() } }
+                { value = "category", label = "Categories", disabled = not ns.hasCategories() } }
         end, getter(key), setter(key))
-        ui.setTip(dd, "Group " .. tipName .. " by", flatLabel .. " shows the list as it is. EllesmereUI categories groups it under the same headings as EllesmereUI Bags. Needs EllesmereUI Bags for categories.")
+        ui.setTip(dd, "Group " .. tipName .. " by", flatLabel .. " shows the list as it is. Categories groups it under Categorizor's categories, including your own.")
         field(b, "Group by", dd)
         check(b, 0, "Hide groups with no " .. noun .. ".", "Hide empty " .. tipName .. " groups",
             "When on, a category with nothing in it is not shown. When off, every category shows a header.",
@@ -355,9 +325,9 @@ function ns.buildOptions(ui)
     local adv = box(6, -140, nil, 206, "Advisor tab")
     local group = ui.dropdown(adv.p, 214, function()
         return { { value = "none", label = "None" },
-            { value = "eui", label = "EllesmereUI categories", disabled = not ns.hasEUICategories() } }
+            { value = "category", label = "Categories", disabled = not ns.hasCategories() } }
     end, getter("groupBy"), setter("groupBy"))
-    ui.setTip(group, "Group the Advisor by", "None shows one list sorted by value. EllesmereUI categories groups items under the same headings as EllesmereUI Bags, including your own categories. Needs EllesmereUI Bags.")
+    ui.setTip(group, "Group the Advisor by", "None shows one list sorted by value. Categories groups items under Categorizor's categories, including your own, with Item Set Gear and Reagent Bag first.")
     field(adv, "Group by", group)
     check(adv, 0, "Hide groups with no items.", "Hide empty Advisor groups",
         "When on, a category with nothing to sell is not shown. When off, every category shows a header, even with zero items.",
@@ -449,11 +419,5 @@ function ns.buildOptions(ui)
         end
         gate(ui.postAmountParts, o().postRule == "undercut")
         ui.clearWho:SetEnabled((o().mailTo or "") ~= "")
-        if ui.qualityParts then
-            for _, p in ipairs(ui.qualityParts) do
-                p:SetAlpha(o().warnQualityOn and 1 or 0.4)
-                if p.SetEnabled then p:SetEnabled(o().warnQualityOn and true or false) end
-            end
-        end
     end
 end

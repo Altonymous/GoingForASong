@@ -3,8 +3,9 @@ local Logic = ns.Logic
 local db = ns.db
 
 local MAX_ATTACH = ATTACHMENTS_MAX_SEND or 12
-local sendMailFn = function(...) return (_G.SendMail or (C_Mail and C_Mail.SendMail))(...) end
-local clickAttach = function(...) return (_G.ClickSendMailItemButton or (C_Mail and C_Mail.ClickSendMailItemButton))(...) end
+local function mailApi(name) return _G[name] or (C_Mail and C_Mail[name]) end
+local function sendMailFn(...) return mailApi("SendMail")(...) end
+local function clickAttach(...) return mailApi("ClickSendMailItemButton")(...) end
 
 -- Forever names have a surname; UnitName gives the first name alone, which is what profiles are keyed by.
 function ns.fullName()
@@ -61,7 +62,7 @@ end
 -- why this item itself cannot be mailed right now, whoever gets it, or nil
 function ns.mailItemBlock(e)
     if not ns.mailOpen then return "Open the mailbox to mail this item." end
-    if not ((_G.SendMail or (C_Mail and C_Mail.SendMail)) and (_G.ClickSendMailItemButton or (C_Mail and C_Mail.ClickSendMailItemButton))) then
+    if not (mailApi("SendMail") and mailApi("ClickSendMailItemButton")) then
         return "This game version gives this addon no way to mail items."
     end
     if e.bound then return "This item is soulbound, so it cannot be mailed." end
@@ -83,32 +84,21 @@ local mailQty = {}
 
 -- items left in the mail window by an earlier try stay locked in the bags until it is emptied
 local function clearSendMail()
-    local clear = _G.ClearSendMail or (C_Mail and C_Mail.ClearSendMail)
+    local clear = mailApi("ClearSendMail")
     if clear then clear() end
 end
 
 -- the first empty attachment slot: the mail window may close gaps, so counting items is not enough
 local function freeSlot()
-    local get = _G.GetSendMailItem or (C_Mail and C_Mail.GetSendMailItem)
+    local get = mailApi("GetSendMailItem")
     if not get then return nil end
     for i = 1, MAX_ATTACH do
         if not get(i) then return i end
     end
 end
 
-local function itemStillThere(e)
-    local info = C_Container.GetContainerItemInfo(e.bag, e.slot)
-    return info and info.itemID == e.itemID and not info.isLocked
-end
-
-local lastTo
-
-local function finish(sent, mails, failedText)
+local function finish()
     sending = nil
-    if failedText then print("Going for a Song: " .. failedText) end
-    if sent > 0 then
-        print(("Going for a Song: mailed %d item(s) to %s in %d mail(s)."):format(sent, lastTo or "?", mails))
-    end
     db().mailLog = Logic.pruneLog(db().mailLog, time(), db().opts, "mail")
     ns.refresh()
 end
@@ -141,7 +131,6 @@ local function splitStacks(list, done)
         end
         local bag, slot = freeBagSlot(reserved)
         if not bag then
-            print("Going for a Song: there is no free bag slot to split " .. (e.name or "the item") .. ", so it was skipped.")
             return step()
         end
         ClearCursor()
@@ -157,7 +146,6 @@ local function splitStacks(list, done)
                 return step()
             end
             if tries >= 12 then
-                print("Going for a Song: " .. (e.name or "the item") .. " could not be split, so it was skipped.")
                 return step()
             end
             C_Timer.After(0.2, look)
@@ -168,73 +156,66 @@ local function splitStacks(list, done)
 end
 
 function ns.mailItems(list, over)
-    if sending then print("Going for a Song: a mail is still being sent. Please wait a moment.") return end
+    if sending then return end
     local to = ns.mailTarget(over)
-    lastTo = to
-    if #list == 0 then print("Going for a Song: nothing to send.") return end
-    if not to then print("Going for a Song: set a default mail target in Options.") return end
-    if ns.mailsToSelf(over) then print("Going for a Song: " .. to .. " is the character you are playing, so nothing is sent.") return end
+    if #list == 0 or not to or ns.mailsToSelf(over) then return end
     local batches = Logic.batches(list, MAX_ATTACH)
-    local sent, mails, idx = 0, 0, 0
+    local idx = 0
     local have, sentBy = {}, {}
     for _, o in ipairs(ns.entries) do
         if not o.gone then have[o.itemID] = (have[o.itemID] or 0) + o.count end
     end
-    sending = { }
-    local total = 0
-    for _, e in ipairs(list) do total = total + (e.take or e.count) end
-    print(("Going for a Song: sending %d item(s) in %d stack(s) to %s."):format(total, #list, to))
+    local run = {}
+    sending = run
 
     local function nextBatch()
+        -- the run may have ended (mailbox closed, send failed) while this call was waiting on a timer
+        if sending ~= run then return end
         idx = idx + 1
         local batch = batches[idx]
-        if not batch then return finish(sent, mails) end
+        if not batch then return finish() end
         local used = {}
         for _, e in ipairs(batch) do
-            if itemStillThere(e) then
+            if ns.stillThere(e) then
                 ClearCursor()
                 C_Container.PickupContainerItem(e.bag, e.slot)
                 local slot = freeSlot() or (#used + 1)
                 clickAttach(slot)
-                local get = _G.GetSendMailItem or (C_Mail and C_Mail.GetSendMailItem)
+                local get = mailApi("GetSendMailItem")
                 local attached = not (get and not get(slot))
                 local want = e.take or e.count
                 local got = get and select(4, get(slot))
                 if (CursorHasItem and CursorHasItem()) or not attached then
                     ClearCursor()
-                    print("Going for a Song: the mail window would not take " .. (e.name or "an item") .. ".")
                 elseif got and got ~= want then
                     clickAttach(slot, true)
                     ClearCursor()
-                    print(("Going for a Song: the game put %d of %s in the mail instead of %d, so it was taken out again."):format(got, e.name or "an item", want))
                 else
                     used[#used + 1] = e
                 end
             end
         end
-        if #used == 0 then
-            print("Going for a Song: none of those items could be attached. They may be locked or already in the mail window.")
-            return nextBatch()
-        end
-        sending.batch = used
-        sending.token = {}
-        local token = sending.token
+        if #used == 0 then return nextBatch() end
+        run.batch = used
+        run.token = {}
+        local token = run.token
         sendMailFn(to, "Going for a Song", "")
         C_Timer.After(10, function()
-            if sending and sending.token == token then finish(sent, mails, "the mail did not go through. Check the mailbox and try again.") end
+            if sending == run and run.token == token then finish() end
         end)
     end
 
-    sending.onResult = function(ok)
-        local used = sending.batch
-        sending.token = nil
-        if not ok then return finish(sent, mails, "the game could not send the mail.") end
+    run.onResult = function(ok)
+        -- emptying the mail window raises a mail event of its own, before any mail of this run has gone out
+        if sending ~= run or not run.token then return end
+        local used = run.batch
+        run.token = nil
+        if not ok then return finish() end
         local now = time()
         for _, e in ipairs(used) do
             local n = e.take or e.count
             db().mailLog[#db().mailLog + 1] = { t = now, session = ns.session, from = ns.me, itemID = e.itemID, name = e.name, icon = e.icon,
                 quality = e.quality, link = e.link, count = n, to = to }
-            sent = sent + n
             sentBy[e.itemID] = (sentBy[e.itemID] or 0) + n
         end
         for id in pairs(sentBy) do mailQty[id] = nil end
@@ -242,7 +223,6 @@ function ns.mailItems(list, over)
             -- a Once item leaves the queue when everything of it has gone; a part of it keeps it there
             if n >= (have[id] or 0) and (db().queue[id] == "once" or db().queue[id] == true) then db().queue[id] = nil end
         end
-        mails = mails + 1
         C_Timer.After(0.4, nextBatch)
     end
     clearSendMail()
@@ -272,22 +252,12 @@ function ns.mailClosed()
 end
 
 function ns.mailQtyFor(row)
-    return math.max(1, math.min(mailQty[row.itemID] or row.count, row.count))
+    local most = math.max(1, row.count - ns.keepOf(row))
+    return math.max(1, math.min(mailQty[row.itemID] or most, most))
 end
 
 function ns.setMailQty(row, n)
     mailQty[row.itemID] = n and math.max(1, math.min(n, row.count)) or nil
-end
-
-function ns.mailRowFor(e)
-    local row = setmetatable({ count = 0, stacks = {} }, { __index = e })
-    for _, o in ipairs(ns.entries) do
-        if o.itemID == e.itemID and not o.gone then
-            row.count = row.count + o.count
-            row.stacks[#row.stacks + 1] = o
-        end
-    end
-    return row
 end
 
 -- the stacks to send for a quantity, largest first; the last one may be a part of a stack
