@@ -1,0 +1,179 @@
+local _, ns = ...
+ns = ns or {}
+local BagLogic = {}
+ns.BagLogic = BagLogic
+
+-- The sidebar's own order for Categorizor's top-level categories; Categorizor's order says where items land, not
+-- where they are drawn. Reagent Bag comes from this addon, since it depends on where an item sits.
+BagLogic.TOP_ORDER = { "field_kit", "fishing", "professions", "equipment", "gfas:sets", "gfas:reagentbag", "quests",
+    "containers", "keys", "junk", "miscellaneous" }
+BagLogic.PLACES = {
+    { key = "gfas:reagentbag", name = "Reagent Bag" },
+}
+
+-- categories: Categorizor's list ({ key, name, icon, parent }). sets: the character's equipment sets
+-- ({ id, name, icon, items = { [itemID] = true } }). Returns the top-level nodes in sidebar order, each
+-- { key, name, icon, children = { nodes } }. A player's own top-level category sits before Junk.
+-- Gear Sets is a view, not a category: its nodes carry items, an item can sit in several sets, and every item
+-- keeps its category as well.
+function BagLogic.tree(categories, sets)
+    local nodes, byKey, top = {}, {}, {}
+    local function node(c)
+        local n = { key = c.key, name = c.name, icon = c.icon, parent = c.parent, children = {} }
+        byKey[c.key] = n
+        nodes[#nodes + 1] = n
+        return n
+    end
+    for _, c in ipairs(categories) do node(c) end
+    for _, c in ipairs(BagLogic.PLACES) do
+        if not byKey[c.key] then node(c) end
+    end
+    for _, n in ipairs(nodes) do
+        local p = n.parent and byKey[n.parent]
+        if p then p.children[#p.children + 1] = n else top[#top + 1] = n end
+    end
+    if sets and #sets > 0 then
+        local view = { key = "gfas:sets", name = "Gear Sets", view = true, children = {}, items = {} }
+        for _, set in ipairs(sets) do
+            view.children[#view.children + 1] = { key = "gfas:set:" .. tostring(set.id), name = set.name, icon = set.icon,
+                view = true, items = set.items or {}, children = {} }
+            for id in pairs(set.items or {}) do view.items[id] = true end
+        end
+        top[#top + 1] = view
+    end
+    local rank = {}
+    for i, key in ipairs(BagLogic.TOP_ORDER) do rank[key] = i end
+    local beforeJunk = (rank.junk or #BagLogic.TOP_ORDER) - 0.5
+    local seen = {}
+    for i, n in ipairs(top) do seen[n] = i end
+    table.sort(top, function(a, b)
+        local ra, rb = rank[a.key] or beforeJunk, rank[b.key] or beforeJunk
+        if ra ~= rb then return ra < rb end
+        return seen[a] < seen[b]
+    end)
+    return top
+end
+
+-- the keys a sidebar node stands for: itself and every category inside it
+function BagLogic.keysOf(n, out)
+    out = out or {}
+    out[n.key] = true
+    for _, c in ipairs(n.children) do BagLogic.keysOf(c, out) end
+    return out
+end
+
+function BagLogic.find(tree, key)
+    for _, n in ipairs(tree) do
+        if n.key == key then return n end
+        local hit = BagLogic.find(n.children, key)
+        if hit then return hit end
+    end
+end
+
+-- item count per key; a parent counts what its categories hold
+function BagLogic.counts(entries, tree)
+    local own = {}
+    for _, e in ipairs(entries) do
+        if e.category then own[e.category] = (own[e.category] or 0) + 1 end
+    end
+    local out = {}
+    local function walk(n)
+        if n.view then
+            local total = 0
+            for _, e in ipairs(entries) do
+                if n.items[e.itemID] then total = total + 1 end
+            end
+            for _, c in ipairs(n.children) do walk(c) end
+            out[n.key] = total
+            return 0
+        end
+        local total = own[n.key] or 0
+        for _, c in ipairs(n.children) do total = total + walk(c) end
+        out[n.key] = total
+        return total
+    end
+    for _, n in ipairs(tree) do walk(n) end
+    out.all = #entries
+    return out
+end
+
+local function sortItems(list, sortKey, descending)
+    table.sort(list, function(a, b)
+        local av, bv
+        if sortKey == "ilvl" then av, bv = a.ilvl or 0, b.ilvl or 0
+        elseif sortKey == "count" then av, bv = a.count or 1, b.count or 1
+        elseif sortKey == "vendor" then av, bv = (a.vendorUnit or 0) * (a.count or 1), (b.vendorUnit or 0) * (b.count or 1)
+        elseif sortKey == "ah" then av, bv = (a.ahUnit or 0) * (a.count or 1), (b.ahUnit or 0) * (b.count or 1)
+        end
+        if av ~= nil and av ~= bv then
+            if descending then return av > bv end
+            return av < bv
+        end
+        local an, bn = a.name or "", b.name or ""
+        if an ~= bn then
+            if sortKey == "name" and descending then return an > bn end
+            return an < bn
+        end
+        if a.bag ~= b.bag then return (a.bag or 0) < (b.bag or 0) end
+        return (a.slot or 0) < (b.slot or 0)
+    end)
+end
+
+-- The list to draw: { kind = "parent" | "category", node, count } headers and { kind = "item", e } rows, in sidebar
+-- order. selected: a key from the tree, or nil for All Items. matches(e): the search. An item whose category is
+-- not in the tree (still loading) goes under Loading at the end. hideEmpty leaves out headers with nothing under them.
+function BagLogic.rows(entries, tree, selected, matches, opts)
+    opts = opts or {}
+    local by = {}
+    local loading = {}
+    for _, e in ipairs(entries) do
+        if not matches or matches(e) then
+            if e.category and BagLogic.find(tree, e.category) then
+                by[e.category] = by[e.category] or {}
+                table.insert(by[e.category], e)
+            else
+                loading[#loading + 1] = e
+            end
+        end
+    end
+    local out = {}
+    local function emit(n, depth)
+        local items = by[n.key] or {}
+        if n.view and #n.children == 0 then
+            items = {}
+            for _, e in ipairs(entries) do
+                if n.items[e.itemID] and (not matches or matches(e)) then items[#items + 1] = e end
+            end
+        end
+        local inside = 0
+        local childRows = {}
+        local saved = out
+        out = childRows
+        for _, c in ipairs(n.children) do inside = inside + emit(c, depth + 1) end
+        out = saved
+        local total = #items + inside
+        if total == 0 and opts.hideEmpty then return 0 end
+        out[#out + 1] = { kind = #n.children > 0 and "parent" or "category", node = n, count = total, depth = depth }
+        if not (opts.collapsed and opts.collapsed[n.key]) then
+            sortItems(items, opts.sortKey or "name", opts.descending)
+            for _, e in ipairs(items) do out[#out + 1] = { kind = "item", e = e, depth = depth } end
+            for _, r in ipairs(childRows) do out[#out + 1] = r end
+        end
+        return total
+    end
+    local roots = tree
+    if selected then
+        local n = BagLogic.find(tree, selected)
+        roots = n and { n } or {}
+    end
+    for _, n in ipairs(roots) do
+        if selected or not n.view then emit(n, 0) end
+    end
+    if not selected and #loading > 0 then
+        out[#out + 1] = { kind = "category", node = { key = "gfas:loading", name = "Loading", children = {} }, count = #loading, depth = 0 }
+        for _, e in ipairs(loading) do out[#out + 1] = { kind = "item", e = e, depth = 0 } end
+    end
+    return out
+end
+
+return BagLogic

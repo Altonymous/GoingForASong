@@ -24,7 +24,7 @@ end
 
 function Logic.profileDefaults()
     return {
-        ignore = {}, auto = {}, queue = {}, keep = {}, collapsed = {}, lastTab = "sell", sold = {},
+        ignore = {}, auto = {}, queue = {}, keep = {}, collapsed = {}, lastTab = "sell", sold = {}, bags = {},
         opts = {
             grayOn = true, autoOnOpen = true,
             keepForever = true, keepNum = 30, keepUnit = "days",
@@ -35,7 +35,7 @@ function Logic.profileDefaults()
             postSource = "auctionator", postRule = "undercut", postUndercutNum = 1, postUndercutUnit = "copper", postHours = 8,
             mailHistForever = true, mailHistNum = 90, mailHistUnit = "days",
             auctionHistForever = true, auctionHistNum = 90, auctionHistUnit = "days", auctionProfit = "received",
-            windowScale = 1,
+            windowScale = 1, bagsHideEmpty = true,
             colTags = true, colVendor = true, colAH = true, colProfit = true, colRec = true,
         },
     }

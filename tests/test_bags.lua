@@ -1,0 +1,86 @@
+local ns = {}
+assert(loadfile("BagLogic.lua"))("GoingForASong", ns)
+local B = ns.BagLogic
+local fails = 0
+local function eq(a, b, msg)
+    if a ~= b then fails = fails + 1; print("FAIL " .. msg .. ": got " .. tostring(a) .. " want " .. tostring(b)) end
+end
+
+local cats = {
+    { key = "junk", name = "Junk" },
+    { key = "quest_items", name = "Quest Items", parent = "quests" },
+    { key = "custom:1", name = "Herbs" },
+    { key = "camp", name = "Camp", parent = "field_kit" },
+    { key = "supplies", name = "Supplies", parent = "field_kit" },
+    { key = "materials", name = "Materials", parent = "professions" },
+    { key = "field_kit", name = "Field Kit" },
+    { key = "professions", name = "Professions" },
+    { key = "quests", name = "Quests" },
+    { key = "miscellaneous", name = "Miscellaneous" },
+}
+local tree = B.tree(cats)
+local keys = {}
+for i, n in ipairs(tree) do keys[i] = n.key end
+eq(table.concat(keys, ","), "field_kit,professions,gfas:reagentbag,quests,custom:1,junk,miscellaneous",
+    "top level in sidebar order, the player's own before Junk")
+eq(tree[1].children[1].key, "camp", "children keep Categorizor's order")
+eq(#tree[1].children, 2, "both children under Field Kit")
+eq(B.find(tree, "materials").name, "Materials", "find a child")
+local ks = B.keysOf(tree[1])
+eq(ks.camp and ks.supplies and ks.field_kit, true, "a parent stands for its children")
+
+local function it(name, key, over)
+    local e = { name = name, category = key, count = 1, vendorUnit = 10, bag = 0, slot = 1 }
+    for k, v in pairs(over or {}) do e[k] = v end
+    return e
+end
+local entries = { it("Tent", "camp"), it("Potion", "supplies", { count = 5 }), it("Bread", "supplies"),
+    it("Silk", "materials"), it("Odd", nil), it("Old", "custom:9") }
+local c = B.counts(entries, tree)
+eq(c.field_kit, 3, "parent count adds its children"); eq(c.supplies, 2, "child count"); eq(c.all, 6, "all items")
+
+local rows = B.rows(entries, tree, nil, nil, { hideEmpty = true })
+eq(rows[1].kind, "parent", "Field Kit header first"); eq(rows[1].count, 3, "with its count")
+eq(rows[2].kind, "category", "then Camp"); eq(rows[2].node.key, "camp", "Camp")
+eq(rows[3].e.name, "Tent", "Camp's item")
+eq(rows[4].node.key, "supplies", "then Supplies"); eq(rows[5].e.name, "Bread", "sorted by name"); eq(rows[6].e.name, "Potion", "Potion after Bread")
+eq(rows[7].node.key, "professions", "Professions next")
+local last = rows[#rows]
+eq(last.kind, "item", "loading items at the end")
+eq(rows[#rows - 2].node.key, "gfas:loading", "under Loading"); eq(rows[#rows - 2].count, 2, "missing and unknown categories")
+
+rows = B.rows(entries, tree, "field_kit", nil, { hideEmpty = true })
+eq(rows[1].node.key, "field_kit", "selecting a parent shows it"); eq(#rows, 6, "and only its categories, no Loading")
+rows = B.rows(entries, tree, "supplies", function(e) return e.name == "Potion" end, { hideEmpty = true })
+eq(#rows, 2, "search inside a category"); eq(rows[2].e.name, "Potion", "the match")
+rows = B.rows(entries, tree, nil, nil, { hideEmpty = true, collapsed = { field_kit = true } })
+eq(rows[2].node.key, "professions", "a collapsed header hides what is under it")
+rows = B.rows(entries, tree, "supplies", nil, { sortKey = "count", descending = true })
+eq(rows[2].e.name, "Potion", "sort by count, most first")
+rows = B.rows(entries, tree, "field_kit", nil, { hideEmpty = false })
+eq(#rows, 6, "nothing empty there to show")
+rows = B.rows({}, tree, nil, nil, { hideEmpty = false })
+eq(rows[1].count, 0, "empty headers shown when asked")
+
+-- Gear Sets: a view on top of the categories
+local stree = B.tree(cats, { { id = 1, name = "Feral", icon = 5, items = { [10] = true, [11] = true } },
+    { id = 2, name = "Fishing", items = { [11] = true } } })
+local skeys = {}
+for i, n in ipairs(stree) do skeys[i] = n.key end
+eq(table.concat(skeys, ","), "field_kit,professions,gfas:sets,gfas:reagentbag,quests,custom:1,junk,miscellaneous", "Gear Sets after the categories it borrows from")
+local gear = { it("Claws", "armor", { itemID = 10 }), it("Pole", "weapons", { itemID = 11 }), it("Tent", "camp", { itemID = 12 }) }
+local sc = B.counts(gear, stree)
+eq(sc["gfas:set:1"], 2, "a set counts its items"); eq(sc["gfas:set:2"], 1, "an item in two sets counts in each")
+eq(sc["gfas:sets"], 2, "Gear Sets counts each item once"); eq(sc.all, 3, "All Items unchanged")
+rows = B.rows(gear, stree, nil, nil, { hideEmpty = true })
+local seenSets = false
+for _, r in ipairs(rows) do if r.kind ~= "item" and r.node.view then seenSets = true end end
+eq(seenSets, false, "All Items lists each item once, under its category")
+rows = B.rows(gear, stree, "gfas:sets", nil, { hideEmpty = true })
+eq(rows[1].node.key, "gfas:sets", "Gear Sets selected"); eq(rows[2].node.name, "Feral", "then each set")
+eq(rows[3].e.name, "Claws", "with its items"); eq(rows[5].node.name, "Fishing", "the second set")
+eq(rows[6].e.name, "Pole", "the pole shows in both sets"); eq(#rows, 6, "and nothing else")
+rows = B.rows(gear, stree, "gfas:set:2", nil, { hideEmpty = true })
+eq(#rows, 2, "one set selected"); eq(rows[2].e.name, "Pole", "its item")
+
+if fails == 0 then print("ok") else print(fails .. " failures") os.exit(1) end

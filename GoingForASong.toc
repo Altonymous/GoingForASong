@@ -20,9 +20,11 @@
 ## OptionalDeps: Auctionator, EllesmereUI, EllesmereUIBags, EllesmereUIBlizzardSkin, ElvUI
 
 Logic.lua
+BagLogic.lua
 Core.lua
 Skin.lua
 UI.lua
+Bags.lua
 Options.lua
 Mail.lua
 Auction.lua

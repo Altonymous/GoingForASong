@@ -41,7 +41,9 @@ The window opens beside it: each bag item shows Vendor, Auction or Scan. Click a
 | Call | Arguments | Returns | Notes |
 |---|---|---|---|
 | `/gfas icons` | none | prints to chat | Shows the candidate icons for the action buttons |
+| `/gfas bags` | none | shows or hides the bag window | Every item in your bags under its category |
 | Key binding | Key Bindings, AddOns, Going for a Song | shows or hides the window | No key is bound by default |
+| Bag window key binding | Key Bindings, AddOns, Going for a Song | shows or hides the bag window | No key is bound by default |
 
 ### Examples
 
@@ -64,7 +66,7 @@ The window opens beside it: each bag item shows Vendor, Auction or Scan. Click a
 | Skip old AH prices | on, 3 days | Items with an older price say Scan |
 | Show my queue at the mailbox and auction house | on | Opens the Advisor filtered to what you queued |
 | Auction price | Undercut by 1 copper, 8 hours | How queued items are priced and listed |
-| Group the Advisor by | Categories | Categorizor's categories, with Item Set Gear and Reagent Bag first; None shows one list |
+| Group the Advisor by | Categories | Categorizor's categories, with Reagent Bag first; None shows one list |
 | Window size | Large | Scales the whole window |
 | Show the minimap icon | on | Turn off if you open the window with a key |
 

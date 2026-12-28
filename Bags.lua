@@ -1,0 +1,608 @@
+local _, ns = ...
+local Logic, BagLogic, Skin = ns.Logic, ns.BagLogic, ns.Skin
+
+local bags = {}
+ns.bags = bags
+
+local W, H = 1020, 600
+local MIN_W, MIN_H, MAX_W, MAX_H = 640, 360, 1800, 1200
+local TOP_H, FOOT_H, HEAD_H = 38, 30, 26
+local SIDE_W, RAIL_W = 156, 40
+local ITEM_H, GROUP_H = 44, 28
+local SIDE_ROW_H = 26
+local COLS = { { "ilvl", "iLvl", 44 }, { "count", "#", 36 }, { "vendor", "Vendor", 96 }, { "ah", "AH", 96 }, { "profit", "Profit", 90 } }
+
+local function db() return ns.db() end
+
+local function state()
+    local d = db()
+    d.bags = d.bags or {}
+    local s = d.bags
+    s.collapsed = s.collapsed or {}
+    return s
+end
+
+local function qualityHex(q)
+    local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q or 1]
+    if c and c.hex then return c.hex end
+    if c and c.r then return ("|cff%02x%02x%02x"):format(c.r * 255, c.g * 255, c.b * 255) end
+    return "|cffffffff"
+end
+
+local function signed(n)
+    if n >= 0 then return "|cff78d088+|r" .. Logic.money(n) end
+    return "|cffe06060-|r" .. Logic.money(-n)
+end
+
+local function cell(e, key)
+    local count = e.count or 1
+    if key == "ilvl" then
+        local isGear = e.ilvl and e.ilvl > 1 and (e.category == "weapons" or e.category == "armor" or e.category == "trinkets")
+        return isGear and tostring(e.ilvl) or "", ""
+    end
+    if key == "count" then return count > 1 and tostring(count) or "", "" end
+    if key == "vendor" then
+        if not e.vendorUnit or e.vendorUnit == 0 then return "|cff8898a8-|r", "" end
+        return Logic.money(e.vendorUnit * count), count > 1 and (Logic.money(e.vendorUnit) .. " ea") or ""
+    end
+    if key == "ah" then
+        if not e.ahUnit or e.bound then return "|cff8898a8-|r", "" end
+        return Logic.money(e.ahUnit * count), count > 1 and (Logic.money(e.ahUnit) .. " ea") or ""
+    end
+    if key == "profit" then
+        local p = (not e.bound and e.vendorUnit) and Logic.profitEa(e, db().opts)
+        if not p then return "|cff8898a8-|r", "" end
+        return signed(p * count), count > 1 and (signed(p) .. " ea") or ""
+    end
+    return "", ""
+end
+
+function bags.read()
+    local out, free = {}, 0
+    local first, last = ns.bagRange()
+    for bag = first, last do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            local e = ns.readSlot(bag, slot, true)
+            if e then out[#out + 1] = e end
+        end
+        free = free + (C_Container.GetContainerNumFreeSlots and C_Container.GetContainerNumFreeSlots(bag) or 0)
+    end
+    bags.entries, bags.free = out, free
+    return out
+end
+
+local function iconBox(parent, size)
+    local box = CreateFrame("Frame", nil, parent)
+    box:SetSize(size, size)
+    box.edge = Skin.tex(box, "BORDER", "border")
+    box.edge:SetAllPoints()
+    box.tex = box:CreateTexture(nil, "ARTWORK")
+    box.tex:SetPoint("TOPLEFT", 1, -1)
+    box.tex:SetPoint("BOTTOMRIGHT", -1, 1)
+    box.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    box.count = box:CreateFontString(nil, "OVERLAY")
+    box.count:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+    box.count:SetPoint("BOTTOMRIGHT", -2, 2)
+    function box:Set(icon, quality, count)
+        self.tex:SetTexture(icon or 134400)
+        local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality or 1]
+        if c and (quality or 1) >= 2 then self.edge:SetColorTexture(c.r, c.g, c.b, 1)
+        else self.edge:SetColorTexture(0.23, 0.25, 0.28, 1) end
+        self.count:SetText((count or 1) > 1 and count or "")
+    end
+    return box
+end
+
+local function makeRow(i)
+    local r = CreateFrame("Button", nil, bags.list)
+    r:RegisterForClicks("AnyUp")
+    r:EnableMouseWheel(true)
+    r.bg = Skin.tex(r, "BACKGROUND", (i % 2 == 0) and "rowA" or "rowB")
+    r.bg:SetAllPoints()
+    r.hdr = Skin.tex(r, "BACKGROUND", "header")
+    r.hdr:SetAllPoints()
+    r.hl = r:CreateTexture(nil, "HIGHLIGHT")
+    r.hl:SetAllPoints()
+    r.hl:SetColorTexture(1, 1, 1, 0.06)
+    r.icon = iconBox(r, ITEM_H - 10)
+    r.name = Skin.fs(r, 14, "text", "LEFT")
+    r.name:SetWordWrap(false)
+    r.title = Skin.fs(r, 14, "accent", "LEFT")
+    r.title:SetWordWrap(false)
+    r.cells = {}
+    for c = 1, #COLS do
+        r.cells[c] = { main = Skin.fs(r, 12, "text", "RIGHT"), sub = Skin.fs(r, 10, "dim", "RIGHT") }
+    end
+    r:SetScript("OnClick", function(self, button) bags.onRowClick(self, button) end)
+    r:SetScript("OnEnter", function(self)
+        local e = self.rec and self.rec.e
+        if not e then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetBagItem(e.bag, e.slot)
+        GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r:SetScript("OnMouseWheel", function(_, delta) bags.scroll(-delta) end)
+    return r
+end
+
+local function layoutRow(r, y, height, width)
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", bags.list, "TOPLEFT", 0, -y)
+    r:SetSize(width, height)
+end
+
+local function fillRow(r, rec, width)
+    r.rec = rec
+    local isItem = rec.kind == "item"
+    r.bg:SetShown(isItem)
+    r.hdr:SetShown(not isItem)
+    r.icon:SetShown(isItem)
+    r.name:SetShown(isItem)
+    r.title:SetShown(not isItem)
+    local x = width
+    for c = #COLS, 1, -1 do
+        local col = COLS[c]
+        local cl = r.cells[c]
+        x = x - col[3]
+        cl.main:ClearAllPoints()
+        cl.sub:ClearAllPoints()
+        cl.main:SetWidth(col[3] - 8)
+        cl.sub:SetWidth(col[3] - 8)
+        if isItem then
+            local main, sub = cell(rec.e, col[1])
+            cl.main:SetText(main)
+            cl.sub:SetText(sub)
+            if sub ~= "" then
+                cl.main:SetPoint("BOTTOMLEFT", r, "LEFT", x, 1)
+                cl.sub:SetPoint("TOPLEFT", r, "LEFT", x, -1)
+            else
+                cl.main:SetPoint("LEFT", r, "LEFT", x, 0)
+            end
+        else
+            cl.main:SetText("")
+            cl.sub:SetText("")
+        end
+    end
+    local indent = 10 + (rec.depth or 0) * 16
+    if isItem then
+        local e = rec.e
+        r.icon:ClearAllPoints()
+        r.icon:SetPoint("LEFT", r, "LEFT", indent, 0)
+        r.icon:Set(e.icon, e.quality, e.count)
+        r.name:ClearAllPoints()
+        r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
+        r.name:SetPoint("RIGHT", r, "LEFT", x - 6, 0)
+        local label = e.name or (e.link and e.link:match("%[(.-)%]")) or "Loading..."
+        r.name:SetText(qualityHex(e.quality) .. label .. "|r")
+    else
+        local n = rec.node
+        local mark = state().collapsed[n.key] and "+ " or "- "
+        r.title:ClearAllPoints()
+        r.title:SetPoint("LEFT", r, "LEFT", indent, 0)
+        r.title:SetPoint("RIGHT", r, "RIGHT", -10, 0)
+        local size = rec.kind == "parent" and 14 or 13
+        Skin.font(r.title, size, rec.kind == "parent" and "accent" or "text")
+        r.title:SetText(mark .. n.name .. "  |cff8898a8" .. rec.count .. "|r")
+    end
+end
+
+function bags.onRowClick(row, button)
+    local rec = row.rec
+    if not rec then return end
+    if rec.kind ~= "item" then
+        local c = state().collapsed
+        c[rec.node.key] = not c[rec.node.key] or nil
+        bags.update()
+        return
+    end
+    local e = rec.e
+    if button == "LeftButton" and IsModifiedClick and IsModifiedClick() and e.link and HandleModifiedItemClick then
+        HandleModifiedItemClick(e.link)
+    end
+end
+
+function bags.scroll(step)
+    bags.offset = math.max(0, math.min((bags.offset or 0) + step, math.max(0, #(bags.data or {}) - 1)))
+    bags.drawList()
+end
+
+local function sideButton(i)
+    local b = CreateFrame("Button", nil, bags.side)
+    b:SetHeight(SIDE_ROW_H)
+    b:EnableMouseWheel(true)
+    b.on = Skin.tex(b, "BACKGROUND", "hover")
+    b.on:SetAllPoints()
+    b.bar = b:CreateTexture(nil, "ARTWORK")
+    b.bar:SetColorTexture(1, 0.82, 0, 1)
+    b.bar:SetPoint("TOPLEFT")
+    b.bar:SetPoint("BOTTOMLEFT")
+    b.bar:SetWidth(2)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetAllPoints()
+    b.hl:SetColorTexture(1, 1, 1, 0.06)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(18, 18)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.label = Skin.fs(b, 13, "text", "LEFT")
+    b.label:SetWordWrap(false)
+    b.count = Skin.fs(b, 12, "dim", "RIGHT")
+    b:SetScript("OnClick", function(self)
+        state().selected = self.key
+        bags.offset = 0
+        bags.update()
+    end)
+    b:SetScript("OnEnter", function(self)
+        if not bags.isRail() then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(self.name or "")
+        GameTooltip:AddLine((self.total or 0) .. " items", 0.6, 0.6, 0.6)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnMouseWheel", function(_, delta) bags.scrollSide(-delta) end)
+    return b
+end
+
+function bags.isRail() return state().rail and true or false end
+
+function bags.scrollSide(step)
+    bags.sideOffset = math.max(0, (bags.sideOffset or 0) + step)
+    bags.drawSide()
+end
+
+function bags.drawSide()
+    local side = bags.side
+    local rail = bags.isRail()
+    side:SetWidth(rail and RAIL_W or SIDE_W)
+    bags.chevron:SetText(rail and ">" or "<")
+    bags.sideTitle:SetShown(not rail)
+    local items = { { key = nil, name = "All Items", total = bags.counts and bags.counts.all or 0, depth = 0 } }
+    local hideEmpty = db().opts.bagsHideEmpty
+    local function add(n, depth)
+        local total = bags.counts and bags.counts[n.key] or 0
+        if hideEmpty and total == 0 then return end
+        items[#items + 1] = { key = n.key, name = n.name, icon = n.icon, depth = depth, total = total }
+        for _, c in ipairs(n.children) do add(c, depth + 1) end
+    end
+    for _, n in ipairs(bags.tree or {}) do add(n, 0) end
+    local fit = math.floor((side:GetHeight() - 30) / SIDE_ROW_H)
+    bags.sideOffset = math.max(0, math.min(bags.sideOffset or 0, #items - fit))
+    bags.sideButtons = bags.sideButtons or {}
+    local selected = state().selected
+    for i = 1, math.max(fit, #bags.sideButtons) do
+        local b = bags.sideButtons[i]
+        local it = items[i + bags.sideOffset]
+        if i <= fit and it then
+            b = b or sideButton(i)
+            bags.sideButtons[i] = b
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", side, "TOPLEFT", 0, -28 - (i - 1) * SIDE_ROW_H)
+            b:SetPoint("TOPRIGHT", side, "TOPRIGHT", 0, -28 - (i - 1) * SIDE_ROW_H)
+            b.key, b.name, b.total = it.key, it.name, it.total
+            local on = it.key == selected
+            b.on:SetShown(on)
+            b.bar:SetShown(on)
+            b.icon:SetTexture(it.icon or 134400)
+            b.icon:SetShown(rail or it.icon ~= nil)
+            b.icon:ClearAllPoints()
+            b.icon:SetPoint("LEFT", b, "LEFT", rail and 11 or (10 + it.depth * 14), 0)
+            b.label:SetShown(not rail)
+            b.count:SetShown(not rail)
+            b.label:ClearAllPoints()
+            if it.icon then b.label:SetPoint("LEFT", b.icon, "RIGHT", 7, 0)
+            else b.label:SetPoint("LEFT", b, "LEFT", 10 + it.depth * 14, 0) end
+            b.label:SetPoint("RIGHT", b, "RIGHT", -34, 0)
+            b.label:SetText(it.name)
+            b.count:ClearAllPoints()
+            b.count:SetPoint("RIGHT", b, "RIGHT", -8, 0)
+            b.count:SetText(it.total)
+            b:Show()
+        elseif b then
+            b:Hide()
+        end
+    end
+end
+
+local function paintHeader()
+    local s = state()
+    for _, h in ipairs(bags.headButtons) do
+        local on = s.sortKey == h.key
+        local arrow = on and (s.descending and " v" or " ^") or ""
+        h.label:SetText(h.text .. arrow)
+        Skin.font(h.label, 12, on and "text" or "dim")
+    end
+end
+
+function bags.drawList()
+    local list = bags.list
+    local width, height = list:GetWidth(), list:GetHeight()
+    local data = bags.data or {}
+    bags.offset = math.max(0, math.min(bags.offset or 0, math.max(0, #data - 1)))
+    bags.rows = bags.rows or {}
+    local y, used = 0, 0
+    for i = 1 + bags.offset, #data do
+        local rec = data[i]
+        local h = rec.kind == "item" and ITEM_H or GROUP_H
+        if y + h > height then break end
+        used = used + 1
+        local r = bags.rows[used] or makeRow(used)
+        bags.rows[used] = r
+        layoutRow(r, y, h, width)
+        fillRow(r, rec, width)
+        r:Show()
+        y = y + h
+    end
+    for i = used + 1, #bags.rows do bags.rows[i]:Hide() end
+    bags.empty:SetShown(#data == 0)
+end
+
+function bags.drawFoot()
+    local money = GetMoney and GetMoney() or 0
+    bags.money:SetText(GetCoinTextureString and GetCoinTextureString(money) or Logic.money(money))
+end
+
+function ns.updateBags()
+    local f = bags.frame
+    if not (f and f:IsShown()) then return end
+    local entries = bags.read()
+    local cats = ns.allCategories and ns.allCategories() or {}
+    bags.tree = BagLogic.tree(cats, ns.gearSets())
+    bags.counts = BagLogic.counts(entries, bags.tree)
+    local s = state()
+    if s.selected and not BagLogic.find(bags.tree, s.selected) then s.selected = nil end
+    local query = bags.query or ""
+    local matches = query ~= "" and function(e) return Logic.matches(query, e.name, e.categoryName) end or nil
+    bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
+        { hideEmpty = db().opts.bagsHideEmpty, collapsed = s.collapsed, sortKey = s.sortKey, descending = s.descending })
+    bags.titleText:SetText((ns.me or UnitName("player") or "") .. "'s Inventory")
+    bags.freeText:SetText(bags.free .. " Slots free")
+    bags.drawSide()
+    paintHeader()
+    bags.drawList()
+    bags.drawFoot()
+end
+bags.update = ns.updateBags
+
+local function savePlace(f)
+    local left, top = f:GetLeft(), f:GetTop()
+    if left and top then state().pos = { left = left, top = top } end
+end
+
+local function place(f)
+    local s = state()
+    f:ClearAllPoints()
+    if s.pos then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", s.pos.left, s.pos.top)
+    else f:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -40, 90) end
+    local size = s.size
+    f:SetSize(size and size.w or W, size and size.h or H)
+end
+
+function bags.build()
+    if bags.frame then return end
+    Skin.detect()
+    local f = CreateFrame("Frame", "GoingForASongBags", UIParent)
+    bags.frame = f
+    f:SetFrameStrata("HIGH")
+    f:SetToplevel(true)
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:SetResizable(true)
+    f:SetClampedToScreen(true)
+    if f.SetResizeBounds then f:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H) elseif f.SetMinResize then f:SetMinResize(MIN_W, MIN_H) end
+    if UISpecialFrames then tinsert(UISpecialFrames, "GoingForASongBags") end
+    f.bg = Skin.tex(f, "BACKGROUND", "bg")
+    f.bg:SetAllPoints()
+    Skin.border(f)
+    f:Hide()
+
+    local top = CreateFrame("Frame", nil, f)
+    top:SetPoint("TOPLEFT", 1, -1)
+    top:SetPoint("TOPRIGHT", -1, -1)
+    top:SetHeight(TOP_H)
+    top:EnableMouse(true)
+    top:RegisterForDrag("LeftButton")
+    top:SetScript("OnDragStart", function() if not state().locked then f:StartMoving() end end)
+    top:SetScript("OnDragStop", function() f:StopMovingOrSizing(); savePlace(f) end)
+    local line = Skin.tex(top, "BORDER", "border")
+    line:SetPoint("BOTTOMLEFT")
+    line:SetPoint("BOTTOMRIGHT")
+    line:SetHeight(1)
+    bags.titleText = Skin.fs(top, 14, "text", "LEFT")
+    bags.titleText:SetPoint("LEFT", top, "LEFT", 12, 0)
+    bags.freeText = Skin.fs(top, 13, "dim", "LEFT")
+    bags.freeText:SetPoint("LEFT", bags.titleText, "RIGHT", 10, 0)
+
+    local close = CreateFrame("Button", nil, top)
+    close:SetSize(20, 20)
+    close:SetPoint("RIGHT", top, "RIGHT", -8, 0)
+    close.label = Skin.fs(close, 18, "dim", "CENTER")
+    close.label:SetAllPoints()
+    close.label:SetText("\195\151")
+    close:SetScript("OnClick", function() f:Hide() end)
+
+    local search = CreateFrame("EditBox", nil, top, "InputBoxTemplate")
+    search:SetSize(170, 20)
+    search:SetPoint("RIGHT", close, "LEFT", -12, 0)
+    search:SetAutoFocus(false)
+    search.hint = Skin.fs(search, 12, "dim", "LEFT")
+    search.hint:SetPoint("LEFT", search, "LEFT", 6, 0)
+    search.hint:SetText("Search...")
+    local searchEdge = CreateFrame("Frame", nil, search)
+    searchEdge:SetPoint("TOPLEFT", -3, 2)
+    searchEdge:SetPoint("BOTTOMRIGHT", 1, -2)
+    Skin.border(searchEdge)
+    search:SetScript("OnEditFocusGained", function(self) self.hint:Hide() end)
+    search:SetScript("OnEditFocusLost", function(self) self.hint:SetShown(self:GetText() == "") end)
+    search:SetScript("OnTextChanged", function(self, byUser)
+        if self:GetText() ~= "" then self.hint:Hide() end
+        if not byUser then return end
+        bags.query = self:GetText()
+        bags.offset = 0
+        ns.updateBags()
+    end)
+    search:SetScript("OnEscapePressed", function(self)
+        self:SetText("")
+        self.hint:Show()
+        bags.query = ""
+        self:ClearFocus()
+        ns.updateBags()
+    end)
+    search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    Skin.widget("edit", search)
+    Skin.font(search, 12, "text")
+    bags.search = search
+
+    local side = CreateFrame("Frame", nil, f)
+    side:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -(TOP_H + 1))
+    side:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, FOOT_H + 1)
+    side:SetWidth(SIDE_W)
+    side:EnableMouseWheel(true)
+    side:SetScript("OnMouseWheel", function(_, delta) bags.scrollSide(-delta) end)
+    local sideEdge = Skin.tex(side, "BORDER", "border")
+    sideEdge:SetPoint("TOPRIGHT")
+    sideEdge:SetPoint("BOTTOMRIGHT")
+    sideEdge:SetWidth(1)
+    bags.side = side
+    bags.sideTitle = Skin.fs(side, 11, "dim", "LEFT")
+    bags.sideTitle:SetPoint("TOPLEFT", side, "TOPLEFT", 10, -8)
+    bags.sideTitle:SetText("Categories")
+    local chev = CreateFrame("Button", nil, side)
+    bags.chevronButton = chev
+    chev:SetSize(20, 20)
+    chev:SetPoint("TOPRIGHT", side, "TOPRIGHT", -8, -4)
+    bags.chevron = Skin.fs(chev, 13, "dim", "CENTER")
+    bags.chevron:SetAllPoints()
+    chev:SetScript("OnClick", function()
+        local s = state()
+        s.rail = not s.rail or nil
+        ns.updateBags()
+    end)
+
+    local main = CreateFrame("Frame", nil, f)
+    main:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0)
+    main:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, FOOT_H + 1)
+    local head = CreateFrame("Frame", nil, main)
+    head:SetPoint("TOPLEFT")
+    head:SetPoint("TOPRIGHT")
+    head:SetHeight(HEAD_H)
+    local headBg = Skin.tex(head, "BACKGROUND", "header")
+    headBg:SetAllPoints()
+    bags.headButtons = {}
+    local function headButton(key, text, width, anchorRight)
+        local b = CreateFrame("Button", nil, head)
+        b:SetHeight(HEAD_H)
+        b.key, b.text = key, text
+        b.label = Skin.fs(b, 12, "dim", key == "name" and "LEFT" or "RIGHT")
+        b.label:SetPoint("LEFT", 4, 0)
+        b.label:SetPoint("RIGHT", -8, 0)
+        b:SetScript("OnClick", function(self)
+            local s = state()
+            if s.sortKey ~= self.key then s.sortKey, s.descending = self.key, self.key ~= "name"
+            elseif s.descending == (self.key ~= "name") then s.descending = not s.descending
+            else s.sortKey, s.descending = nil, nil end
+            ns.updateBags()
+        end)
+        bags.headButtons[#bags.headButtons + 1] = b
+        return b
+    end
+    local x = 0
+    for c = #COLS, 1, -1 do
+        local col = COLS[c]
+        local b = headButton(col[1], col[2])
+        b:SetWidth(col[3])
+        b:SetPoint("TOPRIGHT", head, "TOPRIGHT", -x, 0)
+        x = x + col[3]
+    end
+    local nameHead = headButton("name", "Name")
+    nameHead:SetPoint("TOPLEFT", head, "TOPLEFT", 10, 0)
+    nameHead:SetPoint("TOPRIGHT", head, "TOPRIGHT", -x, 0)
+
+    local list = CreateFrame("Frame", nil, main)
+    list:SetPoint("TOPLEFT", head, "BOTTOMLEFT")
+    list:SetPoint("BOTTOMRIGHT", main, "BOTTOMRIGHT")
+    list:EnableMouseWheel(true)
+    list:SetScript("OnMouseWheel", function(_, delta) bags.scroll(-delta) end)
+    bags.list = list
+    bags.empty = Skin.fs(list, 13, "dim", "CENTER")
+    bags.empty:SetPoint("CENTER")
+    bags.empty:SetText("Nothing here.")
+
+    local foot = CreateFrame("Frame", nil, f)
+    foot:SetPoint("BOTTOMLEFT", 1, 1)
+    foot:SetPoint("BOTTOMRIGHT", -1, 1)
+    foot:SetHeight(FOOT_H)
+    local footLine = Skin.tex(foot, "BORDER", "border")
+    footLine:SetPoint("TOPLEFT")
+    footLine:SetPoint("TOPRIGHT")
+    footLine:SetHeight(1)
+    bags.money = Skin.fs(foot, 13, "text", "RIGHT")
+    bags.money:SetPoint("RIGHT", foot, "RIGHT", -30, 0)
+
+    local sizer = CreateFrame("Button", nil, f)
+    sizer:SetSize(16, 16)
+    sizer:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
+    sizer:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
+    sizer:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    sizer:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    sizer:SetScript("OnMouseDown", function() if not state().locked then f:StartSizing("BOTTOMRIGHT") end end)
+    sizer:SetScript("OnMouseUp", function()
+        f:StopMovingOrSizing()
+        state().size = { w = f:GetWidth(), h = f:GetHeight() }
+        savePlace(f)
+        ns.updateBags()
+    end)
+    sizer:SetScript("OnDoubleClick", function()
+        state().size = nil
+        place(f)
+        ns.updateBags()
+    end)
+    f:SetScript("OnSizeChanged", function()
+        if bags.resizePending then return end
+        bags.resizePending = true
+        C_Timer.After(0.05, function()
+            bags.resizePending = nil
+            ns.updateBags()
+        end)
+    end)
+    f:SetScript("OnShow", function() ns.updateBags() end)
+    f:SetScript("OnMouseWheel", function(_, delta) bags.scroll(-delta) end)
+
+    local events = CreateFrame("Frame", nil, f)
+    events:RegisterEvent("PLAYER_MONEY")
+    events:SetScript("OnEvent", function() if f:IsShown() then bags.drawFoot() end end)
+    place(f)
+end
+
+function ns.toggleBags()
+    bags.build()
+    local f = bags.frame
+    if f:IsShown() then f:Hide() else f:Show() end
+end
+
+local function setBagsShown(shown)
+    bags.build()
+    bags.frame:SetShown(shown)
+end
+
+-- Until GFAS takes over the bag keys, it rides along with whatever bag window opens. EllesmereUI's window
+-- opens from keys, merchants and mail alike, so following its frame catches every route.
+function ns.followBags()
+    local eui = _G.EUI_Bags
+    if eui and eui.HookScript then
+        eui:HookScript("OnShow", function() setBagsShown(true) end)
+        eui:HookScript("OnHide", function() setBagsShown(false) end)
+        return
+    end
+    local lastToggle
+    local function toggle()
+        -- One key press can call both ToggleAllBags and ToggleBackpack in the same frame.
+        if lastToggle == GetTime() then return end
+        lastToggle = GetTime()
+        ns.toggleBags()
+    end
+    hooksecurefunc("ToggleAllBags", toggle)
+    hooksecurefunc("ToggleBackpack", toggle)
+    hooksecurefunc("OpenAllBags", function() setBagsShown(true) end)
+    hooksecurefunc("CloseAllBags", function() setBagsShown(false) end)
+end

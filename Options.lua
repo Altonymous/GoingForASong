@@ -327,7 +327,7 @@ function ns.buildOptions(ui)
         return { { value = "none", label = "None" },
             { value = "category", label = "Categories", disabled = not ns.hasCategories() } }
     end, getter("groupBy"), setter("groupBy"))
-    ui.setTip(group, "Group the Advisor by", "None shows one list sorted by value. Categories groups items under Categorizor's categories, including your own, with Item Set Gear and Reagent Bag first.")
+    ui.setTip(group, "Group the Advisor by", "None shows one list sorted by value. Categories groups items under Categorizor's categories, including your own, with Reagent Bag first.")
     field(adv, "Group by", group)
     check(adv, 0, "Hide groups with no items.", "Hide empty Advisor groups",
         "When on, a category with nothing to sell is not shown. When off, every category shows a header, even with zero items.",

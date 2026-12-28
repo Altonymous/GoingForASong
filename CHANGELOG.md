@@ -7,8 +7,9 @@
 - Click a column header in the Advisor (Item, Tags, Vendor, AH, Profit, Recommendation) to sort inside each category; click again to reverse, a third time to reset.
 - Items that keep expiring unsold are no longer recommended for the auction house, and their row is tinted yellow with "Auction record: sold 1, failed 3" in the tooltip.
 - Right-click an item, then Keep an amount, to sell, post or mail only what is above that amount.
-- Item Set Gear and Reagent Bag groups in the Advisor, for gear in an equipment set and items in the reagent bag.
-- Your EllesmereUI Bags categories, with their icons, items and rules, are brought into Categorizor once.
+- A Reagent Bag group in the Advisor, for items in the reagent bag.
+- Your EllesmereUI Bags choices are brought into Categorizor once, for the items its defaults would leave in Miscellaneous.
+- A bag window (/gfas bags, or a key binding): every item under its category, with a sidebar of categories and a Gear Sets section (one entry per equipment set), search, sorting by column, foldable headers, and the vendor, AH and profit values. It also opens and closes with your existing bags.
 
 **Changed**
 - Keep an amount now holds wherever you post or mail from, whether the item is queued once, always or not at all.

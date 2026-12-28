@@ -9,7 +9,7 @@ ns.session = tostring(time()) .. "-" .. tostring(math.random(1000, 9999))
 ns.stat = { scans = 0, sold = 0 }
 
 -- Settings, the ignore, auto-sell and warning lists belong to the character. History and prices are shared.
-local PROFILE_KEYS = { opts = true, auto = true, queue = true, keep = true, collapsed = true, lastTab = true, sold = true }
+local PROFILE_KEYS = { opts = true, auto = true, queue = true, keep = true, collapsed = true, lastTab = true, sold = true, bags = true }
 local RULE_KEYS = { mailLog = true, auctionLog = true, auctionSeen = true, known = true, lastScan = true, priceHist = true }
 
 -- WoW Forever has no realms and GetRealmName is empty there; the game says which ruleset is active.
@@ -160,20 +160,45 @@ end
 local function categorizor() return _G.Categorizor and _G.Categorizor.API end
 ns.hasCategories = function() return categorizor() ~= nil end
 
--- Kept here, not in Categorizor, since they depend on where an item sits rather than what it is.
-local SET_GEAR = { key = "gfas:setgear", name = "Item Set Gear" }
+-- Kept here, not in Categorizor, since it depends on where an item sits rather than what it is.
 local REAGENT_BAG = { key = "gfas:reagentbag", name = "Reagent Bag" }
 local REAGENT_BAG_INDEX = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
 
--- The categories in draw order; withBagPlaces adds Item Set Gear and Reagent Bag, which only the bags have.
+-- The categories in draw order; withBagPlaces adds Reagent Bag, which only the bags have.
 function ns.categoryList(withBagPlaces)
     local out = {}
-    if withBagPlaces then out[1], out[2] = SET_GEAR, REAGENT_BAG end
+    if withBagPlaces then out[1] = REAGENT_BAG end
     local api = categorizor()
     local ok, cats = false, nil
     if api then ok, cats = pcall(api.GetCategories) end
     for _, c in ipairs(Logic.leafCategories(ok and cats or {})) do out[#out + 1] = c end
     return out
+end
+
+-- The character's equipment sets, each with the item ids in it. Matched by item id, since
+-- C_EquipmentSet.GetItemLocations crashes the WoW Forever client for some sets: every copy of an item counts.
+function ns.gearSets()
+    local E = _G.C_EquipmentSet
+    if not (E and E.GetEquipmentSetIDs and E.GetEquipmentSetInfo and E.GetItemIDs) then return {} end
+    local out = {}
+    for _, id in ipairs(E.GetEquipmentSetIDs() or {}) do
+        local name, icon = E.GetEquipmentSetInfo(id)
+        local items = {}
+        for _, itemID in pairs(E.GetItemIDs(id) or {}) do
+            if type(itemID) == "number" and itemID > 0 then items[itemID] = true end
+        end
+        if name then out[#out + 1] = { id = id, name = name, icon = icon, items = items } end
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
+
+-- Categorizor's whole list, parents included
+function ns.allCategories()
+    local api = categorizor()
+    if not api then return {} end
+    local ok, cats = pcall(api.GetCategories)
+    return ok and cats or {}
 end
 
 -- key, name; nil while the item's data loads (Categorizor then calls the listener)
@@ -185,7 +210,6 @@ function ns.categoryOf(item, bag, slot)
 end
 
 local function bagCategory(e, bag, slot)
-    if e.inSet then return SET_GEAR.key, SET_GEAR.name end
     if REAGENT_BAG_INDEX and bag == REAGENT_BAG_INDEX then return REAGENT_BAG.key, REAGENT_BAG.name end
     return ns.categoryOf(e.link or e.itemID, bag, slot)
 end
@@ -263,39 +287,50 @@ local function isQuestItem(bag, slot, itemID)
     return classID == QUEST_CLASS
 end
 
+-- One bag slot as an entry, for any item: vendorUnit is nil while the item's data has not arrived.
+function ns.readSlot(bag, slot, withCategory)
+    local C = C_Container
+    local info = C.GetContainerItemInfo(bag, slot)
+    if not (info and info.itemID) then return nil end
+    local name, link, quality, ilvl, _, _, _, _, _, icon, sellPrice, _, _, bindType =
+        C_Item.GetItemInfo(info.hyperlink or info.itemID)
+    if info.hasNoValue and sellPrice ~= nil then sellPrice = 0 end
+    local inSet, setList
+    if C.GetContainerItemEquipmentSetInfo then inSet, setList = C.GetContainerItemEquipmentSetInfo(bag, slot) end
+    local e = {
+        bag = bag, slot = slot, itemID = info.itemID,
+        link = link or info.hyperlink, name = name, quality = quality or info.quality or 1,
+        icon = info.iconFileID or icon, count = info.stackCount or 1, ilvl = ilvl,
+        vendorUnit = sellPrice, ahUnit = ahUnitPrice(info.hyperlink or link, info.itemID),
+        bound = isBound(info, bindType, bag, slot),
+        boe = (bindType == 2 and not isBound(info, bindType, bag, slot)) and true or false,
+        inSet = inSet and true or false,
+        setNames = type(setList) == "string" and setList or nil,
+    }
+    if e.bound and not e.inSet then e.unusable = cannotUse(bag, slot) end
+    if withCategory then e.category, e.categoryName = bagCategory(e, bag, slot) end
+    return e
+end
+
+function ns.bagRange()
+    return 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
+end
+
 function ns.scan()
     local C = C_Container
     Logic.expireIgnores(db(), time(), UnitLevel and UnitLevel("player") or 1)
     local out, missing = {}, false
     local grouped = ns.groupMode() == "category"
-    local lastBag = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
-    for bag = 0, lastBag do
+    local first, last = ns.bagRange()
+    for bag = first, last do
         for slot = 1, C.GetContainerNumSlots(bag) or 0 do
-            local info = C.GetContainerItemInfo(bag, slot)
-            if info and info.itemID and info.itemID ~= HEARTHSTONE then
-                local name, link, quality, _, _, _, _, _, _, icon, sellPrice, _, _, bindType =
-                    C_Item.GetItemInfo(info.hyperlink or info.itemID)
-                if info.hasNoValue then sellPrice = 0 end
-                if sellPrice == nil then
-                    missing = true
-                elseif sellPrice == 0 and isQuestItem(bag, slot, info.itemID) then
-                else
-                    local inSet, setList
-                    if C.GetContainerItemEquipmentSetInfo then inSet, setList = C.GetContainerItemEquipmentSetInfo(bag, slot) end
-                    local e = {
-                        bag = bag, slot = slot, itemID = info.itemID,
-                        link = link or info.hyperlink, name = name, quality = quality or info.quality or 1,
-                        icon = info.iconFileID or icon, count = info.stackCount or 1,
-                        vendorUnit = sellPrice, ahUnit = ahUnitPrice(info.hyperlink or link, info.itemID),
-                        bound = isBound(info, bindType, bag, slot),
-                        boe = (bindType == 2 and not isBound(info, bindType, bag, slot)) and true or false,
-                        inSet = inSet and true or false,
-                        setNames = type(setList) == "string" and setList or nil,
-                    }
-                    if e.bound and not e.inSet then e.unusable = cannotUse(bag, slot) end
-                    if grouped then e.category, e.categoryName = bagCategory(e, bag, slot) end
-                    out[#out + 1] = e
-                end
+            local e = ns.readSlot(bag, slot, grouped)
+            if not e or e.itemID == HEARTHSTONE then
+            elseif e.vendorUnit == nil then
+                missing = true
+            elseif e.vendorUnit == 0 and isQuestItem(bag, slot, e.itemID) then
+            else
+                out[#out + 1] = e
             end
         end
     end
@@ -505,6 +540,7 @@ end
 function ns.refresh()
     ns.scan()
     if ns.updateUI then ns.updateUI() end
+    if ns.updateBags then ns.updateBags() end
 end
 
 function ns.toggleWindow()
@@ -521,6 +557,8 @@ BINDING_HEADER_GOINGFORASONG = "Going for a Song"
 BINDING_NAME_GOINGFORASONG_TOGGLE = "Show or hide the window"
 
 function GoingForASong_Toggle() ns.toggleWindow() end
+BINDING_NAME_GOINGFORASONG_BAGS = "Show or hide the bag window"
+function GoingForASong_ToggleBags() ns.toggleBags() end
 
 -- An earlier version bound Shift-A to a game key binding; this addon no longer takes any game keys.
 function ns.releaseOldKey()
@@ -732,6 +770,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         hookBuyback()
         Logic.pruneSold(db(), time())
         startCategories()
+        if ns.followBags then ns.followBags() end
     elseif event == "MERCHANT_SHOW" then
         ns.merchantOpen = true
         snapshotBuyback()
@@ -795,6 +834,7 @@ end
 
 SLASH_GOINGFORASONG1 = "/gfas"
 SlashCmdList.GOINGFORASONG = function(input)
-    if (input or ""):match("^%s*icons") then ns.previewIcons() end
+    if (input or ""):match("^%s*icons") then ns.previewIcons()
+    elseif (input or ""):match("^%s*bags") then ns.toggleBags() end
 end
 

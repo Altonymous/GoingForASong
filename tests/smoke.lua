@@ -25,6 +25,7 @@ function Frame.Hide(self) self.shown = false; if rawget(self, "scripts").OnHide 
 function Frame.SetShown(self, s) if s then self:Show() else self:Hide() end end
 function Frame.IsShown(self) return rawget(self, "shown") and true or false end
 function Frame.SetScript(self, name, fn) self.scripts[name] = fn end
+function Frame.GetScript(self, name) return self.scripts[name] end
 function Frame.HookScript(self, name, fn)
     local old = self.scripts[name]
     self.scripts[name] = old and function(...) old(...); fn(...) end or fn
@@ -127,6 +128,11 @@ Auctionator = { API = { v1 = {
     GetAuctionAgeByItemID = function(_, id) return 1 end,
     RegisterForDBUpdate = function(_, fn) _G.scanFire = fn end,
 } } }
+C_EquipmentSet = {
+    GetEquipmentSetIDs = function() return { 7 } end,
+    GetEquipmentSetInfo = function(id) return "Feral", 132115 end,
+    GetItemIDs = function(id) return { [5] = 2 } end,
+}
 local catListeners, imported, runeLoaded = {}, {}, false
 Categorizor = { API = {
     GetItemCategory = function(item)
@@ -198,7 +204,7 @@ GetBuybackItemLink = function(i) return "|Hitem:" .. buybackList[i].id .. "|h[x]
 GetBuybackItemInfo = function(i) return "x", 1, 0, buybackList[i].qty end
 
 local ns = {}
-for _, f in ipairs({ "Logic.lua", "Core.lua", "Skin.lua", "UI.lua", "Options.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "UI.lua", "Bags.lua", "Options.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -218,6 +224,7 @@ local function fire(event, arg)
     flush()
 end
 
+EUI_Bags = Frame.new()
 fire("ADDON_LOADED", "GoingForASong")
 check(SaibaSelloutDB and ns.db().opts.grayOn == true, "defaults filled, gray selling on")
 local realPrint0 = print
@@ -225,6 +232,10 @@ print = function() end
 fire("PLAYER_LOGIN")
 print = realPrint0
 if scanFire then scanFire() end
+EUI_Bags:Show()
+check(GoingForASongBags and GoingForASongBags:IsShown(), "bag window opens with EllesmereUI's bags")
+EUI_Bags:Hide()
+check(not GoingForASongBags:IsShown(), "bag window closes with EllesmereUI's bags")
 do
     local list = imported["GoingForASong:EllesmereUI"]
     local byName = {}
@@ -252,6 +263,54 @@ do
     Enum, C_GameRules = savedEnum, savedRules
 end
 
+-- the bag window lists every item under its category, the Hearthstone and quest items included
+do
+    SlashCmdList.GOINGFORASONG("bags")
+    local B = ns.bags
+    check(B.frame and B.frame:IsShown(), "/gfas bags opens the bag window")
+    check(#B.entries == 5, "the bag window reads every slot")
+    local kinds, names = {}, {}
+    for _, rec in ipairs(B.data) do
+        kinds[#kinds + 1] = rec.kind
+        if rec.kind ~= "item" then names[#names + 1] = rec.node.key end
+    end
+    check(B.data[1] and B.data[1].kind ~= "item", "the list starts with a header")
+    check(not table.concat(names, ","):find("gfas:set", 1, true), "Gear Sets is not part of All Items")
+    local setButton
+    for _, b in ipairs(B.sideButtons) do if b:IsShown() and b.key == "gfas:set:7" then setButton = b end end
+    check(setButton and setButton.name == "Feral", "each equipment set has its own sidebar entry")
+    if setButton then
+        setButton:GetScript("OnClick")(setButton)
+        check(B.data[1].node.name == "Feral" and B.data[2].e.itemID == 2, "a set shows the items in it")
+        ns.db().bags.selected = nil
+        ns.updateBags()
+    end
+    local shown = 0
+    for _, r in ipairs(B.rows or {}) do if r:IsShown() then shown = shown + 1 end end
+    check(shown > 0, "rows are drawn")
+    B.sideButtons[2]:GetScript("OnClick")(B.sideButtons[2])
+    check(ns.db().bags.selected == B.sideButtons[2].key, "a sidebar click selects that category")
+    check(#B.data < #kinds, "and the list narrows to it")
+    ns.db().bags.selected = nil
+    local hdr
+    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec.kind ~= "item" then hdr = r break end end
+    B.onRowClick(hdr, "LeftButton")
+    check(ns.db().bags.collapsed[hdr.rec.node.key] == true, "clicking a header folds it")
+    B.onRowClick(hdr, "LeftButton")
+    B.headButtons[3]:GetScript("OnClick")(B.headButtons[3])
+    check(ns.db().bags.sortKey == B.headButtons[3].key, "a column header sorts")
+    B.chevronButton:GetScript("OnClick")()
+    check(ns.db().bags.rail == true, "the chevron folds the sidebar")
+    B.chevronButton:GetScript("OnClick")()
+    B.search:SetText("silk"); B.search:GetScript("OnTextChanged")(B.search, true)
+    local items = 0
+    for _, rec in ipairs(B.data) do if rec.kind == "item" then items = items + 1 end end
+    check(items == 1, "search narrows the list")
+    B.search:GetScript("OnEscapePressed")(B.search)
+    SlashCmdList.GOINGFORASONG("bags")
+    check(not B.frame:IsShown(), "/gfas bags closes it again")
+end
+
 -- open a vendor: gray auto-sell runs (Ruined Pelt) and the window builds
 fire("MERCHANT_SHOW")
 check(ns.merchantOpen, "merchant open")
@@ -261,7 +320,7 @@ check(ns.ui.frame and ns.ui.frame:IsShown(), "window shown")
 do
     local by = {}
     for _, e in ipairs(ns.entries) do by[e.itemID] = e end
-    check(by[2].category == "gfas:setgear" and by[2].categoryName == "Item Set Gear", "gear in an equipment set goes under Item Set Gear")
+    check(by[2].category == "armor" and by[2].inSet, "gear in an equipment set keeps its category")
     check(by[1].category == "armor" and by[1].categoryName == "Armor", "other items take Categorizor's key and name")
     check(by[5].category == nil, "an item still loading has no category yet")
     runeLoaded = true
