@@ -676,7 +676,9 @@ local function fillLog(r, rec, width)
     end
     r.icon:Show()
     r.icon:ClearAllPoints()
-    r.icon:SetPoint("LEFT", r, "LEFT", 10, 0)
+    -- a sale under its Vendor view header lines up with the item rows below it; History has no headers to follow
+    local indent = rec.soldHere and 10 + (rec.depth or 0) * 16 + (bags.markW or 8) or 10
+    r.icon:SetPoint("LEFT", r, "LEFT", indent, 0)
     r.icon:Set(rec.icon, rec.quality, 1)
     r.icon.tex:SetDesaturated(false)
     r.name:Show()
