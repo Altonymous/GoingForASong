@@ -77,7 +77,7 @@ function bags.read()
         free = free + (C_Container.GetContainerNumFreeSlots and C_Container.GetContainerNumFreeSlots(bag) or 0)
     end
     bags.entries, bags.free = BagLogic.merge(out), free
-    return out
+    return bags.entries
 end
 
 local function iconBox(parent, size)
