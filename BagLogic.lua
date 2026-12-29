@@ -324,7 +324,8 @@ BagLogic.ACTIONS = {
     { key = "mail", label = "Mail", icon = "Interface\\Icons\\INV_Letter_15" },
     { key = "bank", label = "Bank", icon = "Interface\\Icons\\INV_Box_02" },
     { key = "disenchant", label = "Disenchant", icon = "Interface\\Icons\\Spell_Holy_RemoveCurse" },
-    { key = "junk", label = "Junk", icon = "Interface\\Icons\\inv_pet_-goat", rowOnly = true },
+    -- the file is "inv_pet_ goat", with a space that icon pickers show as a dash, so it goes by its file ID
+    { key = "junk", label = "Junk", icon = 877477, rowOnly = true },
     { key = "protect", label = "Protect", icon = "Interface\\PetBattles\\PetBattle-LockIcon" },
 }
 

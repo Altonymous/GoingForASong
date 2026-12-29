@@ -240,7 +240,7 @@ local function actionButton(r, a)
     if a.key == "protect" then ns.setLockArt(b.tex)
     else
         b.tex:SetTexture(a.icon)
-        if a.icon:find("Icons", 1, true) then b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+        if type(a.icon) == "number" or a.icon:find("Icons", 1, true) then b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     end
     b.hl = b:CreateTexture(nil, "HIGHLIGHT")
     b.hl:SetAllPoints()
