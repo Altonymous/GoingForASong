@@ -483,11 +483,27 @@ local function makeRow(i)
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     r:SetScript("OnMouseWheel", function(_, delta) bags.scroll(-delta) end)
-    r.slot, r.guard, r.fold = false, false, false
+    r.slot, r.guard, r.fold, r.hdrArrow = false, false, false, false
     -- the tooltip's owner is the row itself when the name is hovered
     rowOfButton[r] = r
     addSlot(r)
     return r
+end
+
+local EUI_ARROW = "Interface\\AddOns\\EllesmereUI\\media\\icons\\eui-arrow-left.png"
+local function euiArrow() return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("EllesmereUI") end
+
+-- the art points left: a half turn points it right (folded), a quarter turn down (open)
+local function turnArrow(t, open) t:SetRotation(open and math.pi / 2 or math.pi) end
+
+local function headArrow(r)
+    if r.hdrArrow then return r.hdrArrow end
+    local t = r:CreateTexture(nil, "OVERLAY")
+    t:SetSize(12, 12)
+    t:SetTexture(EUI_ARROW)
+    t:SetAlpha(0.6)
+    r.hdrArrow = t
+    return t
 end
 
 -- Above the slot button and the Protect guard, which both cover the left of the row.
@@ -497,11 +513,11 @@ local function foldFor(r)
     f:SetFrameLevel((r:GetFrameLevel() or 1) + 25)
     f.arrow, f.text = false, false
     -- the sidebar's EllesmereUI arrow, so both folds look alike; without it, a plain + or -
-    if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("EllesmereUI") then
+    if euiArrow() then
         f.arrow = f:CreateTexture(nil, "OVERLAY")
         f.arrow:SetSize(12, 12)
         f.arrow:SetPoint("CENTER", f, "CENTER", 0, 0)
-        f.arrow:SetTexture("Interface\\AddOns\\EllesmereUI\\media\\icons\\eui-arrow-left.png")
+        f.arrow:SetTexture(EUI_ARROW)
         f.arrow:SetAlpha(0.4)
     else
         f.text = Skin.fs(f, 14, "text", "CENTER")
@@ -555,6 +571,7 @@ local function fillLog(r, rec, width)
     paintCooldown(r)
     if r.guard then r.guard:Hide() end
     if r.fold then r.fold:Hide() end
+    if r.hdrArrow then r.hdrArrow:Hide() end
     r.icon:SetAlpha(1)
     r.name:SetAlpha(1)
     local x = width
@@ -634,16 +651,17 @@ local function fillRow(r, rec, width)
         end
     end
     local indent = 10 + (rec.depth or 0) * 16
+    -- the icon lines up with the name in its group's header, past the fold mark
+    if not bags.markW then
+        bags.markProbe = bags.markProbe or Skin.fs(r, 14, "text", "LEFT")
+        bags.markProbe:SetText("- ")
+        bags.markProbe:Hide()
+        local w = math.floor((bags.markProbe:GetStringWidth() or 0) + 0.5)
+        -- the font can still be loading on the first draw, which measures 0
+        if w > 0 then bags.markW = w end
+    end
     if isItem then
-        -- the icon lines up with the name in its group's header, past the fold mark
-        if not bags.markW then
-            bags.markProbe = bags.markProbe or Skin.fs(r, 14, "text", "LEFT")
-            bags.markProbe:SetText("- ")
-            bags.markProbe:Hide()
-            local w = math.floor((bags.markProbe:GetStringWidth() or 0) + 0.5)
-            -- the font can still be loading on the first draw, which measures 0
-            if w > 0 then bags.markW = w end
-        end
+        if r.hdrArrow then r.hdrArrow:Hide() end
         local e = rec.e
         local many = not rec.stack and e.stacks and #e.stacks > 1
         if many then
@@ -652,8 +670,7 @@ local function fillRow(r, rec, width)
             f:SetPoint("TOPLEFT", r, "TOPLEFT", indent - 8, 0)
             f:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", indent + (bags.markW or 8) - 1, 0)
             local open = bags.openStacks and bags.openStacks[BagLogic.stackKey(e)]
-            -- the art points left: a half turn points it right (folded), a quarter turn down (open)
-            if f.arrow then f.arrow:SetRotation(open and math.pi / 2 or math.pi)
+            if f.arrow then turnArrow(f.arrow, open)
             else f.text:SetText(open and "-" or "+") end
             f:Show()
         elseif r.fold then
@@ -691,9 +708,21 @@ local function fillRow(r, rec, width)
         end
     else
         local n = rec.node
-        local mark = state().collapsed[n.key] and "+ " or "- "
+        local open = not state().collapsed[n.key]
+        local markW = bags.markW or 8
+        local arrow = euiArrow() and headArrow(r)
+        local mark = ""
         r.title:ClearAllPoints()
-        r.title:SetPoint("LEFT", r, "LEFT", indent, 0)
+        if arrow then
+            arrow:ClearAllPoints()
+            arrow:SetPoint("CENTER", r, "LEFT", indent + markW / 2 - 1, 0)
+            turnArrow(arrow, open)
+            arrow:Show()
+            r.title:SetPoint("LEFT", r, "LEFT", indent + markW, 0)
+        else
+            mark = open and "- " or "+ "
+            r.title:SetPoint("LEFT", r, "LEFT", indent, 0)
+        end
         r.title:SetPoint("RIGHT", r, "RIGHT", -10, 0)
         local size = rec.kind == "parent" and 14 or 13
         Skin.font(r.title, size, rec.kind == "parent" and "accent" or "text")
@@ -761,12 +790,8 @@ function bags.scroll(step)
     bags.drawList()
 end
 
-local EUI_ARROW = "Interface\\AddOns\\EllesmereUI\\media\\icons\\eui-arrow-left.png"
-local function euiArrow() return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("EllesmereUI") end
-
--- the art points left: a half turn points it right (folded), a quarter turn down (open)
 local function paintFold(f, open)
-    if f.arrow then f.arrow:SetRotation(open and math.pi / 2 or math.pi)
+    if f.arrow then turnArrow(f.arrow, open)
     else f.text:SetText(open and "-" or "+") end
 end
 
