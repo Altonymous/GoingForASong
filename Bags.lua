@@ -860,7 +860,7 @@ local function sideButton(i)
         local s = state()
         if self.isArea then
             -- All Items again is the way back to every category
-            if s.area == self.key and not self.key then s.selected = nil end
+            if (s.area == self.key and not self.key) or not db().opts.keepFilter then s.selected = nil end
             s.area = self.key
         else
             s.selected = s.selected ~= self.key and self.key or nil
@@ -1230,9 +1230,11 @@ function bags.auctionArea(open)
     if open then
         if s.area ~= "gfas:auction" then s.areaBefore = s.area or false end
         s.area = "gfas:auction"
+        if not db().opts.keepFilter then s.selected = nil end
     elseif s.area == "gfas:auction" then
         s.area = s.areaBefore or nil
         s.areaBefore = nil
+        if not db().opts.keepFilter then s.selected = nil end
     end
     bags.offset = 0
 end

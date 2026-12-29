@@ -684,6 +684,17 @@ do
     check(d.bags.area == "gfas:protected" and d.bags.selected == filter.key, "a category filters within the area")
     filter:GetScript("OnClick")(filter)
     check(d.bags.selected == nil, "and a second click clears the filter")
+    local fkey = filter.key
+    filter:GetScript("OnClick")(filter)
+    local allItems = B.sideButtons[1]
+    local recentBtn = B.sideButtons[2]
+    recentBtn:GetScript("OnClick")(recentBtn)
+    check(d.bags.area == "gfas:recent" and d.bags.selected == nil, "switching views clears the filter by default")
+    d.opts.keepFilter = true
+    d.bags.area, d.bags.selected = "gfas:protected", fkey
+    allItems:GetScript("OnClick")(allItems)
+    check(d.bags.area == nil and d.bags.selected == fkey, "with keepFilter on, the filter follows to the next view")
+    d.opts.keepFilter = false
     d.bags.area, d.bags.selected = nil, nil
     ns.updateBags()
     local empty
