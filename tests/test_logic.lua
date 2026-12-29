@@ -298,6 +298,26 @@ do
 end
 
 
+-- one queue entry per item, per action, once or every visit
+do
+    local d = L.fillDefaults({})
+    local function st(id) local a, al = L.queueOf(d, id) return tostring(a) .. (al and "+" or "") end
+    L.cycleQueue(d, 7, "mail", "LeftButton"); eq(st(7), "mail", "left-click queues once")
+    L.cycleQueue(d, 7, "mail", "LeftButton"); eq(st(7), "mail+", "again: every visit")
+    L.cycleQueue(d, 7, "mail", "LeftButton"); eq(st(7), "nil", "again: off")
+    L.cycleQueue(d, 7, "bank", "RightButton"); eq(st(7), "bank+", "right-click: every visit at once")
+    L.cycleQueue(d, 7, "bank", "RightButton"); eq(st(7), "nil", "right-click again: off")
+    L.cycleQueue(d, 7, "vendor", "LeftButton"); L.cycleQueue(d, 7, "auction", "LeftButton")
+    eq(st(7), "auction", "another action replaces the queued one")
+    L.cycleQueue(d, 7, "vendor", "RightButton"); eq(d.auto[7], true, "vendor every visit is the Auto-Sell List"); eq(d.queue[7], nil, "and nothing else")
+    L.setQueue(d, 8, "auction", true); eq(d.queue[8], "always", "auction keeps its saved values")
+    d.queue[9] = true; eq(st(9), "auction", "an old true means auction once")
+    L.setQueue(d, 10, "disenchant", false); L.doneOnce(d, 10, "disenchant"); eq(st(10), "nil", "a once entry leaves when done")
+    L.setQueue(d, 11, "bank", true); L.doneOnce(d, 11, "bank"); eq(st(11), "bank+", "an every-visit entry stays")
+    local es = { { itemID = 11, count = 1 }, { itemID = 8, count = 1 } }
+    eq(#L.queuedFor(es, d, "bank"), 1, "queued for the bank"); eq(#L.auctionItems(es, d), 1, "bank items stay out of the auction queue")
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 
 do

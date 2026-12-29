@@ -720,6 +720,63 @@ function Logic.markBuyback(db, itemID, qty, now)
     end
 end
 
+-- One queue entry per item: which action it waits for, once or every visit. Vendor every visit is the
+-- Auto-Sell List; auction keeps its older "once" and "always" values, which saved data already holds.
+Logic.QUEUE_ACTIONS = { "auction", "vendor", "mail", "bank", "disenchant" }
+
+function Logic.queueOf(db, itemID)
+    if db.auto[itemID] then return "vendor", true end
+    local q = db.queue[itemID]
+    if q == nil then return nil end
+    if q == "vendor" then return "vendor", false end
+    if q == "once" or q == true then return "auction", false end
+    if q == "always" then return "auction", true end
+    local act, rest = tostring(q):match("^(%a+)(.*)$")
+    return act, rest == ":always"
+end
+
+function Logic.setQueue(db, itemID, act, always)
+    db.queue[itemID], db.auto[itemID] = nil, nil
+    if not act then return end
+    if act == "vendor" then
+        if always then db.auto[itemID] = true else db.queue[itemID] = "vendor" end
+    elseif act == "auction" then
+        db.queue[itemID] = always and "always" or "once"
+    else
+        db.queue[itemID] = always and (act .. ":always") or act
+    end
+end
+
+-- Left-click steps an action through not queued, once, every visit; right-click goes straight to every visit
+-- (and off again when it already is).
+function Logic.cycleQueue(db, itemID, act, button)
+    local cur, always = Logic.queueOf(db, itemID)
+    if cur ~= act then cur, always = nil, false end
+    if button == "RightButton" then
+        Logic.setQueue(db, itemID, not (cur and always) and act or nil, true)
+    elseif not cur then
+        Logic.setQueue(db, itemID, act, false)
+    elseif not always then
+        Logic.setQueue(db, itemID, act, true)
+    else
+        Logic.setQueue(db, itemID, nil)
+    end
+end
+
+-- Mail, bank and disenchant entries that are done once leave the queue; every-visit entries stay.
+function Logic.doneOnce(db, itemID, act)
+    local cur, always = Logic.queueOf(db, itemID)
+    if cur == act and not always then Logic.setQueue(db, itemID, nil) end
+end
+
+function Logic.queuedFor(entries, db, act)
+    local out = {}
+    for _, e in ipairs(entries) do
+        if Logic.queueOf(db, e.itemID) == act and not db.ignore[e.itemID] then out[#out + 1] = e end
+    end
+    return out
+end
+
 -- The items the gamer queued for the Auction event. "once" leaves the queue after one mail or post; "always" stays.
 function Logic.auctionItems(entries, db)
     local out, totals = {}, {}
@@ -727,10 +784,10 @@ function Logic.auctionItems(entries, db)
         totals[e.itemID] = (totals[e.itemID] or 0) + e.count
     end
     for _, e in ipairs(entries) do
-        local q = db.queue and db.queue[e.itemID]
-        local keep = q == "always" and db.keep and db.keep[e.itemID]
+        local act, always = Logic.queueOf(db, e.itemID)
+        local keep = always and db.keep and db.keep[e.itemID]
         local held = keep and totals[e.itemID] <= keep
-        if not e.bound and q and q ~= "vendor" and not held then out[#out + 1] = e end
+        if not e.bound and act == "auction" and not held then out[#out + 1] = e end
     end
     return out
 end
