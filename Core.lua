@@ -160,12 +160,12 @@ function ns.ahAge(e)
     return scanned and math.max(0, time() - scanned) or 0
 end
 
-local function categorizor() return _G.Categorizor and _G.Categorizor.API end
-ns.hasCategories = function() return categorizor() ~= nil end
+local function songbook() return _G.Songbook and _G.Songbook.API end
+ns.hasCategories = function() return songbook() ~= nil end
 
 function ns.categoryList()
     local out = {}
-    local api = categorizor()
+    local api = songbook()
     local ok, cats = false, nil
     if api then ok, cats = pcall(api.GetCategories) end
     for _, c in ipairs(Logic.leafCategories(ok and cats or {})) do out[#out + 1] = c end
@@ -190,17 +190,17 @@ function ns.gearSets()
     return out
 end
 
--- Categorizor's whole list, parents included
+-- Songbook's whole list, parents included
 function ns.allCategories()
-    local api = categorizor()
+    local api = songbook()
     if not api then return {} end
     local ok, cats = pcall(api.GetCategories)
     return ok and cats or {}
 end
 
--- key, name; nil while the item's data loads (Categorizor then calls the listener)
+-- key, name; nil while the item's data loads (Songbook then calls the listener)
 function ns.categoryOf(item, bag, slot)
-    local api = categorizor()
+    local api = songbook()
     if not (api and item) then return nil end
     local ok, key, name = pcall(api.GetItemCategory, item, bag, slot)
     if ok then return key, name end
@@ -680,12 +680,12 @@ local function convertHistory()
     for _, r in pairs(SaibaSelloutDB.rulesets) do Logic.convertCategoryKeys(r.mailLog, cats) end
 end
 
--- The player's categories lived in EllesmereUI Bags before Categorizor; Categorizor takes each source once.
--- Categorizor takes each source once, so an item whose data has not arrived would be judged wrongly for good;
+-- The player's categories lived in EllesmereUI Bags before Songbook; Songbook takes each source once.
+-- Songbook takes each source once, so an item whose data has not arrived would be judged wrongly for good;
 -- the import waits for it a few times first.
 function ns.importEllesmere(triesLeft)
     triesLeft = triesLeft or 5
-    local api, mgr = categorizor(), _G.EUI_CategoryManager
+    local api, mgr = songbook(), _G.EUI_CategoryManager
     if not (api and api.AddCategories and mgr and mgr.GetCategories) then return end
     local ok, cats = pcall(mgr.GetCategories, mgr)
     if not ok or type(cats) ~= "table" then return end
@@ -720,9 +720,9 @@ function ns.importEllesmere(triesLeft)
     elseif #list > 0 then
         local moved = 0
         for _, entry in ipairs(list) do moved = moved + #(entry.items or {}) end
-        print(("|cff66ccffGoing for a Song:|r brought your EllesmereUI categories into Categorizor (%d items placed by hand)."):format(moved))
+        print(("|cff66ccffGoing for a Song:|r brought your EllesmereUI categories into Songbook (%d items placed by hand)."):format(moved))
         if #lost > 0 then
-            print("|cff66ccffGoing for a Song:|r set these rules again in Categorizor: " .. table.concat(lost, ", "))
+            print("|cff66ccffGoing for a Song:|r set these rules again in Songbook: " .. table.concat(lost, ", "))
         end
     end
 end
@@ -733,7 +733,7 @@ local function categoriesChanged(itemID)
 end
 
 local function startCategories()
-    local api = categorizor()
+    local api = songbook()
     if not api then return end
     ns.importEllesmere()
     convertHistory()

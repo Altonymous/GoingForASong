@@ -75,13 +75,13 @@ local cats = { { key = "weapons", name = "Weapons" }, { key = "armor", name = "A
 local leaves = L.leafCategories({ { key = "field_kit", name = "Field Kit" }, { key = "camp", name = "Camp", parent = "field_kit" }, { key = "junk", name = "Junk" } })
 eq(#leaves, 2, "a parent gets no header"); eq(leaves[1].key, "camp", "its children do")
 
--- history keeps Categorizor keys
+-- history keeps Songbook keys
 local recs = { { category = "Armor", categoryOrder = 2 }, { category = "armor" }, { category = "Camp Items" }, {} }
 L.convertCategoryKeys(recs, cats)
 eq(recs[1].category, "armor", "a name becomes its key"); eq(recs[1].categoryOrder, nil, "the old order goes")
 eq(recs[2].category, "armor", "a key stays"); eq(recs[3].category, nil, "an unknown name is cleared"); eq(recs[4].category, nil, "none stays none")
 
--- EllesmereUI rule sets as one Categorizor rule
+-- EllesmereUI rule sets as one Songbook rule
 local r, whole = L.ellesmereRule({ all = { classID = 4, subClassID = 2, quality = { [2] = true, [3] = true }, bind = "boe", ilvlMin = 20 } })
 eq(whole, true, "plain rule comes whole"); eq(r.classID, 4, "class"); eq(r.subClassID, 2, "subclass")
 eq(r.qualityMin, 2, "quality low"); eq(r.qualityMax, 3, "quality high"); eq(r.bind, "boe", "bind"); eq(r.ilvlMin, 20, "ilvl")
@@ -121,7 +121,7 @@ eq(byName.Fishing, nil, "a player category named like a default merges into it, 
 eq(byName.Herbs and byName.Herbs.rule.subClassID, 9, "a new player category comes over with its rule")
 eq(byName.Herbs.items[1], 765, "and its items")
 eq(byName.Odd.icon, nil, "an atlas icon is left out"); eq(byName.Odd.rule, nil, "an unsupported rule is left out")
-eq(lost[1], "Odd", "and named"); eq(byName.Housing, nil, "a built-in with no Categorizor match is skipped")
+eq(lost[1], "Odd", "and named"); eq(byName.Housing, nil, "a built-in with no Songbook match is skipped")
 eq(byName["Quest Items"], nil, "quest items are never moved, even from Miscellaneous")
 eq(#list, 3, "Camp, Herbs, Odd"); eq(#left, 5, "five left to the defaults (279950 is still loading)")
 

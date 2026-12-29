@@ -504,7 +504,7 @@ function Logic.leafCategories(categories)
     return out
 end
 
--- History saved a category name from EllesmereUI; it now keeps a Categorizor key. A name that matches a category
+-- History saved a category name from EllesmereUI; it now keeps a Songbook key. A name that matches a category
 -- becomes its key; anything else is cleared, so the record is asked about again.
 function Logic.convertCategoryKeys(records, categories)
     local known, byName = {}, {}
@@ -524,8 +524,8 @@ end
 local EUI_SAME = { ilvlMin = true, ilvlMax = true, classID = true, subClassID = true }
 local BINDS = { bop = true, boe = true, warbound = true }
 
--- An EllesmereUI rule set ({ all, any, none }) as one Categorizor rule. Returns the rule (nil for none) and
--- whether it came over whole; false when it holds something a Categorizor rule cannot say.
+-- An EllesmereUI rule set ({ all, any, none }) as one Songbook rule. Returns the rule (nil for none) and
+-- whether it came over whole; false when it holds something a Songbook rule cannot say.
 function Logic.ellesmereRule(set)
     if type(set) ~= "table" then return nil, true end
     if (type(set.any) == "table" and next(set.any)) or (type(set.none) == "table" and next(set.none)) then return nil, false end
@@ -572,19 +572,19 @@ function Logic.ellesmereRule(set)
     return rule, true
 end
 
--- EllesmereUI's built-in categories and the Categorizor default that took their place
+-- EllesmereUI's built-in categories and the Songbook default that took their place
 Logic.EUI_TO_KEY = {
     ["Junk"] = "junk", ["Camp Items"] = "camp", ["Consumables"] = "potions", ["Gear Enhancements"] = "imbues",
     ["Professions"] = "tools", ["Trade Goods"] = "materials",
     ["Weapons / Trinkets"] = "weapons", ["Armor"] = "armor", ["Miscellaneous"] = "miscellaneous",
 }
 
--- raw: { key, name, icon, user, set, items } per EllesmereUI category. categories: Categorizor's list.
--- currentOf(itemID): the item's Categorizor key now, or nil while it loads.
+-- raw: { key, name, icon, user, set, items } per EllesmereUI category. categories: Songbook's list.
+-- currentOf(itemID): the item's Songbook key now, or nil while it loads.
 -- A player's own category comes over whole, unless a default has its name. An item put by hand in a built-in
--- one (or in such a same-named one) is moved only when Categorizor's defaults would leave it in Miscellaneous:
+-- one (or in such a same-named one) is moved only when Songbook's defaults would leave it in Miscellaneous:
 -- the defaults now file the rest, quest items and junk among them, by what they are, and pinning would stop that.
--- Quest items are never moved: asked about without a bag slot, Categorizor files some of them under
+-- Quest items are never moved: asked about without a bag slot, Songbook files some of them under
 -- Miscellaneous, and a pin would keep them out of Quest Starters and Finished.
 -- Returns the list for AddCategories, the names whose rule did not come, and the items left to the defaults.
 function Logic.ellesmereImport(raw, categories, currentOf)

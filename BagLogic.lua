@@ -3,12 +3,12 @@ ns = ns or {}
 local BagLogic = {}
 ns.BagLogic = BagLogic
 
--- The sidebar's own order for Categorizor's top-level categories; Categorizor's order says where items land, not
+-- The sidebar's own order for Songbook's top-level categories; Songbook's order says where items land, not
 -- where they are drawn.
 BagLogic.TOP_ORDER = { "gfas:recent", "gfas:protected", "gfas:auction", "gfas:history", "field_kit", "fishing", "professions", "equipment", "gfas:sets", "quests", "reputation",
     "containers", "keys", "junk", "miscellaneous", "gfas:guildlog", "gfas:moneylog", "gfas:guildinfo" }
 
--- categories: Categorizor's list ({ key, name, icon, parent }). sets: the character's equipment sets
+-- categories: Songbook's list ({ key, name, icon, parent }). sets: the character's equipment sets
 -- ({ id, name, icon, items = { [itemID] = true } }). Returns the top-level nodes in sidebar order, each
 -- { key, name, icon, children = { nodes } }. A player's own top-level category sits before Junk.
 -- Gear Sets is a view, not a category: its nodes carry items, an item can sit in several sets, and every item

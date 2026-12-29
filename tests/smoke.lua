@@ -146,7 +146,7 @@ C_EquipmentSet = {
     GetItemIDs = function(id) return { [5] = 2 } end,
 }
 local catListeners, imported, runeLoaded = {}, {}, false
-Categorizor = { API = {
+Songbook = { API = {
     GetItemCategory = function(item)
         local id = tonumber(tostring(item):match("%d+"))
         if id == 5 and not runeLoaded then return nil end
@@ -263,12 +263,12 @@ do
     local list = imported["GoingForASong:EllesmereUI"]
     local byName = {}
     for _, e in ipairs(list or {}) do byName[e.name] = e end
-    check(list and #list == 2, "EllesmereUI categories are brought into Categorizor, Item Set Gear left out")
+    check(list and #list == 2, "EllesmereUI categories are brought into Songbook, Item Set Gear left out")
     check(byName.Camp and byName.Camp.items[1] == 4, "a hand-placed item the defaults leave in Miscellaneous moves to the new default")
     local fishing = byName["Fishing Spots"]
     check(fishing and fishing.name == "Fishing Spots" and fishing.icon == 136245 and fishing.items[1] == 6256, "a player category keeps its icon and items")
     check(fishing and fishing.rule.classID == 17 and fishing.rule.qualityMin == 1 and fishing.rule.qualityMax == 2, "its rule comes over")
-    check(#catListeners == 1, "listens to Categorizor")
+    check(#catListeners == 1, "listens to Songbook")
 end
 check(ns.db().lastScan ~= nil, "scan hook records the time for this ruleset")
 do
@@ -352,17 +352,17 @@ do
     local by = {}
     for _, e in ipairs(ns.entries) do by[e.itemID] = e end
     check(by[2].category == "armor" and by[2].inSet, "gear in an equipment set keeps its category")
-    check(by[1].category == "armor" and by[1].categoryName == "Armor", "other items take Categorizor's key and name")
+    check(by[1].category == "armor" and by[1].categoryName == "Armor", "other items take Songbook's key and name")
     check(by[5].category == nil, "an item still loading has no category yet")
     runeLoaded = true
     catListeners[1](5)
     for _, e in ipairs(ns.entries) do by[e.itemID] = e end
-    check(by[5].category == "miscellaneous", "it gets one when Categorizor says it has loaded")
+    check(by[5].category == "miscellaneous", "it gets one when Songbook says it has loaded")
     local sold = ns.db().sold
     sold[#sold + 1] = { t = time(), itemID = 9, name = "Old", category = "Herbs", categoryOrder = 4, count = 1, total = 1 }
     sold[#sold + 1] = { t = time(), itemID = 9, name = "Old", category = "Gone Category", count = 1, total = 1 }
     catListeners[1]()
-    check(sold[#sold - 1].category == "custom:1" and sold[#sold - 1].categoryOrder == nil, "an EllesmereUI name in the history becomes the Categorizor key")
+    check(sold[#sold - 1].category == "custom:1" and sold[#sold - 1].categoryOrder == nil, "an EllesmereUI name in the history becomes the Songbook key")
     check(sold[#sold].category == nil, "a name with no category left is cleared to be asked again")
     table.remove(sold); table.remove(sold)
 end

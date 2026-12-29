@@ -9,5 +9,5 @@ ignore:
   - tools
   - README.md
 required-dependencies:
-  - categorizor
+  - songbook
   - syndicator

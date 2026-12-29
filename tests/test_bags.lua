@@ -23,7 +23,7 @@ local keys = {}
 for i, n in ipairs(tree) do keys[i] = n.key end
 eq(table.concat(keys, ","), "field_kit,professions,quests,custom:1,junk,miscellaneous",
     "top level in sidebar order, the player's own before Junk")
-eq(tree[1].children[1].key, "camp", "children keep Categorizor's order")
+eq(tree[1].children[1].key, "camp", "children keep Songbook's order")
 eq(#tree[1].children, 2, "both children under Field Kit")
 eq(B.find(tree, "materials").name, "Materials", "find a child")
 local ks = B.keysOf(tree[1])
