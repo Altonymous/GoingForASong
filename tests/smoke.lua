@@ -962,6 +962,28 @@ do
     local slotsShown = 0
     for _, b in ipairs(K.bagBar.slots) do if b:IsShown() then slotsShown = slotsShown + 1 end end
     check(K.bagBar:IsShown() and slotsShown == 3, "showing the bank's bag slots")
+    GetCursorInfo = function() return "item", 999 end
+    ns.updateDrop()
+    check(K.dropWin and K.dropWin:IsShown(), "holding an item shows the bank's Drop here")
+    local placed
+    local freeSlots, pick = C_Container.GetContainerFreeSlots, C_Container.PickupContainerItem
+    C_Container.GetContainerFreeSlots = function(bag) return bag == 6 and { 3 } or {} end
+    C_Container.PickupContainerItem = function(bag, slot) placed = bag .. ":" .. slot end
+    K.dropWin:GetScript("OnClick")(K.dropWin)
+    check(placed == "6:3", "a click there puts it in the first free bank slot")
+    C_Container.GetContainerFreeSlots, C_Container.PickupContainerItem = freeSlots, pick
+    GetCursorInfo = function() return "item", 11 end
+    local info = C_Container.GetContainerItemInfo
+    C_Container.GetContainerItemInfo = function(bag, slot)
+        local i = info(bag, slot)
+        if i and i.itemID == 11 then i.isLocked = true end
+        return i
+    end
+    ns.updateDrop()
+    check(not K.dropWin:IsShown(), "an item picked up from the bank gets no bank box")
+    C_Container.GetContainerItemInfo = info
+    GetCursorInfo = function() return nil end
+    ns.updateDrop()
     fire("BANKFRAME_CLOSED")
     check(not K.frame:IsShown(), "it closes with the bank")
     check(not ns.bags.frame:IsShown(), "and so do the bags it opened")

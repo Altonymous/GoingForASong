@@ -26,74 +26,105 @@ local function fromBags(itemID)
     return false
 end
 
-local function freeSlot(itemID)
-    local family = C_Item.GetItemFamily and C_Item.GetItemFamily(itemID) or 0
-    return BagLogic.splitTarget(nil, family, ns.bagSpace())
+local function bankSpace()
+    local list = {}
+    for _, bag in ipairs(ns.bankBags()) do
+        local _, fam = C_Container.GetContainerNumFreeSlots(bag)
+        list[#list + 1] = { bag = bag, family = fam or 0, free = C_Container.GetContainerFreeSlots(bag) or {} }
+    end
+    return list
 end
 
-local function put()
-    local kind, itemID = GetCursorInfo()
-    if kind ~= "item" then return end
-    local bag, slot = freeSlot(itemID)
-    if bag then C_Container.PickupContainerItem(bag, slot) end
+-- Picking an item up locks its slot, so a locked bank slot holding the cursor's item means the bank.
+local function fromBank(itemID)
+    for _, bag in ipairs(ns.bankBags()) do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.isLocked and info.itemID == itemID then return true end
+        end
+    end
+    return false
 end
 
-local win
-local function build()
-    if win then return win end
-    win = CreateFrame("Button", nil, UIParent)
-    win:SetSize(220, 56)
-    win:SetFrameStrata("DIALOG")
-    win:SetMovable(true)
-    win:SetClampedToScreen(true)
-    win:RegisterForClicks("LeftButtonUp")
-    -- The left button is the drop, so moving takes the right one.
-    win:RegisterForDrag("RightButton")
-    win.edge = win:CreateTexture(nil, "BACKGROUND")
-    win.edge:SetAllPoints()
-    win.edge:SetColorTexture(0.97, 0.82, 0, 1)
-    win.bg = win:CreateTexture(nil, "BORDER")
-    win.bg:SetPoint("TOPLEFT", 2, -2)
-    win.bg:SetPoint("BOTTOMRIGHT", -2, 2)
-    win.bg:SetColorTexture(0.18, 0.16, 0.05, 0.95)
-    win.text = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    win.text:SetPoint("CENTER")
-    win.text:SetText("Drop here\nto put it in your bags")
-    win:SetScript("OnClick", put)
-    win:SetScript("OnReceiveDrag", put)
-    win:SetScript("OnDragStart", function(self) self:StartMoving() end)
-    win:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        local point, _, rel, x, y = self:GetPoint()
-        state().dropPos = { point = point, rel = rel, x = x, y = y }
-    end)
-    win:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine("Drop here")
-        GameTooltip:AddLine("Puts what you hold in your first free bag slot. Right-drag to move this.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    win:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    win:Hide()
-    bags.dropWin = win
-    return win
+-- One "Drop here" box per window: it puts what the cursor holds in that window's first free slot.
+local function dropBox(w, space, where, stateOf)
+    local box
+    local function put()
+        local kind, itemID = GetCursorInfo()
+        if kind ~= "item" then return end
+        local family = C_Item.GetItemFamily and C_Item.GetItemFamily(itemID) or 0
+        local bag, slot = BagLogic.splitTarget(nil, family, space())
+        if bag then C_Container.PickupContainerItem(bag, slot) end
+    end
+    local function build()
+        if box then return box end
+        box = CreateFrame("Button", nil, UIParent)
+        box:SetSize(220, 56)
+        box:SetFrameStrata("DIALOG")
+        box:SetMovable(true)
+        box:SetClampedToScreen(true)
+        box:RegisterForClicks("LeftButtonUp")
+        -- The left button is the drop, so moving takes the right one.
+        box:RegisterForDrag("RightButton")
+        box.edge = box:CreateTexture(nil, "BACKGROUND")
+        box.edge:SetAllPoints()
+        box.edge:SetColorTexture(0.97, 0.82, 0, 1)
+        box.bg = box:CreateTexture(nil, "BORDER")
+        box.bg:SetPoint("TOPLEFT", 2, -2)
+        box.bg:SetPoint("BOTTOMRIGHT", -2, 2)
+        box.bg:SetColorTexture(0.18, 0.16, 0.05, 0.95)
+        box.text = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        box.text:SetPoint("CENTER")
+        box.text:SetText("Drop here\nto put it in your " .. where)
+        box:SetScript("OnClick", put)
+        box:SetScript("OnReceiveDrag", put)
+        box:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        box:SetScript("OnDragStop", function(self)
+            self:StopMovingOrSizing()
+            local point, _, rel, x, y = self:GetPoint()
+            stateOf().dropPos = { point = point, rel = rel, x = x, y = y }
+        end)
+        box:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine("Drop here")
+            GameTooltip:AddLine("Puts what you hold in your first free " .. (where == "bank" and "bank" or "bag")
+                .. " slot. Right-drag to move this.", 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        box:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        box:Hide()
+        w.dropWin = box
+        return box
+    end
+    local function anchor(b)
+        b:ClearAllPoints()
+        local p = stateOf().dropPos
+        if p then b:SetPoint(p.point, UIParent, p.rel, p.x, p.y)
+        else b:SetPoint("BOTTOMRIGHT", w.frame, "BOTTOMRIGHT", -40, 60) end
+    end
+    return function(show)
+        local b = build()
+        if show and not b:IsShown() then anchor(b) end
+        b:SetShown(show and true or false)
+    end
 end
 
-local function anchor(w)
-    w:ClearAllPoints()
-    local p = state().dropPos
-    if p then w:SetPoint(p.point, UIParent, p.rel, p.x, p.y)
-    else w:SetPoint("BOTTOMRIGHT", bags.frame, "BOTTOMRIGHT", -40, 60) end
-end
+local bagsBox = dropBox(bags, ns.bagSpace, "bags", state)
+local bankBox = dropBox(ns.bank, bankSpace, "bank", function()
+    local d = ns.db()
+    d.bank = d.bank or {}
+    return d.bank
+end)
 
 function ns.updateDrop()
     local kind, itemID = GetCursorInfo()
+    local held = kind == "item" and itemID
     local open = bags.frame and bags.frame:IsShown()
-    local holding = open and kind == "item" and itemID and not fromBags(itemID)
+    local bankOpen = ns.bank.frame and ns.bank.frame:IsShown()
+    local holding = open and held and not fromBags(itemID)
     local from = holding and lockedGearSlot() or nil
-    local w = build()
-    if holding and not w:IsShown() then anchor(w) end
-    w:SetShown(holding and true or false)
+    bagsBox(holding)
+    bankBox(bankOpen and held and not fromBank(itemID))
     if from ~= dropFrom then
         dropFrom = from
         if open then ns.updateBags() end
