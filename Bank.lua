@@ -34,18 +34,156 @@ local function sortBank()
     else say("this client has no bank sort.") end
 end
 
+-- WoW Forever's character bank tabs are bag slots: a bought tab holds nothing until a bag goes in it. They sit
+-- in one holder container, slot 1 the bank itself, bag slots from 2.
+local function holder() return Enum and Enum.BagIndex and Enum.BagIndex.Characterbanktab end
+
+local function bankBagsSupported()
+    return holder() and C_Bank and C_Bank.FetchMaxNumBankTabs and C_Bank.FetchPurchasedBankTabData and Enum.BankType
+        and true or false
+end
+
+local function nextCost()
+    local data = C_Bank.CanPurchaseBankTab and C_Bank.CanPurchaseBankTab(Enum.BankType.Character)
+        and C_Bank.FetchNextPurchasableBankTabData and C_Bank.FetchNextPurchasableBankTabData(Enum.BankType.Character)
+    if not data then return nil end
+    return data.tabCost, data.canAfford
+end
+
+local function tip(owner, text, sub)
+    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine(text)
+    if sub then GameTooltip:AddLine(sub, 1, 1, 1, true) end
+    GameTooltip:Show()
+end
+
+local function bagSlot(bar, i)
+    local b = CreateFrame("Button", nil, bar)
+    b:SetSize(30, 30)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:RegisterForDrag("LeftButton")
+    b.edge = b:CreateTexture(nil, "BORDER")
+    b.edge:SetAllPoints()
+    b.edge:SetColorTexture(0.25, 0.25, 0.25, 1)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("TOPLEFT", 1, -1)
+    b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.15)
+    local function pick(self)
+        if self.bought and not InCombatLockdown() then C_Container.PickupContainerItem(holder(), self.bagSlot) end
+    end
+    b:SetScript("OnClick", pick)
+    b:SetScript("OnDragStart", pick)
+    b:SetScript("OnReceiveDrag", pick)
+    b:SetScript("OnEnter", function(self)
+        if self.hasBag then
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:SetBagItem(holder(), self.bagSlot)
+            GameTooltip:Show()
+        else
+            tip(self, self.bought and "Bank bag slot" or "Not bought yet",
+                self.bought and "Drop a bag here." or nil)
+        end
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetPoint("LEFT", bar, "LEFT", 6 + (i - 1) * 34, 0)
+    return b
+end
+
+-- Buying a bag slot buys the next bank tab, which only the game's own purchase button may do; it is laid over
+-- the next slot, and its confirmation does the buying.
+local function placeBuy(bar, slot)
+    if not slot or not nextCost() or InCombatLockdown() then
+        if bar.buy then bar.buy:Hide() end
+        return
+    end
+    if not bar.buy then
+        local buy = CreateFrame("Button", nil, bar, "BankPanelPurchaseButtonScriptTemplate")
+        buy:SetAttribute("overrideBankType", Enum.BankType.Character)
+        buy:SetScript("OnEnter", function(self)
+            local cost, canAfford = nextCost()
+            local money = cost and (GetMoneyString and GetMoneyString(cost, true) or tostring(cost)) or nil
+            if money and canAfford == false then money = "|cffff5555" .. money .. "|r" end
+            tip(self, "Buy this bag slot", money)
+        end)
+        buy:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        bar.buy = buy
+    end
+    bar.buy:ClearAllPoints()
+    bar.buy:SetAllPoints(slot)
+    bar.buy:SetFrameLevel(slot:GetFrameLevel() + 5)
+    bar.buy:Show()
+end
+
+local function paintBar(bar)
+    local maxBags = C_Bank.FetchMaxNumBankTabs(Enum.BankType.Character) or 0
+    local bought = C_Bank.FetchPurchasedBankTabData(Enum.BankType.Character) or {}
+    local first = Enum.BagIndex.CharacterBankTab_1
+    local n, nextSlot = 0, nil
+    for slotNo = 2, maxBags do
+        n = n + 1
+        local b = bar.slots[n] or bagSlot(bar, n)
+        bar.slots[n] = b
+        b.bagSlot = slotNo
+        b.bought = bought[slotNo] ~= nil
+        -- tabs are bought in order, so the first one not bought is the next
+        if not b.bought and not nextSlot then nextSlot = b end
+        local info = b.bought and C_Container.GetContainerItemInfo(holder(), slotNo)
+        b.hasBag = info and true or false
+        b.icon:SetTexture(info and info.iconFileID or "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag")
+        b.icon:SetDesaturated(not b.bought)
+        b.icon:SetAlpha(b.bought and 1 or 0.35)
+        b.count:SetText(info and first and (C_Container.GetContainerNumFreeSlots(first + slotNo - 1) or 0) or "")
+        b:Show()
+    end
+    for i = n + 1, #bar.slots do bar.slots[i]:Hide() end
+    placeBuy(bar, nextSlot and nextSlot.bagSlot == #bought + 1 and nextSlot or nil)
+    bar:SetWidth(12 + math.max(n, 1) * 34 - 4)
+end
+
+local function buildBagBar(w, anchor)
+    local f = w.frame
+    local bar = CreateFrame("Frame", nil, f)
+    bar:SetHeight(42)
+    bar:SetFrameLevel((f:GetFrameLevel() or 1) + 30)
+    bar.bg = Skin.tex(bar, "BACKGROUND", "bg")
+    bar.bg:SetAllPoints()
+    Skin.border(bar)
+    bar.slots, bar.buy = {}, false
+    bar:RegisterEvent("BAG_UPDATE_DELAYED")
+    bar:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
+    bar:RegisterEvent("BANK_TABS_CHANGED")
+    bar:RegisterEvent("PLAYER_MONEY")
+    bar:SetScript("OnEvent", function(self) if self:IsShown() then paintBar(self) end end)
+    bar:SetScript("OnShow", function(self)
+        self:ClearAllPoints()
+        self:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", (anchor:GetRight() or 0) - (f:GetLeft() or 0), 2)
+        paintBar(self)
+    end)
+    bar:Hide()
+    return bar
+end
+
 function ns.buildBankBar(top, search, w)
     local right = search
     local function place(b)
         b:SetPoint("RIGHT", right, "LEFT", -10, 0)
         right = b
     end
-    local bagsBtn = ns.iconButton(top, "INV_Misc_Bag_08", "Inventory", function() ns.toggleBags() end,
-        "Shows or hides your bags.")
-    place(bagsBtn)
     w.sortBtn = ns.iconButton(top, "INV_Pet_Broom", "Sort Items", sortBank,
         "Asks the game to sort your bank and fill partial stacks. Not in combat.")
     place(w.sortBtn)
+    if not bankBagsSupported() then return end
+    local bagBtn = ns.iconButton(top, "INV_Misc_Bag_08", "Bags", nil, "Shows or hides your bank bags, to swap them or buy a slot.")
+    place(bagBtn)
+    local bar = buildBagBar(w, bagBtn)
+    bagBtn:SetScript("OnClick", function() bar:SetShown(not bar:IsShown()) end)
+    w.bagBtn, w.bagBar = bagBtn, bar
 end
 
 local function canDeposit()

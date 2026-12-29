@@ -443,7 +443,10 @@ end
 -- the auction house: modern posting, one listing per click
 local posted, searched = {}, {}
 ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot) return { bag = bag, slot = slot } end }
-Enum = { ItemCommodityStatus = { Commodity = 2, Item = 1 }, AuctionHouseSortOrder = { Price = 0 } }
+Enum = { ItemCommodityStatus = { Commodity = 2, Item = 1 }, AuctionHouseSortOrder = { Price = 0 },
+    BagIndex = { CharacterBankTab_1 = 6, Characterbanktab = -5 }, BankType = { Character = 0 } }
+C_Bank = { FetchMaxNumBankTabs = function() return 4 end, FetchPurchasedBankTabData = function() return { {}, {} } end,
+    CanPurchaseBankTab = function() return false end }
 C_Item.GetItemID = function(loc) return bagItems[loc.bag][loc.slot].itemID end
 C_Item.GetItemName = function(loc) return bagItems[loc.bag][loc.slot].name end
 C_AuctionHouse = {
@@ -941,7 +944,7 @@ end
 do
     local savedEnum, slots, free = Enum, C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots
     C_Container.GetContainerNumFreeSlots = function(bag) if bag == 6 then return 2, 0 end return free(bag) end
-    Enum = setmetatable({ BagIndex = { CharacterBankTab_1 = 6 } }, { __index = savedEnum })
+
     bagItems[6] = { { itemID = 11, name = "Wool Cloth", quality = 1, count = 20, price = 33 },
         { itemID = 12, name = "Iron Ore", quality = 1, count = 10, price = 25 } }
     C_Container.GetContainerNumSlots = function(bag) if bag == 6 then return 4 end return slots(bag) end
@@ -954,6 +957,11 @@ do
     check(items == 2, "listing the bank's items")
     check(K.rows[1] and #K.rows[1].acts == 0, "with no action buttons")
     check(K.titleText:GetText():find("Bank", 1, true) and K.freeText:GetText() == "2 / 4 slots", "and its slots in the title")
+    check(K.bagBtn and not K.bagBar:IsShown(), "the bank has a Bags icon")
+    K.bagBtn:GetScript("OnClick")(K.bagBtn)
+    local slotsShown = 0
+    for _, b in ipairs(K.bagBar.slots) do if b:IsShown() then slotsShown = slotsShown + 1 end end
+    check(K.bagBar:IsShown() and slotsShown == 3, "showing the bank's bag slots")
     fire("BANKFRAME_CLOSED")
     check(not K.frame:IsShown(), "it closes with the bank")
     check(not ns.bags.frame:IsShown(), "and so do the bags it opened")
