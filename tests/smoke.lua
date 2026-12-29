@@ -928,7 +928,8 @@ do
     ns.toggleBags()
     local p = print
     print = function() end
-    for _ = 1, 3 do ns.nextLockMark() end
+    for _ = 1, 8 do ns.nextLockArt() end
+    ns.nextLockPlace(); ns.nextLockPlace()
     print = p
     check(true, "every padlock draws")
     ns.toggleBags()

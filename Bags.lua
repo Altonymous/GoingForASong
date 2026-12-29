@@ -13,13 +13,19 @@ local SIDE_ROW_H = 30
 local ACT_SIZE, ACT_GAP = 30, 3
 local QUEUE_ONCE = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local QUEUE_ALWAYS = "Interface\\Buttons\\UI-RefreshButton"
--- Candidates for marking a protected item's icon, tried in the game with /gfas lock.
-local LOCK_MARKS = {
-    { kind = "disc", name = "padlock on a dark disc, top-left" },
-    { kind = "grey", name = "grey icon with a bigger padlock" },
-    { kind = "big", name = "big padlock in the middle" },
+-- Candidates for a protected item's padlock, tried in the game: /gfas lock picks the art, /gfas lockpos the place.
+local LOCK_ART = {
+    { atlas = "bankslot-icon-lock-c60", name = "bank slot padlock (EllesmereUI's)" },
+    { atlas = "QuestSharing-Padlock", name = "quest sharing padlock" },
+    { path = "Interface\\PetBattles\\PetBattle-LockIcon", name = "pet battle padlock (the Protect button's)" },
+    { path = "Interface\\LFGFrame\\UI-LFG-ICON-LOCK", name = "dungeon finder padlock" },
+    { path = "Interface\\Buttons\\LockButton-Locked-Up", name = "lock button" },
+    { atlas = "AdventureMapIcon-Lock", name = "adventure map padlock" },
+    { atlas = "Garr_LockedBuilding", name = "garrison padlock" },
+    { atlas = "communities-icon-lock", name = "communities padlock" },
 }
-local lockMark = 1
+local LOCK_PLACES = { "top-left", "middle" }
+local lockArt, lockPlace = 1, 1
 
 local function pulse(b)
     if b.glow then return b.glow end
@@ -52,53 +58,51 @@ local function paintRec(b, on)
     if g.anim then if on then g.anim:Play() else g.anim:Stop() end end
 end
 
--- A dark round backing with a gold edge, so a small mark reads on any icon art.
-local function disc(parent, size)
-    local edge = parent:CreateTexture(nil, "OVERLAY", nil, 0)
-    edge:SetSize(size + 2, size + 2)
-    edge:SetColorTexture(0.55, 0.47, 0.2, 1)
-    local back = parent:CreateTexture(nil, "OVERLAY", nil, 1)
-    back:SetSize(size, size)
-    back:SetPoint("CENTER", edge, "CENTER", 0, 0)
-    back:SetColorTexture(0.04, 0.04, 0.05, 1)
-    for _, t in ipairs({ edge, back }) do
-        local mask = parent.CreateMaskTexture and parent:CreateMaskTexture()
-        if mask then
-            mask:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-            mask:SetAllPoints(t)
-            t:AddMaskTexture(mask)
-        end
-        t:Hide()
+-- Returns false when the client has no such art, so a candidate that is missing says so.
+local function setLockArt(t)
+    local c = LOCK_ART[lockArt]
+    t:SetTexCoord(0, 1, 0, 1)
+    if c.atlas then
+        if C_Texture and C_Texture.GetAtlasInfo and not C_Texture.GetAtlasInfo(c.atlas) then return false end
+        t:SetAtlas(c.atlas)
+        return true
     end
-    return edge, back
+    t:SetTexture(c.path)
+    return true
 end
 
 local function paintLock(box, protected)
-    local c = LOCK_MARKS[lockMark]
     local l = box.lock
+    box.tex:SetDesaturated(box.held or false)
     l:ClearAllPoints()
-    l:SetAlpha(1)
-    local on = protected and true or false
-    box.lockEdge:SetShown(on and c.kind == "disc")
-    box.lockBack:SetShown(on and c.kind == "disc")
-    box.tex:SetDesaturated(box.held or (on and c.kind == "grey") or false)
-    if c.kind == "disc" then
-        l:SetSize(16, 18)
-        l:SetPoint("CENTER", box.lockEdge, "CENTER", 0, 0)
-    elseif c.kind == "grey" then
+    if lockPlace == 1 then
         l:SetSize(18, 20)
-        l:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 3, -3)
+        l:SetPoint("TOPLEFT", box, "TOPLEFT", -3, 3)
+        l:SetAlpha(1)
     else
         l:SetSize(22, 24)
         l:SetPoint("CENTER", box, "CENTER", 0, 0)
-        l:SetAlpha(0.8)
+        l:SetAlpha(0.85)
     end
-    l:SetShown(on)
+    l:SetShown(protected and true or false)
 end
 
-function ns.nextLockMark()
-    lockMark = lockMark % #LOCK_MARKS + 1
-    print(("|cff66ccffGoing for a Song:|r padlock %d of %d, %s"):format(lockMark, #LOCK_MARKS, LOCK_MARKS[lockMark].name))
+local function sayLock(found)
+    print(("|cff66ccffGoing for a Song:|r padlock %d of %d, %s, %s%s"):format(lockArt, #LOCK_ART, LOCK_ART[lockArt].name,
+        LOCK_PLACES[lockPlace], found and "" or " (this client does not have it)"))
+end
+
+function ns.nextLockArt()
+    lockArt = lockArt % #LOCK_ART + 1
+    local found = true
+    for _, r in ipairs(bags.rows or {}) do found = setLockArt(r.icon.lock) and found end
+    sayLock(found)
+    ns.updateBags()
+end
+
+function ns.nextLockPlace()
+    lockPlace = lockPlace % #LOCK_PLACES + 1
+    sayLock(true)
     ns.updateBags()
 end
 local ACT_W = #BagLogic.ACTIONS * (ACT_SIZE + ACT_GAP) + 10
@@ -179,14 +183,6 @@ function bags.read()
     return bags.entries
 end
 
--- WoW Forever's own locked bank slot padlock where the client has it, as EllesmereUI uses, else the
--- quest-sharing padlock.
-function ns.lockArt(tex)
-    local atlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("bankslot-icon-lock-c60")
-        and "bankslot-icon-lock-c60" or "QuestSharing-Padlock"
-    tex:SetAtlas(atlas)
-end
-
 local function iconBox(parent, size)
     local box = CreateFrame("Frame", nil, parent)
     box:SetSize(size, size)
@@ -200,10 +196,8 @@ local function iconBox(parent, size)
     box.count:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
     box.count:SetPoint("BOTTOMRIGHT", -2, 2)
     box.lock = box:CreateTexture(nil, "OVERLAY", nil, 2)
-    box.lockEdge, box.lockBack = disc(box, 18)
-    box.lockEdge:SetPoint("CENTER", box, "TOPLEFT", 3, -3)
     box.held = false
-    ns.lockArt(box.lock)
+    setLockArt(box.lock)
     box.lock:Hide()
     function box:Set(icon, quality, count)
         self.tex:SetTexture(icon or 134400)
