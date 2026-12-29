@@ -1140,8 +1140,28 @@ do
     r.guard:GetScript("OnClick")(r.guard, "RightButton")
     print = p
     check(said and said:find("not sold", 1, true), "and says it is not sold")
-    MerchantFrame:Hide()
     d.ignore[id] = nil
+    local held = r.rec.e.count or 1
+    d.keep[id] = held
+    ns.updateBags()
+    check(r.guard:IsShown(), "a partly protected item is guarded at a vendor too")
+    local realSell = ns.sellItem
+    local sold
+    ns.sellItem = function(e) sold = e end
+    said = nil
+    print = function(m) said = m end
+    r.guard:GetScript("OnClick")(r.guard, "RightButton")
+    check(not sold and said and said:find("protected: it is not sold", 1, true), "holding no more than its amount, a right-click sells nothing")
+    d.keep[id] = held - 1
+    if held > 1 then
+        ns.updateBags()
+        r.guard:GetScript("OnClick")(r.guard, "RightButton")
+        check(sold and sold.itemID == id, "above its amount, a right-click sells only the rest")
+    end
+    print = p
+    ns.sellItem = realSell
+    d.keep[id] = nil
+    MerchantFrame:Hide()
     ns.updateBags()
     check(not r.guard:IsShown(), "unprotected: no guard")
     ns.toggleBags()

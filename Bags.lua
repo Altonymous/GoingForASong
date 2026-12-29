@@ -901,7 +901,7 @@ local function fillRow(r, rec, width)
         end
         r.name:SetText(qualityHex(e.quality) .. label .. "|r" .. tag)
         paintHeld(r.icon)
-        if ns.placeGuard then ns.placeGuard(r, x, ctx.protected) end
+        if ns.placeGuard then ns.placeGuard(r, x, ctx.protected, ctx.partProtect) end
         rec.pick = hasActs and state().area == "gfas:auction" or false
         -- a saved copy's slots are not there to click
         if r.slot and (bags.offline or rec.pick) then

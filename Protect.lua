@@ -17,9 +17,13 @@ local function threat()
         and C_Spell.IsCurrentSpell(DISENCHANT) then return "disenchanted" end
 end
 
-local function say(link, what)
-    print(("|cffffd100Going for a Song|r: %s is protected: it is not %s."):format(link or "That item", what))
+local function say(link, what, part)
+    local whose = part and (part .. " of it are protected") or "is protected"
+    print(("|cffffd100Going for a Song|r: %s %s: it is not %s."):format(link or "That item", whose, what))
 end
+
+-- how many of a partly protected row's item are held back, by guard
+local partOf = setmetatable({}, { __mode = "k" })
 
 -- A plain button of our own over the row's item button takes its clicks and drags while a click would lose the
 -- item, so the game's secure button is never touched.
@@ -29,13 +33,19 @@ local function guardFor(r)
     g:SetFrameLevel((r:GetFrameLevel() or 1) + 20)
     g:RegisterForClicks("AnyUp")
     g:RegisterForDrag("LeftButton")
-    g:SetScript("OnClick", function()
+    -- the game sells a whole stack on right-click, so a partly protected item sells only what is above its amount
+    g:SetScript("OnClick", function(_, button)
         local e = r.rec and r.rec.e
-        if e then say(e.link, threat() or "sold") end
+        if not e then return end
+        local whole = r.rec.stack and r.rec.parent or e
+        if partOf[g] and button == "RightButton" and shown(MerchantFrame) and (whole.count or 1) > partOf[g] then
+            return ns.sellItem(whole)
+        end
+        say(e.link, threat() or "sold", partOf[g])
     end)
     g:SetScript("OnDragStart", function()
         local e = r.rec and r.rec.e
-        if e then say(e.link, threat() or "sold") end
+        if e then say(e.link, threat() or "sold", partOf[g]) end
     end)
     g:SetScript("OnEnter", function() r:GetScript("OnEnter")(r) end)
     g:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -45,12 +55,14 @@ local function guardFor(r)
     return g
 end
 
-function ns.placeGuard(r, x, protected)
-    if not protected or not threat() then
+-- part: how many of a partly protected item are held back; the whole item is guarded then too
+function ns.placeGuard(r, x, protected, part)
+    if not (protected or part) or not threat() then
         if r.guard then r.guard:Hide() end
         return
     end
     local g = guardFor(r)
+    partOf[g] = not protected and part or nil
     g:ClearAllPoints()
     g:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
     g:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", x, 0)
