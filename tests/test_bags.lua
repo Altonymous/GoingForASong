@@ -284,6 +284,8 @@ do
     eq(B.postNext(order.q, skipped).name, "One", "once all are skipped it starts over")
     eq(next(skipped), nil, "and the skips are forgotten")
     eq(B.postNext({}, {}), nil, "nothing queued, nothing next")
+    eq(B.postNext(order.q, {}, 2).name, "Two", "an item picked by hand posts next")
+    eq(B.postNext(order.q, {}, 9).name, "One", "a pick no longer queued is ignored")
 end
 if fails == 0 then print("ok") else
 print(fails .. " failures") os.exit(1) end

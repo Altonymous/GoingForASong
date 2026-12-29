@@ -472,10 +472,16 @@ local function makeRow(i)
         r.cells[c] = { main = Skin.fs(r, 12, "text", "RIGHT"), sub = Skin.fs(r, 10, "dim", "RIGHT") }
     end
     r:SetScript("OnClick", function(self, button) bags.onRowClick(self, button) end)
+    r:RegisterForDrag("LeftButton")
     if isGuild then
-        r:RegisterForDrag("LeftButton")
         r:SetScript("OnDragStart", function(self) bags.onRowClick(self, "LeftButton") end)
         r:SetScript("OnReceiveDrag", function(self) bags.onRowClick(self, "LeftButton") end)
+    else
+        -- a queued row at the auction house gives its click to picking what posts next, so dragging picks it up
+        r:SetScript("OnDragStart", function(self)
+            local e = self.rec and self.rec.pick and self.rec.e
+            if e and not InCombatLockdown() then C_Container.PickupContainerItem(e.bag, e.slot) end
+        end)
     end
     r:SetScript("OnEnter", function(self)
         local rec = self.rec
@@ -716,9 +722,10 @@ local function fillRow(r, rec, width)
         r.name:SetText(qualityHex(e.quality) .. label .. "|r" .. tag)
         paintHeld(r.icon)
         if ns.placeGuard then ns.placeGuard(r, x, ctx.protected) end
+        rec.pick = hasActs and not rec.stack and rec.inSection == "gfas:sec:queued" and state().area == "gfas:auction" or false
         -- a saved copy's slots are not there to click
-        if r.slot and bags.offline then
-            r.slot:Hide()
+        if r.slot and (bags.offline or rec.pick) then
+            if not InCombatLockdown() then r.slot:Hide() end
         elseif r.slot then
             r.slot:ClearAllPoints()
             r.slot:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
@@ -774,6 +781,12 @@ function bags.onRowClick(row, button)
     local e = rec.e
     if button == "LeftButton" and IsModifiedClick and IsModifiedClick() and e.link and HandleModifiedItemClick then
         HandleModifiedItemClick(e.link)
+        return
+    end
+    if rec.pick and button == "LeftButton" then
+        bags.chosenNext = BagLogic.stackKey(e)
+        if bags.skipped then bags.skipped[bags.chosenNext] = nil end
+        bags.update()
         return
     end
     if isGuild and not bags.offline and ns.guildRowClick then ns.guildRowClick(row, button) end
@@ -1075,6 +1088,7 @@ function bags.skipNext()
     if not e then return end
     bags.skipped = bags.skipped or {}
     bags.skipped[BagLogic.stackKey(e)] = true
+    bags.chosenNext = nil
     bags.update()
 end
 
@@ -1281,7 +1295,7 @@ function bags.auctionArea(open)
         s.area = "gfas:auction"
         if not db().opts.keepFilter then s.selected = nil end
     else
-        bags.skipped, bags.posted = {}, 0
+        bags.skipped, bags.posted, bags.chosenNext = {}, 0, nil
         if s.area == "gfas:auction" then
             s.area = s.areaBefore or nil
             s.areaBefore = nil
@@ -1349,7 +1363,7 @@ function bags.update()
             { hideEmpty = true, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending }, defs)
         bags.skipped = bags.skipped or {}
         bags.postQueue = order["gfas:sec:queued"]
-        bags.postNextE = BagLogic.postNext(bags.postQueue, bags.skipped)
+        bags.postNextE = BagLogic.postNext(bags.postQueue, bags.skipped, bags.chosenNext)
     else
         bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
             { hideEmpty = (act or s.area) and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending })

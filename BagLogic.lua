@@ -360,6 +360,7 @@ function BagLogic.sections(entries, tree, selected, matches, opts, defs)
         end
         if not folded and (def.strip or #items > 0) then
             for _, r in ipairs(inner) do
+                r.inSection = def.key
                 r.depth = (r.depth or 0) + (def.strip and 0 or 1)
                 out[#out + 1] = r
             end
@@ -368,9 +369,14 @@ function BagLogic.sections(entries, tree, selected, matches, opts, defs)
     return out, order
 end
 
--- The item posting goes to next: the first in the queue's order not skipped this visit; once every one has been
--- skipped, the skips are forgotten and it starts over.
-function BagLogic.postNext(queue, skipped)
+-- The item posting goes to next: the one picked by hand while it is still queued, else the first in the queue's
+-- order not skipped this visit; once every one has been skipped, the skips are forgotten and it starts over.
+function BagLogic.postNext(queue, skipped, chosen)
+    if chosen then
+        for _, e in ipairs(queue) do
+            if BagLogic.stackKey(e) == chosen then return e end
+        end
+    end
     for _, e in ipairs(queue) do
         if not skipped[BagLogic.stackKey(e)] then return e end
     end
