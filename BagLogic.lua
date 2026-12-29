@@ -128,6 +128,22 @@ function BagLogic.freeStack(e, isLocked)
     return { bag = e.bag, slot = e.slot, locked = true }
 end
 
+local SLOT_TAKES = {
+    [1] = "HEAD", [2] = "NECK", [3] = "SHOULDER", [4] = "BODY", [5] = "CHEST ROBE", [6] = "WAIST", [7] = "LEGS",
+    [8] = "FEET", [9] = "WRIST", [10] = "HAND", [11] = "FINGER", [12] = "FINGER", [13] = "TRINKET", [14] = "TRINKET",
+    [15] = "CLOAK", [16] = "WEAPON 2HWEAPON WEAPONMAINHAND", [17] = "WEAPON WEAPONOFFHAND SHIELD HOLDABLE",
+    [18] = "RANGED RANGEDRIGHT THROWN RELIC", [19] = "TABARD",
+}
+
+-- Whether an item with this equip location can go in that character slot, so it can swap with what was there.
+function BagLogic.slotTakes(invSlot, equipLoc)
+    local takes = SLOT_TAKES[invSlot]
+    local loc = equipLoc and equipLoc:match("^INVTYPE_(.+)$")
+    if not (takes and loc) then return false end
+    for t in takes:gmatch("%S+") do if t == loc then return true end end
+    return false
+end
+
 -- Where a split stack goes: its own bag first, then plain bags, then a profession bag that takes the item.
 -- bagList: { bag, family, free = { slots } } in bag order; family 0 is a plain bag.
 function BagLogic.splitTarget(srcBag, itemFamily, bagList)

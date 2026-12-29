@@ -211,5 +211,10 @@ do
     eq(B.splitTarget(0, 0, list), nil, "a plain item never goes in a herb bag")
     eq(table.concat({ B.splitTarget(0, 32, list) }, ":"), "1:3", "a herb may")
 end
+eq(B.slotTakes(5, "INVTYPE_ROBE"), true, "a robe swaps with a chest piece")
+eq(B.slotTakes(16, "INVTYPE_2HWEAPON"), true, "a two-hander takes the main hand")
+eq(B.slotTakes(17, "INVTYPE_2HWEAPON"), false, "not the off hand")
+eq(B.slotTakes(12, "INVTYPE_FINGER"), true, "either ring slot")
+eq(B.slotTakes(1, ""), false, "a non-gear item never swaps")
 if fails == 0 then print("ok") else
 print(fails .. " failures") os.exit(1) end

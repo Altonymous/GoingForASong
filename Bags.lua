@@ -338,7 +338,9 @@ local function fillRow(r, rec, width)
     local ctx = isItem and actionContext(rec.e)
     r.fail:SetShown(isItem and not ctx.protected and ns.failWarn(rec.e) and true or false)
     local moved = isItem and bags.footFilter and BagLogic.footMoved(bags.footFilter, rec.e, ctx)
-    local fade = moved and 0.35 or 1
+    local noFit = isItem and ns.dropSlot and ns.dropSlot()
+        and not BagLogic.slotTakes(ns.dropSlot(), select(4, C_Item.GetItemInfoInstant(rec.e.itemID)))
+    local fade = (moved or noFit) and 0.35 or 1
     r.icon:SetAlpha(fade)
     r.name:SetAlpha(fade)
     for _, cl in ipairs(r.cells) do cl.main:SetAlpha(fade); cl.sub:SetAlpha(fade) end
@@ -1129,7 +1131,8 @@ function bags.build()
             ns.updateBags()
         end)
     end)
-    f:SetScript("OnShow", function() ns.updateBags() end)
+    f:SetScript("OnShow", function() ns.updateBags(); if ns.updateDrop then ns.updateDrop() end end)
+    f:SetScript("OnHide", function() if ns.updateDrop then ns.updateDrop() end end)
     f:SetScript("OnMouseWheel", function(_, delta) bags.scroll(-delta) end)
 
     local events = CreateFrame("Frame", nil, f)

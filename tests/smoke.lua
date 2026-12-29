@@ -220,7 +220,11 @@ GetBuybackItemLink = function(i) return "|Hitem:" .. buybackList[i].id .. "|h[x]
 GetBuybackItemInfo = function(i) return "x", 1, 0, buybackList[i].qty end
 
 local ns = {}
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Takeover.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
+GetCursorInfo = function() return nil end
+lockedGear = {}
+IsInventoryItemLocked = function(slot) return lockedGear[slot] end
+C_Item.GetItemInfoInstant = function(id) return id, nil, nil, id == 1 and "INVTYPE_HEAD" or "" end
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Takeover.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -784,7 +788,53 @@ do
     check(placed == nil, "a split from another window is left alone")
     C_Container.GetContainerFreeSlots, C_Container.GetContainerNumFreeSlots = freeSlots, numFree
     C_Container.PickupContainerItem = pick
-    StackSplitFrame, CursorHasItem, GetCursorInfo = nil, nil, nil
+    StackSplitFrame, CursorHasItem = nil, nil
+    GetCursorInfo = function() return nil end
+    ns.toggleBags()
+end
+
+-- holding gear from the character panel: a Drop here window, and rows that cannot swap with it dim
+do
+    ns.toggleBags()
+    local B = ns.bags
+    GetCursorInfo = function() return "item", 999 end
+    lockedGear[1] = true
+    ns.updateDrop()
+    check(ns.dropSlot() == 1, "the held item came from the head slot")
+    local headRow, other
+    for _, r in ipairs(B.rows) do
+        if r:IsShown() and r.rec and r.rec.e then
+            if r.rec.e.itemID == 1 then headRow = r else other = other or r end
+        end
+    end
+    check(headRow and rawget(headRow.icon, "alpha") == 1, "a helm stays lit")
+    check(other and (rawget(other.icon, "alpha") or 1) < 1, "the rest dim")
+    check(B.dropWin and B.dropWin:IsShown(), "a Drop here window shows")
+    local placed
+    local freeSlots, numFree, pick = C_Container.GetContainerFreeSlots, C_Container.GetContainerNumFreeSlots, C_Container.PickupContainerItem
+    C_Container.GetContainerFreeSlots = function(bag) return bag == 2 and { 4 } or {} end
+    C_Container.GetContainerNumFreeSlots = function(bag) return bag == 2 and 1 or 0, 0 end
+    C_Container.PickupContainerItem = function(bag, slot) placed = bag .. ":" .. slot end
+    B.dropWin:GetScript("OnClick")(B.dropWin)
+    check(placed == "2:4", "a click there puts it in the first free slot")
+    C_Container.GetContainerFreeSlots, C_Container.GetContainerNumFreeSlots, C_Container.PickupContainerItem = freeSlots, numFree, pick
+    lockedGear[1] = nil
+    GetCursorInfo = function() return nil end
+    ns.updateDrop()
+    check(ns.dropSlot() == nil, "letting go ends the dim")
+    check(not B.dropWin:IsShown(), "and the window")
+    GetCursorInfo = function() return "item", 1 end
+    local info = C_Container.GetContainerItemInfo
+    C_Container.GetContainerItemInfo = function(bag, slot)
+        local i = info(bag, slot)
+        if i and i.itemID == 1 then i.isLocked = true end
+        return i
+    end
+    ns.updateDrop()
+    check(not B.dropWin:IsShown(), "an item picked up from the bags gets no window")
+    C_Container.GetContainerItemInfo = info
+    GetCursorInfo = function() return nil end
+    ns.updateDrop()
     ns.toggleBags()
 end
 
