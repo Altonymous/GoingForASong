@@ -558,7 +558,7 @@ end
 
 -- EllesmereUI's built-in categories and the Categorizor default that took their place
 Logic.EUI_TO_KEY = {
-    ["Junk"] = "junk", ["Camp Items"] = "camp", ["Consumables"] = "supplies", ["Gear Enhancements"] = "augments",
+    ["Junk"] = "junk", ["Camp Items"] = "camp", ["Consumables"] = "potions", ["Gear Enhancements"] = "imbues",
     ["Professions"] = "tools", ["Trade Goods"] = "materials",
     ["Weapons / Trinkets"] = "weapons", ["Armor"] = "armor", ["Miscellaneous"] = "miscellaneous",
 }
