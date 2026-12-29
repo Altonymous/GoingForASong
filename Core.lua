@@ -308,7 +308,7 @@ function ns.readSlot(bag, slot)
         inSet = inSet and true or false,
         setNames = type(setList) == "string" and setList or nil,
     }
-    if e.bound and not e.inSet then e.unusable = cannotUse(bag, slot) end
+    e.unusable = cannotUse(bag, slot)
     if (classID == 2 or classID == 4) and not e.bound then e.damaged, e.repair = repairOf(bag, slot) end
     e.category, e.categoryName = ns.categoryOf(e.link or e.itemID, bag, slot)
     if ns.ahOpen and ns.listingFor and not e.bound then

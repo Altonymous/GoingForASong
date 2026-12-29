@@ -290,6 +290,7 @@ local function iconBox(parent, size)
     box.held = false
     function box:Set(icon, quality, count)
         self.tex:SetTexture(icon or 134400)
+        self.tex:SetVertexColor(1, 1, 1)
         local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality or 1]
         if c and (quality or 1) >= 2 then self.edge:SetColorTexture(c.r, c.g, c.b, 1)
         else self.edge:SetColorTexture(0.23, 0.25, 0.28, 1) end
@@ -874,6 +875,7 @@ local function fillRow(r, rec, width)
         r.icon:ClearAllPoints()
         r.icon:SetPoint("LEFT", r, "LEFT", indent, 0)
         r.icon:Set(e.icon, e.quality, e.count)
+        if e.unusable then r.icon.tex:SetVertexColor(1, 0.1, 0.1) end
         paintCooldown(r, e)
         local at = BagLogic.freeStack(e, function(bag, slot)
             local info = C_Container.GetContainerItemInfo(bag, slot)

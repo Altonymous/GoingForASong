@@ -36,6 +36,7 @@ function Frame.CreateTexture(self) return Frame.new() end
 function Frame.CreateFontString(self) return Frame.new() end
 function Frame.GetParent(self) return self.parent end
 function Frame.SetEnabled(self, e) self.enabled = e end
+function Frame.SetVertexColor(self, r, g, b) self.vc = { r, g, b } end
 function Frame.IsMouseOver() return false end
 function Frame.GetEffectiveScale() return 1 end
 function Frame.new(parent)
@@ -349,7 +350,7 @@ end
 -- recommendation: Silk Robe and Linen Cloth say vendor at 20%, Smoldering Rune says auction
 local says = {}
 for _, e in ipairs(ns.entries) do says[e.name] = ns.recommendation(e) end
-check(says["Silk Robe"] == "vendor", "robe says vendor"); check(says["Linen Cloth"] == "vendor", "linen says vendor"); check(says["Smoldering Rune"] == "auction", "rune says auction")
+check(says["Silk Robe"] == "vendor", "rune says vendor"); check(says["Linen Cloth"] == "vendor", "linen says vendor"); check(says["Smoldering Rune"] == "auction", "rune says auction")
 
 local function entry(name)
     for _, e in ipairs(ns.entries) do if e.name == name then return e end end
@@ -601,8 +602,8 @@ do
     press(row("Smoldering Rune"), "protect"); check(d.ignore[5] == nil, "Protect again unprotects")
     local before = #d.sold
     fire("MERCHANT_SHOW"); flush()
-    local robe = row("Silk Robe")
-    if robe then press(robe, "vendor"); flush() end
+    local rune = row("Silk Robe")
+    if rune then press(rune, "vendor"); flush() end
     check(#d.sold > before, "Vendor at a vendor sells right away")
     fire("MERCHANT_CLOSED")
     local deposited = {}
@@ -1118,6 +1119,30 @@ do
     check(rawget(cd, "dur") == nil, "the global cooldown leaves it alone")
     C_Container.GetContainerItemCooldown = nil
     ns.toggleBags()
+end
+
+-- an item the character cannot use has a red icon, as on the game's own bags
+do
+    C_TooltipInfo = { GetBagItem = function(bag, slot)
+        if bag == 0 and slot == 5 then
+            return { lines = { { leftText = "Smoldering Rune" }, { leftText = "Requires Level 40", leftColor = { r = 1, g = 0.13, b = 0.13 } } } }
+        end
+        return { lines = { { leftText = "x" } } }
+    end }
+    ns.refresh()
+    ns.toggleBags()
+    local rune, other
+    for _, x in ipairs(ns.bags.rows) do
+        local e = x:IsShown() and x.rec and x.rec.kind == "item" and x.rec.e
+        if e and e.itemID == 5 then rune = x elseif e and not other then other = x end
+    end
+    local vc = rune and rawget(rune.icon.tex, "vc")
+    check(vc and vc[1] == 1 and vc[2] < 0.2, "an unusable item's icon is red")
+    local ov = other and rawget(other.icon.tex, "vc")
+    check(ov and ov[2] == 1, "a usable item's icon is not tinted")
+    ns.toggleBags()
+    C_TooltipInfo = nil
+    ns.refresh()
 end
 
 -- a protected item wears a lock, and at a vendor its clicks are caught
