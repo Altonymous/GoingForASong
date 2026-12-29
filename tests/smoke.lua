@@ -874,6 +874,36 @@ do
     ns.toggleBags()
 end
 
+-- dragging a value column's left edge resizes it, remembered; a double-click puts it back
+do
+    ns.toggleBags()
+    local B = ns.bags
+    local vend
+    for _, b in ipairs(B.headButtons) do if b.key == "vendor" then vend = b end end
+    local acts
+    for _, b in ipairs(B.headButtons) do if b.key == "actions" then acts = b end end
+    check(type(rawget(vend, "grip")) == "table" and rawget(acts, "grip") == nil, "value columns have a grip, Actions none")
+    local g = vend.grip
+    local cx = 500
+    local gcp = GetCursorPosition
+    GetCursorPosition = function() return cx, 400 end
+    g:GetScript("OnMouseDown")(g)
+    cx = 460
+    g:GetScript("OnUpdate")(g)
+    g:GetScript("OnMouseUp")(g)
+    check(ns.db().bags.colWidths.vendor == 136, "dragging left 40 px widens Vendor to 136")
+    cx = 100
+    g:GetScript("OnMouseDown")(g)
+    cx = -900
+    g:GetScript("OnUpdate")(g)
+    g:GetScript("OnMouseUp")(g)
+    check(ns.db().bags.colWidths.vendor == 240, "and no wider than 240")
+    g:GetScript("OnDoubleClick")(g)
+    check(ns.db().bags.colWidths.vendor == nil, "a double-click puts it back")
+    GetCursorPosition = gcp
+    ns.toggleBags()
+end
+
 -- an item on cooldown shows the swirl on its row icon; the global cooldown does not
 do
     ns.toggleBags()

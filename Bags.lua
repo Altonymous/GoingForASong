@@ -129,6 +129,14 @@ local function state()
     return s
 end
 
+-- Actions is as wide as its buttons, so only the value columns resize; Name takes whatever is left.
+local COL_MIN, COL_MAX = 30, 240
+local function resizable(col) return col[1] ~= "actions" end
+local function colW(col)
+    local saved = resizable(col) and state().colWidths and state().colWidths[col[1]]
+    return saved or col[3]
+end
+
 function bags.readBank()
     bags.offline = not ns.bankOpen
     -- away from the banker, the bank as Syndicator last saw it
@@ -552,11 +560,11 @@ local function fillLog(r, rec, width)
     local x = width
     for c = #COLS, 1, -1 do
         local col, cl = COLS[c], r.cells[c]
-        x = x - col[3]
+        x = x - colW(col)
         cl.main:ClearAllPoints()
         cl.sub:ClearAllPoints()
         cl.main:SetAlpha(1)
-        cl.main:SetWidth(col[3] - 8)
+        cl.main:SetWidth(colW(col) - 8)
         cl.main:SetPoint("LEFT", r, "LEFT", x, 0)
         cl.main:SetText(logCell(rec, col[1]))
         cl.sub:SetText("")
@@ -595,11 +603,11 @@ local function fillRow(r, rec, width)
     for c = #COLS, 1, -1 do
         local col = COLS[c]
         local cl = r.cells[c]
-        x = x - col[3]
+        x = x - colW(col)
         cl.main:ClearAllPoints()
         cl.sub:ClearAllPoints()
-        cl.main:SetWidth(col[3] - 8)
-        cl.sub:SetWidth(col[3] - 8)
+        cl.main:SetWidth(colW(col) - 8)
+        cl.sub:SetWidth(colW(col) - 8)
         if col[1] == "actions" then
             for n, b in ipairs(r.acts) do
                 b:ClearAllPoints()
@@ -1491,18 +1499,73 @@ function bags.build()
         bags.headButtons[#bags.headButtons + 1] = b
         return b
     end
-    local x = 0
+    local colHeads = {}
+    local nameHead
+    local function layoutHead()
+        local x = 0
+        for c = #COLS, 1, -1 do
+            local b = colHeads[c]
+            b:ClearAllPoints()
+            b:SetWidth(colW(COLS[c]))
+            b:SetPoint("TOPRIGHT", head, "TOPRIGHT", -x, 0)
+            x = x + colW(COLS[c])
+        end
+        nameHead:ClearAllPoints()
+        nameHead:SetPoint("TOPLEFT", head, "TOPLEFT", 10, 0)
+        nameHead:SetPoint("TOPRIGHT", head, "TOPRIGHT", -x, 0)
+    end
+    bags.layoutHead = layoutHead
+    -- the grip sits on a column's left edge: values are right-aligned, so that is the edge that moves
+    local function grip(b, col)
+        local g = CreateFrame("Button", nil, b)
+        g:SetWidth(8)
+        g:SetPoint("TOPLEFT", b, "TOPLEFT", -4, 0)
+        g:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", -4, 0)
+        g:SetFrameLevel((b:GetFrameLevel() or 1) + 2)
+        g.line = g:CreateTexture(nil, "HIGHLIGHT")
+        g.line:SetWidth(2)
+        g.line:SetPoint("TOP")
+        g.line:SetPoint("BOTTOM")
+        g.line:SetColorTexture(1, 1, 1, 0.35)
+        g:SetScript("OnMouseDown", function(self)
+            self.from = GetCursorPosition() / (UIParent:GetEffectiveScale() or 1)
+            self.start = colW(col)
+            self:SetScript("OnUpdate", function(me)
+                local at = GetCursorPosition() / (UIParent:GetEffectiveScale() or 1)
+                local w = math.floor(math.max(COL_MIN, math.min(COL_MAX, me.start + me.from - at)) + 0.5)
+                if w == colW(col) then return end
+                local s = state()
+                s.colWidths = s.colWidths or {}
+                s.colWidths[col[1]] = w
+                layoutHead()
+                bags.drawList()
+            end)
+        end)
+        g:SetScript("OnMouseUp", function(self) self:SetScript("OnUpdate", nil) end)
+        g:SetScript("OnDoubleClick", function()
+            local s = state()
+            if s.colWidths then s.colWidths[col[1]] = nil end
+            layoutHead()
+            bags.drawList()
+        end)
+        g:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText("Drag to resize")
+            GameTooltip:AddLine("Double-click: back to its default width", 0.6, 0.6, 0.6)
+            GameTooltip:Show()
+        end)
+        g:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b.grip = g
+    end
     for c = #COLS, 1, -1 do
         local col = COLS[c]
         local b = headButton(col[1], col[2])
         if col[1] == "actions" then b:SetScript("OnClick", nil) end
-        b:SetWidth(col[3])
-        b:SetPoint("TOPRIGHT", head, "TOPRIGHT", -x, 0)
-        x = x + col[3]
+        if resizable(col) then grip(b, col) end
+        colHeads[c] = b
     end
-    local nameHead = headButton("name", "Name")
-    nameHead:SetPoint("TOPLEFT", head, "TOPLEFT", 10, 0)
-    nameHead:SetPoint("TOPRIGHT", head, "TOPRIGHT", -x, 0)
+    nameHead = headButton("name", "Name")
+    layoutHead()
 
     local list = CreateFrame("Frame", nil, main)
     list:SetPoint("TOPLEFT", head, "BOTTOMLEFT")

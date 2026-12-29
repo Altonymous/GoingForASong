@@ -3,6 +3,7 @@
 ## Unreleased
 
 **Added**
+- Drag the left edge of a value column's header (#, Vendor, Auction, Profit) to resize it, 30 to 240 px; each window remembers its own widths, and a double-click on the edge puts a column back.
 - A cooldown swirl with the time left on the row icon of an item on cooldown, in the bag and bank windows (not for alts, saved banks or the guild bank, which have no live slots).
 - Syndicator is a required dependency, installed with Going for a Song: the bank and guild bank away from them, and other characters, all come from it.
 - A guild bank window that opens at the guild bank in place of the game's, laid out like the bank window: the guild's items from every tab under their categories, with no Actions column; a row works like a guild bank slot (right-click takes the item to your bags, click or drag picks it up). Tabs shows the guild's tabs (click one to show only it, and drops go there; an unbought one buys the next through the game's confirmation, for the guild master). The sidebar ends with Log, Money log and Info; the footer shows your Daily Withdraw Allowance, with Deposit money, Withdraw money and the guild's gold. Holding an item from outside the guild bank shows its own Drop here. Away from it, a Guild Bank icon beside Bank in the bag window shows it as Syndicator last saw it, with the guild's gold then; Tabs and the money buttons grey out, and Log, Money log and Info wait for the next visit. Switch character there lists every other guild bank Syndicator has seen, by guild name.
