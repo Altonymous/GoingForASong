@@ -787,6 +787,8 @@ local ICON_CANDIDATES = {
         { file = "Trade_Engineering" }, { path = "Interface\\AddOns\\EllesmereUIBags\\Media\\clean-up.png" } },
     { "Keyring", { file = "INV_Misc_Key_03" }, { file = "INV_Misc_Key_04" }, { file = "INV_Misc_Key_10" },
         { file = "INV_Misc_Key_13" }, { file = "INV_Misc_Key_14" } },
+    { "Junk", { atlas = "bags-junkcoin" }, { file = "INV_Misc_Bag_10" }, { file = "INV_Misc_Bone_HumanSkull_01" },
+        { file = "INV_Misc_Bone_01" }, { file = "INV_Misc_Rune_01" }, { file = "INV_Misc_Coin_04" } },
 }
 
 local function iconMarkup(c)
