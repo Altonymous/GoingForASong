@@ -645,7 +645,15 @@ function ns.sendLink(link)
     local instance = LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) and not home
     local chatType, target = Logic.linkTarget({ raid = IsInRaid() and not instance, instance = instance,
         party = IsInGroup() and not instance, whisper = lastWhisper, now = time(), trade = tradeChannel() })
-    SendChatMessage(link, chatType, nil, target)
+    if not db().opts.linkPreview then return SendChatMessage(link, chatType, nil, target) end
+    -- Preview: the chat box opens already pointed at where the link would go, to read or edit before Enter.
+    local box = ChatEdit_ChooseBoxForSend()
+    ChatEdit_ActivateChat(box)
+    box:SetAttribute("chatType", chatType)
+    if chatType == "WHISPER" then box:SetAttribute("tellTarget", target) end
+    if chatType == "CHANNEL" then box:SetAttribute("channelTarget", target) end
+    ChatEdit_UpdateHeader(box)
+    box:Insert(link)
 end
 
 function ns.addAuto(itemID)
@@ -947,6 +955,11 @@ SLASH_GOINGFORASONG1 = "/gfas"
 SlashCmdList.GOINGFORASONG = function(input)
     if (input or ""):match("^%s*bags") then ns.toggleBags()
     elseif (input or ""):match("^%s*takeover") then ns.offerTakeover()
+    elseif (input or ""):match("^%s*preview") then
+        local o = db().opts
+        o.linkPreview = not o.linkPreview
+        print("|cff66ccffGoing for a Song:|r Ctrl+Shift+click " .. (o.linkPreview
+            and "opens the chat box with the link, to check before sending." or "sends the link at once."))
     elseif (input or ""):match("^%s*debug%s+gameguild") then ns.guildGameOnly()
     elseif (input or ""):match("^%s*debug%s+guild") then ns.debugGuild()
     elseif (input or ""):match("^%s*debug%s+repair") then ns.debugRepair()

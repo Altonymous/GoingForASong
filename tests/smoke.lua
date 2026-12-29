@@ -1469,6 +1469,17 @@ do
     B.onRowClick({ rec = B.data[2] }, "LeftButton")
     ctrlDown, shiftDown = false, false
     check(chatOpened == B.data[2].link and chatKind == "SAY", "Ctrl+Shift+click sends the item's link to chat")
+    local inserted
+    local box = { SetAttribute = function() end, Insert = function(_, t) inserted = t end }
+    ChatEdit_ChooseBoxForSend = function() return box end
+    ChatEdit_ActivateChat, ChatEdit_UpdateHeader = function() end, function() end
+    SlashCmdList.GOINGFORASONG("preview")
+    chatOpened = nil
+    ctrlDown, shiftDown = true, true
+    B.onRowClick({ rec = B.data[2] }, "LeftButton")
+    ctrlDown, shiftDown = false, false
+    SlashCmdList.GOINGFORASONG("preview")
+    check(inserted == B.data[2].link and chatOpened == nil and not d.opts.linkPreview, "/gfas preview puts the link in the chat box instead of sending it")
     buybackList = realBuyback
     -- a redraw reads the bags again, so the repair list is stubbed; test_logic covers its rules
     local realToRepair = ns.Logic.toRepair
