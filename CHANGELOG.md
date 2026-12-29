@@ -10,6 +10,7 @@
 - Gray items show as queued for the vendor every visit, since they sell when a vendor opens; right-click Vendor on one keeps it, and a gray queued for another action is left to that action.
 - Recent Items, Protected and History at the top of the sidebar: the last 15 items you gained (more of a stack counts), every protected item you carry, and a log of what left this character's bags (sold, mailed, posted, sold at auction) with when, how many and the gold, newest first.
 - Top bar icons: Bags (a bag bar to equip, swap or drag out bags), Sort Items (the game's own sort, not in combat), Junk (click items to put them on the Auto-Sell List or take them off) and, where the game has one, Keyring (lists your keys).
+- With EllesmereUI Bags turned off, the bag window is your bags: the bag keys open it, merchants, mailboxes and the bank open and close it, and the game's bag frames stay hidden. While EllesmereUI Bags runs, it asks once to turn it off and reload; /gfas takeover asks again.
 - Your EllesmereUI Bags choices are brought into Categorizor once, for the items its defaults would leave in Miscellaneous.
 
 **Changed**

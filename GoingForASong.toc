@@ -25,6 +25,7 @@ Core.lua
 Skin.lua
 Bags.lua
 TopBar.lua
+Takeover.lua
 Mail.lua
 Auction.lua
 Minimap.lua

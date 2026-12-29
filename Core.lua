@@ -810,6 +810,7 @@ end
 SLASH_GOINGFORASONG1 = "/gfas"
 SlashCmdList.GOINGFORASONG = function(input)
     if (input or ""):match("^%s*icons") then ns.previewIcons()
-    elseif (input or ""):match("^%s*bags") then ns.toggleBags() end
+    elseif (input or ""):match("^%s*bags") then ns.toggleBags()
+    elseif (input or ""):match("^%s*takeover") then ns.offerTakeover() end
 end
 

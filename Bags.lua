@@ -1128,31 +1128,9 @@ function ns.toggleBags()
     if f:IsShown() then f:Hide() else f:Show() end
 end
 
-local function setBagsShown(shown)
+function ns.setBagsShown(shown)
     bags.build()
     bags.frame:SetShown(shown)
-end
-
--- Until GFAS takes over the bag keys, it rides along with whatever bag window opens. EllesmereUI's window
--- opens from keys, merchants and mail alike, so following its frame catches every route.
-function ns.followBags()
-    local eui = _G.EUI_Bags
-    if eui and eui.HookScript then
-        eui:HookScript("OnShow", function() setBagsShown(true) end)
-        eui:HookScript("OnHide", function() setBagsShown(false) end)
-        return
-    end
-    local lastToggle
-    local function toggle()
-        -- One key press can call both ToggleAllBags and ToggleBackpack in the same frame.
-        if lastToggle == GetTime() then return end
-        lastToggle = GetTime()
-        ns.toggleBags()
-    end
-    hooksecurefunc("ToggleAllBags", toggle)
-    hooksecurefunc("ToggleBackpack", toggle)
-    hooksecurefunc("OpenAllBags", function() setBagsShown(true) end)
-    hooksecurefunc("CloseAllBags", function() setBagsShown(false) end)
 end
 
 local recentWatch = CreateFrame("Frame")

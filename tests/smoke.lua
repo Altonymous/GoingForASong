@@ -187,6 +187,10 @@ ForeverMailDB = { profile = { receivedHistory = {
     { subject = "Auction successful: Linen Cloth" }, { subject = "Auction expired: Silk Robe" },
 } } }
 
+StaticPopupDialogs = {}
+popups = {}
+function StaticPopup_Show(name) popups[#popups + 1] = name end
+YES = "Yes"
 buybackList = {}
 hooked = {}
 function hooksecurefunc(a, b, c)
@@ -216,7 +220,7 @@ GetBuybackItemLink = function(i) return "|Hitem:" .. buybackList[i].id .. "|h[x]
 GetBuybackItemInfo = function(i) return "x", 1, 0, buybackList[i].qty end
 
 local ns = {}
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Takeover.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -248,6 +252,9 @@ EUI_Bags:Show()
 check(GoingForASongBags and GoingForASongBags:IsShown(), "bag window opens with EllesmereUI's bags")
 EUI_Bags:Hide()
 check(not GoingForASongBags:IsShown(), "bag window closes with EllesmereUI's bags")
+check(popups[1] == "GOINGFORASONG_TAKEOVER", "it offers once to turn off EllesmereUI Bags")
+StaticPopupDialogs.GOINGFORASONG_TAKEOVER.OnCancel()
+check(SaibaSelloutDB.takeoverAsked == true, "Not now is remembered")
 do
     local list = imported["GoingForASong:EllesmereUI"]
     local byName = {}
@@ -701,6 +708,29 @@ do
     check(not row.junk:IsShown(), "Junk again ends the mode")
     d.auto = {}
     ns.toggleBags()
+end
+
+-- without EllesmereUI Bags, the game's bag calls open this window
+do
+    local eui = EUI_Bags
+    EUI_Bags = nil
+    ContainerFrame1 = Frame.new(UIParent)
+    local clock = GetTime
+    GetTime = function() return 50 end
+    ns.followBags()
+    check(ContainerFrame1:GetParent() ~= UIParent, "the game's bag frames are parked")
+    __hook_ToggleAllBags()
+    check(GoingForASongBags:IsShown(), "the bag key opens this window")
+    __hook_ToggleBackpack()
+    check(GoingForASongBags:IsShown(), "the same key press reaching ToggleBackpack does not close it again")
+    GetTime = function() return 99 end
+    __hook_ToggleAllBags()
+    check(not GoingForASongBags:IsShown(), "a second press closes it")
+    __hook_OpenAllBags(MerchantFrame)
+    check(GoingForASongBags:IsShown(), "a merchant opens it")
+    __hook_CloseAllBags(MerchantFrame)
+    check(not GoingForASongBags:IsShown(), "and closes it again")
+    EUI_Bags, GetTime = eui, clock
 end
 
 -- rows carry the game's bag-slot button, never built in combat

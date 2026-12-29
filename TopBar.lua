@@ -8,8 +8,11 @@ local KEYRING = Enum and Enum.BagIndex and Enum.BagIndex.Keyring
 
 local function state() return ns.db().bags end
 
+-- Its art stays on disk when EllesmereUI Bags is turned off, so being installed is enough.
 local function euiBags()
-    return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("EllesmereUIBags")
+    if not (C_AddOns and C_AddOns.GetAddOnInfo) then return false end
+    local ok, name = pcall(C_AddOns.GetAddOnInfo, "EllesmereUIBags")
+    return ok and name ~= nil
 end
 
 local function tip(owner, text, sub)

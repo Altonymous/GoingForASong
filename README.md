@@ -22,7 +22,7 @@ The bag window opens beside them: pick a category on the left, or search.
 |---|---|
 | 1 | Install Going for a Song from CurseForge; the app installs Categorizor with it (add Auctionator for auction prices). |
 | 2 | Type `/reload` in game, or log in. |
-| 3 | Open your bags, type `/gfas bags`, or click the minimap icon. |
+| 3 | Open your bags, type `/gfas bags`, or click the minimap icon. To make this your only bag window, turn off EllesmereUI Bags (`/gfas takeover` asks). |
 
 ## Concepts
 
