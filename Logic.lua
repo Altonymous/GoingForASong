@@ -514,23 +514,6 @@ function Logic.leafCategories(categories)
     return out
 end
 
--- History saved a category name from EllesmereUI; it now keeps a Songbook key. A name that matches a category
--- becomes its key; anything else is cleared, so the record is asked about again.
-function Logic.convertCategoryKeys(records, categories)
-    local known, byName = {}, {}
-    for _, c in ipairs(categories) do
-        known[c.key] = true
-        if type(c.name) == "string" then byName[c.name:lower()] = c.key end
-    end
-    for _, r in ipairs(records or {}) do
-        local was = r.category
-        if was ~= nil and not known[was] then
-            r.category = type(was) == "string" and byName[was:lower()] or nil
-        end
-        r.categoryOrder = nil
-    end
-end
-
 local UNIT_SECONDS = { hours = 3600, days = 86400, weeks = 604800, months = 2592000 }
 Logic.UNIT_SECONDS = UNIT_SECONDS
 

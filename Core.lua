@@ -803,22 +803,13 @@ local function refreshSoon()
     end)
 end
 
-local function convertHistory()
-    local cats = ns.categoryList()
-    if #cats == 0 then return end
-    for _, p in pairs(SaibaSelloutDB.profiles) do Logic.convertCategoryKeys(p.sold, cats) end
-    for _, r in pairs(SaibaSelloutDB.rulesets) do Logic.convertCategoryKeys(r.mailLog, cats) end
-end
-
-local function categoriesChanged(itemID)
-    if not itemID then convertHistory() end
+local function categoriesChanged()
     refreshSoon()
 end
 
 local function startCategories()
     local api = songbook()
     if not api then return end
-    convertHistory()
     api.AddListener(categoriesChanged)
 end
 

@@ -75,12 +75,6 @@ local cats = { { key = "weapons", name = "Weapons" }, { key = "armor", name = "A
 local leaves = L.leafCategories({ { key = "field_kit", name = "Field Kit" }, { key = "camp", name = "Camp", parent = "field_kit" }, { key = "junk", name = "Junk" } })
 eq(#leaves, 2, "a parent gets no header"); eq(leaves[1].key, "camp", "its children do")
 
--- history keeps Songbook keys
-local recs = { { category = "Armor", categoryOrder = 2 }, { category = "armor" }, { category = "Camp Items" }, {} }
-L.convertCategoryKeys(recs, cats)
-eq(recs[1].category, "armor", "a name becomes its key"); eq(recs[1].categoryOrder, nil, "the old order goes")
-eq(recs[2].category, "armor", "a key stays"); eq(recs[3].category, nil, "an unknown name is cleared"); eq(recs[4].category, nil, "none stays none")
-
 local pf = L.fillProfile({ lastTab = "sell", collapsed = {}, opts = { groupBy = "category", keys = {}, colRec = true, grayOn = false } })
 eq(pf.opts.groupBy, nil, "Advisor settings are dropped"); eq(pf.opts.keys, nil, "its keys too"); eq(pf.lastTab, nil, "and its tab")
 eq(pf.opts.grayOn, false, "other settings stay")

@@ -341,13 +341,6 @@ do
     catListeners[1](5)
     for _, e in ipairs(ns.entries) do by[e.itemID] = e end
     check(by[5].category == "miscellaneous", "it gets one when Songbook says it has loaded")
-    local sold = ns.db().sold
-    sold[#sold + 1] = { t = time(), itemID = 9, name = "Old", category = "Herbs", categoryOrder = 4, count = 1, total = 1 }
-    sold[#sold + 1] = { t = time(), itemID = 9, name = "Old", category = "Gone Category", count = 1, total = 1 }
-    catListeners[1]()
-    check(sold[#sold - 1].category == "custom:1" and sold[#sold - 1].categoryOrder == nil, "an EllesmereUI name in the history becomes the Songbook key")
-    check(sold[#sold].category == nil, "a name with no category left is cleared to be asked again")
-    table.remove(sold); table.remove(sold)
 end
 
 -- recommendation: Silk Robe and Linen Cloth say vendor at 20%, Smoldering Rune says auction
