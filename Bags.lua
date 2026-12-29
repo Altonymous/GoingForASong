@@ -11,6 +11,8 @@ local SIDE_W, RAIL_W = 156, 40
 local ITEM_H, GROUP_H = 44, 28
 local SIDE_ROW_H = 26
 local ACT_SIZE, ACT_GAP = 22, 3
+local QUEUE_ONCE = "Interface\\RaidFrame\\ReadyCheck-Ready"
+local QUEUE_ALWAYS = "Interface\\Buttons\\UI-RefreshButton"
 local ACT_W = #BagLogic.ACTIONS * (ACT_SIZE + ACT_GAP) + 10
 local COLS = { { "count", "#", 36 }, { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 },
     { "actions", "Actions", ACT_W } }
@@ -112,12 +114,12 @@ local function paintAction(b, e, ctx)
     b.enabled = enabled
     b:SetAlpha(enabled and 1 or 0.25)
     b.tex:SetDesaturated(not enabled)
-    local lit = rec or pressed or queued ~= nil
-    b.tex:SetVertexColor(lit and 1 or 0.75, lit and 1 or 0.75, lit and 1 or 0.75)
-    -- the queue shows over the recommendation: once the item waits for an action, that is what matters
-    if queued == "always" then b.edge:SetColorTexture(0.29, 0.64, 1, 1)
-    elseif queued == "once" then b.edge:SetColorTexture(0.3, 0.85, 0.42, 1)
-    elseif rec then b.edge:SetColorTexture(1, 0.82, 0, 1)
+    -- a queued action dims its icon under a mark, so the mark reads at a glance
+    local shade = queued and 0.35 or (rec or pressed) and 1 or 0.75
+    b.tex:SetVertexColor(shade, shade, shade)
+    b.mark:SetShown(queued ~= nil)
+    if queued then b.mark:SetTexture(queued == "always" and QUEUE_ALWAYS or QUEUE_ONCE) end
+    if rec and not queued then b.edge:SetColorTexture(1, 0.82, 0, 1)
     elseif pressed then b.edge:SetColorTexture(0.53, 0.6, 0.66, 1)
     else b.edge:SetColorTexture(0.16, 0.18, 0.2, 1) end
 end
@@ -143,13 +145,17 @@ local function actionButton(r, a)
     b.edge = b:CreateTexture(nil, "BORDER")
     b.edge:SetAllPoints()
     b.tex = b:CreateTexture(nil, "ARTWORK")
-    b.tex:SetPoint("TOPLEFT", 2, -2)
-    b.tex:SetPoint("BOTTOMRIGHT", -2, 2)
+    b.tex:SetPoint("TOPLEFT", 1, -1)
+    b.tex:SetPoint("BOTTOMRIGHT", -1, 1)
     b.tex:SetTexture(a.icon)
     if a.icon:find("Icons", 1, true) then b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     b.hl = b:CreateTexture(nil, "HIGHLIGHT")
     b.hl:SetAllPoints()
     b.hl:SetColorTexture(1, 1, 1, 0.15)
+    b.mark = b:CreateTexture(nil, "OVERLAY")
+    b.mark:SetPoint("TOPLEFT", 2, -2)
+    b.mark:SetPoint("BOTTOMRIGHT", -2, 2)
+    b.mark:Hide()
     b:SetScript("OnClick", function(self, button) bags.onAction(self:GetParent(), self.key, button) end)
     b:SetScript("OnEnter", actionTip)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
