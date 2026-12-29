@@ -336,7 +336,9 @@ do
     local items = 0
     for _, rec in ipairs(B.data) do if rec.kind == "item" then items = items + 1 end end
     check(items == 1, "search narrows the list")
-    B.search:GetScript("OnEscapePressed")(B.search)
+    check(B.search.clear:IsShown(), "a search with text shows its clear X")
+    B.search.clear:GetScript("OnClick")(B.search.clear)
+    check(B.query == "" and B.search:GetText() == "" and not B.search.clear:IsShown(), "the X clears the search")
     SlashCmdList.GOINGFORASONG("bags")
     check(not B.frame:IsShown(), "/gfas bags closes it again")
 end
