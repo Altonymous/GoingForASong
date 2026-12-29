@@ -789,6 +789,9 @@ end)
 local ICON_CANDIDATES = {
     { "Keyring", { file = "INV_Misc_Key_03" }, { file = "INV_Misc_Key_04" }, { file = "INV_Misc_Key_10" },
         { file = "INV_Misc_Key_13" }, { file = "INV_Misc_Key_14" } },
+    { "Bank", { path = "Interface\\Minimap\\Tracking\\Banker" }, { path = "Interface\\GossipFrame\\BankerGossipIcon" },
+        { atlas = "Banker" }, { atlas = "Crosshair_banker_32" }, { atlas = "ui-hud-minimap-tracking-banker" },
+        { atlas = "auctionhouse-icon-banker" } },
 }
 
 local function iconMarkup(c)
