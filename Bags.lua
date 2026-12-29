@@ -146,6 +146,9 @@ local function actionTip(b)
     GameTooltip:SetOwner(b, "ANCHOR_TOP")
     GameTooltip:SetText(a.label)
     if b.key == "protect" and ctx.protected then GameTooltip:AddLine("Protected", 0.6, 0.6, 0.6)
+    elseif b.key == "junk" then
+        local _, _, _, on = BagLogic.actionState(e, "junk", ctx)
+        GameTooltip:AddLine(on and "On the Auto-Sell List" or "Click to sell it every vendor visit", 0.6, 0.6, 0.6)
     elseif queued then GameTooltip:AddLine(queued == "always" and "Queued every visit" or "Queued once", 0.47, 0.82, 0.53) end
     GameTooltip:Show()
 end
@@ -250,13 +253,6 @@ local function makeRow(i)
     r:SetScript("OnMouseWheel", function(_, delta) bags.scroll(-delta) end)
     r.slot = false
     addSlot(r)
-    r.junk = CreateFrame("Button", nil, r)
-    r.junk:SetFrameLevel((r:GetFrameLevel() or 1) + 20)
-    r.junk:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    r.junk:SetScript("OnClick", function() ns.junkClick(r) end)
-    r.junk:SetScript("OnEnter", function(self) r:GetScript("OnEnter")(r) end)
-    r.junk:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    r.junk:Hide()
     return r
 end
 
@@ -280,7 +276,6 @@ local function fillLog(r, rec, width)
     r.title:Hide()
     r.fail:Hide()
     if r.slot then r.slot:Hide() end
-    r.junk:Hide()
     for _, b in ipairs(r.acts) do b:Hide() end
     r.icon:SetAlpha(1)
     r.name:SetAlpha(1)
@@ -370,10 +365,6 @@ local function fillRow(r, rec, width)
         r.name:SetPoint("RIGHT", r, "LEFT", x - 6, 0)
         local label = e.name or (e.link and e.link:match("%[(.-)%]")) or "Loading..."
         r.name:SetText(qualityHex(e.quality) .. label .. "|r" .. (ctx.protected and "  |cff8898a8protected|r" or ""))
-        r.junk:ClearAllPoints()
-        r.junk:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
-        r.junk:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", x, 0)
-        r.junk:SetShown(ns.junkMode and ns.junkMode() or false)
         if r.slot then
             r.slot:ClearAllPoints()
             r.slot:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
@@ -394,7 +385,6 @@ local function fillRow(r, rec, width)
         Skin.font(r.title, size, rec.kind == "parent" and "accent" or "text")
         r.title:SetText(mark .. n.name .. "  |cff8898a8" .. rec.count .. "|r")
         if r.slot then r.slot:Hide() end
-        r.junk:Hide()
     end
 end
 
@@ -431,6 +421,11 @@ function bags.onAction(row, act, button)
         return
     end
     if not BagLogic.actionState(e, act, actionContext(e)) then return end
+    if act == "junk" then
+        Logic.cycleQueue(d, e.itemID, "vendor", "RightButton", e)
+        ns.updateBags()
+        return
+    end
     if button == "LeftButton" then
         local where = ns.where()
         if act == "vendor" and where == "vendor" then return ns.sellItem(e) end
@@ -1056,7 +1051,7 @@ function bags.build()
     bags.currency = Skin.fs(foot, 12, "text", "LEFT")
     bags.currency:SetPoint("LEFT", foot, "LEFT", 10, 0)
     bags.footBtns = {}
-    for i, a in ipairs(BagLogic.ACTIONS) do
+    for _, a in ipairs(BagLogic.ACTIONS) do if not a.rowOnly then
         local b = CreateFrame("Button", nil, foot)
         b:SetHeight(FOOT_H - 6)
         b.key, b.label = a.key, a.key == "protect" and "Protected" or a.label
@@ -1079,8 +1074,8 @@ function bags.build()
         end)
         b:SetScript("OnEnter", footTip)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        bags.footBtns[i] = b
-    end
+        bags.footBtns[#bags.footBtns + 1] = b
+    end end
 
     local sizer = CreateFrame("Button", nil, f)
     sizer:SetSize(16, 16)

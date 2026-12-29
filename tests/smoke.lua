@@ -612,7 +612,7 @@ do
         for _, b in ipairs(r.acts) do if b.key == key then b:GetScript("OnClick")(b, button or "LeftButton") end end
     end
     local r = row("Smoldering Rune")
-    check(r and #r.acts == 6, "each item row has six action buttons")
+    check(r and #r.acts == 7, "each item row has seven action buttons")
     press(r, "mail"); check(d.queue[5] == "mail", "Mail away from a mailbox queues the item once")
     press(row("Smoldering Rune"), "mail"); check(d.queue[5] == nil, "a second click takes it off")
     press(row("Smoldering Rune"), "bank", "RightButton"); check(d.queue[5] == "bank:always", "right-click queues every visit")
@@ -698,14 +698,15 @@ do
     check(B.bagBar:IsShown(), "Bags shows the bag bar")
     B.bagBtn:GetScript("OnClick")(B.bagBtn)
     check(not B.bagBar:IsShown(), "and hides it")
-    B.junkBtn:GetScript("OnClick")(B.junkBtn)
     local row
-    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.quality > 0 then row = row or r end end
-    check(row and row.junk:IsShown(), "Junk mode covers the rows")
-    row.junk:GetScript("OnClick")(row.junk)
-    check(d.auto[row.rec.e.itemID] == true, "a click there puts the item on the Auto-Sell List")
-    B.junkBtn:GetScript("OnClick")(B.junkBtn)
-    check(not row.junk:IsShown(), "Junk again ends the mode")
+    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.quality > 0 and (r.rec.e.vendorUnit or 0) > 0 then row = row or r end end
+    local junk
+    for _, b in ipairs(row.acts) do if b.key == "junk" then junk = b end end
+    check(junk and junk:IsShown(), "each row has a Junk button")
+    junk:GetScript("OnClick")(junk, "LeftButton")
+    check(d.auto[row.rec.e.itemID] == true, "Junk puts the item on the Auto-Sell List")
+    junk:GetScript("OnClick")(junk, "LeftButton")
+    check(not d.auto[row.rec.e.itemID], "and a second click takes it off")
     d.auto = {}
     ns.toggleBags()
 end

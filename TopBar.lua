@@ -150,25 +150,8 @@ local function buildBagBar(anchor)
     return bar
 end
 
--- Junk mode: while on, clicking a row's item adds it to the Auto-Sell List or takes it off, instead of the
--- game's click. A plain frame over each row catches the click, so the secure item button never sees it.
-function ns.junkMode() return bags.junk and true or false end
-
-function ns.junkClick(row)
-    local e = row.rec and row.rec.e
-    if not e then return end
-    Logic.cycleQueue(ns.db(), e.itemID, "vendor", "RightButton", e)
-    ns.updateBags()
-end
-
-local function setJunk(on)
-    bags.junk = on or nil
-    bags.junkBtn.on:SetShown(on and true or false)
-    ns.updateBags()
-end
-
 -- The game's own keyring glyph under the gold rim of the bag buttons, as EllesmereUI draws it, so it sits with
--- the round Bags, Sort and Junk art.
+-- the round Bags and Sort art.
 local function keyArt(b)
     b.icon:ClearAllPoints()
     b.icon:SetSize(ICON - 5, ICON - 5)
@@ -221,14 +204,6 @@ function ns.buildTopBar(top, search)
         bags.keyBtn = key
         place(key)
     end
-
-    local junk = iconButton(top, eui and { file = EUI_MEDIA .. "gold.png" } or { file = "Interface\\Icons\\INV_Misc_Coin_02", crop = true },
-        "Junk", function() setJunk(not bags.junk) end,
-        function() return bags.junk and "Click items to add them to the Auto-Sell List or take them off. Click here when done."
-            or "Click, then click items to mark them as junk." end)
-    bags.junkBtn = junk
-    place(junk)
-
 
     local bagBtn = iconButton(top, { atlas = "bag-main" }, "Bags", nil, "Shows or hides your bags, to swap them.")
     local bar = buildBagBar(bagBtn)
