@@ -1186,6 +1186,25 @@ do
         if b:IsShown() and rawget(b, "key") == "custom:1" then herbs = true end
     end
     check(junk and not herbs, "Junk shows when empty; other empty categories stay hidden")
+    local filed, cleared
+    local realCursor, realClear = GetCursorInfo, ClearCursor
+    api.SetItemCategory = function(item, key) filed = item .. ">" .. key; return true end
+    GetCursorInfo = function() return "item", 42, "[Rag]" end
+    ClearCursor = function() cleared = true end
+    local junkBtn, allBtn
+    for _, b in ipairs(B.sideButtons) do
+        if b:IsShown() and rawget(b, "key") == "junk" then junkBtn = b end
+        if b:IsShown() and rawget(b, "isArea") and not rawget(b, "key") then allBtn = b end
+    end
+    local p0 = print
+    print = function() end
+    junkBtn:GetScript("OnReceiveDrag")(junkBtn)
+    check(filed == "42>junk" and cleared, "dropping an item on a category files it there in Songbook")
+    filed = nil
+    allBtn:GetScript("OnClick")(allBtn)
+    check(filed == nil, "a view such as All Items takes no drops")
+    print = p0
+    GetCursorInfo, ClearCursor, api.SetItemCategory = realCursor, realClear, nil
     ns.toggleBags()
     api.GetItemCategory = realCat
     catListeners[1]()

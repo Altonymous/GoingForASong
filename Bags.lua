@@ -1034,6 +1034,21 @@ local function paintFold(f, open)
     else f.text:SetText(open and "-" or "+") end
 end
 
+-- An item dropped on a Songbook category is filed there; it goes back to its bag slot, since only its category changes.
+function bags.fileDropped(b)
+    local key = b.key
+    if hasActs == false or b.isArea or b.isHeading or type(key) ~= "string" or key:find("^gfas:") then return false end
+    local kind, itemID, link = GetCursorInfo()
+    if kind ~= "item" or not itemID then return false end
+    local api = _G.Songbook and _G.Songbook.API
+    if not (api and api.SetItemCategory) then return false end
+    ClearCursor()
+    if api.SetItemCategory(itemID, key) then
+        print(("|cff66ccffGoing for a Song:|r moved %s to %s."):format(link or "the item", b.name or key))
+    end
+    return true
+end
+
 local function sideButton(i)
     local b = CreateFrame("Button", nil, bags.side)
     b:SetHeight(SIDE_ROW_H)
@@ -1089,8 +1104,10 @@ local function sideButton(i)
         GameTooltip:Hide()
     end)
     b.fold:SetScript("OnMouseWheel", function(_, delta) bags.scrollSide(-delta) end)
+    b:SetScript("OnReceiveDrag", function(self) bags.fileDropped(self) end)
     b:SetScript("OnClick", function(self)
         if self.isHeading then return end
+        if bags.fileDropped(self) then return end
         local s = state()
         if self.isArea then
             -- All Items again is the way back to every category
