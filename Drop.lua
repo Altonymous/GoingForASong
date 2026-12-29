@@ -4,7 +4,6 @@ local bags = ns.bags
 
 local INV_FIRST, INV_LAST = 1, 19
 
-local function state() return ns.db().bags end
 
 local dropFrom
 function ns.dropSlot() return dropFrom end
@@ -47,7 +46,7 @@ local function fromBank(itemID)
 end
 
 -- One "Drop here" box per window: it puts what the cursor holds in that window's first free slot.
-local function dropBox(w, space, where, stateOf)
+local function dropBox(w, space, where)
     local box
     local function put()
         local kind, itemID = GetCursorInfo()
@@ -61,11 +60,7 @@ local function dropBox(w, space, where, stateOf)
         box = CreateFrame("Button", nil, UIParent)
         box:SetSize(220, 56)
         box:SetFrameStrata("DIALOG")
-        box:SetMovable(true)
-        box:SetClampedToScreen(true)
         box:RegisterForClicks("LeftButtonUp")
-        -- The left button is the drop, so moving takes the right one.
-        box:RegisterForDrag("RightButton")
         box.edge = box:CreateTexture(nil, "BACKGROUND")
         box.edge:SetAllPoints()
         box.edge:SetColorTexture(0.97, 0.82, 0, 1)
@@ -78,17 +73,11 @@ local function dropBox(w, space, where, stateOf)
         box.text:SetText("Drop here\nto put it in your " .. where)
         box:SetScript("OnClick", put)
         box:SetScript("OnReceiveDrag", put)
-        box:SetScript("OnDragStart", function(self) self:StartMoving() end)
-        box:SetScript("OnDragStop", function(self)
-            self:StopMovingOrSizing()
-            local point, _, rel, x, y = self:GetPoint()
-            stateOf().dropPos = { point = point, rel = rel, x = x, y = y }
-        end)
         box:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:AddLine("Drop here")
             GameTooltip:AddLine("Puts what you hold in your first free " .. (where == "bank" and "bank" or "bag")
-                .. " slot. Right-drag to move this.", 1, 1, 1, true)
+                .. " slot.", 1, 1, 1, true)
             GameTooltip:Show()
         end)
         box:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -96,11 +85,10 @@ local function dropBox(w, space, where, stateOf)
         w.dropWin = box
         return box
     end
+    -- Pinned to its window: right-click would drop what the cursor holds, so it cannot be dragged away.
     local function anchor(b)
         b:ClearAllPoints()
-        local p = stateOf().dropPos
-        if p then b:SetPoint(p.point, UIParent, p.rel, p.x, p.y)
-        else b:SetPoint("BOTTOMRIGHT", w.frame, "BOTTOMRIGHT", -40, 60) end
+        b:SetPoint("BOTTOMRIGHT", w.frame, "BOTTOMRIGHT", -40, 60)
     end
     return function(show)
         local b = build()
@@ -109,12 +97,8 @@ local function dropBox(w, space, where, stateOf)
     end
 end
 
-local bagsBox = dropBox(bags, ns.bagSpace, "bags", state)
-local bankBox = dropBox(ns.bank, bankSpace, "bank", function()
-    local d = ns.db()
-    d.bank = d.bank or {}
-    return d.bank
-end)
+local bagsBox = dropBox(bags, ns.bagSpace, "bags")
+local bankBox = dropBox(ns.bank, bankSpace, "bank")
 
 function ns.updateDrop()
     local kind, itemID = GetCursorInfo()
