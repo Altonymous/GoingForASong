@@ -144,6 +144,12 @@ local function paintTiers(e)
     return tiers, at
 end
 
+-- after the auction house's cut, each one sold earns less than a vendor pays for it
+local function belowVendor(e)
+    local price = ns.listingFor(e)
+    return price and e.vendorUnit and e.vendorUnit > 0 and price * (1 - Logic.AH_CUT) < e.vendorUnit
+end
+
 function ns.postAge()
     if not (panel and panel:IsShown()) then return end
     local e = current()
@@ -187,13 +193,14 @@ function ns.postRefresh()
     if profit and profit < 0 then panel.vals.profit:SetTextColor(1, 0.4, 0.4) else panel.vals.profit:SetTextColor(0.4, 0.85, 0.4) end
     local block = ns.postBlock(e)
     if failureFor ~= e.itemID then failure = nil end
-    panel.status:SetText(failure or block or "")
+    local warn = not (failure or block) and belowVendor(e) and ("|cffffcc00Below vendor price (" .. coins(e.vendorUnit) .. " each): vendoring pays more.|r") or nil
+    panel.status:SetText(failure or block or warn or "")
     panel.post:SetEnabled(block == nil)
     panel.post.text:SetTextColor(unpack(block and Skin.style.dim or Skin.style.accent))
 end
 
 -- Post and Skip are also key bindings; a key press is a hardware event, which the auction house asks for.
-function GoingForASong_Post()
+local function postNow()
     local e = current()
     if not (e and ns.ahOpen) then return end
     if ns.postOne(e) then
@@ -209,6 +216,26 @@ function GoingForASong_Post()
         failure, failureFor = ns.postFailure, e.itemID
         ns.postRefresh()
     end
+end
+
+StaticPopupDialogs.GOINGFORASONG_POST_LOSS = {
+    text = "%s\n\nPosting at this price earns less than selling to a vendor. Post anyway?",
+    button1 = "Post anyway",
+    button2 = CANCEL,
+    OnAccept = function() postNow() end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+}
+
+function GoingForASong_Post()
+    local e = current()
+    if not (e and ns.ahOpen) then return end
+    if belowVendor(e) then
+        StaticPopup_Show("GOINGFORASONG_POST_LOSS", (e.name or "This item") .. ": " .. coins(ns.listingFor(e)) .. " each, a vendor pays " .. coins(e.vendorUnit))
+        return
+    end
+    postNow()
 end
 
 function GoingForASong_Skip()

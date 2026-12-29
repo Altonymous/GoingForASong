@@ -793,6 +793,20 @@ do
     check(ns.sale(B.postNextE).price == nil and ns.pickedPrice(B.postNextE) == 5000, "clicking a listing follows it instead")
     d.keep[1] = nil
     local wasNext, postedBefore = B.postNextE.itemID, #posted
+    do
+        local e = B.postNextE
+        local vendor = e.vendorUnit
+        e.vendorUnit = 1000000
+        local shown
+        local realShow = StaticPopup_Show
+        StaticPopup_Show = function(which) shown = which end
+        GoingForASong_Post()
+        StaticPopup_Show = realShow
+        check(shown == "GOINGFORASONG_POST_LOSS" and #posted == postedBefore, "a price under the vendor's asks before posting")
+        ns.postRefresh()
+        check(P.status:GetText():find("Below vendor price", 1, true), "and warns in the panel")
+        e.vendorUnit = vendor
+    end
     GoingForASong_Post()
     check(#posted == postedBefore + 1 and B.postNextE and B.postNextE.itemID ~= wasNext, "Post posts it and moves on to the next")
     check(B.strip.sub:GetText() == "2 of 2", "the strip counts it")
