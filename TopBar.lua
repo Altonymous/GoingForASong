@@ -25,10 +25,12 @@ end
 local function iconButton(parent, art, label, onClick, sub)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(ICON, ICON)
-    b.on = b:CreateTexture(nil, "BACKGROUND")
-    b.on:SetPoint("TOPLEFT", -2, 2)
-    b.on:SetPoint("BOTTOMRIGHT", 2, -2)
-    b.on:SetColorTexture(1, 0.82, 0, 0.25)
+    -- a mode that is on wears the bag buttons' gold rim
+    b.on = b:CreateTexture(nil, "OVERLAY")
+    b.on:SetPoint("TOPLEFT", -3, 3)
+    b.on:SetPoint("BOTTOMRIGHT", 3, -3)
+    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("bag-border") then b.on:SetAtlas("bag-border")
+    else b.on:SetColorTexture(1, 0.82, 0, 0.25) end
     b.on:Hide()
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints()
@@ -124,7 +126,12 @@ end
 local function buildBagBar(anchor)
     local bar = CreateFrame("Frame", nil, bags.frame)
     bar:SetHeight(42)
-    bar:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -8)
+    -- Above the window, on its top edge and lined up with the Bags icon, as EllesmereUI hangs its bag popup.
+    local function place(self)
+        local f = bags.frame
+        self:ClearAllPoints()
+        self:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", (anchor:GetRight() or 0) - (f:GetLeft() or 0), 2)
+    end
     bar:SetFrameLevel((bags.frame:GetFrameLevel() or 1) + 30)
     bar.bg = Skin.tex(bar, "BACKGROUND", "bg")
     bar.bg:SetAllPoints()
@@ -135,7 +142,10 @@ local function buildBagBar(anchor)
     bar:RegisterEvent("BAG_UPDATE_DELAYED")
     bar:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
     bar:SetScript("OnEvent", function(self) if self:IsShown() then paintBagBar(self) end end)
-    bar:SetScript("OnShow", paintBagBar)
+    bar:SetScript("OnShow", function(self)
+        place(self)
+        paintBagBar(self)
+    end)
     bar:Hide()
     return bar
 end
@@ -197,10 +207,8 @@ function ns.buildTopBar(top, search)
     if hasKeyring() then
         local key = iconButton(top, { file = "Interface\\Buttons\\UI-Button-KeyRing" }, "Keyring", function(self)
             state().keyring = not state().keyring or nil
-            self.on:SetShown(ns.keyringShown())
             ns.updateBags()
         end, function() return ns.keyringShown() and "Your keys are in the list" or "Click to list your keys" end)
-        key.on:SetShown(ns.keyringShown())
         keyArt(key)
         bags.keyBtn = key
         place(key)
@@ -225,7 +233,6 @@ function ns.buildTopBar(top, search)
     local bar = buildBagBar(bagBtn)
     bagBtn:SetScript("OnClick", function(self)
         bar:SetShown(not bar:IsShown())
-        self.on:SetShown(bar:IsShown())
     end)
     bags.bagBtn, bags.bagBar = bagBtn, bar
     place(bagBtn)
