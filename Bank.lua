@@ -250,6 +250,8 @@ f:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         if BankFrame then BankFrame:SetParent(parked) end
     elseif event == "BANKFRAME_OPENED" then
+        -- Core sets this too, but the window must not read the bank as away if this handler runs first
+        ns.bankOpen = true
         if BankFrame then BankFrame:SetParent(parked) end
         -- a parked bank frame never runs its OnShow, which is what opened the bags with it
         local bagsFrame = ns.bags.frame
@@ -259,6 +261,7 @@ f:SetScript("OnEvent", function(_, event)
         -- bank items arrive a moment after the bank opens
         C_Timer.After(0.2, function() if bank.frame:IsShown() then bank.update() end end)
     elseif event == "BANKFRAME_CLOSED" then
+        ns.bankOpen = false
         closing = true
         if bank.frame then bank.frame:Hide() end
         closing = false

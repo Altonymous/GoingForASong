@@ -149,6 +149,8 @@ local function ahUnitPrice(link, itemID)
     if price and price > 0 then return price end
 end
 
+ns.ahUnitPrice = ahUnitPrice
+
 -- Auctionator keeps the age of a price in whole days; the time of its last scan fills in the hours and minutes.
 function ns.ahAge(e)
     local days = ahLookup("GetAuctionAgeByItemLink", "GetAuctionAgeByItemID", e.link, e.itemID)

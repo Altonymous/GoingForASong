@@ -23,7 +23,7 @@ local function iconButton(parent, icon, label, onClick, sub)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetPoint("TOPLEFT", 1, -1)
     b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
-    b.icon:SetTexture("Interface\\Icons\\" .. icon)
+    b.icon:SetTexture(type(icon) == "number" and icon or ("Interface\\Icons\\" .. icon))
     b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     b.icon:SetAlpha(0.9)
     b.label, b.sub = label, sub
@@ -242,6 +242,13 @@ function ns.buildTopBar(top, search)
         bags.keyBtn = key
         place(key)
     end
+
+    -- achievement_guildperk_mobilebanking, by file ID like the Bank action
+    local bankBtn = iconButton(top, 413587, "Bank", function() ns.bank.toggle() end, function()
+        return ns.bankOpen and "Shows or hides your bank." or "Shows what your bank held at your last visit."
+    end)
+    bags.bankBtn = bankBtn
+    place(bankBtn)
 
     local bagBtn = iconButton(top, "INV_Misc_Bag_08", "Bags", nil, "Shows or hides your bags, to swap them.")
     local bar = buildBagBar(bagBtn)

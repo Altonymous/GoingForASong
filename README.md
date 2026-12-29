@@ -40,7 +40,7 @@ The bag window opens beside them: pick a category on the left, or search.
 | Footer counts | Per action, the items queued for it, then in brackets those recommended for it, whatever you queue; a click shows just those items; hover your money for what they are worth |
 | Drop here | Shows while you hold an item from outside your bags; drop it there to put it in your first free slot; with gear from your character, rows that cannot take its slot dim |
 | Protected | An item the addon leaves alone: a padlock on its icon, its other buttons stop, and it cannot be sold, auctioned, traded, mailed, disenchanted or deleted from the bag window |
-| Bank window | Opens at a banker in place of the game's bank: the same sidebar and columns for your bank, no Actions; each row works like a bank slot (right-click takes the item to your bags), with Bags (the bank's bag slots, and buying the next one), Sort Items and Deposit Reagents |
+| Bank window | Opens at a banker in place of the game's bank: the same sidebar and columns for your bank, no Actions; each row works like a bank slot (right-click takes the item to your bags), with Bags (the bank's bag slots, and buying the next one), Sort Items and Deposit Reagents; away from the banker, the bag window's Bank icon shows the copy saved at your last visit |
 | Auto-sell | Gray items, and the Auto-Sell List, sell as soon as a vendor opens and show as Vendor every visit; right-click Vendor on a gray to keep it; gear set items never sell this way |
 
 ## Reference

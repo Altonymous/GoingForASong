@@ -104,7 +104,7 @@ function ns.updateDrop()
     local kind, itemID = GetCursorInfo()
     local held = kind == "item" and itemID
     local open = bags.frame and bags.frame:IsShown()
-    local bankOpen = ns.bank.frame and ns.bank.frame:IsShown()
+    local bankOpen = ns.bankOpen and ns.bank.frame and ns.bank.frame:IsShown()
     local holding = open and held and not fromBags(itemID)
     local from = holding and lockedGearSlot() or nil
     bagsBox(holding)

@@ -989,6 +989,27 @@ do
     check(not ns.bags.frame:IsShown(), "and so do the bags it opened")
     bagItems[6] = nil
     Enum, C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots = savedEnum, slots, free
+
+    check(ns.bags.bankBtn, "the bags window has a Bank icon")
+    ns.setBagsShown(true)
+    ns.bags.bankBtn:GetScript("OnClick")(ns.bags.bankBtn)
+    check(K.frame:IsShown() and K.offline, "away from the banker it opens the saved copy")
+    items = 0
+    for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
+    check(items == 2, "listing what the bank held")
+    check(K.freeText:GetText():find("saved", 1, true), "and when it was saved")
+    check(not K.sortBtn:IsShown(), "with nothing to sort")
+    local slotShown = false
+    for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.slot and r.slot:IsShown() then slotShown = true end end
+    check(not slotShown, "and no slots to click")
+    GetCursorInfo = function() return "item", 999 end
+    ns.updateDrop()
+    check(not (K.dropWin and K.dropWin:IsShown()), "and no bank Drop here")
+    GetCursorInfo = function() return nil end
+    ns.updateDrop()
+    ns.bags.bankBtn:GetScript("OnClick")(ns.bags.bankBtn)
+    check(not K.frame:IsShown(), "the Bank icon closes it again")
+    ns.setBagsShown(false)
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))
