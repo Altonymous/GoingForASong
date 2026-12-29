@@ -329,8 +329,18 @@ local function foldFor(r)
     if r.fold then return r.fold end
     local f = CreateFrame("Button", nil, r)
     f:SetFrameLevel((r:GetFrameLevel() or 1) + 25)
-    f.text = Skin.fs(f, 14, "text", "LEFT")
-    f.text:SetPoint("LEFT", f, "LEFT", 0, 0)
+    f.arrow, f.text = false, false
+    -- the sidebar's EllesmereUI arrow, so both folds look alike; without it, a plain + or -
+    if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("EllesmereUI") then
+        f.arrow = f:CreateTexture(nil, "OVERLAY")
+        f.arrow:SetSize(12, 12)
+        f.arrow:SetPoint("CENTER", f, "CENTER", 0, 0)
+        f.arrow:SetTexture("Interface\\AddOns\\EllesmereUI\\media\\icons\\eui-arrow-left.png")
+        f.arrow:SetAlpha(0.4)
+    else
+        f.text = Skin.fs(f, 14, "text", "CENTER")
+        f.text:SetAllPoints()
+    end
     f:SetScript("OnClick", function()
         local e = r.rec and r.rec.e
         if not e then return end
@@ -340,12 +350,16 @@ local function foldFor(r)
         bags.update()
     end)
     f:SetScript("OnEnter", function(self)
+        if self.arrow then self.arrow:SetAlpha(0.9) end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(bags.openStacks and r.rec and bags.openStacks[BagLogic.stackKey(r.rec.e)]
             and "Hide the stacks" or "Show each stack")
         GameTooltip:Show()
     end)
-    f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f:SetScript("OnLeave", function(self)
+        if self.arrow then self.arrow:SetAlpha(0.4) end
+        GameTooltip:Hide()
+    end)
     r.fold = f
     return f
 end
@@ -465,9 +479,12 @@ local function fillRow(r, rec, width)
         if many then
             local f = foldFor(r)
             f:ClearAllPoints()
-            f:SetPoint("TOPLEFT", r, "TOPLEFT", indent, 0)
-            f:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", indent + (bags.markW or 8), 0)
-            f.text:SetText(bags.openStacks and bags.openStacks[BagLogic.stackKey(e)] and "-" or "+")
+            f:SetPoint("TOPLEFT", r, "TOPLEFT", indent - 8, 0)
+            f:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", indent + (bags.markW or 8) - 1, 0)
+            local open = bags.openStacks and bags.openStacks[BagLogic.stackKey(e)]
+            -- the art points left: a half turn points it right (folded), a quarter turn down (open)
+            if f.arrow then f.arrow:SetRotation(open and math.pi / 2 or math.pi)
+            else f.text:SetText(open and "-" or "+") end
             f:Show()
         elseif r.fold then
             r.fold:Hide()
