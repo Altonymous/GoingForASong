@@ -805,10 +805,23 @@ function ns.previewIcons()
     end
 end
 
+-- /gfas mouse: names the frame under the cursor 4 seconds later, so a key can be held over it first.
+local function printMouseFrame()
+    C_Timer.After(4, function()
+        local f = GetMouseFoci and GetMouseFoci()[1] or (GetMouseFocus and GetMouseFocus())
+        if not f then return print("GFAS mouse: nothing") end
+        local name = f.GetName and f:GetName() or (f.GetDebugName and f:GetDebugName()) or "?"
+        local attr = f.GetAttribute and function(k) return tostring(f:GetAttribute(k)) end or function() return "-" end
+        print(("GFAS mouse: %s, strata %s, type %s, alt-type1 %s, spell %s, macrotext %s"):format(name,
+            f.GetFrameStrata and f:GetFrameStrata() or "?", attr("type"), attr("alt-type1"), attr("spell"), attr("macrotext")))
+    end)
+end
+
 SLASH_GOINGFORASONG1 = "/gfas"
 SlashCmdList.GOINGFORASONG = function(input)
     if (input or ""):match("^%s*icons") then ns.previewIcons()
     elseif (input or ""):match("^%s*bags") then ns.toggleBags()
-    elseif (input or ""):match("^%s*takeover") then ns.offerTakeover() end
+    elseif (input or ""):match("^%s*takeover") then ns.offerTakeover()
+    elseif (input or ""):match("^%s*mouse") then printMouseFrame() end
 end
 
