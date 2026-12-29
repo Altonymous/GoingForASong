@@ -1489,6 +1489,9 @@ do
     fire("MERCHANT_CLOSED")
     ns.updateBags()
     check(d.bags.area == nil, "closing the merchant goes back to the view you had")
+    SlashCmdList.GOINGFORASONG("debug click")
+    check(B.clickDebug, "/gfas debug click starts logging bag-slot clicks")
+    B.clickDebug = nil
     ns.setBagsShown(false)
 end
 

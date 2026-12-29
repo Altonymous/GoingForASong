@@ -920,6 +920,7 @@ SlashCmdList.GOINGFORASONG = function(input)
     elseif (input or ""):match("^%s*takeover") then ns.offerTakeover()
     elseif (input or ""):match("^%s*debug%s+gameguild") then ns.guildGameOnly()
     elseif (input or ""):match("^%s*debug%s+guild") then ns.debugGuild()
-    elseif (input or ""):match("^%s*debug%s+repair") then ns.debugRepair() end
+    elseif (input or ""):match("^%s*debug%s+repair") then ns.debugRepair()
+    elseif (input or ""):match("^%s*debug%s+click") then ns.bags.debugClicks() end
 end
 

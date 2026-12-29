@@ -405,6 +405,39 @@ local function actionButton(r, a)
     return b
 end
 
+-- /gfas debug click: what a bag-slot button sees on a click, to find why a right-click at a merchant does not sell.
+-- Hooked only once asked for, so normal play never runs extra code on the game's button.
+local clickHooked = setmetatable({}, { __mode = "k" })
+local function say(...) print("|cff66ccffGoing for a Song:|r", ...) end
+local function hookClicks(btn)
+    if clickHooked[btn] then return end
+    clickHooked[btn] = true
+    btn:HookScript("PreClick", function(self, button)
+        local bag = self:GetParent():GetID()
+        local okBag, bagID = pcall(function() return self.GetBagID and self:GetBagID() end)
+        local id = C_Container.GetContainerItemID(bag, self:GetID())
+        local mf = _G.MerchantFrame
+        say(("click %s: frame bag %s slot %s, GetBagID %s, item %s, OnClick %s, MerchantFrame %s tab %s, combat %s"):format(
+            tostring(button), tostring(bag), tostring(self:GetID()), okBag and tostring(bagID) or "error", tostring(id),
+            self:GetScript("OnClick") and "set" or "none", mf and tostring(mf:IsShown()) or "missing",
+            mf and tostring(mf.selectedTab) or "-", tostring(InCombatLockdown())))
+    end)
+    btn:HookScript("PostClick", function(self)
+        local bag, slot = self:GetParent():GetID(), self:GetID()
+        C_Timer.After(0.5, function()
+            say(("after the click: slot %s:%s holds %s"):format(bag, slot, tostring(C_Container.GetContainerItemID(bag, slot))))
+        end)
+    end)
+end
+
+function bags.debugClicks()
+    bags.clickDebug = true
+    for _, r in ipairs(bags.rows or {}) do
+        if r.slot then hookClicks(r.slot.btn) end
+    end
+    say("logging bag-slot clicks until /reload: right-click an item at the merchant")
+end
+
 -- The game's own bag-slot button, so clicks, drags and modified clicks behave exactly as in the bags.
 -- One built in combat is tainted (using its item is then blocked), so rows made in a fight get theirs later.
 local function addSlot(r)
@@ -433,6 +466,7 @@ local function addSlot(r)
     -- the game opens its split popup in the click itself; the window's own Split box takes its place after it
     if hasActs then btn:HookScript("PostClick", function(self) if ns.takeSplit then ns.takeSplit(self, r) end end) end
     r.slot = slot
+    if bags.clickDebug then hookClicks(btn) end
 end
 
 function bags.addSlots()
