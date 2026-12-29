@@ -1430,9 +1430,10 @@ do
     d.bags.area, d.bags.selected = nil, nil
     fire("MERCHANT_SHOW")
     ns.updateBags()
-    local hasView = false
-    for _, b in ipairs(B.sideButtons) do if rawget(b, "key") == "gfas:vendor" then hasView = true end end
-    check(d.bags.area == "gfas:vendor" and hasView, "a merchant opens the Vendor view, listed in the sidebar")
+    local keys = {}
+    for i = 1, 5 do keys[i] = rawget(B.sideButtons[i], "key") or "all" end
+    check(d.bags.area == "gfas:vendor" and table.concat(keys, ",") == "all,gfas:recent,gfas:protected,gfas:vendor,gfas:history",
+        "a merchant opens the Vendor view, listed with the views above History")
     local secs = {}
     for _, rec in ipairs(B.data) do if rec.section then secs[#secs + 1] = rec.node.name end end
     local last = secs[#secs]
