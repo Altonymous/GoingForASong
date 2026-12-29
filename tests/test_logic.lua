@@ -503,5 +503,17 @@ do
     eq(L.queueOf(d, 8), "auction", "a winner stays queued")
 end
 
+do
+    local d = L.fillDefaults({})
+    local o = d.opts
+    local sword = { itemID = 7, name = "Sword", ahUnit = 1950, vendorUnit = 1916, count = 1, repair = 90, damaged = true }
+    local bow = { itemID = 8, name = "Bow", ahUnit = 3100, vendorUnit = 2426, count = 1, repair = 105, damaged = true }
+    local hat = { itemID = 9, name = "Hat", ahUnit = 5000, vendorUnit = 1557, count = 1, repair = 99, damaged = true }
+    local whole = { itemID = 10, name = "Mace", ahUnit = 5000, vendorUnit = 1557, count = 1 }
+    for id = 7, 10 do if id ~= 9 then L.setQueue(d, id, "auction") end end
+    local out = L.toRepair({ sword, bow, hat, whole }, d, o)
+    eq(#out == 1 and out[1].name, "Bow", "only queued, damaged gear that still profits after repair is fixed")
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

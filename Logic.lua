@@ -956,6 +956,15 @@ function Logic.auctionItems(entries, db)
     return out
 end
 
+-- Queued auction gear worth repairing: profitEa already takes the repair off, so above zero it still beats the vendor.
+function Logic.toRepair(entries, db, opts)
+    local out = {}
+    for _, e in ipairs(Logic.auctionItems(entries, db)) do
+        if e.damaged and (e.repair or 0) > 0 and e.vendorUnit and Logic.profitEa(e, opts) > 0 then out[#out + 1] = e end
+    end
+    return out
+end
+
 -- What an auction house price is compared with: the lowest prices seen on earlier visits, newest last.
 Logic.HIST_KEEP, Logic.HIST_GAP = 20, 6 * 3600
 

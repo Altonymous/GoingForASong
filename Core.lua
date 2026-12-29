@@ -561,6 +561,25 @@ function ns.autoSell()
     ns.sellMany(targets)
 end
 
+-- Repair All would also pay for gear that is going to a vendor, so only what still profits at auction is fixed.
+function ns.repairQueued()
+    if not (CanMerchantRepair and CanMerchantRepair()) or InCombatLockdown() then return end
+    ns.scan()
+    local done, spent = {}, 0
+    for _, e in ipairs(Logic.toRepair(ns.entries, db(), db().opts)) do
+        if GetMoney() - spent >= e.repair then
+            ShowRepairCursor()
+            C_Container.PickupContainerItem(e.bag, e.slot)
+            HideRepairCursor()
+            spent = spent + e.repair
+            done[#done + 1] = (e.name or ("item " .. e.itemID)) .. " (" .. Logic.money(e.repair) .. ")"
+        end
+    end
+    if #done > 0 then
+        print("|cff66ccffGoing for a Song:|r repaired for auction: " .. table.concat(done, ", "))
+    end
+end
+
 function ns.addAuto(itemID)
     local name = C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID) or ("Item " .. itemID)
     local sell = select(11, C_Item.GetItemInfo(itemID))
@@ -793,6 +812,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         C_Timer.After(0.3, function()
             if not ns.merchantOpen then return end
             ns.autoSell()
+            ns.repairQueued()
             ns.refresh()
         end)
     elseif event == "MERCHANT_CLOSED" then
