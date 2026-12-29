@@ -1251,6 +1251,8 @@ function bags.update()
     if s.area and not BagLogic.find(bags.tree, s.area) then s.area = nil end
     entries = BagLogic.inArea(entries, bags.tree, s.area)
     bags.catCounts = BagLogic.counts(entries, bags.tree)
+    -- a filter the view has nothing in would leave an empty list with no way back on screen
+    if s.selected and (bags.catCounts[s.selected] or 0) == 0 then s.selected = nil end
     local query = bags.query or ""
     local search = query ~= "" and function(e) return Logic.matches(query, e.name, e.categoryName) end or nil
     bags.footCounts = BagLogic.footCounts(BagLogic.shown(entries, bags.tree, s.selected, search), actionContext, netAH)

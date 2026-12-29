@@ -684,6 +684,23 @@ do
     check(d.bags.area == "gfas:protected" and d.bags.selected == filter.key, "a category filters within the area")
     filter:GetScript("OnClick")(filter)
     check(d.bags.selected == nil, "and a second click clears the filter")
+    d.bags.area, d.bags.selected = nil, nil
+    ns.updateBags()
+    local empty
+    for _, b in ipairs(B.sideButtons) do
+        local k = rawget(b, "key")
+        if b:IsShown() and k and not rawget(b, "isArea") and not rawget(b, "isHeading") and k ~= filter.key and (B.counts[k] or 0) > 0 and not empty then empty = k end
+    end
+    check(empty, "some category holds no protected item")
+    d.bags.selected = empty
+    d.bags.area = "gfas:protected"
+    ns.updateBags()
+    check(d.bags.selected == nil and #B.data > 0, "switching to a view with nothing in the filter's category clears the filter")
+    d.bags.area = "gfas:protected"
+    d.bags.selected = filter.key
+    ns.updateBags()
+    check(d.bags.selected == filter.key, "a filter the view has items in stays")
+    d.bags.selected = nil
     ns.Logic.setIgnored(d, 5, false)
     d.bags.area = "gfas:history"
     ns.updateBags()
