@@ -128,42 +128,14 @@ local function state()
     return s
 end
 
--- Away from the banker the bank cannot be read, so each visit saves a copy that is shown instead.
-local function saveBank(items, free, total)
-    local kept = {}
-    for i, e in ipairs(items) do
-        local c = {}
-        for k, v in pairs(e) do c[k] = v end
-        c.ahUnit = nil
-        kept[i] = c
-    end
-    state().saved = { at = time(), free = free, total = total, items = kept }
-end
-
--- Prices and categories can change after the visit, so they are looked up again.
-local function savedEntries(saved)
-    local out = {}
-    for i, s in ipairs(saved.items or {}) do
-        local e = {}
-        for k, v in pairs(s) do e[k] = v end
-        local name, _, quality, _, _, _, _, _, _, icon, sellPrice = C_Item.GetItemInfo(e.link or e.itemID)
-        e.name, e.quality, e.icon = e.name or name, e.quality or quality, e.icon or icon
-        if e.vendorUnit == nil then e.vendorUnit = sellPrice end
-        e.ahUnit = ns.ahUnitPrice and ns.ahUnitPrice(e.link, e.itemID) or nil
-        local cat, catName = ns.categoryOf(e.link or e.itemID)
-        if cat then e.category, e.categoryName = cat, catName end
-        out[i] = e
-    end
-    return out
-end
-
 function bags.readBank()
     bags.offline = not ns.bankOpen
+    -- away from the banker, the bank as Syndicator last saw it
     if bags.offline then
-        local saved = state().saved
-        bags.savedAt = saved and saved.at
-        bags.free, bags.total = saved and saved.free or 0, saved and saved.total or 0
-        bags.entries = BagLogic.merge(saved and savedEntries(saved) or {})
+        local items, free, total = ns.characterItems(nil, "bank")
+        bags.known = items ~= nil
+        bags.free, bags.total = free or 0, total or 0
+        bags.entries = BagLogic.merge(items or {})
         return bags.entries
     end
     local out, free, total = {}, 0, 0
@@ -176,17 +148,8 @@ function bags.readBank()
         end
         free = free + (C_Container.GetContainerNumFreeSlots and C_Container.GetContainerNumFreeSlots(bag) or 0)
     end
-    -- items still loading would be saved without a name; the next update saves them whole
-    if total > 0 then saveBank(out, free, total) end
     bags.entries, bags.free, bags.total = BagLogic.merge(out), free, total
     return bags.entries
-end
-
-function ns.ago(at)
-    local s = math.max(0, time() - at)
-    if s < 3600 then return math.max(1, math.floor(s / 60)) .. "m ago" end
-    if s < 86400 then return math.floor(s / 3600) .. "h ago" end
-    return math.floor(s / 86400) .. "d ago"
 end
 
 local function qualityHex(q)
@@ -240,7 +203,7 @@ end
 local function readOther()
     local items, free, total = ns.characterItems(bags.viewing, kind)
     if not items then bags.viewing = nil; return bags.read() end
-    bags.offline, bags.savedAt = true, nil
+    bags.offline = true
     bags.free, bags.total = free, total
     bags.entries = BagLogic.merge(items)
     return bags.entries
@@ -1224,7 +1187,8 @@ function bags.update()
         bags.titleText:SetText(bags.ownerName() .. "'s Bank")
         local slots = (bags.total - bags.free) .. " / " .. bags.total .. " slots"
         if not bags.offline or bags.viewing then bags.freeText:SetText(slots)
-        elseif bags.savedAt then bags.freeText:SetText(slots .. "  |cff8898a8saved " .. ns.ago(bags.savedAt) .. "|r")
+        elseif bags.known then bags.freeText:SetText(slots .. "  |cff8898a8at your last visit|r")
+        elseif not ns.hasSyndicator() then bags.freeText:SetText("|cff8898a8install Syndicator to see it here|r")
         else bags.freeText:SetText("|cff8898a8visit a banker to see it here|r") end
         for _, b in ipairs({ bags.sortBtn or false, bags.bagBtn or false, bags.depositBtn or false }) do
             if b then ns.restButton(b, bags.offline) end

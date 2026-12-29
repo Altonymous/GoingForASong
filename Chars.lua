@@ -1,12 +1,13 @@
 local _, ns = ...
 local Skin = ns.Skin
 
--- Other characters' bags and bank come from Syndicator, which saves every character's slots as it plays;
--- without it, only the bank copies this addon saved itself are known.
+-- Every character's bags and bank, and every guild bank, come from Syndicator, which saves their slots as each
+-- character plays; this addon keeps no copies of its own.
 local function synd()
     local api = _G.Syndicator and _G.Syndicator.API
     return api and api.GetAllCharacters and api.GetByCharacterFullName and api or nil
 end
+ns.hasSyndicator = function() return synd() ~= nil end
 
 -- Bags of an alt get bag numbers no real container has, so a lookup of a live slot finds nothing.
 local FAKE_BAG = 1000
@@ -37,56 +38,47 @@ local function myKey()
     return api and api.GetCurrentCharacter and api.GetCurrentCharacter() or nil
 end
 
--- Another character's guild bank: the copies this addon saved on each character's visits, and any guild bank
--- Syndicator has seen; your own guild's copy is what the window already shows.
--- One entry per guild by its name: the newest copy a character saved here wins, then Syndicator's; your own
--- guild is the window's own entry.
-local function otherGuilds()
-    local out, byName = {}, {}
-    local mine = GetGuildInfo and GetGuildInfo("player")
-    for name, p in pairs(SaibaSelloutDB and SaibaSelloutDB.profiles or {}) do
-        local saved = name ~= ns.me and p.guild and p.guild.saved
-        local gname = saved and saved.guildName
-        if gname and gname ~= mine and (not byName[gname] or (saved.at or 0) > byName[gname].at) then
-            byName[gname] = { key = "gfas:" .. name, name = gname, title = gname, label = gname, at = saved.at or 0 }
-        end
-    end
+local function myGuildKey()
     local api = synd()
-    if api and api.GetAllGuilds and api.GetByGuildFullName then
-        local mineKey = api.GetCurrentGuild and api.GetCurrentGuild()
-        for _, key in ipairs(api.GetAllGuilds() or {}) do
-            local g = key ~= mineKey and api.GetByGuildFullName(key)
-            local any = false
-            for _, tab in ipairs(g and g.bank or {}) do
-                for _, s in ipairs(tab.slots or {}) do if s.itemID then any = true end end
-            end
-            local gname = g and (g.details and g.details.guild or key)
-            if any and gname ~= mine and not byName[gname] then
-                byName[gname] = { key = "sguild:" .. key, name = gname, title = gname, label = gname }
-            end
+    return api and api.GetCurrentGuild and api.GetCurrentGuild() or nil
+end
+
+local function guildData(key)
+    local api = synd()
+    return api and api.GetByGuildFullName and key and api.GetByGuildFullName(key) or nil
+end
+
+-- every guild bank Syndicator has seen but your own, which is the window's own entry
+local function otherGuilds()
+    local out = {}
+    local api = synd()
+    if not (api and api.GetAllGuilds) then return out end
+    local mine = myGuildKey()
+    for _, key in ipairs(api.GetAllGuilds() or {}) do
+        local g = key ~= mine and guildData(key)
+        if g and not (g.details and g.details.hidden) and (g.details and g.details.visited or #(g.bank or {}) > 0) then
+            local gname = g.details and g.details.guild or key
+            out[#out + 1] = { key = key, name = gname, title = gname, label = gname }
         end
     end
-    for _, entry in pairs(byName) do out[#out + 1] = entry end
     return out
 end
 
 function ns.otherCharacters(kind)
+    if kind == "guild" then
+        local out = otherGuilds()
+        table.sort(out, function(a, b) return a.name < b.name end)
+        return out
+    end
     local out = {}
     local api = synd()
-    if kind == "guild" then
-        out = otherGuilds()
-    elseif api then
-        local me = myKey()
-        for _, key in ipairs(api.GetAllCharacters() or {}) do
-            local c = api.GetByCharacterFullName(key)
-            local d = c and c.details or {}
-            if key ~= me and c and not d.hidden and hasItems(c, kind) then
-                out[#out + 1] = { key = key, name = d.character or key:match("^[^-]+") or key, class = d.className }
-            end
-        end
-    elseif kind == "bank" then
-        for name, p in pairs(SaibaSelloutDB and SaibaSelloutDB.profiles or {}) do
-            if name ~= ns.me and p.bank and p.bank.saved then out[#out + 1] = { key = "gfas:" .. name, name = name } end
+    if not api then return out end
+    local me = myKey()
+    for _, key in ipairs(api.GetAllCharacters() or {}) do
+        local c = api.GetByCharacterFullName(key)
+        local d = c and c.details or {}
+        if key ~= me and c and not d.hidden and hasItems(c, kind) then
+            out[#out + 1] = { key = key, name = d.character or key:match("^[^-]+") or key, class = d.className }
         end
     end
     table.sort(out, function(a, b) return a.name < b.name end)
@@ -114,62 +106,9 @@ local function entryOf(s, bag, slot)
     return e
 end
 
--- Returns the alt's items, free slots and total slots, or nil when nothing is known of them.
-local function rehydrate(saved)
-    local out = {}
-    for i, s in ipairs(saved.items or {}) do
-        local e = {}
-        for k, v in pairs(s) do e[k] = v end
-        e.bag = FAKE_BAG
-        local name, _, quality, _, _, _, _, _, _, icon, sellPrice = C_Item.GetItemInfo(e.link or e.itemID)
-        e.name, e.quality, e.icon = e.name or name, e.quality or quality, e.icon or icon
-        if e.vendorUnit == nil then e.vendorUnit = sellPrice end
-        e.ahUnit = ns.ahUnitPrice and ns.ahUnitPrice(e.link, e.itemID) or nil
-        local cat, catName = ns.categoryOf(e.link or e.itemID)
-        if cat then e.category, e.categoryName = cat, catName end
-        out[i] = e
-    end
-    return out
-end
-
-function ns.characterItems(key, kind)
-    local own = key:match("^gfas:(.+)$")
-    if own and kind == "guild" then
-        local p = SaibaSelloutDB.profiles[own]
-        local saved = p and p.guild and p.guild.saved
-        if not saved then return nil end
-        return rehydrate(saved), saved.free or 0, saved.total or 0
-    end
-    local guildKey = key:match("^sguild:(.+)$")
-    if guildKey then
-        local api = synd()
-        local g = api and api.GetByGuildFullName(guildKey)
-        if not g then return nil end
-        local out, free, total = {}, 0, 0
-        for t, tab in ipairs(g.bank or {}) do
-            for slot, s in ipairs(tab.slots or {}) do
-                total = total + 1
-                if s.itemID then out[#out + 1] = entryOf(s, FAKE_BAG + t, slot) else free = free + 1 end
-            end
-        end
-        return out, free, total
-    end
-    if own then
-        local p = SaibaSelloutDB.profiles[own]
-        local saved = p and p.bank and p.bank.saved
-        if not saved then return nil end
-        local out = {}
-        for i, s in ipairs(saved.items or {}) do
-            out[i] = entryOf({ itemID = s.itemID, itemLink = s.link, itemCount = s.count, iconTexture = s.icon,
-                quality = s.quality, isBound = s.bound }, FAKE_BAG, i)
-        end
-        return out, saved.free or 0, saved.total or 0
-    end
-    local api = synd()
-    local c = api and api.GetByCharacterFullName(key)
-    if not c then return nil end
+local function fromSlots(bags)
     local out, free, total = {}, 0, 0
-    for b, bag in ipairs(containers(c, kind)) do
+    for b, bag in ipairs(bags) do
         for slot, s in ipairs(bag) do
             total = total + 1
             if s.itemID then out[#out + 1] = entryOf(s, FAKE_BAG + b, slot) else free = free + 1 end
@@ -178,17 +117,29 @@ function ns.characterItems(key, kind)
     return out, free, total
 end
 
+-- Returns the items, free slots and total slots Syndicator last saw, or nil when it knows nothing of them.
+-- A nil key is your own character, or your own guild for the guild bank.
+function ns.characterItems(key, kind)
+    if kind == "guild" then
+        local g = guildData(key or myGuildKey())
+        if not g then return nil end
+        local tabs = {}
+        for t, tab in ipairs(g.bank or {}) do tabs[t] = tab.slots or {} end
+        return fromSlots(tabs)
+    end
+    local api = synd()
+    local c = api and api.GetByCharacterFullName(key or myKey() or "")
+    if not c then return nil end
+    return fromSlots(containers(c, kind))
+end
+
 function ns.characterMoney(key, kind)
     if kind == "guild" then
-        local own = key:match("^gfas:(.+)$")
-        local p = own and SaibaSelloutDB.profiles[own]
-        if p then return p.guild and p.guild.saved and p.guild.saved.money end
-        local api = synd()
-        local g = api and api.GetByGuildFullName and api.GetByGuildFullName(key:match("^sguild:(.+)$") or "")
+        local g = guildData(key or myGuildKey())
         return g and g.money
     end
     local api = synd()
-    local c = api and not key:match("^gfas:") and api.GetByCharacterFullName(key)
+    local c = api and api.GetByCharacterFullName(key or myKey() or "")
     return c and c.money or nil
 end
 
@@ -251,8 +202,9 @@ end
 function ns.buildSwitch(top, w, kind, place)
     local b = ns.iconButton(top, 134148, "Switch character", function(self) openMenu(self, w, kind) end, function()
         if #ns.otherCharacters(kind) == 0 then
-            if kind == "guild" then return "No other character has visited a guild bank yet." end
-            return synd() and "No other character has been seen yet." or "Install Syndicator to see your other characters."
+            if not synd() then return "Install Syndicator to see your other characters." end
+            if kind == "guild" then return "Syndicator has seen no other guild bank yet." end
+            return "No other character has been seen yet."
         end
         if kind == "guild" then return "Shows the guild bank another character saw at their last visit." end
         return "Shows another character's " .. (kind == "bank" and "bank" or "bags") .. ", as they last left it."

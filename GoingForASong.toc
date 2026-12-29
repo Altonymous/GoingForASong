@@ -16,7 +16,7 @@
 ## Category-zhCN: 拍卖
 ## Category-zhTW: 拍賣
 ## SavedVariables: SaibaSelloutDB
-## Dependencies: Categorizor
+## Dependencies: Categorizor, Syndicator
 ## OptionalDeps: Auctionator, EllesmereUI, EllesmereUIBags, EllesmereUIBlizzardSkin, ElvUI
 
 Logic.lua

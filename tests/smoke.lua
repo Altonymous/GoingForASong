@@ -997,13 +997,20 @@ do
     check(ns.bags.bankBtn, "the bags window has a Bank icon")
     -- the Hearthstone is protected and anchored along the divider's chain; a bare texture there breaks the build
     check(rawget(ns.bags.topDivider, "line"), "the top bar divider is a frame, not a texture")
+    -- Syndicator holds the bank as it was last seen
+    _G.Syndicator = { API = {
+        GetAllCharacters = function() return { "Me-Realm" } end,
+        GetByCharacterFullName = function() return { details = {}, money = 0, bags = {}, bankTabs = { { slots = {
+            { itemID = 11, itemCount = 20, itemLink = "item:11" }, { itemID = 12, itemCount = 10, itemLink = "item:12" }, {}, {} } } } } end,
+        GetCurrentCharacter = function() return "Me-Realm" end,
+    } }
     ns.setBagsShown(true)
     ns.bags.bankBtn:GetScript("OnClick")(ns.bags.bankBtn)
-    check(K.frame:IsShown() and K.offline, "away from the banker it opens the saved copy")
+    check(K.frame:IsShown() and K.offline, "away from the banker it opens the bank as Syndicator last saw it")
     items = 0
     for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
     check(items == 2, "listing what the bank held")
-    check(K.freeText:GetText():find("saved", 1, true), "and when it was saved")
+    check(K.freeText:GetText():find("2 / 4 slots", 1, true) and K.freeText:GetText():find("last visit", 1, true), "with its slots at your last visit")
     check(rawget(K.sortBtn, "alpha") == 0.35, "with Sort greyed")
     local slotShown = false
     for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.slot and r.slot:IsShown() then slotShown = true end end
@@ -1016,6 +1023,7 @@ do
     ns.bags.bankBtn:GetScript("OnClick")(ns.bags.bankBtn)
     check(not K.frame:IsShown(), "the Bank icon closes it again")
     ns.setBagsShown(false)
+    _G.Syndicator = nil
 end
 
 -- Switch character shows another character's bags from Syndicator, with nothing to click
@@ -1133,29 +1141,40 @@ do
     check(not ns.guildOpen and not G.frame:IsShown() and not ns.bags.frame:IsShown(), "leaving the guild bank closes it, and the bags it opened")
     gslots = {}
     IsInGuild = function() return true end
+    local guilds = {
+        ["Samurai Clan-Realm"] = { money = 2401200, details = { guild = "Samurai Clan", visited = true }, bank = { { slots = {
+            { itemID = 1, itemCount = 20, itemLink = "item:1" }, {}, {}, { itemID = 4, itemCount = 1, itemLink = "item:4" } } } } },
+        ["Other Clan-Realm"] = { money = 5000, details = { guild = "Other Clan", visited = true }, bank = { { slots = {
+            { itemID = 4, itemCount = 1, itemLink = "item:4" }, {} } } } },
+    }
+    _G.Syndicator = { API = {
+        GetAllCharacters = function() return {} end,
+        GetByCharacterFullName = function() return nil end,
+        GetAllGuilds = function() return { "Samurai Clan-Realm", "Other Clan-Realm" } end,
+        GetByGuildFullName = function(k) return guilds[k] end,
+        GetCurrentGuild = function() return "Samurai Clan-Realm" end,
+    } }
     ns.setBagsShown(true)
     ns.bags.guildBtn:GetScript("OnClick")(ns.bags.guildBtn)
     items = 0
     for _, r in ipairs(G.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
-    check(G.frame:IsShown() and G.offline and items == 2, "away from the guild bank, its Guild Bank icon shows the saved copy")
-    check(G.freeText:GetText():find("saved", 1, true) and rawget(G.tabBtn, "alpha") == 0.35, "saying when, with Tabs greyed")
+    check(G.frame:IsShown() and G.offline and items == 2, "away from the guild bank, its Guild Bank icon shows it as Syndicator last saw it")
+    check(G.freeText:GetText():find("last visit", 1, true) and rawget(G.tabBtn, "alpha") == 0.35, "saying so, with Tabs greyed")
     check(G.money:GetText():find("Guild:", 1, true) and rawget(G.depositMoneyBtn, "alpha") == 0.35, "the saved gold shows, money buttons greyed")
-    SaibaSelloutDB.profiles.Altie = { guild = { saved = { at = 1, free = 97, total = 98, money = 5000, guildName = "Other Clan",
-        items = { { itemID = 4, link = "item:4", name = "Silk Robe", quality = 2, count = 1, tab = 1, slot = 1 } } } } }
     local others = ns.otherCharacters("guild")
-    check(#others == 1 and others[1].key == "gfas:Altie" and others[1].label == "Other Clan", "Switch character lists another guild bank by its guild's name")
+    check(#others == 1 and others[1].key == "Other Clan-Realm" and others[1].label == "Other Clan", "Switch character lists another guild bank by its guild's name")
     check(G.switchBtn, "the guild bank window has Switch character")
-    G.viewing = "gfas:Altie"
+    G.viewing = "Other Clan-Realm"
     G.update()
     items = 0
     for _, r in ipairs(G.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
     check(items == 1 and G.titleText:GetText() == "Other Clan's Bank", "showing that guild bank under its guild's name")
     check(G.money:GetText():find("Guild:", 1, true), "with that guild's gold")
-    SaibaSelloutDB.profiles.Altie = nil
     G.frame:Hide()
     check(G.viewing == nil, "closing goes back to your own guild bank")
     ns.setBagsShown(false)
     IsInGuild = nil
+    _G.Syndicator = nil
     StaticPopup_Show = realShow
     GetNumGuildBankTabs = nil
 end

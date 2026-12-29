@@ -102,6 +102,9 @@ function Logic.fillProfile(p)
         if tostring(q):match("^disenchant") then p.queue[id] = nil end
     end
     for _, amt in pairs(p.queueAmt or {}) do amt.disenchant = nil end
+    -- bank and guild bank copies were kept here before Syndicator became the one source
+    if p.bank then p.bank.saved = nil end
+    if p.guild then p.guild.saved = nil end
     local o = d.opts
     d.opts = nil
     fillMissing(p, d)
