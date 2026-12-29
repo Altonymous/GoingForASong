@@ -835,7 +835,8 @@ function bags.drawSide()
             b.label:SetPoint("RIGHT", b, "RIGHT", -34, 0)
             b.label:SetText(it.name)
             b.count:ClearAllPoints()
-            b.count:SetPoint("RIGHT", b, "RIGHT", it.kids and -22 or -8, 0)
+            -- every count keeps clear of the fold arrow's column, so they all line up
+            b.count:SetPoint("RIGHT", b, "RIGHT", -22, 0)
             b.count:SetText(it.total)
             b.fold:SetShown(it.kids and not rail or false)
             if it.kids then paintFold(b.fold, not it.folded) end
