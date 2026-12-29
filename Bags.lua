@@ -182,8 +182,8 @@ local function actionContext(e, rec)
         rec = not protected and ns.recommendation(e) or nil }
 end
 
--- Junk and Protect hold for the whole item, so a stack row leaves them to its item's row.
-local function wholeOnly(key) return key == "junk" or key == "protect" end
+-- Protect holds for the whole item, so a stack row leaves it to its item's row.
+local function wholeOnly(key) return key == "protect" end
 
 local function paintAction(b, e, ctx)
     local enabled, queued, rec, pressed = BagLogic.actionState(e, b.key, ctx)
@@ -217,12 +217,12 @@ local function actionTip(b)
     GameTooltip:SetOwner(b, "ANCHOR_TOP")
     GameTooltip:SetText(a.label)
     if b.key == "protect" and ctx.protected then GameTooltip:AddLine("Protected", 0.6, 0.6, 0.6)
-    elseif b.key == "junk" then
-        local _, _, _, on = BagLogic.actionState(e, "junk", ctx)
-        GameTooltip:AddLine(on and "On the Auto-Sell List" or "Click to sell it every vendor visit", 0.6, 0.6, 0.6)
     elseif ctx.part and ctx.part[b.key] and ctx.queued ~= b.key then
         GameTooltip:AddLine(ctx.part[b.key] .. " of " .. (e.count or 1) .. " queued", 0.47, 0.82, 0.53)
     elseif queued then GameTooltip:AddLine(queued == "always" and "Queued every visit" or "Queued once", 0.47, 0.82, 0.53) end
+    if b.key == "vendor" and not queued and not row.stack then
+        GameTooltip:AddLine("Right-click: sell it every vendor visit", 0.6, 0.6, 0.6)
+    end
     if row.stack and not wholeOnly(b.key) then GameTooltip:AddLine("This stack only", 0.6, 0.6, 0.6) end
     GameTooltip:Show()
 end
@@ -629,11 +629,6 @@ function bags.onAction(row, act, button)
         return
     end
     if not BagLogic.actionState(e, act, actionContext(e, rec)) then return end
-    if act == "junk" then
-        Logic.cycleQueue(d, e.itemID, "vendor", "RightButton", e)
-        ns.updateBags()
-        return
-    end
     if button == "LeftButton" then
         local where = ns.where()
         if act == "vendor" and where == "vendor" then return ns.sellItem(e) end
@@ -1307,7 +1302,7 @@ function bags.build()
     bags.currency = Skin.fs(foot, 12, "text", "LEFT")
     bags.currency:SetPoint("LEFT", foot, "LEFT", 10, 0)
     bags.footBtns = {}
-    for _, a in ipairs(BagLogic.ACTIONS) do if not a.rowOnly then
+    for _, a in ipairs(BagLogic.ACTIONS) do
         local b = CreateFrame("Button", nil, foot)
         b:SetHeight(FOOT_H - 6)
         b.key, b.label = a.key, a.key == "protect" and "Protected" or a.label
@@ -1334,7 +1329,7 @@ function bags.build()
         b:SetScript("OnEnter", footTip)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         bags.footBtns[#bags.footBtns + 1] = b
-    end end
+    end
 
     local sizer = CreateFrame("Button", nil, f)
     sizer:SetSize(16, 16)

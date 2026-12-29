@@ -35,7 +35,7 @@ The bag window opens beside them: pick a category on the left, or search.
 | Profit | What the auction house pays after the 5% cut, minus what the vendor pays |
 | Top bar | Hearthstone takes you home, Bags shows the bag bar, Sort Items sorts your bags, Keyring lists your keys |
 | Item row | Works like a bag slot: left-click picks the item up, drag moves it, right-click uses it, and modified clicks do what they do in your bags |
-| Actions | Auction, Vendor, Mail, Bank, Disenchant, Junk and Protect on each row; a click queues the item for that place; at a vendor, Vendor sells at once, and at the bank, Bank deposits; Junk puts the item on the Auto-Sell List or takes it off |
+| Actions | Auction, Vendor, Mail, Bank, Disenchant and Protect on each row; a click queues the item for that place, a right-click every visit (Vendor every visit is the Auto-Sell List); at a vendor, Vendor sells at once, and at the bank, Bank deposits |
 | Queue | An item waiting for its action: left-click queues it once (a check over the dimmed icon), right-click every visit (green circling arrows), the same click again takes it off; each item waits for one action |
 | Footer counts | Per action, the items queued for it, then in brackets those recommended for it, whatever you queue; a click shows just those items; hover your money for what they are worth |
 | Drop here | Shows while you hold an item from outside your bags; drop it there to put it in your first free slot; with gear from your character, rows that cannot take its slot dim |

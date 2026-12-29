@@ -324,8 +324,6 @@ BagLogic.ACTIONS = {
     { key = "mail", label = "Mail", icon = "Interface\\Icons\\INV_Letter_15" },
     { key = "bank", label = "Bank", icon = "Interface\\Icons\\INV_Box_02" },
     { key = "disenchant", label = "Disenchant", icon = "Interface\\Icons\\Spell_Holy_RemoveCurse" },
-    -- the file is "inv_pet_ goat", with a space that icon pickers show as a dash, so it goes by its file ID
-    { key = "junk", label = "Junk", icon = 877477, rowOnly = true },
     { key = "protect", label = "Protect", icon = "Interface\\PetBattles\\PetBattle-LockIcon" },
 }
 
@@ -342,11 +340,6 @@ end
 function BagLogic.actionState(e, act, ctx)
     if act == "protect" then return true, nil, false, ctx.protected and true or false end
     if ctx.protected then return false, nil, false, false end
-    -- Junk is the vendor queue's every-visit setting, shown as its own switch
-    if act == "junk" then
-        local on = (e.vendorUnit or 0) > 0
-        return on, nil, false, on and ctx.queued == "vendor" and ctx.always and true or false
-    end
     local enabled = true
     if act == "auction" or act == "mail" then enabled = not e.bound
     elseif act == "vendor" then enabled = (e.vendorUnit or 0) > 0
