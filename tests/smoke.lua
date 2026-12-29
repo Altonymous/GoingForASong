@@ -925,6 +925,7 @@ do
     fire("BANKFRAME_OPENED")
     local K = ns.bank
     check(K.frame and K.frame:IsShown(), "the bank opens its own window")
+    check(ns.bags.frame:IsShown(), "and the bags with it")
     local items = 0
     for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
     check(items == 2, "listing the bank's items")
@@ -932,6 +933,7 @@ do
     check(K.titleText:GetText():find("Bank", 1, true) and K.freeText:GetText() == "2 / 4 slots", "and its slots in the title")
     fire("BANKFRAME_CLOSED")
     check(not K.frame:IsShown(), "it closes with the bank")
+    check(not ns.bags.frame:IsShown(), "and so do the bags it opened")
     bagItems[6] = nil
     Enum, C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots = savedEnum, slots, free
 end

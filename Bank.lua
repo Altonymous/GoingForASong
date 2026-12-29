@@ -106,6 +106,10 @@ f:SetScript("OnEvent", function(_, event)
         if BankFrame then BankFrame:SetParent(parked) end
     elseif event == "BANKFRAME_OPENED" then
         if BankFrame then BankFrame:SetParent(parked) end
+        -- a parked bank frame never runs its OnShow, which is what opened the bags with it
+        local bagsFrame = ns.bags.frame
+        bank.openedBags = not (bagsFrame and bagsFrame:IsShown())
+        if bank.openedBags then ns.setBagsShown(true) end
         bank.setShown(true)
         -- bank items arrive a moment after the bank opens
         C_Timer.After(0.2, function() if bank.frame:IsShown() then bank.update() end end)
@@ -113,5 +117,7 @@ f:SetScript("OnEvent", function(_, event)
         closing = true
         if bank.frame then bank.frame:Hide() end
         closing = false
+        if bank.openedBags then ns.setBagsShown(false) end
+        bank.openedBags = nil
     end
 end)
