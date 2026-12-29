@@ -10,7 +10,7 @@ local TOP_H, FOOT_H, HEAD_H = 38, 30, 26
 local SIDE_W, RAIL_W = 184, 46
 local ITEM_H, GROUP_H = 44, 28
 local SIDE_ROW_H = 30
-local ACT_SIZE, ACT_GAP = 22, 3
+local ACT_SIZE, ACT_GAP = 30, 3
 local QUEUE_ONCE = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local QUEUE_ALWAYS = "Interface\\Buttons\\UI-RefreshButton"
 -- Candidates for the recommended action's corner badge, tried in the game with /gfas rec.
@@ -233,7 +233,7 @@ local function actionButton(r, a)
     b.mark:SetPoint("BOTTOMRIGHT", -2, 2)
     b.mark:Hide()
     b.badge = b:CreateTexture(nil, "OVERLAY", nil, 2)
-    b.badge:SetSize(11, 11)
+    b.badge:SetSize(14, 14)
     b.badge:SetPoint("TOPRIGHT", 2, 2)
     b.badge:Hide()
     b:SetScript("OnClick", function(self, button)
@@ -1250,7 +1250,7 @@ function bags.build()
     footLine:SetPoint("TOPRIGHT")
     footLine:SetHeight(1)
     local lock = CreateFrame("Button", nil, foot)
-    lock:SetSize(ACT_SIZE, ACT_SIZE)
+    lock:SetSize(FOOT_H - 8, FOOT_H - 8)
     lock:SetPoint("RIGHT", foot, "RIGHT", -24, 0)
     lock.edge = lock:CreateTexture(nil, "BORDER")
     lock.edge:SetAllPoints()
