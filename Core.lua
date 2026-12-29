@@ -810,6 +810,7 @@ end
 local function startCategories()
     local api = songbook()
     if not api then return end
+    ns.BagLogic.setInside(api.IsInside)
     api.AddListener(categoriesChanged)
 end
 

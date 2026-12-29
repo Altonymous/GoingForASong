@@ -27,8 +27,15 @@ eq(table.concat(keys, ","), "field_kit,professions,quests,custom:1,junk,miscella
 eq(tree[1].children[1].key, "camp", "children keep Songbook's order")
 eq(#tree[1].children, 2, "both children under Field Kit")
 eq(B.find(tree, "materials").name, "Materials", "find a child")
-local ks = B.keysOf(tree[1])
-eq(ks.camp and ks.supplies and ks.field_kit, true, "a parent stands for its children")
+local parentOf = {}
+for _, c in ipairs(cats) do parentOf[c.key] = c.parent end
+B.setInside(function(key, top)
+    while key do
+        if key == top then return true end
+        key = parentOf[key]
+    end
+    return false
+end)
 
 local function it(name, key, over)
     local e = { name = name, category = key, count = 1, vendorUnit = 10, bag = 0, slot = 1 }
@@ -46,6 +53,21 @@ eq(rows[2].kind, "category", "then Camp"); eq(rows[2].node.key, "camp", "Camp")
 eq(rows[3].e.name, "Tent", "Camp's item")
 eq(rows[4].node.key, "supplies", "then Supplies"); eq(rows[5].e.name, "Bread", "sorted by name"); eq(rows[6].e.name, "Potion", "Potion after Bread")
 eq(rows[7].node.key, "professions", "Professions next")
+do
+    local fieldKit = 0
+    for _, r in ipairs(B.rows(entries, tree, "field_kit", nil, { hideEmpty = true })) do if r.kind == "item" then fieldKit = fieldKit + 1 end end
+    eq(fieldKit, 3, "a picked category lists what Songbook says is inside it")
+    eq(#B.shown(entries, tree, "field_kit"), 3, "and so do the footer counts")
+    B.setInside(function(key, top) return key == top end)
+    eq(#B.shown(entries, tree, "field_kit"), 0, "Songbook decides, not the sidebar tree")
+    B.setInside(function(key, top)
+        while key do
+            if key == top then return true end
+            key = parentOf[key]
+        end
+        return false
+    end)
+end
 local last = rows[#rows]
 eq(last.kind, "item", "loading items at the end")
 eq(rows[#rows - 2].node.key, "gfas:loading", "under Loading"); eq(rows[#rows - 2].count, 2, "missing and unknown categories")

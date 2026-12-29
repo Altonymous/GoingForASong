@@ -6,7 +6,7 @@ A WoW Forever bag window that sorts every item under its category and shows what
 |---|---|
 | Status | in development: the bag window has taken the Advisor's place; posting and mailing from the Actions column come next |
 | Works with | WoW Forever, client 1.60.1, Interface 16001 |
-| Depends on | Songbook, for item categories; Syndicator, for your bank, guild bank and other characters away from them; Auctionator is optional and gives the auction prices, EllesmereUI or ElvUI set the look |
+| Depends on | Songbook 1.3 or later, for item categories; Syndicator, for your bank, guild bank and other characters away from them; Auctionator is optional and gives the auction prices, EllesmereUI or ElvUI set the look |
 | License | All rights reserved, see LICENSE.txt (free to download and use from the official CurseForge page) |
 
 ## Quick start

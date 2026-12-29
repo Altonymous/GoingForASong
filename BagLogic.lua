@@ -51,11 +51,17 @@ function BagLogic.tree(categories, sets, pinned)
     return top
 end
 
--- the keys a sidebar node stands for: itself and every category inside it
-function BagLogic.keysOf(n, out)
-    out = out or {}
-    out[n.key] = true
-    for _, c in ipairs(n.children) do BagLogic.keysOf(c, out) end
+-- Songbook answers whether a category sits inside another; GFAS's own views (gfas: keys) are not its to answer.
+local isInside
+function BagLogic.setInside(fn) isInside = fn end
+
+local function songbookPick(selected) return isInside and type(selected) == "string" and not selected:find("^gfas:") end
+
+local function picked(entries, selected, matches)
+    local out = {}
+    for _, e in ipairs(entries) do
+        if e.category and isInside(e.category, selected) and (not matches or matches(e)) then out[#out + 1] = e end
+    end
     return out
 end
 
@@ -259,6 +265,7 @@ end
 -- nothing under them.
 function BagLogic.rows(entries, tree, selected, matches, opts)
     opts = opts or {}
+    if songbookPick(selected) then entries = picked(entries, selected) end
     local by = {}
     local loading = {}
     for _, e in ipairs(entries) do
@@ -427,6 +434,7 @@ end
 
 -- The items a view shows, folds ignored, each once.
 function BagLogic.shown(entries, tree, selected, matches)
+    if songbookPick(selected) then return picked(entries, selected, matches) end
     local out = {}
     for _, r in ipairs(BagLogic.rows(entries, tree, selected, matches)) do
         if r.kind == "item" then out[#out + 1] = r.e end

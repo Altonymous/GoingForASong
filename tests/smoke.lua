@@ -146,7 +146,7 @@ C_EquipmentSet = {
     GetEquipmentSetInfo = function(id) return "Feral", 132115 end,
     GetItemIDs = function(id) return { [5] = 2 } end,
 }
-local catListeners, imported, runeLoaded = {}, {}, false
+local catListeners, runeLoaded = {}, false
 Songbook = { API = {
     GetItemCategory = function(item)
         local id = tonumber(tostring(item):match("%d+"))
@@ -162,10 +162,13 @@ Songbook = { API = {
             { key = "equipment", name = "Equipment", builtin = true }, { key = "armor", name = "Armor", builtin = true, parent = "equipment" },
             { key = "custom:1", name = "Herbs" }, { key = "miscellaneous", name = "Miscellaneous", builtin = true } }
     end,
-    AddCategories = function(source, list)
-        if imported[source] then return nil, "Already imported from " .. source .. "." end
-        imported[source] = list
-        return #list
+    IsInside = function(key, top)
+        local parent = { camp = "field_kit", supplies = "field_kit", armor = "equipment" }
+        while key do
+            if key == top then return true end
+            key = parent[key]
+        end
+        return false
     end,
     AddListener = function(fn) catListeners[#catListeners + 1] = fn end,
 } }
