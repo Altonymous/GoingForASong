@@ -747,19 +747,14 @@ function Logic.setQueue(db, itemID, act, always)
     end
 end
 
--- Left-click steps an action through not queued, once, every visit; right-click goes straight to every visit
--- (and off again when it already is).
+-- Left-click turns "once" on or off, right-click "every visit".
 function Logic.cycleQueue(db, itemID, act, button)
     local cur, always = Logic.queueOf(db, itemID)
-    if cur ~= act then cur, always = nil, false end
-    if button == "RightButton" then
-        Logic.setQueue(db, itemID, not (cur and always) and act or nil, true)
-    elseif not cur then
-        Logic.setQueue(db, itemID, act, false)
-    elseif not always then
-        Logic.setQueue(db, itemID, act, true)
-    else
+    local want = button == "RightButton"
+    if cur == act and always == want then
         Logic.setQueue(db, itemID, nil)
+    else
+        Logic.setQueue(db, itemID, act, want)
     end
 end
 

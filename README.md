@@ -32,7 +32,7 @@ The bag window opens beside them: pick a category on the left, or search.
 | Gear Sets | One sidebar entry per equipment set; an item keeps its own category as well |
 | Profit | What the auction house pays after the 5% cut, minus what the vendor pays |
 | Actions | Auction, Vendor, Mail, Bank, Disenchant and Protect on each row; a click queues the item for that place; at a vendor, Vendor sells at once, and at the bank, Bank deposits |
-| Queue | An item waiting for its action: a green dot means once, a green ∞ every visit; each item waits for one action |
+| Queue | An item waiting for its action: left-click queues it once (green dot), right-click every visit (green ∞), the same click again takes it off; each item waits for one action |
 | Protected | An item the addon leaves alone: its other buttons stop |
 | Auto-sell | Gray items, and the Auto-Sell List, sell as soon as a vendor opens; gear set items never sell this way |
 

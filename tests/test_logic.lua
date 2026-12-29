@@ -303,8 +303,10 @@ do
     local d = L.fillDefaults({})
     local function st(id) local a, al = L.queueOf(d, id) return tostring(a) .. (al and "+" or "") end
     L.cycleQueue(d, 7, "mail", "LeftButton"); eq(st(7), "mail", "left-click queues once")
-    L.cycleQueue(d, 7, "mail", "LeftButton"); eq(st(7), "mail+", "again: every visit")
-    L.cycleQueue(d, 7, "mail", "LeftButton"); eq(st(7), "nil", "again: off")
+    L.cycleQueue(d, 7, "mail", "LeftButton"); eq(st(7), "nil", "left-click again: off")
+    L.cycleQueue(d, 7, "mail", "LeftButton"); L.cycleQueue(d, 7, "mail", "RightButton"); eq(st(7), "mail+", "right-click turns once into every visit")
+    L.cycleQueue(d, 7, "mail", "LeftButton"); eq(st(7), "mail", "left-click turns every visit into once")
+    L.setQueue(d, 7, nil)
     L.cycleQueue(d, 7, "bank", "RightButton"); eq(st(7), "bank+", "right-click: every visit at once")
     L.cycleQueue(d, 7, "bank", "RightButton"); eq(st(7), "nil", "right-click again: off")
     L.cycleQueue(d, 7, "vendor", "LeftButton"); L.cycleQueue(d, 7, "auction", "LeftButton")

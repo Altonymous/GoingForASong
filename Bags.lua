@@ -129,19 +129,8 @@ local function actionTip(b)
     local _, queued, rec = BagLogic.actionState(e, b.key, ctx)
     GameTooltip:SetOwner(b, "ANCHOR_TOP")
     GameTooltip:SetText(a.label .. (rec and "  |cffffd100recommended|r" or ""))
-    if b.key == "protect" then
-        GameTooltip:AddLine(ctx.protected and "Protected: click to unprotect." or "Protect this item: the other actions stop.", 1, 1, 1, true)
-    elseif not b.enabled then
-        GameTooltip:AddLine(ctx.protected and "Protected." or "Not possible for this item.", 0.6, 0.6, 0.6, true)
-    else
-        if queued then GameTooltip:AddLine(queued == "always" and "Queued for every visit." or "Queued once.", 0.47, 0.82, 0.53) end
-        if a.place then
-            GameTooltip:AddLine("Left-click: at the " .. a.place .. " it acts now; anywhere else it queues the item: once, every visit, off.", 1, 1, 1, true)
-        else
-            GameTooltip:AddLine("Left-click queues it: once, every visit, off.", 1, 1, 1, true)
-        end
-        GameTooltip:AddLine("Right-click: every visit.", 0.6, 0.6, 0.6, true)
-    end
+    if b.key == "protect" and ctx.protected then GameTooltip:AddLine("Protected", 0.6, 0.6, 0.6)
+    elseif queued then GameTooltip:AddLine(queued == "always" and "Queued every visit" or "Queued once", 0.47, 0.82, 0.53) end
     GameTooltip:Show()
 end
 

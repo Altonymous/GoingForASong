@@ -189,10 +189,10 @@ function BagLogic.rows(entries, tree, selected, matches, opts)
 end
 
 BagLogic.ACTIONS = {
-    { key = "auction", label = "Auction", icon = "Interface\\Icons\\INV_Hammer_20", place = "auction house" },
-    { key = "vendor", label = "Vendor", icon = "Interface\\Icons\\INV_Misc_Coin_01", place = "vendor" },
-    { key = "mail", label = "Mail", icon = "Interface\\Icons\\INV_Letter_15", place = "mailbox" },
-    { key = "bank", label = "Bank", icon = "Interface\\Icons\\INV_Box_02", place = "bank" },
+    { key = "auction", label = "Auction", icon = "Interface\\Icons\\INV_Hammer_20" },
+    { key = "vendor", label = "Vendor", icon = "Interface\\Icons\\INV_Misc_Coin_01" },
+    { key = "mail", label = "Mail", icon = "Interface\\Icons\\INV_Letter_15" },
+    { key = "bank", label = "Bank", icon = "Interface\\Icons\\INV_Box_02" },
     { key = "disenchant", label = "Disenchant", icon = "Interface\\Icons\\Spell_Holy_RemoveCurse" },
     { key = "protect", label = "Protect", icon = "Interface\\PetBattles\\PetBattle-LockIcon" },
 }
