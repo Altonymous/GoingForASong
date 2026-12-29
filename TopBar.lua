@@ -155,8 +155,8 @@ function ns.buildHearth(top, spot)
     if bags.hearthBtn or InCombatLockdown() then return end
     local b = CreateFrame("Button", "GoingForASongHearth", UIParent, "SecureActionButtonTemplate")
     b:SetAllPoints(spot)
-    b:SetFrameStrata(top:GetFrameStrata() or "MEDIUM")
-    b:SetFrameLevel((top:GetFrameLevel() or 1) + 10)
+    -- the window is top-level and rises over anything in its own strata when clicked, so this sits one above
+    b:SetFrameStrata("DIALOG")
     b:RegisterForClicks("AnyUp", "AnyDown")
     b:SetAttribute("type", "item")
     b:SetAttribute("item", "item:" .. HEARTHSTONE)
