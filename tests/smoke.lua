@@ -759,14 +759,17 @@ do
     check(lit and lit.rec.e == B.postNextE, "the item posting next is lit")
     local other
     for _, r in ipairs(B.rows) do if r:IsShown() and r.rec.kind == "item" and r.rec.e.itemID ~= B.postNextE.itemID and r.rec.inSection == "gfas:sec:queued" then other = other or r end end
-    check(other and other.rec.pick and not other.slot:IsShown(), "a queued row hands its click to picking, not to its bag slot")
+    check(other and other.rec.pick and not other.slot:IsShown(), "an Auction row takes its clicks from its bag slot")
     local pickedID = other.rec.e.itemID
-    B.onRowClick(other, "LeftButton")
-    check(B.postNextE.itemID == pickedID and B.strip.sub:GetText() == "2 of 2", "left-click on a queued row makes it post next")
-    check(searched[#searched] == pickedID, "and checks its price")
     local lifted
     local realPickup = C_Container.PickupContainerItem
     C_Container.PickupContainerItem = function(bag, slot) lifted = true end
+    B.onRowClick(other, "LeftButton")
+    check(lifted and B.postNextE.itemID ~= pickedID, "left-click picks it up")
+    B.onRowClick(other, "RightButton")
+    check(B.postNextE.itemID == pickedID and B.strip.sub:GetText() == "2 of 2", "right-click on a queued row makes it post next")
+    check(searched[#searched] == pickedID, "and checks its price")
+    lifted = false
     for _, r in ipairs(B.rows) do if r:IsShown() and r.rec.kind == "item" and r.rec.e.itemID == pickedID then r.scripts.OnDragStart(r) end end
     C_Container.PickupContainerItem = realPickup
     check(lifted, "and dragging it still picks it up")

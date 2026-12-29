@@ -477,7 +477,7 @@ local function makeRow(i)
         r:SetScript("OnDragStart", function(self) bags.onRowClick(self, "LeftButton") end)
         r:SetScript("OnReceiveDrag", function(self) bags.onRowClick(self, "LeftButton") end)
     else
-        -- a queued row at the auction house gives its click to picking what posts next, so dragging picks it up
+        -- in the Auction view the row takes the clicks from its bag slot (whose right-click would open the Sell tab)
         r:SetScript("OnDragStart", function(self)
             local e = self.rec and self.rec.pick and self.rec.e
             if e and not InCombatLockdown() then C_Container.PickupContainerItem(e.bag, e.slot) end
@@ -722,7 +722,7 @@ local function fillRow(r, rec, width)
         r.name:SetText(qualityHex(e.quality) .. label .. "|r" .. tag)
         paintHeld(r.icon)
         if ns.placeGuard then ns.placeGuard(r, x, ctx.protected) end
-        rec.pick = hasActs and not rec.stack and rec.inSection == "gfas:sec:queued" and state().area == "gfas:auction" or false
+        rec.pick = hasActs and state().area == "gfas:auction" or false
         -- a saved copy's slots are not there to click
         if r.slot and (bags.offline or rec.pick) then
             if not InCombatLockdown() then r.slot:Hide() end
@@ -784,6 +784,10 @@ function bags.onRowClick(row, button)
         return
     end
     if rec.pick and button == "LeftButton" then
+        if not InCombatLockdown() then C_Container.PickupContainerItem(e.bag, e.slot) end
+        return
+    end
+    if rec.pick and button == "RightButton" then
         bags.chosenNext = BagLogic.stackKey(e)
         if bags.skipped then bags.skipped[bags.chosenNext] = nil end
         bags.update()
@@ -1075,7 +1079,9 @@ function bags.paintStrip()
     local queue, posted = bags.postQueue or {}, bags.posted or 0
     local at
     for i, e in ipairs(queue) do if e == bags.postNextE then at = i end end
-    if #queue == 0 then
+    if bags.postNextE and not at then
+        strip.sub:SetText("posting an unqueued item, then " .. (posted + 1) .. " of " .. (posted + #queue))
+    elseif #queue == 0 then
         strip.sub:SetText(posted > 0 and ("all " .. posted .. " posted") or "nothing queued: click Auction on an item to add it")
     else
         strip.sub:SetText((posted + (at or 1)) .. " of " .. (posted + #queue))
@@ -1357,12 +1363,13 @@ function bags.update()
     if hasActs and BagLogic.find(bags.tree, "gfas:auction") then
         local inAuction = s.area == "gfas:auction"
         local order
-        auctionData, order = BagLogic.sections(BagLogic.inArea(allEntries, bags.tree, "gfas:auction"), bags.tree,
+        local auctionPool = BagLogic.inArea(allEntries, bags.tree, "gfas:auction")
+        auctionData, order = BagLogic.sections(auctionPool, bags.tree,
             inAuction and s.selected or nil, inAuction and matches or nil,
             { hideEmpty = true, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending }, auctionDefs())
         bags.skipped = bags.skipped or {}
         bags.postQueue = order["gfas:sec:queued"]
-        bags.postNextE = BagLogic.postNext(bags.postQueue, bags.skipped, bags.chosenNext)
+        bags.postNextE = BagLogic.postNext(bags.postQueue, bags.skipped, bags.chosenNext, auctionPool)
     else
         bags.postQueue, bags.postNextE = {}, nil
     end
