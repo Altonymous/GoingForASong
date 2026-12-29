@@ -387,6 +387,11 @@ local function sideButton(i)
     b.label = Skin.fs(b, 13, "text", "LEFT")
     b.label:SetWordWrap(false)
     b.count = Skin.fs(b, 12, "dim", "RIGHT")
+    b.rule = Skin.tex(b, "BORDER", "border")
+    b.rule:SetHeight(1)
+    b.rule:SetPoint("BOTTOMLEFT", 8, 0)
+    b.rule:SetPoint("BOTTOMRIGHT", -8, 0)
+    b.rule:Hide()
     b:SetScript("OnClick", function(self)
         state().selected = self.key
         bags.offset = 0
@@ -421,11 +426,18 @@ function bags.drawSide()
     local hideEmpty = db().opts.bagsHideEmpty
     local function add(n, depth)
         local total = bags.counts and bags.counts[n.key] or 0
-        if hideEmpty and total == 0 then return end
+        if hideEmpty and total == 0 and not n.pinned then return end
         items[#items + 1] = { key = n.key, name = n.name, icon = n.icon, depth = depth, total = total }
         for _, c in ipairs(n.children) do add(c, depth + 1) end
     end
-    for _, n in ipairs(bags.tree or {}) do add(n, 0) end
+    local ruled = false
+    for _, n in ipairs(bags.tree or {}) do
+        if not n.pinned and not ruled then
+            items[#items].rule = true
+            ruled = true
+        end
+        add(n, 0)
+    end
     local fit = math.floor((side:GetHeight() - 30) / SIDE_ROW_H)
     bags.sideOffset = math.max(0, math.min(bags.sideOffset or 0, #items - fit))
     bags.sideButtons = bags.sideButtons or {}
@@ -457,6 +469,7 @@ function bags.drawSide()
             b.count:ClearAllPoints()
             b.count:SetPoint("RIGHT", b, "RIGHT", -8, 0)
             b.count:SetText(it.total)
+            b.rule:SetShown(it.rule and not rail or false)
             b:Show()
         elseif b then
             b:Hide()
@@ -645,12 +658,42 @@ local function moneyTip(owner)
 end
 
 
+-- Counted straight from the bags, not through readSlot, so items whose info has not loaded yet still count
+-- and do not turn up later as gains.
+function bags.trackRecent()
+    local held = {}
+    local first, last = ns.bagRange()
+    for bag = first, last do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.itemID then held[#held + 1] = { itemID = info.itemID, count = info.stackCount } end
+        end
+    end
+    local s = state()
+    s.recent = s.recent or {}
+    bags.lastCounts = BagLogic.trackRecent(s.recent, bags.lastCounts, held)
+end
+
+local function pinnedViews(entries)
+    local d = db()
+    local protected = {}
+    for _, e in ipairs(entries) do
+        if d.ignore[e.itemID] ~= nil then protected[e.itemID] = true end
+    end
+    return {
+        { key = "gfas:recent", name = "Recent Items", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+            items = BagLogic.idSet(state().recent or {}) },
+        { key = "gfas:protected", name = "Protected", icon = "Interface\\PetBattles\\PetBattle-LockIcon", items = protected },
+    }
+end
+
 function ns.updateBags()
     local f = bags.frame
     if not (f and f:IsShown()) then return end
+    bags.trackRecent()
     local entries = bags.read()
     local cats = ns.allCategories and ns.allCategories() or {}
-    bags.tree = BagLogic.tree(cats, ns.gearSets())
+    bags.tree = BagLogic.tree(cats, ns.gearSets(), pinnedViews(entries))
     bags.counts = BagLogic.counts(entries, bags.tree)
     local s = state()
     if s.selected and not BagLogic.find(bags.tree, s.selected) then s.selected = nil end
@@ -1019,3 +1062,8 @@ function ns.followBags()
     hooksecurefunc("OpenAllBags", function() setBagsShown(true) end)
     hooksecurefunc("CloseAllBags", function() setBagsShown(false) end)
 end
+
+local recentWatch = CreateFrame("Frame")
+recentWatch:RegisterEvent("PLAYER_ENTERING_WORLD")
+recentWatch:RegisterEvent("BAG_UPDATE_DELAYED")
+recentWatch:SetScript("OnEvent", function() bags.trackRecent() end)

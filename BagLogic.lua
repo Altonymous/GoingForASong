@@ -5,7 +5,7 @@ ns.BagLogic = BagLogic
 
 -- The sidebar's own order for Categorizor's top-level categories; Categorizor's order says where items land, not
 -- where they are drawn.
-BagLogic.TOP_ORDER = { "field_kit", "fishing", "professions", "equipment", "gfas:sets", "quests", "reputation",
+BagLogic.TOP_ORDER = { "gfas:recent", "gfas:protected", "field_kit", "fishing", "professions", "equipment", "gfas:sets", "quests", "reputation",
     "containers", "keys", "junk", "miscellaneous" }
 
 -- categories: Categorizor's list ({ key, name, icon, parent }). sets: the character's equipment sets
@@ -13,7 +13,7 @@ BagLogic.TOP_ORDER = { "field_kit", "fishing", "professions", "equipment", "gfas
 -- { key, name, icon, children = { nodes } }. A player's own top-level category sits before Junk.
 -- Gear Sets is a view, not a category: its nodes carry items, an item can sit in several sets, and every item
 -- keeps its category as well.
-function BagLogic.tree(categories, sets)
+function BagLogic.tree(categories, sets, pinned)
     local nodes, byKey, top = {}, {}, {}
     local function node(c)
         local n = { key = c.key, name = c.name, icon = c.icon, parent = c.parent, children = {} }
@@ -34,6 +34,9 @@ function BagLogic.tree(categories, sets)
             for id in pairs(set.items or {}) do view.items[id] = true end
         end
         top[#top + 1] = view
+    end
+    for _, v in ipairs(pinned or {}) do
+        top[#top + 1] = { key = v.key, name = v.name, icon = v.icon, view = true, pinned = true, items = v.items, children = {} }
     end
     local rank = {}
     for i, key in ipairs(BagLogic.TOP_ORDER) do rank[key] = i end
@@ -88,6 +91,31 @@ function BagLogic.counts(entries, tree)
     end
     for _, n in ipairs(tree) do walk(n) end
     out.all = #entries
+    return out
+end
+
+BagLogic.RECENT_MAX = 15
+
+-- Recent Items: the newest gains first, at most RECENT_MAX. last holds the counts of the previous read; with no
+-- previous read nothing is new, so logging in does not mark the whole bag.
+function BagLogic.trackRecent(recent, last, entries)
+    local now = {}
+    for _, e in ipairs(entries) do now[e.itemID] = (now[e.itemID] or 0) + (e.count or 1) end
+    if last then
+        for id, n in pairs(now) do
+            if n > (last[id] or 0) then
+                for i = #recent, 1, -1 do if recent[i] == id then table.remove(recent, i) end end
+                table.insert(recent, 1, id)
+            end
+        end
+        while #recent > BagLogic.RECENT_MAX do table.remove(recent) end
+    end
+    return now
+end
+
+function BagLogic.idSet(list)
+    local out = {}
+    for _, id in ipairs(list) do out[id] = true end
     return out
 end
 

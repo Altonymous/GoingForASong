@@ -8,6 +8,7 @@
 - Each item row works like a bag slot: left-click picks the item up, drag moves it, right-click uses it (at a vendor, sells it; at the bank, deposits it), Shift and Ctrl clicks link it or try it on, and the icon greys while the item is on the cursor. A row first drawn in combat takes clicks once the fight ends.
 - A footer that counts, for what is shown, the items queued for each action (and in brackets those recommended for it, whatever you queue) and the protected ones; clicking a count shows just those items, and they stay (dimmed) when you queue one for something else, until you click again to show everything. Hovering your money shows what the queued items are worth, what following every recommendation would bring, and your projected gold after each. Your tracked currencies sit on the left.
 - Gray items show as queued for the vendor every visit, since they sell when a vendor opens; right-click Vendor on one keeps it, and a gray queued for another action is left to that action.
+- Recent Items and Protected at the top of the sidebar: the last 15 items you gained (more of a stack counts), and every protected item you carry.
 - Your EllesmereUI Bags choices are brought into Categorizor once, for the items its defaults would leave in Miscellaneous.
 
 **Changed**

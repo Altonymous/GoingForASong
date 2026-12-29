@@ -152,4 +152,26 @@ do
     eq(B.footMatch("vendor", items[4], ctx[4]), false, "and no other filter does")
 end
 
+-- Recent Items and Protected
+do
+    local recent = {}
+    local last = B.trackRecent(recent, nil, { { itemID = 1, count = 5 }, { itemID = 2, count = 1 } })
+    eq(#recent, 0, "the first read marks nothing")
+    last = B.trackRecent(recent, last, { { itemID = 1, count = 3 }, { itemID = 1, count = 3 }, { itemID = 2, count = 1 }, { itemID = 3, count = 1 } })
+    eq(recent[1] ~= nil and #recent, 2, "a new item and a bigger stack are recent")
+    last = B.trackRecent(recent, last, { { itemID = 1, count = 6 }, { itemID = 2, count = 2 }, { itemID = 3, count = 1 } })
+    eq(recent[1], 2, "the newest gain goes first")
+    eq(#recent, 3, "and an item is listed once")
+    for id = 10, 30 do last = B.trackRecent(recent, last, { { itemID = id, count = 1 } }) end
+    eq(#recent, B.RECENT_MAX, "the list keeps the newest few")
+    local tree = B.tree({ { key = "junk", name = "Junk" } }, nil,
+        { { key = "gfas:recent", name = "Recent Items", items = { [7] = true } }, { key = "gfas:protected", name = "Protected", items = {} } })
+    eq(tree[1].key, "gfas:recent", "Recent Items heads the sidebar")
+    eq(tree[2].key, "gfas:protected", "then Protected")
+    local rows = B.rows({ { itemID = 7, category = "junk", name = "Rag" } }, tree, nil)
+    eq(#rows, 2, "All Items does not list a view's items twice")
+    rows = B.rows({ { itemID = 7, category = "junk", name = "Rag" } }, tree, "gfas:recent")
+    eq(rows[2] and rows[2].e.itemID, 7, "Recent Items shows its items")
+end
+
 if fails == 0 then print("ok") else print(fails .. " failures") os.exit(1) end

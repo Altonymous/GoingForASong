@@ -302,8 +302,10 @@ do
     local shown = 0
     for _, r in ipairs(B.rows or {}) do if r:IsShown() then shown = shown + 1 end end
     check(shown > 0, "rows are drawn")
-    B.sideButtons[2]:GetScript("OnClick")(B.sideButtons[2])
-    check(ns.db().bags.selected == B.sideButtons[2].key, "a sidebar click selects that category")
+    local cat
+    for _, b in ipairs(B.sideButtons) do local k = rawget(b, "key") if k and not k:find("^gfas:") then cat = cat or b end end
+    cat:GetScript("OnClick")(cat)
+    check(ns.db().bags.selected == cat.key, "a sidebar click selects that category")
     check(#B.data < #kinds, "and the list narrows to it")
     ns.db().bags.selected = nil
     local hdr
@@ -650,6 +652,21 @@ do
     check(B.moneyTip and B.moneyTip:IsShown() and B.moneyTip.rows.total.q:GetText() ~= nil, "hovering the money shows what is waiting")
     B.moneyHit:GetScript("OnLeave")(B.moneyHit)
     d.queue = {}
+    ns.toggleBags()
+end
+
+-- the pinned views
+do
+    local d = ns.db()
+    ns.toggleBags()
+    local B = ns.bags
+    ns.Logic.setIgnored(d, 5, true)
+    d.bags.selected = "gfas:protected"
+    ns.updateBags()
+    check(B.data[2] and B.data[2].e.name == "Smoldering Rune", "Protected shows protected items")
+    ns.Logic.setIgnored(d, 5, false)
+    d.bags.selected = nil
+    check(rawget(B.sideButtons[2], "key") == "gfas:recent" and B.sideButtons[3].rule:IsShown(), "Recent Items and Protected sit under All Items, above a rule")
     ns.toggleBags()
 end
 
