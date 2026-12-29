@@ -418,4 +418,21 @@ function BagLogic.history(sold, mailLog, auctionLog, me, known)
     return out
 end
 
+local HIST_FIELD = { name = "name", count = "count", vendor = "how", ah = "t", profit = "gold" }
+
+-- History by a column (the item list's keys); with none, newest first. Ties stay newest first.
+function BagLogic.sortHistory(list, key, descending)
+    local field = HIST_FIELD[key]
+    if not field then return list end
+    table.sort(list, function(a, b)
+        local av, bv = a[field], b[field]
+        if field == "name" or field == "how" then av, bv = (av or ""):lower(), (bv or ""):lower()
+        else av, bv = av or 0, bv or 0 end
+        if av == bv then return (a.t or 0) > (b.t or 0) end
+        if descending then return av > bv end
+        return av < bv
+    end)
+    return list
+end
+
 return BagLogic

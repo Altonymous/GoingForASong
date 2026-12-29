@@ -647,11 +647,17 @@ local function paintHeader()
     local s = state()
     local hist = inHistory()
     for _, h in ipairs(bags.headButtons) do
-        local on = not hist and s.sortKey == h.key
-        local arrow = on and (s.descending and " v" or " ^") or ""
+        local on, desc
+        if hist then
+            on = (s.histSort or "ah") == h.key
+            desc = s.histSort == nil or s.histDesc
+        else
+            on, desc = s.sortKey == h.key, s.descending
+        end
+        local arrow = on and (desc and " v" or " ^") or ""
         h.label:SetText((hist and HISTORY_HEAD[h.key] or h.text) .. arrow)
         Skin.font(h.label, 12, on and "text" or "dim")
-        h:SetEnabled(not hist and h.key ~= "actions")
+        h:SetEnabled(h.key ~= "actions")
     end
 end
 
@@ -887,6 +893,7 @@ function ns.updateBags()
         for _, rec in ipairs(BagLogic.history(d.sold, d.mailLog, d.auctionLog, ns.me, d.known)) do
             if query == "" or Logic.matches(query, rec.name or "", "") then bags.data[#bags.data + 1] = rec end
         end
+        BagLogic.sortHistory(bags.data, s.histSort, s.histDesc)
     else
         bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
             { hideEmpty = act and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, sortKey = s.sortKey, descending = s.descending })
@@ -1057,9 +1064,13 @@ function bags.build()
         b.label:SetPoint("RIGHT", -8, 0)
         b:SetScript("OnClick", function(self)
             local s = state()
-            if s.sortKey ~= self.key then s.sortKey, s.descending = self.key, self.key ~= "name"
-            elseif s.descending == (self.key ~= "name") then s.descending = not s.descending
-            else s.sortKey, s.descending = nil, nil end
+            -- History keeps its own sort: its columns mean other things
+            local kf, df = "sortKey", "descending"
+            if inHistory() then kf, df = "histSort", "histDesc" end
+            local textCol = self.key == "name" or (kf == "histSort" and self.key == "vendor")
+            if s[kf] ~= self.key then s[kf], s[df] = self.key, not textCol
+            elseif s[df] == (not textCol) then s[df] = not s[df]
+            else s[kf], s[df] = nil, nil end
             ns.updateBags()
         end)
         bags.headButtons[#bags.headButtons + 1] = b

@@ -237,5 +237,16 @@ do
     local m = B.merge({ { itemID = 7, bag = 0, slot = 1, count = 3 }, { itemID = 7, bag = 1, slot = 2, count = 4 } }, { [1002] = true })
     eq(#m, 2, "a stack just split off keeps its own row")
 end
+do
+    local h = { { name = "b", t = 1, gold = 5, count = 1, how = "Sold" }, { name = "A", t = 3, count = 2, how = "Posted" },
+        { name = "c", t = 2, gold = 9, count = 2, how = "Mailed to X" } }
+    B.sortHistory(h, "name", false)
+    eq(h[1].name .. h[2].name .. h[3].name, "Abc", "History by item name, any case")
+    B.sortHistory(h, "profit", true)
+    eq(h[1].gold, 9, "by gold, most first"); eq(h[3].gold, nil, "no gold last")
+    B.sortHistory(h, "count", true)
+    eq(h[1].t .. h[2].t, "32", "equal counts stay newest first")
+    eq(#B.sortHistory(h, nil), 3, "no column: left as built, newest first")
+end
 if fails == 0 then print("ok") else
 print(fails .. " failures") os.exit(1) end
