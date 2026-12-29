@@ -314,7 +314,9 @@ local function actionTip(b)
     local _, queued = BagLogic.actionState(e, b.key, ctx)
     GameTooltip:SetOwner(b, "ANCHOR_TOP")
     GameTooltip:SetText(a.label)
-    if b.key == "protect" and ctx.protected then GameTooltip:AddLine("Protected", 0.6, 0.6, 0.6)
+    if b.key == "protect" then
+        GameTooltip:AddLine(ctx.protected and "Click: stop protecting"
+            or "Click: protect it (no selling, mailing, trading or deleting)", 0.6, 0.6, 0.6)
     elseif ctx.part and ctx.part[b.key] and ctx.queued ~= b.key then
         GameTooltip:AddLine(ctx.part[b.key] .. " of " .. (e.count or 1) .. " queued", 0.47, 0.82, 0.53)
     elseif queued then GameTooltip:AddLine(queued == "always" and "Queued every visit" or "Queued once", 0.47, 0.82, 0.53) end
