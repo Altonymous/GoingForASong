@@ -322,8 +322,8 @@ BagLogic.ACTIONS = {
     { key = "auction", label = "Auction", icon = "Interface\\Icons\\INV_Hammer_20" },
     { key = "vendor", label = "Vendor", icon = "Interface\\Icons\\INV_Misc_Coin_01" },
     { key = "mail", label = "Mail", icon = "Interface\\Icons\\INV_Letter_15" },
-    -- buff_feltreasures; newer icons load only by file ID
-    { key = "bank", label = "Bank", icon = 1604165 },
+    -- inv_cape_special_treasure_c_01; newer icons load only by file ID
+    { key = "bank", label = "Bank", icon = 4203076 },
     { key = "disenchant", label = "Disenchant", icon = "Interface\\Icons\\Spell_Holy_RemoveCurse" },
     { key = "protect", label = "Protect", icon = "Interface\\PetBattles\\PetBattle-LockIcon" },
 }
