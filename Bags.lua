@@ -97,18 +97,7 @@ local function paintRec(b, on)
     if g.anim then if on then g.anim:Play() else g.anim:Stop() end end
 end
 
--- The communities padlock where the client has it, else the pet battle one, which every client has.
-local LOCK_ATLAS, LOCK_FILE = "communities-icon-lock", "Interface\\PetBattles\\PetBattle-LockIcon"
 ns.PROTECT_ICON = "Interface\\AddOns\\GoingForASong\\media\\Protected.png"
--- height: draw it that tall and only as wide as the art is, since the padlock is not square.
-function ns.setLockArt(t, height)
-    t:SetTexCoord(0, 1, 0, 1)
-    local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(LOCK_ATLAS)
-    if info or not (C_Texture and C_Texture.GetAtlasInfo) then t:SetAtlas(LOCK_ATLAS) else t:SetTexture(LOCK_FILE) end
-    if not height then return end
-    local ratio = info and info.width and info.height and info.height > 0 and info.width / info.height or 1
-    t:SetSize(math.floor(height * ratio + 0.5), height)
-end
 
 local function paintLock(box, protected)
     box.tex:SetDesaturated(box.held or false)
@@ -255,8 +244,9 @@ local function iconBox(parent, size)
     box.count:SetPoint("BOTTOMRIGHT", -2, 2)
     box.lock = box:CreateTexture(nil, "OVERLAY", nil, 2)
     box.held = false
-    box.lock:SetPoint("TOPLEFT", box, "TOPLEFT", -3, 3)
-    ns.setLockArt(box.lock, 20)
+    box.lock:SetPoint("TOPLEFT", box, "TOPLEFT", -4, 4)
+    box.lock:SetSize(18, 18)
+    box.lock:SetTexture(ns.PROTECT_ICON)
     box.lock:Hide()
     function box:Set(icon, quality, count)
         self.tex:SetTexture(icon or 134400)
@@ -352,6 +342,11 @@ local function actionButton(r, a)
     b.tex:SetPoint("TOPLEFT", 1, -1)
     b.tex:SetPoint("BOTTOMRIGHT", -1, 1)
     if a.key == "protect" then
+        -- the shield has a see-through outline, so without a backing the pressed edge colour fills the button
+        b.back = b:CreateTexture(nil, "BORDER", nil, 1)
+        b.back:SetPoint("TOPLEFT", 1, -1)
+        b.back:SetPoint("BOTTOMRIGHT", -1, 1)
+        b.back:SetColorTexture(0.08, 0.09, 0.1, 1)
         b.tex:SetTexture(ns.PROTECT_ICON)
     else
         b.tex:SetTexture(a.icon)
