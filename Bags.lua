@@ -59,6 +59,26 @@ local function paintLock(box, protected)
     box.tex:SetDesaturated(box.held or false)
     box.lock:SetShown(protected and true or false)
 end
+-- /gfas ah: candidates for the Auction button, tried on the real buttons.
+local AH_ICONS = {
+    { 136452, "auctioneer map icon" }, { 413570, "achievement_guildperk_bartering" },
+    { 413572, "achievement_guildperk_cashflow" }, { 463874, "achievement_goblinhead" },
+    { 370211, "ability_racial_packhobgoblin" }, { 413589, "achievement_guildperk_mrpopularity" },
+    { 134331, "inv_misc_note_05" }, { 134941, "inv_scroll_05" }, { 133057, "inv_hammer_20 (the old one)" },
+}
+local ahIcon = 0
+
+function ns.nextAuctionIcon()
+    ahIcon = ahIcon % #AH_ICONS + 1
+    local id, name = AH_ICONS[ahIcon][1], AH_ICONS[ahIcon][2]
+    for _, a in ipairs(BagLogic.ACTIONS) do if a.key == "auction" then a.icon = id end end
+    for _, r in ipairs(bags.rows or {}) do
+        for _, b in ipairs(r.acts) do if b.key == "auction" then b.tex:SetTexture(id) end end
+    end
+    for _, b in ipairs(bags.footBtns or {}) do if b.key == "auction" then b.icon:SetTexture(id) end end
+    print(("|cff66ccffGoing for a Song:|r Auction icon %d of %d, %s"):format(ahIcon, #AH_ICONS, name))
+end
+
 local ACT_W = #BagLogic.ACTIONS * (ACT_SIZE + ACT_GAP) + 10
 local COLS = { { "count", "#", 50 }, { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 },
     { "actions", "Actions", ACT_W } }
