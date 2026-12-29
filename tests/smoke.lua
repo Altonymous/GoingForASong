@@ -798,14 +798,13 @@ do
     d.eb:SetText("5")
     d.split:GetScript("OnClick")(d.split)
     check(inv["0:1"] == 15 and inv["1:1"] == 5, "Split puts 5 in an empty slot")
-    check(B.apart and B.apart[1001], "and the piece keeps its own row")
+    check(B.openStacks and B.openStacks[ns.BagLogic.stackKey(r.rec.e)], "and the item's stacks are listed under it")
     ssfShown = true
     r.slot.btn:GetScript("PostClick")(r.slot.btn)
     d.eb:SetText("4")
     d.auto:GetScript("OnClick")(d.auto)
     check(inv["0:1"] == 3 and inv["1:2"] == 4 and inv["1:4"] == 4, "Auto Split repeats until 4 or less is left")
     ns.toggleBags()
-    check(B.apart == nil, "closing the window merges them again")
     C_Container.GetContainerItemInfo, C_Container.GetContainerFreeSlots, C_Container.GetContainerNumFreeSlots = info, freeSlots, numFree
     C_Container.SplitContainerItem, C_Container.PickupContainerItem = split, pick
     StackSplitFrame = nil

@@ -201,12 +201,10 @@ end
 
 -- One row per item: stacks of the same item add up. Gear with another item level or suffix has another link,
 -- so it keeps its own row. The first stack's bag and slot stand for the row (tooltip, clicks).
--- apart: bag * 1000 + slot of stacks just split off, which keep their own row so the split can be seen.
-function BagLogic.merge(entries, apart)
+function BagLogic.merge(entries)
     local out, byKey = {}, {}
     for _, e in ipairs(entries) do
-        local key = e.link or e.itemID
-        if apart and e.bag and apart[e.bag * 1000 + e.slot] then key = "apart:" .. e.bag * 1000 + e.slot end
+        local key = BagLogic.stackKey(e)
         local row = byKey[key]
         if row then
             row.count = row.count + (e.count or 1)
@@ -219,6 +217,8 @@ function BagLogic.merge(entries, apart)
     end
     return out
 end
+
+function BagLogic.stackKey(e) return e.link or e.itemID end
 
 local function sortItems(list, sortKey, descending)
     table.sort(list, function(a, b)
@@ -278,7 +278,12 @@ function BagLogic.rows(entries, tree, selected, matches, opts)
         out[#out + 1] = { kind = #n.children > 0 and "parent" or "category", node = n, count = total, depth = depth }
         if not (opts.collapsed and opts.collapsed[n.key]) then
             sortItems(items, opts.sortKey or "name", opts.descending)
-            for _, e in ipairs(items) do out[#out + 1] = { kind = "item", e = e, depth = depth } end
+            for _, e in ipairs(items) do
+                out[#out + 1] = { kind = "item", e = e, depth = depth }
+                if e.stacks and #e.stacks > 1 and opts.openStacks and opts.openStacks[BagLogic.stackKey(e)] then
+                    for _, st in ipairs(e.stacks) do out[#out + 1] = { kind = "item", e = st, depth = depth, stack = true } end
+                end
+            end
             for _, r in ipairs(childRows) do out[#out + 1] = r end
         end
         return total

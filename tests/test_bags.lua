@@ -92,6 +92,16 @@ local merged = B.merge({ { itemID = 1, link = "a", name = "Potion", count = 3, b
 eq(#merged, 3, "two potion stacks become one row, two swords stay apart")
 eq(merged[1].count, 8, "the counts add up"); eq(merged[1].bag .. ":" .. merged[1].slot, "0:2", "the first stack stands for the row")
 eq(#merged[1].stacks, 2, "the row knows its stacks")
+do
+    local mtree = { { key = "potions", name = "Potions", children = {} } }
+    local m = B.merge({ { itemID = 1, link = "a", name = "Potion", count = 3, bag = 0, slot = 2, category = "potions" },
+        { itemID = 1, link = "a", name = "Potion", count = 5, bag = 1, slot = 4, category = "potions" } })
+    eq(#B.rows(m, mtree, nil, nil, {}), 2, "a merged row shows its stacks only when opened")
+    local open = B.rows(m, mtree, nil, nil, { openStacks = { a = true } })
+    eq(#open, 4, "opened, each stack gets a row under it")
+    eq(open[3].stack and open[3].e.count, 3, "a stack row holds that one stack")
+    eq(open[4].e.slot, 4, "in bag order")
+end
 
 -- Quests holds plain quest items of its own as well as its sub-categories
 do
@@ -234,8 +244,6 @@ do
     eq(B.splitPlan({ { bag = 0, slot = 1, count = 4, locked = true } }, 2, false), nil, "locked stacks give nothing")
     eq(B.splitMax(31, 20), 20, "up to a full stack")
     eq(B.splitMax(6, 20), 5, "always one left behind")
-    local m = B.merge({ { itemID = 7, bag = 0, slot = 1, count = 3 }, { itemID = 7, bag = 1, slot = 2, count = 4 } }, { [1002] = true })
-    eq(#m, 2, "a stack just split off keeps its own row")
 end
 do
     local h = { { name = "b", t = 1, gold = 5, count = 1, how = "Sold" }, { name = "A", t = 3, count = 2, how = "Posted" },

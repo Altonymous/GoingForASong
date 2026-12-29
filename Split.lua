@@ -9,9 +9,10 @@ local dialog, job
 
 local function info(bag, slot) return C_Container.GetContainerItemInfo(bag, slot) end
 
-local function markApart(bag, slot)
-    bags.apart = bags.apart or {}
-    bags.apart[bag * 1000 + slot] = true
+-- the item's stacks are listed under it, so the new piece can be seen
+local function openStacks(e)
+    bags.openStacks = bags.openStacks or {}
+    bags.openStacks[BagLogic.stackKey(e)] = true
 end
 
 local function stopJob() job = nil end
@@ -66,7 +67,6 @@ stepJob = function()
         local key = t.bag * 1000 + t.slot
         if not job.used[key] and not info(t.bag, t.slot) then
             job.used[key] = true
-            markApart(t.bag, t.slot)
             ClearCursor()
             C_Container.SplitContainerItem(job.bag, job.slot, job.size)
             C_Container.PickupContainerItem(t.bag, t.slot)
@@ -106,12 +106,13 @@ local function doSplit(auto)
     local plan = BagLogic.splitPlan(rowStacks(e), n, auto)
     if not plan then return end
     if plan.mode == "split" then
+        openStacks(e)
         startJob(plan.from, e.itemID, n, plan.once)
     elseif plan.mode == "apart" then
-        markApart(plan.piece.bag, plan.piece.slot)
+        openStacks(e)
         ns.updateBags()
     else
-        markApart(plan.piece.bag, plan.piece.slot)
+        openStacks(e)
         job = { bag = plan.piece.bag, slot = plan.piece.slot, itemID = e.itemID, size = n, sources = plan.sources,
             issuedAt = GetTime() }
         stepJob()
@@ -236,5 +237,4 @@ end
 function ns.endSplits()
     if dialog then dialog:Hide() end
     stopJob()
-    bags.apart = nil
 end

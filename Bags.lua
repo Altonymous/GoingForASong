@@ -87,7 +87,7 @@ function bags.read()
             if e then out[#out + 1] = e end
         end
     end
-    bags.entries, bags.free = BagLogic.merge(out, bags.apart), free
+    bags.entries, bags.free = BagLogic.merge(out), free
     return bags.entries
 end
 
@@ -317,11 +317,37 @@ local function makeRow(i)
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     r:SetScript("OnMouseWheel", function(_, delta) bags.scroll(-delta) end)
-    r.slot, r.guard = false, false
+    r.slot, r.guard, r.fold = false, false, false
     -- the tooltip's owner is the row itself when the name is hovered
     rowOfButton[r] = r
     addSlot(r)
     return r
+end
+
+-- Above the slot button and the Protect guard, which both cover the left of the row.
+local function foldFor(r)
+    if r.fold then return r.fold end
+    local f = CreateFrame("Button", nil, r)
+    f:SetFrameLevel((r:GetFrameLevel() or 1) + 25)
+    f.text = Skin.fs(f, 14, "text", "LEFT")
+    f.text:SetPoint("LEFT", f, "LEFT", 0, 0)
+    f:SetScript("OnClick", function()
+        local e = r.rec and r.rec.e
+        if not e then return end
+        local key = BagLogic.stackKey(e)
+        bags.openStacks = bags.openStacks or {}
+        bags.openStacks[key] = not bags.openStacks[key] or nil
+        bags.update()
+    end)
+    f:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(bags.openStacks and r.rec and bags.openStacks[BagLogic.stackKey(r.rec.e)]
+            and "Hide the stacks" or "Show each stack")
+        GameTooltip:Show()
+    end)
+    f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r.fold = f
+    return f
 end
 
 local function layoutRow(r, y, height, width)
@@ -347,6 +373,7 @@ local function fillLog(r, rec, width)
     for _, b in ipairs(r.acts) do b:Hide() end
     r.icon.lock:Hide()
     if r.guard then r.guard:Hide() end
+    if r.fold then r.fold:Hide() end
     r.icon:SetAlpha(1)
     r.name:SetAlpha(1)
     local x = width
@@ -404,8 +431,8 @@ local function fillRow(r, rec, width)
             for n, b in ipairs(r.acts) do
                 b:ClearAllPoints()
                 b:SetPoint("LEFT", r, "LEFT", x + 4 + (n - 1) * (ACT_SIZE + ACT_GAP), 0)
-                b:SetShown(isItem)
-                if isItem then paintAction(b, rec.e, ctx) end
+                b:SetShown(isItem and not rec.stack)
+                if isItem and not rec.stack then paintAction(b, rec.e, ctx) end
             end
         elseif isItem then
             local main, sub = cell(rec.e, col[1])
@@ -433,8 +460,19 @@ local function fillRow(r, rec, width)
             -- the font can still be loading on the first draw, which measures 0
             if w > 0 then bags.markW = w end
         end
-        indent = indent + (bags.markW or 8)
         local e = rec.e
+        local many = not rec.stack and e.stacks and #e.stacks > 1
+        if many then
+            local f = foldFor(r)
+            f:ClearAllPoints()
+            f:SetPoint("TOPLEFT", r, "TOPLEFT", indent, 0)
+            f:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", indent + (bags.markW or 8), 0)
+            f.text:SetText(bags.openStacks and bags.openStacks[BagLogic.stackKey(e)] and "-" or "+")
+            f:Show()
+        elseif r.fold then
+            r.fold:Hide()
+        end
+        indent = indent + (bags.markW or 8) + (rec.stack and 16 or 0)
         r.icon:ClearAllPoints()
         r.icon:SetPoint("LEFT", r, "LEFT", indent, 0)
         r.icon:Set(e.icon, e.quality, e.count)
@@ -469,6 +507,7 @@ local function fillRow(r, rec, width)
         local size = rec.kind == "parent" and 14 or 13
         Skin.font(r.title, size, rec.kind == "parent" and "accent" or "text")
         r.title:SetText(mark .. n.name .. "  |cff8898a8" .. rec.count .. "|r")
+        if r.fold then r.fold:Hide() end
         if r.slot then r.slot:Hide() end
         if r.guard then r.guard:Hide() end
     end
@@ -904,7 +943,7 @@ function ns.updateBags()
         BagLogic.sortHistory(bags.data, s.histSort, s.histDesc)
     else
         bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
-            { hideEmpty = act and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, sortKey = s.sortKey, descending = s.descending })
+            { hideEmpty = act and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending })
     end
     bags.titleText:SetText(bags.ownerName() .. "'s Inventory")
     bags.freeText:SetText(bags.free .. " Slots free")
