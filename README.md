@@ -43,7 +43,7 @@ The bag window opens beside them: pick a category on the left, or search.
 | Bank window | Opens at a banker in place of the game's bank: the same sidebar and columns for your bank, no Actions; each row works like a bank slot (right-click takes the item to your bags), with Bags (the bank's bag slots, and buying the next one), Sort Items and Deposit Reagents; away from the banker, the bag window's Bank icon shows it as Syndicator last saw it |
 | Guild Bank window | Opens at the guild bank in place of the game's: the same sidebar and columns for the guild's tabs, no Actions; Tabs to pick or buy a tab, Log, Money log and Info in the sidebar, and the day's withdraw allowance with Deposit and Withdraw money in the footer; away from it, the bag window's Guild Bank icon shows it as Syndicator last saw it, with the time of your last visit in the footer |
 | Switch character | In the bags and bank windows: shows another character's bags or bank as Syndicator last saw them, read-only, and in the guild bank window every guild bank Syndicator has seen |
-| Auto-sell | Gray items, and the Auto-Sell List, sell as soon as a vendor opens and show as Vendor every visit; right-click Vendor on a gray to keep it; gear set items never sell this way |
+| Auto-sell | Items in Songbook's Junk category, and the Auto-Sell List, sell as soon as a vendor opens and show as Vendor every visit; right-click Vendor on one to keep it; gear set items never sell this way |
 
 ## Reference
 
@@ -67,7 +67,7 @@ The bag window opens beside them: pick a category on the left, or search.
 
 | Setting | Default | Effect |
 |---|---|---|
-| Sell gray items | on | Sells poor quality items every time a vendor opens |
+| Sell junk | on | Sells what Songbook files as Junk every time a vendor opens |
 | Sell the Auto-Sell List | on | Sells the Auto-Sell List when a vendor opens |
 | Hide empty categories | on | Categories and gear sets with nothing in the bags stay out of the sidebar |
 

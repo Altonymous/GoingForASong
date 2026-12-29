@@ -660,7 +660,7 @@ end
 Logic.QUEUE_ACTIONS = { "auction", "vendor", "mail", "bank" }
 
 function Logic.grayItem(db, e)
-    return db.opts.grayOn and e.quality == 0 and (e.vendorUnit or 0) > 0 and not e.inSet and not db.ignore[e.itemID]
+    return db.opts.grayOn and e.category == "junk" and (e.vendorUnit or 0) > 0 and not e.inSet and not db.ignore[e.itemID]
 end
 
 -- A gray sells every visit unless it is queued for something else or was taken off by hand.

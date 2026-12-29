@@ -57,12 +57,15 @@ eq(L.needPct(item({ vendorUnit = 5000, ahUnit = 5500 }), db.opts), 82, "needPct 
 eq(L.needPct(item({ ahUnit = 90 }), db.opts), nil, "needPct nil when AH pays less")
 
 -- auto-sell targets: gear set never, grays when enabled
-local list = { item({ itemID = 20, quality = 0 }), item({ itemID = 21, quality = 1 }), item({ itemID = 22, quality = 0, inSet = true }) }
+local list = { item({ itemID = 20, quality = 0, category = "junk" }), item({ itemID = 21, quality = 1 }), item({ itemID = 22, quality = 0, category = "junk", inSet = true }) }
 db.auto[21] = true
 local t = L.autoTargets(list, db)
 eq(#t, 2, "auto + gray, set excluded")
 db.opts.grayOn = false
 eq(#L.autoTargets(list, db), 1, "grays off")
+db.opts.grayOn = true
+eq(L.grayItem(db, item({ itemID = 23, quality = 1, category = "junk" })) and true, true, "a white filed in Junk by hand sells as junk")
+eq(L.grayItem(db, item({ itemID = 24, quality = 0, category = "transmog" })) and true or false, false, "a gray moved out of Junk does not")
 
 -- ago and colors
 eq(L.ago(30), "just now", "ago now")
@@ -283,7 +286,7 @@ end
 -- grays sell every visit on their own, and show it
 do
     local d = L.fillDefaults({})
-    local gray = { itemID = 20, quality = 0, vendorUnit = 5, count = 1 }
+    local gray = { itemID = 20, quality = 0, category = "junk", vendorUnit = 5, count = 1 }
     local function st() local a, al = L.queueOf(d, 20, gray) return tostring(a) .. (al and "+" or "") end
     eq(st(), "vendor+", "a gray reads as vendor every visit")
     eq((L.queueOf(d, 20)), nil, "but only when the entry is passed")
