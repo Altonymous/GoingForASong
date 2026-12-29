@@ -101,4 +101,22 @@ do
     eq(qr[3].node.key, "quest_starters", "then its sub-category"); eq(qr[4].e.name, "Note", "with its item")
 end
 
+-- action buttons
+do
+    local robe = { quality = 2, classID = 4, vendorUnit = 50 }
+    local en, q, rec = B.actionState(robe, "auction", { rec = "auction", queued = "auction", always = true })
+    eq(en, true, "auction on"); eq(q, "always", "queued every visit"); eq(rec, true, "and recommended")
+    eq((B.actionState({ bound = true }, "auction", {})), false, "a bound item cannot be auctioned")
+    eq((B.actionState({ bound = true }, "mail", {})), false, "or mailed")
+    eq((B.actionState({ vendorUnit = 0 }, "vendor", {})), false, "nothing to sell to a vendor")
+    eq((B.actionState(robe, "disenchant", {})), true, "green armor disenchants")
+    eq((B.actionState({ quality = 1, classID = 4 }, "disenchant", {})), false, "white armor does not")
+    eq((B.actionState({ quality = 3, classID = 7 }, "disenchant", {})), false, "nor trade goods")
+    eq((B.actionState(robe, "bank", { protected = true })), false, "protected: other buttons off")
+    local _, _, _, pressed = B.actionState(robe, "protect", { protected = true })
+    eq(pressed, true, "the padlock shows pressed")
+    local _, q2 = B.actionState(robe, "mail", { queued = "bank" })
+    eq(q2, nil, "only the queued action shows a mark")
+end
+
 if fails == 0 then print("ok") else print(fails .. " failures") os.exit(1) end

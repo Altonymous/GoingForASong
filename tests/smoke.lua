@@ -575,5 +575,44 @@ do
     check(sold.itemID == 1 and sold.count == 12 and sold.total == 12 * 13, "the sale is recorded with the part sold")
 end
 
+-- the Actions column: queue away from a place, act at it, protect
+do
+    fire("MERCHANT_CLOSED")
+    local d = ns.db()
+    d.queue, d.auto, d.ignore = {}, {}, {}
+    ns.toggleBags()
+    local B = ns.bags
+    local function row(name)
+        for _, r in ipairs(B.rows) do
+            if r:IsShown() and r.rec and r.rec.e and r.rec.e.name == name then return r end
+        end
+    end
+    local function press(r, key, button)
+        for _, b in ipairs(r.acts) do if b.key == key then b:GetScript("OnClick")(b, button or "LeftButton") end end
+    end
+    local r = row("Smoldering Rune")
+    check(r and #r.acts == 6, "each item row has six action buttons")
+    press(r, "mail"); check(d.queue[5] == "mail", "Mail away from a mailbox queues the item once")
+    press(row("Smoldering Rune"), "mail"); check(d.queue[5] == "mail:always", "a second click queues it every visit")
+    press(row("Smoldering Rune"), "bank", "RightButton"); check(d.queue[5] == "bank:always", "right-click queues every visit")
+    press(row("Smoldering Rune"), "protect"); check(d.ignore[5] ~= nil and d.queue[5] == nil, "Protect clears the queue")
+    press(row("Smoldering Rune"), "vendor"); check(d.queue[5] == nil, "a protected item's buttons do nothing")
+    press(row("Smoldering Rune"), "protect"); check(d.ignore[5] == nil, "Protect again unprotects")
+    local before = #d.sold
+    fire("MERCHANT_SHOW"); flush()
+    local robe = row("Silk Robe")
+    if robe then press(robe, "vendor"); flush() end
+    check(#d.sold > before, "Vendor at a vendor sells right away")
+    fire("MERCHANT_CLOSED")
+    local deposited = {}
+    C_Container.UseContainerItem = function(bag, slot) deposited[#deposited + 1] = bagItems[bag][slot].itemID end
+    d.queue[5] = "bank"
+    BankFrame = Frame.new(); BankFrame:Show()
+    fire("BANKFRAME_OPENED"); flush()
+    check(deposited[1] == 5 and d.queue[5] == nil, "an item queued once for the bank goes in when the bank opens")
+    BankFrame:Hide(); fire("BANKFRAME_CLOSED")
+    ns.toggleBags()
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

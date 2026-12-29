@@ -10,7 +10,10 @@ local TOP_H, FOOT_H, HEAD_H = 38, 30, 26
 local SIDE_W, RAIL_W = 156, 40
 local ITEM_H, GROUP_H = 44, 28
 local SIDE_ROW_H = 26
-local COLS = { { "count", "#", 36 }, { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 } }
+local ACT_SIZE, ACT_GAP = 22, 3
+local ACT_W = #BagLogic.ACTIONS * (ACT_SIZE + ACT_GAP) + 10
+local COLS = { { "count", "#", 36 }, { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 },
+    { "actions", "Actions", ACT_W } }
 
 local function db() return ns.db() end
 
@@ -97,6 +100,81 @@ local function iconBox(parent, size)
     return box
 end
 
+local function actionContext(e)
+    local d = db()
+    local protected = d.ignore[e.itemID] ~= nil
+    local queued, always = Logic.queueOf(d, e.itemID)
+    return { protected = protected, queued = queued, always = always, rec = not protected and ns.recommendation(e) or nil }
+end
+
+local function paintAction(b, e, ctx)
+    local enabled, queued, rec, pressed = BagLogic.actionState(e, b.key, ctx)
+    b.enabled = enabled
+    b:SetAlpha(enabled and 1 or 0.25)
+    b.tex:SetDesaturated(not enabled)
+    local lit = rec or pressed or queued ~= nil
+    b.tex:SetVertexColor(lit and 1 or 0.75, lit and 1 or 0.75, lit and 1 or 0.75)
+    if rec then b.edge:SetColorTexture(1, 0.82, 0, 1)
+    elseif pressed then b.edge:SetColorTexture(0.53, 0.6, 0.66, 1)
+    else b.edge:SetColorTexture(0.16, 0.18, 0.2, 1) end
+    b.dot:SetShown(queued == "once")
+    b.always:SetShown(queued == "always")
+end
+
+local function actionTip(b)
+    local e = b:GetParent().rec and b:GetParent().rec.e
+    if not e then return end
+    local a = b.action
+    local ctx = actionContext(e)
+    local _, queued, rec = BagLogic.actionState(e, b.key, ctx)
+    GameTooltip:SetOwner(b, "ANCHOR_TOP")
+    GameTooltip:SetText(a.label .. (rec and "  |cffffd100recommended|r" or ""))
+    if b.key == "protect" then
+        GameTooltip:AddLine(ctx.protected and "Protected: click to unprotect." or "Protect this item: the other actions stop.", 1, 1, 1, true)
+    elseif not b.enabled then
+        GameTooltip:AddLine(ctx.protected and "Protected." or "Not possible for this item.", 0.6, 0.6, 0.6, true)
+    else
+        if queued then GameTooltip:AddLine(queued == "always" and "Queued for every visit." or "Queued once.", 0.47, 0.82, 0.53) end
+        if a.place then
+            GameTooltip:AddLine("Left-click: at the " .. a.place .. " it acts now; anywhere else it queues the item: once, every visit, off.", 1, 1, 1, true)
+        else
+            GameTooltip:AddLine("Left-click queues it: once, every visit, off.", 1, 1, 1, true)
+        end
+        GameTooltip:AddLine("Right-click: every visit.", 0.6, 0.6, 0.6, true)
+    end
+    GameTooltip:Show()
+end
+
+local function actionButton(r, a)
+    local b = CreateFrame("Button", nil, r)
+    b:SetSize(ACT_SIZE, ACT_SIZE)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b.key, b.action = a.key, a
+    b.edge = b:CreateTexture(nil, "BORDER")
+    b.edge:SetAllPoints()
+    b.tex = b:CreateTexture(nil, "ARTWORK")
+    b.tex:SetPoint("TOPLEFT", 1, -1)
+    b.tex:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.tex:SetTexture(a.icon)
+    if a.icon:find("Icons", 1, true) then b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetAllPoints()
+    b.hl:SetColorTexture(1, 1, 1, 0.15)
+    b.dot = b:CreateTexture(nil, "OVERLAY")
+    b.dot:SetSize(7, 7)
+    b.dot:SetPoint("TOPRIGHT", 2, 2)
+    b.dot:SetColorTexture(0.3, 1, 0.42, 1)
+    b.always = b:CreateFontString(nil, "OVERLAY")
+    b.always:SetFont("Fonts\\ARIALN.TTF", 13, "OUTLINE")
+    b.always:SetPoint("TOPRIGHT", 4, 5)
+    b.always:SetTextColor(0.47, 0.82, 0.53)
+    b.always:SetText("\226\136\158")
+    b:SetScript("OnClick", function(self, button) bags.onAction(self:GetParent(), self.key, button) end)
+    b:SetScript("OnEnter", actionTip)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return b
+end
+
 local function makeRow(i)
     local r = CreateFrame("Button", nil, bags.list)
     r:RegisterForClicks("AnyUp")
@@ -113,6 +191,11 @@ local function makeRow(i)
     r.name:SetWordWrap(false)
     r.title = Skin.fs(r, 14, "accent", "LEFT")
     r.title:SetWordWrap(false)
+    r.fail = r:CreateTexture(nil, "BACKGROUND", nil, 1)
+    r.fail:SetAllPoints()
+    r.fail:SetColorTexture(0.17, 0.15, 0.06, 1)
+    r.acts = {}
+    for n, a in ipairs(BagLogic.ACTIONS) do r.acts[n] = actionButton(r, a) end
     r.cells = {}
     for c = 1, #COLS do
         r.cells[c] = { main = Skin.fs(r, 12, "text", "RIGHT"), sub = Skin.fs(r, 10, "dim", "RIGHT") }
@@ -144,6 +227,8 @@ local function fillRow(r, rec, width)
     r.icon:SetShown(isItem)
     r.name:SetShown(isItem)
     r.title:SetShown(not isItem)
+    local ctx = isItem and actionContext(rec.e)
+    r.fail:SetShown(isItem and not ctx.protected and ns.failWarn(rec.e) and true or false)
     local x = width
     for c = #COLS, 1, -1 do
         local col = COLS[c]
@@ -153,7 +238,14 @@ local function fillRow(r, rec, width)
         cl.sub:ClearAllPoints()
         cl.main:SetWidth(col[3] - 8)
         cl.sub:SetWidth(col[3] - 8)
-        if isItem then
+        if col[1] == "actions" then
+            for n, b in ipairs(r.acts) do
+                b:ClearAllPoints()
+                b:SetPoint("LEFT", r, "LEFT", x + 4 + (n - 1) * (ACT_SIZE + ACT_GAP), 0)
+                b:SetShown(isItem)
+                if isItem then paintAction(b, rec.e, ctx) end
+            end
+        elseif isItem then
             local main, sub = cell(rec.e, col[1])
             cl.main:SetText(main)
             cl.sub:SetText(sub)
@@ -178,7 +270,7 @@ local function fillRow(r, rec, width)
         r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
         r.name:SetPoint("RIGHT", r, "LEFT", x - 6, 0)
         local label = e.name or (e.link and e.link:match("%[(.-)%]")) or "Loading..."
-        r.name:SetText(qualityHex(e.quality) .. label .. "|r")
+        r.name:SetText(qualityHex(e.quality) .. label .. "|r" .. (ctx.protected and "  |cff8898a8protected|r" or ""))
     else
         local n = rec.node
         local mark = state().collapsed[n.key] and "+ " or "- "
@@ -204,6 +296,27 @@ function bags.onRowClick(row, button)
     if button == "LeftButton" and IsModifiedClick and IsModifiedClick() and e.link and HandleModifiedItemClick then
         HandleModifiedItemClick(e.link)
     end
+end
+
+function bags.onAction(row, act, button)
+    local e = row.rec and row.rec.e
+    if not e then return end
+    local d = db()
+    if act == "protect" then
+        local on = d.ignore[e.itemID] == nil
+        Logic.setIgnored(d, e.itemID, on)
+        if on then Logic.setQueue(d, e.itemID, nil) end
+        ns.updateBags()
+        return
+    end
+    if not BagLogic.actionState(e, act, actionContext(e)) then return end
+    if button == "LeftButton" then
+        local where = ns.where()
+        if act == "vendor" and where == "vendor" then return ns.sellItem(e) end
+        if act == "bank" and where == "bank" then return ns.bankItem(e) end
+    end
+    Logic.cycleQueue(d, e.itemID, act, button)
+    ns.updateBags()
 end
 
 function bags.scroll(step)
@@ -514,6 +627,7 @@ function bags.build()
     for c = #COLS, 1, -1 do
         local col = COLS[c]
         local b = headButton(col[1], col[2])
+        if col[1] == "actions" then b:SetScript("OnClick", nil) end
         b:SetWidth(col[3])
         b:SetPoint("TOPRIGHT", head, "TOPRIGHT", -x, 0)
         x = x + col[3]

@@ -188,4 +188,34 @@ function BagLogic.rows(entries, tree, selected, matches, opts)
     return out
 end
 
+BagLogic.ACTIONS = {
+    { key = "auction", label = "Auction", icon = "Interface\\Icons\\INV_Hammer_20", place = "auction house" },
+    { key = "vendor", label = "Vendor", icon = "Interface\\Icons\\INV_Misc_Coin_01", place = "vendor" },
+    { key = "mail", label = "Mail", icon = "Interface\\Icons\\INV_Letter_15", place = "mailbox" },
+    { key = "bank", label = "Bank", icon = "Interface\\Icons\\INV_Box_02", place = "bank" },
+    { key = "disenchant", label = "Disenchant", icon = "Interface\\Icons\\Spell_Holy_RemoveCurse" },
+    { key = "protect", label = "Protect", icon = "Interface\\PetBattles\\PetBattle-LockIcon" },
+}
+
+local WEAPON, ARMOR = 2, 4
+
+-- Uncommon to epic weapons and armor; everything else gives nothing to an enchanter.
+function BagLogic.canDisenchant(e)
+    local q = e.quality or 1
+    return q >= 2 and q <= 4 and (e.classID == WEAPON or e.classID == ARMOR)
+end
+
+-- How one action button looks for a row. ctx: protected, queued (action key), always, rec ("vendor" or
+-- "auction"). Returns enabled, queue state ("once", "always" or nil), recommended, pressed.
+function BagLogic.actionState(e, act, ctx)
+    if act == "protect" then return true, nil, false, ctx.protected and true or false end
+    if ctx.protected then return false, nil, false, false end
+    local enabled = true
+    if act == "auction" or act == "mail" then enabled = not e.bound
+    elseif act == "vendor" then enabled = (e.vendorUnit or 0) > 0
+    elseif act == "disenchant" then enabled = BagLogic.canDisenchant(e) end
+    local queued = ctx.queued == act and (ctx.always and "always" or "once") or nil
+    return enabled, queued, enabled and ctx.rec == act, false
+end
+
 return BagLogic

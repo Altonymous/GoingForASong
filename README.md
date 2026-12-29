@@ -4,7 +4,7 @@ A WoW Forever bag window that sorts every item under its category and shows what
 
 | | |
 |---|---|
-| Status | in development: the bag window has taken the Advisor's place, and its Actions column (vendor, mail, auction) comes next |
+| Status | in development: the bag window has taken the Advisor's place; posting and mailing from the Actions column come next |
 | Works with | WoW Forever, client 1.60.1, Interface 16001 |
 | Depends on | Categorizor, for item categories; Auctionator is optional and gives the auction prices, EllesmereUI or ElvUI set the look |
 | License | All rights reserved, see LICENSE.txt (free to download and use from the official CurseForge page) |
@@ -31,6 +31,9 @@ The bag window opens beside them: pick a category on the left, or search.
 | Category | Where Categorizor files an item; the sidebar shows each one with a count |
 | Gear Sets | One sidebar entry per equipment set; an item keeps its own category as well |
 | Profit | What the auction house pays after the 5% cut, minus what the vendor pays |
+| Actions | Auction, Vendor, Mail, Bank, Disenchant and Protect on each row; a click queues the item for that place; at a vendor, Vendor sells at once, and at the bank, Bank deposits |
+| Queue | An item waiting for its action: a green dot means once, a green ∞ every visit; each item waits for one action |
+| Protected | An item the addon leaves alone: its other buttons stop |
 | Auto-sell | Gray items, and the Auto-Sell List, sell as soon as a vendor opens; gear set items never sell this way |
 
 ## Reference
@@ -49,6 +52,7 @@ The bag window opens beside them: pick a category on the left, or search.
 -- find an item: type part of its name in Search...
 -- sort by worth: click the Vendor, Auction or Profit header; click again to reverse
 -- fold a group: click its header
+-- bank your herbs on the next visit: click their Bank button anywhere, then open the bank
 ```
 
 ## Settings
