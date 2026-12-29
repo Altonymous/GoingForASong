@@ -1275,16 +1275,25 @@ function bags.build()
     search.hint:SetPoint("LEFT", search, "LEFT", 8, 0)
     search.hint:SetText("Search...")
     search.hint:SetTextColor(0.4, 0.4, 0.4)
-    -- the clear X of the game's own search boxes, shown while typing or holding text
+    -- a clear X shown while typing or holding text: EllesmereUI's plain "x" under its skin, else the game's own
     local clear = CreateFrame("Button", nil, search)
-    clear:SetSize(16, 16)
-    clear:SetPoint("RIGHT", search, "RIGHT", -6, 0)
-    clear.icon = clear:CreateTexture(nil, "ARTWORK")
-    clear.icon:SetAllPoints()
-    clear.icon:SetTexture("Interface\\FriendsFrame\\ClearBroadcastIcon")
-    clear.icon:SetAlpha(0.5)
+    if euiClose then
+        clear:SetSize(22, 22)
+        clear:SetPoint("RIGHT", search, "RIGHT", -2, 0)
+        clear.icon = Skin.fs(clear, 14, "text", "CENTER")
+        clear.icon:SetPoint("CENTER", 0, 1)
+        clear.icon:SetText("x")
+        clear.icon:SetTextColor(0.8, 0.8, 0.8)
+    else
+        clear:SetSize(16, 16)
+        clear:SetPoint("RIGHT", search, "RIGHT", -6, 0)
+        clear.icon = clear:CreateTexture(nil, "ARTWORK")
+        clear.icon:SetAllPoints()
+        clear.icon:SetTexture("Interface\\FriendsFrame\\ClearBroadcastIcon")
+    end
+    clear.icon:SetAlpha(0.6)
     clear:SetScript("OnEnter", function(self) self.icon:SetAlpha(1) end)
-    clear:SetScript("OnLeave", function(self) self.icon:SetAlpha(0.5) end)
+    clear:SetScript("OnLeave", function(self) self.icon:SetAlpha(0.6) end)
     clear:Hide()
     search.clear = clear
     search:SetTextInsets(8, 26, 0, 0)
