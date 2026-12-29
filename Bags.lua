@@ -121,9 +121,6 @@ if hasActs then COLS[#COLS + 1] = { "actions", "Actions", ACT_W } end
 
 local function db() return ns.db() end
 
--- Junk stays in the sidebar when empty: it is where things are dropped to become junk.
-local SHOW_EMPTY = { junk = true }
-
 local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:history"] = true,
     ["gfas:guildlog"] = true, ["gfas:moneylog"] = true, ["gfas:guildinfo"] = true }
 
@@ -1034,18 +1031,29 @@ local function paintFold(f, open)
     else f.text:SetText(open and "-" or "+") end
 end
 
+local RESET_KEY = "gfas:reset"
+local RESET_ICON = "Interface\\Buttons\\UI-RefreshButton"
+
+local function filingDrag()
+    local kind = GetCursorInfo()
+    return kind == "item"
+end
+
 -- An item dropped on a Songbook category is filed there; it goes back to its bag slot, since only its category changes.
 function bags.fileDropped(b)
     local key = b.key
-    if hasActs == false or b.isArea or b.isHeading or type(key) ~= "string" or key:find("^gfas:") then return false end
+    if key == RESET_KEY and not filingDrag() then return true end
+    if hasActs == false or b.isArea or b.isHeading or type(key) ~= "string" or (key:find("^gfas:") and key ~= RESET_KEY) then
+        return false
+    end
     local kind, itemID, link = GetCursorInfo()
     if kind ~= "item" or not itemID then return false end
     local api = _G.Songbook and _G.Songbook.API
     if not (api and api.SetItemCategory) then return false end
     ClearCursor()
     local item = link or "the item"
-    -- Songbook files nothing into its catch-all, so a drop there hands the item back to Songbook's own rules
-    if key == "miscellaneous" and api.RemoveItemCategory then
+    -- Songbook files nothing into its catch-all, so a drop there, or on Reset Category, hands it back to Songbook's rules
+    if (key == RESET_KEY or key == "miscellaneous") and api.RemoveItemCategory then
         api.RemoveItemCategory(itemID)
         print(("|cff66ccffGoing for a Song:|r %s is filed automatically again."):format(item))
     elseif api.SetItemCategory(itemID, key) then
@@ -1161,17 +1169,19 @@ function bags.drawSide()
     bags.sideTitle:SetShown(not rail)
     local items = { { key = nil, name = "All Items", icon = "Interface\\Icons\\INV_Misc_Bag_10", total = bags.counts and bags.counts.all or 0,
         depth = 0, isArea = true } }
-    local hideEmpty = db().opts.bagsHideEmpty
+    -- while an item is held every category shows, empty ones too, so any of them can take the drop
+    local dragging = hasActs and filingDrag()
+    local hideEmpty = db().opts.bagsHideEmpty and not dragging
     local s0 = state()
     s0.sideFold = s0.sideFold or {}
     local folds = s0.sideFold
     local function add(n, depth)
         local counts = n.pinned and bags.counts or bags.catCounts or bags.counts
         local total = counts and counts[n.key] or 0
-        if hideEmpty and total == 0 and not n.pinned and not SHOW_EMPTY[n.key] then return end
+        if hideEmpty and total == 0 and not n.pinned then return end
         local kids = 0
         for _, c in ipairs(n.children) do
-            if not (hideEmpty and (counts and counts[c.key] or 0) == 0 and not SHOW_EMPTY[c.key]) then kids = kids + 1 end
+            if not (hideEmpty and (counts and counts[c.key] or 0) == 0) then kids = kids + 1 end
         end
         items[#items + 1] = { key = n.key, name = n.name, icon = n.icon, depth = depth, total = n.noCount and "" or total,
             kids = kids > 0, folded = folds[n.key], isArea = n.pinned }
@@ -1183,6 +1193,9 @@ function bags.drawSide()
         if not n.pinned and not ruled then
             items[#items].rule = true
             if not rail then items[#items + 1] = { heading = "Categories", depth = 0, name = "Categories", total = "" } end
+            if dragging then
+                items[#items + 1] = { key = RESET_KEY, name = "Reset Category", icon = RESET_ICON, depth = 0, total = "" }
+            end
             ruled = true
         end
         add(n, 0)
@@ -1684,7 +1697,7 @@ function bags.update()
     entries = BagLogic.inArea(entries, bags.tree, s.area)
     bags.catCounts = BagLogic.counts(entries, bags.tree)
     -- a filter the view has nothing in would leave an empty list with no way back on screen
-    if s.selected and (bags.catCounts[s.selected] or 0) == 0 and not SHOW_EMPTY[s.selected] then s.selected = nil end
+    if s.selected and (bags.catCounts[s.selected] or 0) == 0 then s.selected = nil end
     local query = bags.query or ""
     local search = query ~= "" and function(e) return Logic.matches(query, e.name, e.categoryName) end or nil
     bags.footCounts = BagLogic.footCounts(BagLogic.shown(entries, bags.tree, s.selected, search), actionContext, netAH)
@@ -2316,6 +2329,7 @@ function bags.build()
     events:RegisterEvent("ITEM_LOCK_CHANGED")
     events:RegisterEvent("PLAYER_REGEN_ENABLED")
     events:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
+    if hasActs then events:RegisterEvent("CURSOR_CHANGED") end
     if not isGuild then events:RegisterEvent("BAG_UPDATE_COOLDOWN") end
     local GATHERED = { BAG_UPDATE_DELAYED = true, PLAYERBANKSLOTS_CHANGED = true, GET_ITEM_INFO_RECEIVED = true,
         GUILDBANKBAGSLOTS_CHANGED = true, GUILDBANK_UPDATE_TABS = true, GUILDBANK_UPDATE_MONEY = true,
@@ -2337,6 +2351,11 @@ function bags.build()
             for _, r in ipairs(bags.rows or {}) do
                 if r:IsShown() and r.rec and r.rec.kind == "item" then paintCooldown(r, r.rec.e) end
             end
+            return
+        end
+        if event == "CURSOR_CHANGED" then
+            local held = filingDrag()
+            if held ~= bags.sideDragging then bags.sideDragging = held; bags.drawSide() end
             return
         end
         if GATHERED[event] then

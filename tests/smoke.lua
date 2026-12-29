@@ -1174,7 +1174,7 @@ do
     ns.toggleBags()
 end
 
--- an empty Junk stays in the sidebar, to drop things on
+-- holding an item shows every category, empty ones too, and Reset Category, to drop it on
 do
     local api = Songbook.API
     local realCat = api.GetItemCategory
@@ -1187,36 +1187,59 @@ do
     ns.toggleBags()
     ns.updateBags()
     local B = ns.bags
-    local junk, herbs
-    for _, b in ipairs(B.sideButtons) do
-        if b:IsShown() and rawget(b, "key") == "junk" then junk = true end
-        if b:IsShown() and rawget(b, "key") == "custom:1" then herbs = true end
+    -- the sidebar scrolls, so every entry is gathered from each scroll position; the buttons hold the last one seen
+    local function side()
+        local out = {}
+        B.sideOffset = 0
+        for _ = 1, 30 do
+            B.drawSide()
+            for _, b in ipairs(B.sideButtons) do if b:IsShown() and rawget(b, "key") then out[rawget(b, "key")] = true end end
+            B.sideOffset = (B.sideOffset or 0) + 1
+        end
+        return out
     end
-    check(junk and not herbs, "Junk shows when empty; other empty categories stay hidden")
+    local function button(key)
+        B.sideOffset = 0
+        for _ = 1, 30 do
+            B.drawSide()
+            for _, b in ipairs(B.sideButtons) do if b:IsShown() and rawget(b, "key") == key then return b end end
+            B.sideOffset = (B.sideOffset or 0) + 1
+        end
+    end
+    local shownNow = side()
+    check(not shownNow.junk and not shownNow["custom:1"] and not shownNow["gfas:reset"], "empty categories hide while nothing is held")
     local filed, cleared
     local realCursor, realClear = GetCursorInfo, ClearCursor
     api.SetItemCategory = function(item, key) filed = item .. ">" .. key; return true end
     GetCursorInfo = function() return "item", 42, "[Rag]" end
     ClearCursor = function() cleared = true end
-    local junkBtn, allBtn
-    for _, b in ipairs(B.sideButtons) do
-        if b:IsShown() and rawget(b, "key") == "junk" then junkBtn = b end
-        if b:IsShown() and rawget(b, "isArea") and not rawget(b, "key") then allBtn = b end
-    end
+    B.drawSide()
+    shownNow = side()
+    check(shownNow.junk and shownNow["custom:1"] and shownNow["gfas:reset"], "holding an item shows them all, with Reset Category")
+    local junkBtn = button("junk")
     local p0 = print
     print = function() end
     junkBtn:GetScript("OnReceiveDrag")(junkBtn)
     check(filed == "42>junk" and cleared, "dropping an item on a category files it there in Songbook")
-    local misc
-    for _, b in ipairs(B.sideButtons) do if b:IsShown() and rawget(b, "key") == "miscellaneous" then misc = b end end
+    local misc = button("miscellaneous")
     local unpinned
     api.RemoveItemCategory = function(item) unpinned = item end
     filed = nil
     check(misc, "Miscellaneous is in the sidebar")
     if misc then misc:GetScript("OnReceiveDrag")(misc) end
     check(unpinned == 42 and filed == nil, "a drop on Miscellaneous hands the item back to Songbook's rules")
+    unpinned = nil
+    local reset = button("gfas:reset")
+    reset:GetScript("OnReceiveDrag")(reset)
+    check(unpinned == 42 and filed == nil, "and so does a drop on Reset Category")
     api.RemoveItemCategory = nil
     filed = nil
+    B.sideOffset = 0
+    B.drawSide()
+    local allBtn
+    for _, b in ipairs(B.sideButtons) do
+        if b:IsShown() and rawget(b, "isArea") and not rawget(b, "key") then allBtn = b end
+    end
     allBtn:GetScript("OnClick")(allBtn)
     check(filed == nil, "a view such as All Items takes no drops")
     print = p0
