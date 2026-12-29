@@ -331,9 +331,15 @@ function ns.drawGuildFoot(w)
     end
     local cash = GetGuildBankWithdrawMoney and GetGuildBankWithdrawMoney()
     local canCash = CanWithdrawGuildBankMoney and CanWithdrawGuildBankMoney()
-    if cash and canCash then parts[#parts + 1] = (cash == -1 and "no money limit" or (coin(cash) .. " of money")) end
+    local held = GetGuildBankMoney and GetGuildBankMoney() or 0
+    if cash and canCash then
+        -- no limit (the guild master's) comes back as -1 or as the largest 64-bit number
+        local unlimited = cash < 0 or cash >= 2 ^ 53
+        if unlimited then parts[#parts + 1] = "no money limit"
+        else parts[#parts + 1] = coin(math.min(cash, held)) .. " of money" end
+    end
     w.allowText:SetText(#parts > 0 and ("Withdraw today: " .. table.concat(parts, ", ")) or "")
-    ns.restButton(w.withdrawBtn, not canCash)
+    ns.restButton(w.withdrawBtn, not canCash or held == 0)
 end
 
 -- The game's guild bank frame is moved under a hidden parent, never hidden: hiding it ends the visit.
