@@ -10,7 +10,7 @@ local TOP_H, FOOT_H, HEAD_H = 38, 30, 26
 local SIDE_W, RAIL_W = 184, 46
 local ITEM_H, GROUP_H = 44, 28
 local SIDE_ROW_H = 30
-local ACT_SIZE, ACT_GAP = 34, 3
+local ACT_SIZE, ACT_GAP = 30, 3
 local QUEUE_ONCE = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local QUEUE_ALWAYS = "Interface\\Buttons\\UI-RefreshButton"
 local function pulse(b)
