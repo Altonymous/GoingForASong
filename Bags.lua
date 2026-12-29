@@ -438,6 +438,17 @@ function bags.debugClicks()
     say("logging bag-slot clicks until /reload: right-click an item at the merchant")
 end
 
+-- Ctrl+Shift+click links to chat even with the chat box closed; Shift is the split and Ctrl the dressing room.
+local function linkClick()
+    return IsControlKeyDown() and IsShiftKeyDown()
+end
+
+local function linkToChat(link)
+    if not link then return end
+    if ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() then ChatEdit_InsertLink(link)
+    else ChatFrame_OpenChat(link) end
+end
+
 -- The game's own bag-slot button, so clicks, drags and modified clicks behave exactly as in the bags.
 -- One built in combat is tainted (using its item is then blocked), so rows made in a fight get theirs later.
 local function addSlot(r)
@@ -464,7 +475,11 @@ local function addSlot(r)
     slot.btn = btn
     rowOfButton[btn] = r
     -- the game opens its split popup in the click itself; the window's own Split box takes its place after it
-    if hasActs then btn:HookScript("PostClick", function(self) if ns.takeSplit then ns.takeSplit(self, r) end end) end
+    if hasActs then btn:HookScript("PostClick", function(self) if ns.takeSplit and not linkClick() then ns.takeSplit(self, r) end end) end
+    -- Ctrl+Shift matches none of the game's modified clicks, so the button itself did nothing
+    btn:HookScript("PostClick", function()
+        if linkClick() and r.rec and r.rec.e then linkToChat(r.rec.e.link) end
+    end)
     r.slot = slot
     if bags.clickDebug then hookClicks(btn) end
 end
@@ -888,6 +903,10 @@ end
 function bags.onRowClick(row, button)
     local rec = row.rec
     if not rec then return end
+    if linkClick() then
+        local link = rec.kind == "log" and rec.link or rec.e and rec.e.link
+        if link then return linkToChat(link) end
+    end
     if rec.kind == "log" then
         if rec.buyback and button == "RightButton" then return ns.buyBack(rec) end
         if button == "LeftButton" and IsModifiedClick and IsModifiedClick() and rec.link and HandleModifiedItemClick then
