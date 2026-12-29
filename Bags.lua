@@ -494,13 +494,37 @@ end
 
 local function netAH(ahUnit) return Logic.netAH(ahUnit, db().opts) end
 
-local function currencyText()
-    if not (C_CurrencyInfo and C_CurrencyInfo.GetBackpackCurrencyInfo) then return "" end
+local function currencyLabel(icon, quantity)
+    return "|T" .. icon .. ":14:14:0:0|t " .. (BreakUpLargeNumbers and BreakUpLargeNumbers(quantity) or quantity)
+end
+
+-- EllesmereUI keeps its own list of footer currencies per character, apart from the game's backpack tracking;
+-- showing that list keeps the two windows alike until the customization panel picks them.
+local function euiCurrencies()
+    local eui = _G.EllesmereUI
+    local order = eui and eui.CharData and eui.CharData("bagCurrency")
+    if not (order and next(order) and C_CurrencyInfo.GetCurrencyInfo) then return nil end
+    local ids = {}
+    for id in pairs(order) do ids[#ids + 1] = id end
+    table.sort(ids, function(a, b) return order[a] < order[b] end)
     local parts = {}
-    for i = 1, 10 do
-        local info = C_CurrencyInfo.GetBackpackCurrencyInfo(i)
-        if not info then break end
-        parts[#parts + 1] = "|T" .. info.iconFileID .. ":14:14:0:0|t " .. (BreakUpLargeNumbers and BreakUpLargeNumbers(info.quantity) or info.quantity)
+    for _, id in ipairs(ids) do
+        local info = C_CurrencyInfo.GetCurrencyInfo(id)
+        if info then parts[#parts + 1] = currencyLabel(info.iconFileID, info.quantity) end
+    end
+    return parts
+end
+
+local function currencyText()
+    if not C_CurrencyInfo then return "" end
+    local parts = euiCurrencies()
+    if not parts then
+        parts = {}
+        for i = 1, 10 do
+            local info = C_CurrencyInfo.GetBackpackCurrencyInfo and C_CurrencyInfo.GetBackpackCurrencyInfo(i)
+            if not info then break end
+            parts[#parts + 1] = currencyLabel(info.iconFileID, info.quantity)
+        end
     end
     return table.concat(parts, "   ")
 end
@@ -532,29 +556,79 @@ end
 local function footTip(self)
     local fc = bags.footCounts
     GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
-    if self.key then
-        local label = self.label
-        GameTooltip:AddLine(label)
-        if self.key == "protect" then
-            GameTooltip:AddLine(fc.protected .. " protected", 1, 1, 1)
-        else
-            local c = fc[self.key]
-            GameTooltip:AddLine(c.queued .. " queued", 1, 1, 1)
-            if c.rec > 0 then GameTooltip:AddLine(c.rec .. " more recommended", 1, 1, 1) end
-        end
-        GameTooltip:AddLine(bags.footFilter == self.key and "Click to show everything" or "Click to show only these", 0.53, 0.6, 0.66)
+    GameTooltip:AddLine(self.label)
+    if self.key == "protect" then
+        GameTooltip:AddLine(fc.protected .. " protected", 1, 1, 1)
     else
-        local money = GetMoney and GetMoney() or 0
-        for _, how in ipairs({ "queued", "rec" }) do
-            local v = fc.value[how]
-            GameTooltip:AddLine(how == "queued" and "Queued" or "Recommended")
-            GameTooltip:AddDoubleLine("Vendor", Logic.money(v.vendor), 1, 1, 1, 1, 1, 1)
-            GameTooltip:AddDoubleLine("Auction", Logic.money(v.auction), 1, 1, 1, 1, 1, 1)
-            GameTooltip:AddDoubleLine("New total", Logic.money(money + v.vendor + v.auction), 1, 1, 1, 1, 1, 1)
-        end
+        local c = fc[self.key]
+        GameTooltip:AddLine(c.queued .. " queued", 1, 1, 1)
+        if c.rec > 0 then GameTooltip:AddLine(c.rec .. " more recommended", 1, 1, 1) end
     end
+    GameTooltip:AddLine(bags.footFilter == self.key and "Click to show everything" or "Click to show only these", 0.53, 0.6, 0.66)
     GameTooltip:Show()
 end
+
+local TIP_ROWS = { { "vendor", "Vendor" }, { "auction", "Auction" }, { "disenchant", "Disenchant" }, { "gain", "Gain", true },
+    { "now", "Your money now" }, { "total", "New total", true } }
+
+local function moneyTip(owner)
+    local tip = bags.moneyTip
+    if not tip then
+        tip = CreateFrame("Frame", nil, owner)
+        tip:SetFrameStrata("TOOLTIP")
+        tip:SetSize(400, 40)
+        tip.bg = Skin.tex(tip, "BACKGROUND", "bg")
+        tip.bg:SetAllPoints()
+        Skin.border(tip)
+        tip.title = Skin.fs(tip, 13, "accent", "LEFT")
+        tip.title:SetPoint("TOPLEFT", 10, -8)
+        tip.title:SetText("What is waiting")
+        tip.colQ = Skin.fs(tip, 11, "dim", "RIGHT")
+        tip.colR = Skin.fs(tip, 11, "dim", "RIGHT")
+        tip.colQ:SetText("Queued")
+        tip.colR:SetText("Recommended")
+        tip.colQ:SetPoint("TOPRIGHT", tip, "TOPRIGHT", -150, -28)
+        tip.colR:SetPoint("TOPRIGHT", tip, "TOPRIGHT", -10, -28)
+        tip.rows = {}
+        for i, def in ipairs(TIP_ROWS) do
+            local y = -28 - i * 17
+            local r = { label = Skin.fs(tip, 12, def[3] and "accent" or "text", "LEFT"),
+                q = Skin.fs(tip, 12, "text", "RIGHT"), rec = Skin.fs(tip, 12, "text", "RIGHT") }
+            r.label:SetPoint("TOPLEFT", tip, "TOPLEFT", 10, y)
+            r.label:SetText(def[2])
+            r.q:SetPoint("TOPRIGHT", tip, "TOPRIGHT", -150, y)
+            r.rec:SetPoint("TOPRIGHT", tip, "TOPRIGHT", -10, y)
+            tip.rows[def[1]] = r
+        end
+        tip.note = Skin.fs(tip, 11, "dim", "LEFT")
+        tip.note:SetPoint("TOPLEFT", tip, "TOPLEFT", 10, -28 - (#TIP_ROWS + 1) * 17)
+        tip.note:SetWidth(380)
+        tip.note:SetText("Queued is what happens at your next visits. Recommended is advised but not queued yet; its New total adds both. Mail and Bank have no value, so they are not listed.")
+        bags.moneyTip = tip
+    end
+    local fc = bags.footCounts
+    local money = GetMoney and GetMoney() or 0
+    local coin = function(n) return GetCoinTextureString and GetCoinTextureString(n) or Logic.money(n) end
+    local q, r = fc.value.queued, fc.value.rec
+    local gq, gr = q.vendor + q.auction, r.vendor + r.auction
+    local cells = {
+        vendor = { coin(q.vendor), coin(r.vendor) },
+        auction = { coin(q.auction), coin(r.auction) },
+        disenchant = { "|cff8898a8none|r", "|cff8898a8none|r" },
+        gain = { coin(gq), coin(gr) },
+        now = { coin(money), "" },
+        total = { coin(money + gq), coin(money + gq + gr) },
+    }
+    for key, row in pairs(tip.rows) do
+        row.q:SetText(cells[key][1])
+        row.rec:SetText(cells[key][2])
+    end
+    tip:SetHeight(28 + (#TIP_ROWS + 1) * 17 + tip.note:GetStringHeight() + 10)
+    tip:ClearAllPoints()
+    tip:SetPoint("BOTTOMRIGHT", owner, "TOPRIGHT", 0, 6)
+    tip:Show()
+end
+
 
 function ns.updateBags()
     local f = bags.frame
@@ -759,13 +833,35 @@ function bags.build()
     footLine:SetPoint("TOPLEFT")
     footLine:SetPoint("TOPRIGHT")
     footLine:SetHeight(1)
+    local lock = CreateFrame("Button", nil, foot)
+    lock:SetSize(18, 18)
+    lock:SetPoint("RIGHT", foot, "RIGHT", -24, 0)
+    lock.tex = lock:CreateTexture(nil, "ARTWORK")
+    lock.tex:SetAllPoints()
+    local function paintLock()
+        lock.tex:SetTexture(state().locked and "Interface\\Buttons\\LockButton-Locked-Up" or "Interface\\Buttons\\LockButton-Unlocked-Up")
+    end
+    local function lockTip(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
+        GameTooltip:AddLine(state().locked and "Window locked" or "Window unlocked")
+        GameTooltip:Show()
+    end
+    lock:SetScript("OnClick", function(self)
+        state().locked = not state().locked or nil
+        paintLock()
+        lockTip(self)
+    end)
+    lock:SetScript("OnEnter", lockTip)
+    lock:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    paintLock()
     bags.money = Skin.fs(foot, 13, "text", "RIGHT")
-    bags.money:SetPoint("RIGHT", foot, "RIGHT", -30, 0)
+    bags.money:SetPoint("RIGHT", lock, "LEFT", -8, 0)
     local moneyHit = CreateFrame("Frame", nil, foot)
     moneyHit:SetAllPoints(bags.money)
     moneyHit:EnableMouse(true)
-    moneyHit:SetScript("OnEnter", footTip)
-    moneyHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    moneyHit:SetScript("OnEnter", moneyTip)
+    bags.moneyHit = moneyHit
+    moneyHit:SetScript("OnLeave", function() if bags.moneyTip then bags.moneyTip:Hide() end end)
     bags.currency = Skin.fs(foot, 12, "text", "LEFT")
     bags.currency:SetPoint("LEFT", foot, "LEFT", 10, 0)
     bags.footBtns = {}

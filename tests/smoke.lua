@@ -637,6 +637,9 @@ do
     check(#names == 1 and names[1] == "Smoldering Rune", "clicking it shows only that item")
     mail:GetScript("OnClick")(mail)
     check(#B.data > 2, "clicking again shows everything")
+    B.moneyHit:GetScript("OnEnter")(B.moneyHit)
+    check(B.moneyTip and B.moneyTip:IsShown() and B.moneyTip.rows.total.q:GetText() ~= nil, "hovering the money shows what is waiting")
+    B.moneyHit:GetScript("OnLeave")(B.moneyHit)
     d.queue = {}
     ns.toggleBags()
 end
