@@ -319,7 +319,8 @@ function BagLogic.rows(entries, tree, selected, matches, opts)
 end
 
 BagLogic.ACTIONS = {
-    { key = "auction", label = "Auction", icon = "Interface\\Icons\\INV_Hammer_20" },
+    -- achievement_goblinhead; icons go by file ID
+    { key = "auction", label = "Auction", icon = 463874 },
     -- inv_misc_coin_02, by file ID like the others
     { key = "vendor", label = "Vendor", icon = 133785 },
     { key = "mail", label = "Mail", icon = "Interface\\Icons\\INV_Letter_15" },
