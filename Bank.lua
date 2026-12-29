@@ -212,7 +212,7 @@ end
 function ns.buildBankFoot(foot, w)
     local b = CreateFrame("Button", nil, foot)
     b:SetHeight(FOOT_H - 8)
-    b:SetPoint("LEFT", foot, "LEFT", 8, 0)
+    b:SetPoint("RIGHT", w.money, "RIGHT", 0, 0)
     b.bg = b:CreateTexture(nil, "BACKGROUND")
     b.bg:SetAllPoints()
     b.bg:SetColorTexture(1, 1, 1, 0.06)
@@ -262,9 +262,11 @@ f:SetScript("OnEvent", function(_, event)
         bank.openedBags = not (bagsFrame and bagsFrame:IsShown())
         if bank.openedBags then ns.setBagsShown(true) end
         bank.setShown(true)
+        ns.noteVisit("bank")
         -- bank items arrive a moment after the bank opens
         C_Timer.After(0.2, function() if bank.frame:IsShown() then bank.update() end end)
     elseif event == "BANKFRAME_CLOSED" then
+        ns.noteVisit("bank")
         ns.bankOpen = false
         closing = true
         if bank.frame then bank.frame:Hide() end

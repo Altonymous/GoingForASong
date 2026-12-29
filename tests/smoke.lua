@@ -1010,7 +1010,8 @@ do
     items = 0
     for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
     check(items == 2, "listing what the bank held")
-    check(K.freeText:GetText():find("2 / 4 slots", 1, true) and K.freeText:GetText():find("last visit", 1, true), "with its slots at your last visit")
+    check(K.freeText:GetText() == "2 / 4 slots" and K.visit:GetText() == "Last visit: unknown", "with its slots, and no visit time yet")
+    check(K.money:GetText() == "", "the bank footer leaves the gold to the bag window")
     check(rawget(K.sortBtn, "alpha") == 0.35, "with Sort greyed")
     local slotShown = false
     for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.slot and r.slot:IsShown() then slotShown = true end end
@@ -1154,12 +1155,13 @@ do
         GetByGuildFullName = function(k) return guilds[k] end,
         GetCurrentGuild = function() return "Samurai Clan-Realm" end,
     } }
+    ns.noteVisit("guild")
     ns.setBagsShown(true)
     ns.bags.guildBtn:GetScript("OnClick")(ns.bags.guildBtn)
     items = 0
     for _, r in ipairs(G.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
     check(G.frame:IsShown() and G.offline and items == 2, "away from the guild bank, its Guild Bank icon shows it as Syndicator last saw it")
-    check(G.freeText:GetText():find("last visit", 1, true) and rawget(G.tabBtn, "alpha") == 0.35, "saying so, with Tabs greyed")
+    check(G.visit:GetText():find("^Last visit: %a+ %d+, %d+:%d+$") and rawget(G.tabBtn, "alpha") == 0.35, "the footer says when you last visited, with Tabs greyed")
     check(G.money:GetText():find("Guild:", 1, true) and rawget(G.depositMoneyBtn, "alpha") == 0.35, "the saved gold shows, money buttons greyed")
     local others = ns.otherCharacters("guild")
     check(#others == 1 and others[1].key == "Other Clan-Realm" and others[1].label == "Other Clan", "Switch character lists another guild bank by its guild's name")

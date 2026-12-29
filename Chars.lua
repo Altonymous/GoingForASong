@@ -133,6 +133,25 @@ function ns.characterItems(key, kind)
     return fromSlots(containers(c, kind))
 end
 
+-- Syndicator keeps no time of a visit, so the time alone is saved here, account-wide, by its Syndicator key.
+local function visits(kind)
+    if not SaibaSelloutDB then return {} end
+    SaibaSelloutDB.lastVisit = SaibaSelloutDB.lastVisit or {}
+    SaibaSelloutDB.lastVisit[kind] = SaibaSelloutDB.lastVisit[kind] or {}
+    return SaibaSelloutDB.lastVisit[kind]
+end
+
+function ns.noteVisit(kind)
+    local key = kind == "guild" and myGuildKey() or myKey()
+    if key then visits(kind)[key] = time() end
+end
+
+function ns.visitText(key, kind)
+    local t = visits(kind)[key or (kind == "guild" and myGuildKey() or myKey()) or ""]
+    if not t then return "Last visit: unknown" end
+    return "Last visit: " .. date("%b ", t) .. tonumber(date("%d", t)) .. date(", %H:%M", t)
+end
+
 function ns.characterMoney(key, kind)
     if kind == "guild" then
         local g = guildData(key or myGuildKey())

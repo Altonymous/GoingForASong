@@ -998,8 +998,10 @@ end
 function bags.drawFoot()
     local money = GetMoney and GetMoney() or 0
     if bags.viewing then money = ns.characterMoney(bags.viewing, kind) end
-    if money then bags.money:SetText(GetCoinTextureString and GetCoinTextureString(money) or Logic.money(money))
+    -- the bank's gold is the character's, already in the bag window's footer
+    if money and not isBank then bags.money:SetText(GetCoinTextureString and GetCoinTextureString(money) or Logic.money(money))
     else bags.money:SetText("") end
+    if bags.visit then bags.visit:SetText(bags.offline and ns.visitText(bags.viewing, kind) or "") end
     if isGuild and ns.drawGuildFoot then ns.drawGuildFoot(bags) end
     if not hasActs then return end
     bags.currency:SetText(currencyText())
@@ -1187,7 +1189,7 @@ function bags.update()
         bags.titleText:SetText(bags.ownerName() .. "'s Bank")
         local slots = (bags.total - bags.free) .. " / " .. bags.total .. " slots"
         if not bags.offline or bags.viewing then bags.freeText:SetText(slots)
-        elseif bags.known then bags.freeText:SetText(slots .. "  |cff8898a8at your last visit|r")
+        elseif bags.known then bags.freeText:SetText(slots)
         elseif not ns.hasSyndicator() then bags.freeText:SetText("|cff8898a8install Syndicator to see it here|r")
         else bags.freeText:SetText("|cff8898a8visit a banker to see it here|r") end
         for _, b in ipairs({ bags.sortBtn or false, bags.bagBtn or false, bags.depositBtn or false }) do
@@ -1539,6 +1541,10 @@ function bags.build()
     paintLock()
     bags.money = Skin.fs(foot, 13, "text", "RIGHT")
     bags.money:SetPoint("RIGHT", lock, "LEFT", -8, 0)
+    if isBank or isGuild then
+        bags.visit = Skin.fs(foot, 12, "dim", "LEFT")
+        bags.visit:SetPoint("LEFT", foot, "LEFT", 10, 0)
+    end
     if isGuild then
         if ns.buildGuildFoot then ns.buildGuildFoot(foot, bags) end
     elseif isBank then

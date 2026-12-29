@@ -179,7 +179,7 @@ function ns.paintGuildTop(w)
         w.freeText:SetText((w.total - w.free) .. " / " .. w.total .. " slots")
     elseif w.offline then
         local slots = (w.total - w.free) .. " / " .. w.total .. " slots"
-        w.freeText:SetText(w.known and (slots .. "  |cff8898a8at your last visit|r")
+        w.freeText:SetText(w.known and slots
             or not ns.hasSyndicator() and "|cff8898a8install Syndicator to see it here|r"
             or "|cff8898a8visit your guild bank to see it here|r")
     elseif numTabs() == 0 then
@@ -455,11 +455,13 @@ local function opened()
     if guild.openedBags then ns.setBagsShown(true) end
     guild.setShown(true)
     queryAll()
+    ns.noteVisit("guild")
     if ns.bags.paintGuild then ns.bags.paintGuild() end
 end
 
 function closed()
     note("our close")
+    if ns.guildOpen then ns.noteVisit("guild") end
     ns.guildOpen = false
     openedAs = nil
     closing = true
