@@ -783,12 +783,11 @@ end)
 -- /gfas icons: the candidate icons, drawn in chat so they can be compared in the game.
 -- A green square means that texture does not exist on this client.
 local ICON_CANDIDATES = {
-    { "Sort Items", { atlas = "bags-button-autosort-up" }, { file = "INV_Pet_Broom" }, { file = "INV_Misc_EngGizmos_30" },
-        { file = "Trade_Engineering" }, { path = "Interface\\AddOns\\EllesmereUIBags\\Media\\clean-up.png" } },
     { "Keyring", { file = "INV_Misc_Key_03" }, { file = "INV_Misc_Key_04" }, { file = "INV_Misc_Key_10" },
         { file = "INV_Misc_Key_13" }, { file = "INV_Misc_Key_14" } },
-    { "Junk", { atlas = "bags-junkcoin" }, { file = "INV_Misc_Bag_10" }, { file = "INV_Misc_Bone_HumanSkull_01" },
-        { file = "INV_Misc_Bone_01" }, { file = "INV_Misc_Rune_01" }, { file = "INV_Misc_Coin_04" } },
+    { "Junk", { path = "Interface\\GossipFrame\\VendorGossipIcon" }, { path = "Interface\\Buttons\\UI-GroupLoot-Coin-Up" },
+        { file = "Ability_Racial_PackHobgoblin" }, { file = "INV_Misc_Coin_03" }, { file = "INV_Misc_Coin_05" },
+        { file = "INV_Misc_Gear_08" }, { file = "INV_Fabric_Linen_01" }, { file = "INV_Misc_Bag_11" } },
 }
 
 local function iconMarkup(c)
@@ -797,7 +796,7 @@ local function iconMarkup(c)
         local tex = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(c.spell)
         return tex and ("|T%s:24|t the spell's own icon"):format(tex) or "spell icon not found"
     end
-    if c.path then return ("|T%s:24|t the current one"):format(c.path) end
+    if c.path then return ("|T%s:24|t %s"):format(c.path, c.path) end
     return ("|TInterface\\Icons\\%s:24|t %s"):format(c.file, c.file)
 end
 

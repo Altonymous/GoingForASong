@@ -14,20 +14,17 @@ local function tip(owner, text, sub)
     GameTooltip:Show()
 end
 
-local function iconButton(parent, art, label, onClick, sub)
+local function iconButton(parent, icon, label, onClick, sub)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(ICON, ICON)
-    -- a mode that is on wears the bag buttons' gold rim
-    b.on = b:CreateTexture(nil, "OVERLAY")
-    b.on:SetPoint("TOPLEFT", -3, 3)
-    b.on:SetPoint("BOTTOMRIGHT", 3, -3)
-    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("bag-border") then b.on:SetAtlas("bag-border")
-    else b.on:SetColorTexture(1, 0.82, 0, 0.25) end
-    b.on:Hide()
+    b.edge = b:CreateTexture(nil, "BORDER")
+    b.edge:SetAllPoints()
+    b.edge:SetColorTexture(0.25, 0.25, 0.25, 1)
     b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetAllPoints()
-    if art.atlas then b.icon:SetAtlas(art.atlas) else b.icon:SetTexture(art.file) end
-    if art.crop then b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    b.icon:SetPoint("TOPLEFT", 1, -1)
+    b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.icon:SetTexture("Interface\\Icons\\" .. icon)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     b.icon:SetAlpha(0.9)
     b.label, b.sub = label, sub
     b:SetScript("OnEnter", function(self)
@@ -142,35 +139,6 @@ local function buildBagBar(anchor)
     return bar
 end
 
--- The game's own keyring glyph under the gold rim of the bag buttons, as EllesmereUI draws it, so it sits with
--- the round Bags and Sort art.
-local function keyArt(b)
-    b.icon:ClearAllPoints()
-    b.icon:SetSize(ICON - 5, ICON - 5)
-    b.icon:SetPoint("CENTER")
-    b.icon:SetTexCoord(0, 1, 0, 1)
-    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("bag-border") then
-        b.rim = b:CreateTexture(nil, "OVERLAY")
-        b.rim:SetAllPoints()
-        b.rim:SetAtlas("bag-border")
-    end
-    local src = _G.KeyRingButtonIconTexture
-    if not (src and src.GetTexture and src:GetTexture()) then
-        local kb = _G.KeyRingButton
-        src = kb and kb.GetNormalTexture and kb:GetNormalTexture()
-    end
-    local atlas = src and src.GetAtlas and src:GetAtlas()
-    if atlas then
-        b.icon:SetAtlas(atlas)
-    elseif src and src:GetTexture() then
-        b.icon:SetTexture(src:GetTexture())
-        b.icon:SetTexCoord(src:GetTexCoord())
-    else
-        b.icon:SetTexture("Interface\\Buttons\\UI-Button-KeyRing")
-        b.icon:SetTexCoord(0, 0.5625, 0, 0.609375)
-    end
-end
-
 function ns.buildTopBar(top, search)
     local right = search
     local function place(b)
@@ -178,9 +146,7 @@ function ns.buildTopBar(top, search)
         right = b
     end
 
-    local sortArt = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("bags-button-autosort-up")
-        and { atlas = "bags-button-autosort-up" } or { file = "Interface\\Icons\\INV_Pet_Broom", crop = true }
-    local sort = iconButton(top, sortArt,
+    local sort = iconButton(top, "INV_Pet_Broom",
         "Sort Items", function()
             if InCombatLockdown() or not C_Container.SortBags then return end
             C_Container.SortBags()
@@ -189,16 +155,15 @@ function ns.buildTopBar(top, search)
     place(sort)
 
     if hasKeyring() then
-        local key = iconButton(top, { file = "Interface\\Buttons\\UI-Button-KeyRing" }, "Keyring", function(self)
+        local key = iconButton(top, "INV_Misc_Key_13", "Keyring", function(self)
             state().keyring = not state().keyring or nil
             ns.updateBags()
         end, function() return ns.keyringShown() and "Your keys are in the list" or "Click to list your keys" end)
-        keyArt(key)
         bags.keyBtn = key
         place(key)
     end
 
-    local bagBtn = iconButton(top, { atlas = "bag-main" }, "Bags", nil, "Shows or hides your bags, to swap them.")
+    local bagBtn = iconButton(top, "INV_Misc_Bag_08", "Bags", nil, "Shows or hides your bags, to swap them.")
     local bar = buildBagBar(bagBtn)
     bagBtn:SetScript("OnClick", function(self)
         bar:SetShown(not bar:IsShown())
