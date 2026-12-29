@@ -1131,7 +1131,7 @@ local function pinnedViews(entries)
     for _, e in ipairs(entries) do
         if d.ignore[e.itemID] ~= nil then protected[e.itemID] = true end
     end
-    local protectedView = { key = "gfas:protected", name = "Protected", icon = 647735,
+    local protectedView = { key = "gfas:protected", name = "Protected", icon = "Interface\\PetBattles\\PetBattle-LockIcon",
         items = protected }
     if isBank then return { protectedView } end
     if isGuild then return ns.guildViews and ns.guildViews() or {} end
