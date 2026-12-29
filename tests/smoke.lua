@@ -763,7 +763,8 @@ do
         local n, info = A.GetNumCommoditySearchResults, A.GetCommoditySearchResultInfo
         local out = { 9000, 4000, 6000 }
         A.GetNumCommoditySearchResults = function() return 3 end
-        A.GetCommoditySearchResultInfo = function(_, i) return { unitPrice = out[i], quantity = 1 } end
+        -- the cheapest holds most of what is listed, so it is the market, not bait
+        A.GetCommoditySearchResultInfo = function(_, i) return { unitPrice = out[i], quantity = i == 2 and 5 or 1 } end
         ns.recheckNext()
         fire("COMMODITY_SEARCH_RESULTS_UPDATED", B.postNextE.itemID)
         A.GetNumCommoditySearchResults, A.GetCommoditySearchResultInfo = n, info

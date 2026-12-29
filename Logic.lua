@@ -969,22 +969,27 @@ end
 
 Logic.COIN_COPPER = { copper = 1, silver = 100, gold = 10000 }
 
--- Bait: a cheap listing placed to drag the price down. From the cheapest up, a listing far enough under the next
--- one is bait, until one is not. Real sellers are guarded twice: bait can be only a small share of what is listed,
--- and only a few listings, so a market that has simply fallen is still followed.
-local BAIT_SHARE, BAIT_MAX = 0.25, 3
+-- Bait: cheap listings placed to drag the price down, often several close together so each looks like a normal step.
+-- Among the cheapest half of what is listed, the biggest jump between neighbours splits bait from the market when
+-- it is at least gapPct; buyers taking some of the bait leaves the jump, so it is still found.
 function Logic.markBait(tiers, gapPct)
     local others, total = {}, 0
     for _, t in ipairs(tiers) do
         t.bait = nil
         if not t.mine then others[#others + 1] = t; total = total + t.qty end
     end
-    local gap, struck, n = (gapPct or 5) / 100, 0, 0
-    for i = 1, #others - 1 do
-        local t, up = others[i], others[i + 1]
-        if n >= BAIT_MAX or t.price > up.price * (1 - gap) or struck + t.qty > total * BAIT_SHARE then break end
-        t.bait = true
-        struck, n = struck + t.qty, n + 1
+    local k, cum = 0, 0
+    while k < #others and cum < total / 2 do
+        k = k + 1
+        cum = cum + others[k].qty
+    end
+    local best, at = 0, nil
+    for i = 1, k - 1 do
+        local jump = 1 - others[i].price / others[i + 1].price
+        if jump > best then best, at = jump, i end
+    end
+    if at and best >= (gapPct or 5) / 100 then
+        for i = 1, at do others[i].bait = true end
     end
     return tiers
 end

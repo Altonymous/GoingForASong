@@ -471,10 +471,10 @@ do
     end
     local updog = tiers({ { 84, 33 }, { 140, 13 }, { 141, 13 }, { 218, 16 }, { 227, 11 }, { 268, 13 }, { 356, 7 }, { 416, 6 }, { 566, 6 }, { 610, 3 }, { 778, 5 } })
     eq(struck(L.markBait(updog, 5)), "1", "a cheap listing well under the next is bait")
+    local cluster = tiers({ { 84, 33 }, { 87, 21 }, { 94, 19 }, { 140, 13 }, { 141, 13 }, { 218, 16 }, { 227, 11 }, { 268, 13 }, { 416, 12 }, { 566, 6 }, { 610, 3 }, { 778, 5 }, { 880, 5 }, { 972, 4 }, { 1033, 3 }, { 1296, 3 }, { 1742, 2 }, { 1794, 2 } })
+    eq(struck(L.markBait(cluster, 5)), "1,2,3", "bait close together is struck below the biggest jump")
     eq(struck(L.markBait(tiers({ { 100, 5 }, { 102, 5 }, { 200, 5 } }), 5)), "", "a small gap is a real seller")
-    eq(struck(L.markBait(tiers({ { 10, 1 }, { 50, 1 }, { 100, 1 }, { 101, 50 } }), 5)), "1,2", "bait can sit on bait")
     eq(struck(L.markBait(tiers({ { 50, 40 }, { 100, 10 } }), 5)), "", "most of what is listed is the market, not bait")
-    eq(struck(L.markBait(tiers({ { 1, 1 }, { 2, 1 }, { 3, 1 }, { 4, 1 }, { 100, 90 } }), 5)), "1,2,3", "at most three are struck")
     eq(struck(L.markBait(tiers({ { 50, 1, true }, { 60, 1 }, { 100, 20 } }), 5)), "2", "your own listing is never bait and is passed over")
-    eq(struck(L.markBait(tiers({ { 84, 33 }, { 140, 13 }, { 141, 100 } }), 50)), "", "the gap is the player's setting")
+    eq(struck(L.markBait(tiers({ { 84, 33 }, { 140, 13 }, { 141, 100 } }), 50)), "", "the jump is the player's setting")
 end
