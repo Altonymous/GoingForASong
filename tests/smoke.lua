@@ -884,7 +884,6 @@ do
     local id = r.rec.e.itemID
     d.ignore[id] = { by = "test" }
     ns.updateBags()
-    check(r.icon.lock:IsShown(), "a protected item wears a lock")
     check(not (r.guard and r.guard:IsShown()), "away from a vendor its clicks are its own")
     MerchantFrame:Show()
     ns.updateBags()
@@ -898,7 +897,7 @@ do
     MerchantFrame:Hide()
     d.ignore[id] = nil
     ns.updateBags()
-    check(not r.icon.lock:IsShown() and not r.guard:IsShown(), "unprotected: no lock, no guard")
+    check(not r.guard:IsShown(), "unprotected: no guard")
     ns.toggleBags()
 end
 

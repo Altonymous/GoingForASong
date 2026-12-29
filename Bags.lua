@@ -99,9 +99,8 @@ end
 
 ns.PROTECT_ICON = "Interface\\AddOns\\GoingForASong\\media\\Protected.png"
 
-local function paintLock(box, protected)
+local function paintHeld(box)
     box.tex:SetDesaturated(box.held or false)
-    box.lock:SetShown(protected and true or false)
 end
 local ACT_W = #BagLogic.ACTIONS * (ACT_SIZE + ACT_GAP) + 10
 local COLS = { { "count", "#", 50 }, { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 } }
@@ -242,12 +241,7 @@ local function iconBox(parent, size)
     box.count = box:CreateFontString(nil, "OVERLAY")
     box.count:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
     box.count:SetPoint("BOTTOMRIGHT", -2, 2)
-    box.lock = box:CreateTexture(nil, "OVERLAY", nil, 2)
     box.held = false
-    box.lock:SetPoint("TOPLEFT", box, "TOPLEFT", -4, 4)
-    box.lock:SetSize(18, 18)
-    box.lock:SetTexture(ns.PROTECT_ICON)
-    box.lock:Hide()
     function box:Set(icon, quality, count)
         self.tex:SetTexture(icon or 134400)
         local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality or 1]
@@ -523,7 +517,7 @@ local function fillLog(r, rec, width)
     r.fail:Hide()
     if r.slot then r.slot:Hide() end
     for _, b in ipairs(r.acts) do b:Hide() end
-    paintLock(r.icon, false)
+    paintHeld(r.icon)
     if r.guard then r.guard:Hide() end
     if r.fold then r.fold:Hide() end
     r.icon:SetAlpha(1)
@@ -644,7 +638,7 @@ local function fillRow(r, rec, width)
         r.name:SetPoint("RIGHT", r, "LEFT", x - 6, 0)
         local label = e.name or (e.link and e.link:match("%[(.-)%]")) or "Loading..."
         r.name:SetText(qualityHex(e.quality) .. label .. "|r")
-        paintLock(r.icon, ctx.protected)
+        paintHeld(r.icon)
         if ns.placeGuard then ns.placeGuard(r, x, ctx.protected) end
         -- a saved copy's slots are not there to click
         if r.slot and bags.offline then
