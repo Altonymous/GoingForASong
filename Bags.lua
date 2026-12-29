@@ -1,8 +1,58 @@
 local _, ns = ...
 local Logic, BagLogic, Skin = ns.Logic, ns.BagLogic, ns.Skin
 
-local bags = {}
-ns.bags = bags
+-- Free slots per bag, for BagLogic.splitTargets.
+function ns.bagSpace()
+    local list = {}
+    for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
+        local _, fam = C_Container.GetContainerNumFreeSlots(bag)
+        list[#list + 1] = { bag = bag, family = fam or 0, free = C_Container.GetContainerFreeSlots(bag) or {} }
+    end
+    return list
+end
+
+local rowOfButton = setmetatable({}, { __mode = "k" })
+
+-- FojjiCore's Quick Disenchant lays a secure Alt+click button over the bag slot under the tooltip; it knows
+-- nothing of Protect, so over a protected row it is hidden again. It only shows out of combat.
+local deState = {}
+local function guardQuickDE()
+    local de = _G.FojjiCoreQuickDisenchant
+    if not de or deState.guarded then return end
+    deState.guarded = true
+    local function protectedOwner(owner)
+        local r = owner and rowOfButton[owner]
+        local e = r and r.rec and r.rec.e
+        return e and ns.db().ignore[e.itemID] ~= nil
+    end
+    hooksecurefunc(de, "SetAllPoints", function(self, owner)
+        deState.owner = owner
+        if protectedOwner(owner) and not InCombatLockdown() then self:Hide() end
+    end)
+    de:HookScript("OnShow", function(self)
+        if protectedOwner(deState.owner) and not InCombatLockdown() then self:Hide() end
+    end)
+    local _, anchor = de:GetPoint()
+    deState.owner = anchor
+    if de:IsShown() and protectedOwner(anchor) and not InCombatLockdown() then de:Hide() end
+end
+local deWatch = CreateFrame("Frame")
+deWatch:RegisterEvent("MODIFIER_STATE_CHANGED")
+-- Fojji makes its button on the first Alt press, in the same event, so the check waits a frame.
+deWatch:SetScript("OnEvent", function(self)
+    C_Timer.After(0, function()
+        guardQuickDE()
+        if deState.guarded then self:UnregisterAllEvents() end
+    end)
+end)
+ns.guardQuickDE = guardQuickDE
+function ns.claimRowFrame(f, r) rowOfButton[f] = r end
+
+
+-- The bag window and the bank window are one design; window() builds either, kind "bags" or "bank".
+local function window(bags, kind)
+local isBank = kind == "bank"
+
 
 local W, H = 1020, 600
 local MIN_W, MIN_H, MAX_W, MAX_H = 640, 360, 1800, 1200
@@ -61,17 +111,33 @@ local function paintLock(box, protected)
     box.lock:SetShown(protected and true or false)
 end
 local ACT_W = #BagLogic.ACTIONS * (ACT_SIZE + ACT_GAP) + 10
-local COLS = { { "count", "#", 50 }, { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 },
-    { "actions", "Actions", ACT_W } }
+local COLS = { { "count", "#", 50 }, { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 } }
+-- nothing can be done to an item while it is in the bank, so the bank has no Actions column
+if not isBank then COLS[#COLS + 1] = { "actions", "Actions", ACT_W } end
 
 local function db() return ns.db() end
 
 local function state()
     local d = db()
-    d.bags = d.bags or {}
-    local s = d.bags
+    d[kind] = d[kind] or {}
+    local s = d[kind]
     s.collapsed = s.collapsed or {}
     return s
+end
+
+function bags.readBank()
+    local out, free, total = {}, 0, 0
+    for _, bag in ipairs(ns.bankBags()) do
+        local n = C_Container.GetContainerNumSlots(bag) or 0
+        total = total + n
+        for slot = 1, n do
+            local e = ns.readSlot(bag, slot)
+            if e then out[#out + 1] = e end
+        end
+        free = free + (C_Container.GetContainerNumFreeSlots and C_Container.GetContainerNumFreeSlots(bag) or 0)
+    end
+    bags.entries, bags.free, bags.total = BagLogic.merge(out), free, total
+    return bags.entries
 end
 
 local function qualityHex(q)
@@ -117,6 +183,7 @@ function bags.ownerName()
 end
 
 function bags.read()
+    if isBank then return bags.readBank() end
     local out, free = {}, 0
     local first, last = ns.bagRange()
     for bag = first, last do
@@ -264,52 +331,6 @@ end
 
 -- The game's own bag-slot button, so clicks, drags and modified clicks behave exactly as in the bags.
 -- One built in combat is tainted (using its item is then blocked), so rows made in a fight get theirs later.
--- Free slots per bag, for BagLogic.splitTargets.
-function ns.bagSpace()
-    local list = {}
-    for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
-        local _, fam = C_Container.GetContainerNumFreeSlots(bag)
-        list[#list + 1] = { bag = bag, family = fam or 0, free = C_Container.GetContainerFreeSlots(bag) or {} }
-    end
-    return list
-end
-
-local rowOfButton = setmetatable({}, { __mode = "k" })
-
--- FojjiCore's Quick Disenchant lays a secure Alt+click button over the bag slot under the tooltip; it knows
--- nothing of Protect, so over a protected row it is hidden again. It only shows out of combat.
-local function guardQuickDE()
-    local de = _G.FojjiCoreQuickDisenchant
-    if not de or bags.deGuarded then return end
-    bags.deGuarded = true
-    local function protectedOwner(owner)
-        local r = owner and rowOfButton[owner]
-        local e = r and r.rec and r.rec.e
-        return e and db().ignore[e.itemID] ~= nil
-    end
-    hooksecurefunc(de, "SetAllPoints", function(self, owner)
-        bags.deOwner = owner
-        if protectedOwner(owner) and not InCombatLockdown() then self:Hide() end
-    end)
-    de:HookScript("OnShow", function(self)
-        if protectedOwner(bags.deOwner) and not InCombatLockdown() then self:Hide() end
-    end)
-    local _, anchor = de:GetPoint()
-    bags.deOwner = anchor
-    if de:IsShown() and protectedOwner(anchor) and not InCombatLockdown() then de:Hide() end
-end
-local deWatch = CreateFrame("Frame")
-deWatch:RegisterEvent("MODIFIER_STATE_CHANGED")
--- Fojji makes its button on the first Alt press, in the same event, so the check waits a frame.
-deWatch:SetScript("OnEvent", function(self)
-    C_Timer.After(0, function()
-        guardQuickDE()
-        if bags.deGuarded then self:UnregisterAllEvents() end
-    end)
-end)
-ns.guardQuickDE = guardQuickDE
-function ns.claimRowFrame(f, r) rowOfButton[f] = r end
-
 local function addSlot(r)
     if r.slot or InCombatLockdown() then return end
     local slot = CreateFrame("Frame", nil, r)
@@ -333,7 +354,7 @@ local function addSlot(r)
     slot.btn = btn
     rowOfButton[btn] = r
     -- the game opens its split popup in the click itself; the window's own Split box takes its place after it
-    btn:HookScript("PostClick", function(self) if ns.takeSplit then ns.takeSplit(self, r) end end)
+    if not isBank then btn:HookScript("PostClick", function(self) if ns.takeSplit then ns.takeSplit(self, r) end end) end
     r.slot = slot
 end
 
@@ -361,7 +382,9 @@ local function makeRow(i)
     r.fail:SetAllPoints()
     r.fail:SetColorTexture(0.17, 0.15, 0.06, 1)
     r.acts = {}
-    for n, a in ipairs(BagLogic.ACTIONS) do r.acts[n] = actionButton(r, a) end
+    if not isBank then
+        for n, a in ipairs(BagLogic.ACTIONS) do r.acts[n] = actionButton(r, a) end
+    end
     r.cells = {}
     for c = 1, #COLS do
         r.cells[c] = { main = Skin.fs(r, 12, "text", "RIGHT"), sub = Skin.fs(r, 10, "dim", "RIGHT") }
@@ -628,7 +651,7 @@ function bags.onAction(row, act, button)
         local on = d.ignore[e.itemID] == nil
         Logic.setIgnored(d, e.itemID, on)
         if on then Logic.setQueue(d, e.itemID, nil); d.queueAmt[e.itemID] = nil end
-        ns.updateBags()
+        bags.update()
         return
     end
     if not BagLogic.actionState(e, act, actionContext(e, rec)) then return end
@@ -639,13 +662,13 @@ function bags.onAction(row, act, button)
     end
     if rec.stack then
         Logic.toggleStack(d, e.itemID, rec.parent.stacks, rec.index, act, rec.parent)
-        ns.updateBags()
+        bags.update()
         return
     end
     -- the item's row queues all of it, so any part queued by amount gives way
     d.queueAmt[e.itemID] = nil
     Logic.cycleQueue(d, e.itemID, act, button, e)
-    ns.updateBags()
+    bags.update()
 end
 
 function bags.scroll(step)
@@ -859,6 +882,7 @@ end
 function bags.drawFoot()
     local money = GetMoney and GetMoney() or 0
     bags.money:SetText(GetCoinTextureString and GetCoinTextureString(money) or Logic.money(money))
+    if isBank then return end
     bags.currency:SetText(currencyText())
     local fc = bags.footCounts
     local right = bags.money
@@ -988,18 +1012,21 @@ local function pinnedViews(entries)
     for _, e in ipairs(entries) do
         if d.ignore[e.itemID] ~= nil then protected[e.itemID] = true end
     end
+    local protectedView = { key = "gfas:protected", name = "Protected", icon = "Interface\\PetBattles\\PetBattle-LockIcon",
+        items = protected }
+    if isBank then return { protectedView } end
     return {
         { key = "gfas:recent", name = "Recent Items", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
             items = BagLogic.idSet(state().recent or {}) },
-        { key = "gfas:protected", name = "Protected", icon = "Interface\\PetBattles\\PetBattle-LockIcon", items = protected },
+        protectedView,
         { key = "gfas:history", name = "History", icon = "Interface\\Icons\\INV_Scroll_03", items = {}, noCount = true },
     }
 end
 
-function ns.updateBags()
+function bags.update()
     local f = bags.frame
     if not (f and f:IsShown()) then return end
-    bags.trackRecent()
+    if not isBank then bags.trackRecent() end
     local entries = bags.read()
     local cats = ns.allCategories and ns.allCategories() or {}
     bags.tree = BagLogic.tree(cats, ns.gearSets(), pinnedViews(entries))
@@ -1032,14 +1059,18 @@ function ns.updateBags()
         bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
             { hideEmpty = act and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending })
     end
-    bags.titleText:SetText(bags.ownerName() .. "'s Inventory")
-    bags.freeText:SetText(bags.free .. " Slots free")
+    if isBank then
+        bags.titleText:SetText(bags.ownerName() .. "'s Bank")
+        bags.freeText:SetText((bags.total - bags.free) .. " / " .. bags.total .. " slots")
+    else
+        bags.titleText:SetText(bags.ownerName() .. "'s Inventory")
+        bags.freeText:SetText(bags.free .. " Slots free")
+    end
     bags.drawSide()
     paintHeader()
     bags.drawList()
     bags.drawFoot()
 end
-bags.update = ns.updateBags
 
 local function savePlace(f)
     local left, top = f:GetLeft(), f:GetTop()
@@ -1050,6 +1081,7 @@ local function place(f)
     local s = state()
     f:ClearAllPoints()
     if s.pos then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", s.pos.left, s.pos.top)
+    elseif isBank then f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -110)
     else f:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -40, 90) end
     local size = s.size
     f:SetSize(size and size.w or W, size and size.h or H)
@@ -1058,7 +1090,8 @@ end
 function bags.build()
     if bags.frame then return end
     Skin.detect()
-    local f = CreateFrame("Frame", "GoingForASongBags", UIParent)
+    local name = isBank and "GoingForASongBank" or "GoingForASongBags"
+    local f = CreateFrame("Frame", name, UIParent)
     bags.frame = f
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
@@ -1067,7 +1100,7 @@ function bags.build()
     f:SetResizable(true)
     f:SetClampedToScreen(true)
     if f.SetResizeBounds then f:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H) elseif f.SetMinResize then f:SetMinResize(MIN_W, MIN_H) end
-    if UISpecialFrames then tinsert(UISpecialFrames, "GoingForASongBags") end
+    if UISpecialFrames then tinsert(UISpecialFrames, name) end
     f.bg = Skin.tex(f, "BACKGROUND", "bg")
     f.bg:SetAllPoints()
     Skin.border(f)
@@ -1139,19 +1172,23 @@ function bags.build()
         if not byUser then return end
         bags.query = self:GetText()
         bags.offset = 0
-        ns.updateBags()
+        bags.update()
     end)
     search:SetScript("OnEscapePressed", function(self)
         self:SetText("")
         self.hint:Show()
         bags.query = ""
         self:ClearFocus()
-        ns.updateBags()
+        bags.update()
     end)
     search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     Skin.font(search, 12, "text")
     bags.search = search
-    if ns.buildTopBar then ns.buildTopBar(top, search) end
+    if isBank then
+        if ns.buildBankBar then ns.buildBankBar(top, search, bags) end
+    elseif ns.buildTopBar then
+        ns.buildTopBar(top, search)
+    end
 
     local side = CreateFrame("Frame", nil, f)
     side:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -(TOP_H + 1))
@@ -1195,7 +1232,7 @@ function bags.build()
     chev:SetScript("OnClick", function()
         local s = state()
         s.rail = not s.rail or nil
-        ns.updateBags()
+        bags.update()
     end)
 
     local main = CreateFrame("Frame", nil, f)
@@ -1224,7 +1261,7 @@ function bags.build()
             if s[kf] ~= self.key then s[kf], s[df] = self.key, not textCol
             elseif s[df] == (not textCol) then s[df] = not s[df]
             else s[kf], s[df] = nil, nil end
-            ns.updateBags()
+            bags.update()
         end)
         bags.headButtons[#bags.headButtons + 1] = b
         return b
@@ -1295,6 +1332,9 @@ function bags.build()
     paintLock()
     bags.money = Skin.fs(foot, 13, "text", "RIGHT")
     bags.money:SetPoint("RIGHT", lock, "LEFT", -8, 0)
+    if isBank then
+        if ns.buildBankFoot then ns.buildBankFoot(foot, bags) end
+    else
     local moneyHit = CreateFrame("Frame", nil, foot)
     moneyHit:SetAllPoints(bags.money)
     moneyHit:EnableMouse(true)
@@ -1325,12 +1365,13 @@ function bags.build()
             bags.footFilter = bags.footFilter ~= self.key and self.key or nil
             bags.footSet = nil
             bags.offset = 0
-            ns.updateBags()
+            bags.update()
             if GameTooltip:IsOwned(self) then footTip(self) end
         end)
         b:SetScript("OnEnter", footTip)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         bags.footBtns[#bags.footBtns + 1] = b
+    end
     end
 
     local sizer = CreateFrame("Button", nil, f)
@@ -1344,23 +1385,30 @@ function bags.build()
         f:StopMovingOrSizing()
         state().size = { w = f:GetWidth(), h = f:GetHeight() }
         savePlace(f)
-        ns.updateBags()
+        bags.update()
     end)
     sizer:SetScript("OnDoubleClick", function()
         state().size = nil
         place(f)
-        ns.updateBags()
+        bags.update()
     end)
     f:SetScript("OnSizeChanged", function()
         if bags.resizePending then return end
         bags.resizePending = true
         C_Timer.After(0.05, function()
             bags.resizePending = nil
-            ns.updateBags()
+            bags.update()
         end)
     end)
-    f:SetScript("OnShow", function() ns.updateBags(); if ns.updateDrop then ns.updateDrop() end end)
+    f:SetScript("OnShow", function()
+        bags.update()
+        if not isBank and ns.updateDrop then ns.updateDrop() end
+    end)
     f:SetScript("OnHide", function()
+        if isBank then
+            if ns.bankClosedByWindow then ns.bankClosedByWindow() end
+            return
+        end
         if ns.updateDrop then ns.updateDrop() end
         if ns.endSplits then ns.endSplits() end
     end)
@@ -1371,24 +1419,43 @@ function bags.build()
     events:RegisterEvent("ITEM_LOCK_CHANGED")
     events:RegisterEvent("PLAYER_REGEN_ENABLED")
     events:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
+    if isBank then
+        events:RegisterEvent("BAG_UPDATE_DELAYED")
+        events:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
+        events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+    end
     events:SetScript("OnEvent", function(_, event)
         if event == "PLAYER_REGEN_ENABLED" then bags.addSlots() end
         if not f:IsShown() then return end
+        if event == "BAG_UPDATE_DELAYED" or event == "PLAYERBANKSLOTS_CHANGED" or event == "GET_ITEM_INFO_RECEIVED" then
+            -- item info arrives one item at a time, so the redraws are gathered up
+            if bags.pending then return end
+            bags.pending = true
+            C_Timer.After(0.1, function() bags.pending = nil; bags.update() end)
+            return
+        end
         if event == "PLAYER_MONEY" or event == "CURRENCY_DISPLAY_UPDATE" then bags.drawFoot() else bags.drawList() end
     end)
     place(f)
 end
 
-function ns.toggleBags()
+function bags.toggle()
     bags.build()
     local f = bags.frame
     if f:IsShown() then f:Hide() else f:Show() end
 end
 
-function ns.setBagsShown(shown)
+function bags.setShown(shown)
     bags.build()
     bags.frame:SetShown(shown)
 end
+end
+
+local bags, bank = {}, {}
+ns.bags, ns.bank = bags, bank
+window(bags, "bags")
+window(bank, "bank")
+ns.updateBags, ns.toggleBags, ns.setBagsShown = bags.update, bags.toggle, bags.setShown
 
 local recentWatch = CreateFrame("Frame")
 recentWatch:RegisterEvent("PLAYER_ENTERING_WORLD")

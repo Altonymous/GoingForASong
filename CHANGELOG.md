@@ -3,6 +3,7 @@
 ## Unreleased
 
 **Added**
+- A bank window that opens at a banker in place of the game's: your bank's items under their categories, with the bag window's sidebar, search, columns and stack folding, and its slots in the title. A row works like a bank slot: right-click takes the item to your bags and drag moves it. Sort Items sorts the bank, Inventory shows your bags, and Deposit Reagents sits in the footer. Nothing is done to an item from the bank window, so it has no Actions column.
 - A Hearthstone button beside Bags in the top bar: a click hearths you home, its tooltip names where, and it shows its cooldown. The Hearthstone itself leaves the list. The button hides while you are in combat, when the game would not let it work.
 - Picking a sub-category in the sidebar keeps its main category's header on top of the list, with only that sub-category under it.
 - Protect holds everywhere in the bag window: a protected item wears a padlock on its icon, and while a vendor, the auction house, a trade, the mail Send tab or the scrapper is open, or Disenchant waits for a target, clicking or dragging it does nothing but say so in chat. FojjiCore's Alt+click disenchant is kept off it, deleting it is called off, and when the game's Sell All Junk would sell a protected grey, chat names it.

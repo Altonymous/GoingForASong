@@ -48,6 +48,8 @@ function ns.sortBags()
     C_Container.SortBags()
 end
 
+ns.iconButton = iconButton
+
 function ns.keyringShown()
     return KEYRING and state().keyring and true or false
 end

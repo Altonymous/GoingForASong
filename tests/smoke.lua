@@ -224,7 +224,7 @@ GetCursorInfo = function() return nil end
 lockedGear = {}
 IsInventoryItemLocked = function(slot) return lockedGear[slot] end
 C_Item.GetItemInfoInstant = function(id) return id, nil, nil, id == 1 and "INVTYPE_HEAD" or "" end
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -912,6 +912,28 @@ do
     ns.syncHearth()
     check(not B.hearthBtn:IsShown(), "closing the window hides it")
     C_Item.GetItemCount = nil
+end
+
+-- the bank opens its own window of the bank's items, with no Actions column
+do
+    local savedEnum, slots, free = Enum, C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots
+    C_Container.GetContainerNumFreeSlots = function(bag) if bag == 6 then return 2, 0 end return free(bag) end
+    Enum = setmetatable({ BagIndex = { CharacterBankTab_1 = 6 } }, { __index = savedEnum })
+    bagItems[6] = { { itemID = 11, name = "Wool Cloth", quality = 1, count = 20, price = 33 },
+        { itemID = 12, name = "Iron Ore", quality = 1, count = 10, price = 25 } }
+    C_Container.GetContainerNumSlots = function(bag) if bag == 6 then return 4 end return slots(bag) end
+    fire("BANKFRAME_OPENED")
+    local K = ns.bank
+    check(K.frame and K.frame:IsShown(), "the bank opens its own window")
+    local items = 0
+    for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
+    check(items == 2, "listing the bank's items")
+    check(K.rows[1] and #K.rows[1].acts == 0, "with no action buttons")
+    check(K.titleText:GetText():find("Bank", 1, true) and K.freeText:GetText() == "2 / 4 slots", "and its slots in the title")
+    fire("BANKFRAME_CLOSED")
+    check(not K.frame:IsShown(), "it closes with the bank")
+    bagItems[6] = nil
+    Enum, C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots = savedEnum, slots, free
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))

@@ -37,7 +37,7 @@ end
 
 function Logic.profileDefaults()
     return {
-        ignore = {}, auto = {}, queue = {}, queueAmt = {}, keep = {}, sold = {}, bags = {}, noGray = {},
+        ignore = {}, auto = {}, queue = {}, queueAmt = {}, keep = {}, sold = {}, bags = {}, bank = {}, noGray = {},
         opts = {
             grayOn = true, autoOnOpen = true,
             keepForever = true, keepNum = 30, keepUnit = "days",

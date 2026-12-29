@@ -29,6 +29,7 @@ Drop.lua
 Split.lua
 Protect.lua
 Takeover.lua
+Bank.lua
 Mail.lua
 Auction.lua
 Minimap.lua
