@@ -31,6 +31,7 @@ The bag window opens beside them: pick a category on the left, or search.
 | Category | Where Categorizor files an item; the sidebar shows each one with a count |
 | Gear Sets | One sidebar entry per equipment set; an item keeps its own category as well |
 | Profit | What the auction house pays after the 5% cut, minus what the vendor pays |
+| Item row | Works like a bag slot: left-click picks the item up, drag moves it, right-click uses it, and modified clicks do what they do in your bags |
 | Actions | Auction, Vendor, Mail, Bank, Disenchant and Protect on each row; a click queues the item for that place; at a vendor, Vendor sells at once, and at the bank, Bank deposits |
 | Queue | An item waiting for its action: left-click queues it once (a check over the dimmed icon), right-click every visit (green circling arrows), the same click again takes it off; each item waits for one action |
 | Protected | An item the addon leaves alone: its other buttons stop |

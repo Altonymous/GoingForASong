@@ -43,14 +43,22 @@ function Frame.new(parent)
     return f
 end
 function Frame.SetParent(self, p) self.parent = p end
+function Frame.SetID(self, id) self.id = id end
+function Frame.GetID(self) return rawget(self, "id") or 0 end
 
 function CreateFrame(kind, name, parent, template)
     if parent ~= nil and getmetatable(parent) ~= Frame then error("CreateFrame was given a parent that is not a frame", 2) end
     local f = Frame.new(parent)
     f.kind, f.template = kind, template
+    if template == "ContainerFrameItemButtonTemplate" then
+        for _, key in ipairs({ "NormalTexture", "IconBorder", "icon", "Count", "NewItemTexture", "BattlepayItemTexture",
+            "flash", "searchOverlay", "ItemContextOverlay", "Cooldown", "newitemglowAnim" }) do f[key] = Frame.new(f) end
+    end
     if name then _G[name] = f end
     return f
 end
+inCombat = false
+function InCombatLockdown() return inCombat end
 UIParent = Frame.new()
 MerchantFrame = Frame.new(); MerchantFrame.h = 447
 local tipLines = {}
@@ -611,6 +619,33 @@ do
     fire("BANKFRAME_OPENED"); flush()
     check(deposited[1] == 5 and d.queue[5] == nil, "an item queued once for the bank goes in when the bank opens")
     BankFrame:Hide(); fire("BANKFRAME_CLOSED")
+    ns.toggleBags()
+end
+
+-- rows carry the game's bag-slot button, never built in combat
+do
+    ns.toggleBags()
+    local B = ns.bags
+    local item, header
+    for _, r in ipairs(B.rows) do
+        if r:IsShown() and r.rec then
+            if r.rec.kind == "item" then item = item or r else header = header or r end
+        end
+    end
+    local slot = item and item.slot
+    check(slot and slot.btn.template == "ContainerFrameItemButtonTemplate", "an item row has a bag-slot button")
+    check(slot and slot:GetID() == item.rec.e.bag and slot.btn:GetID() == item.rec.e.slot,
+        "the button points at the row's bag and slot")
+    check(slot and slot.btn:IsShown(), "the button is shown")
+    check(header and not header.slot:IsShown(), "a group row hides its button")
+    inCombat = true
+    B.rows = {}
+    B.drawList()
+    local late = B.rows[1]
+    check(late and late.slot == false, "a row made in combat has no button yet")
+    inCombat = false
+    fire("PLAYER_REGEN_ENABLED")
+    check(late and late.slot, "the button comes when combat ends")
     ns.toggleBags()
 end
 

@@ -171,6 +171,33 @@ local function actionButton(r, a)
     return b
 end
 
+-- The game's own bag-slot button, so clicks, drags and modified clicks behave exactly as in the bags.
+-- One built in combat is tainted (using its item is then blocked), so rows made in a fight get theirs later.
+local function addSlot(r)
+    if r.slot or InCombatLockdown() then return end
+    local slot = CreateFrame("Frame", nil, r)
+    local btn = CreateFrame("ItemButton", nil, slot, "ContainerFrameItemButtonTemplate")
+    btn:SetAllPoints(slot)
+    btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    btn:RegisterForDrag("LeftButton")
+    -- Only methods on the template's parts: writing its fields taints it.
+    for _, key in ipairs({ "NormalTexture", "IconBorder", "icon", "Count", "NewItemTexture", "BattlepayItemTexture",
+        "flash", "searchOverlay", "ItemContextOverlay", "Cooldown" }) do
+        if btn[key] then btn[key]:SetAlpha(0) end
+    end
+    if btn.newitemglowAnim then btn.newitemglowAnim:Stop() end
+    local hl = btn:GetHighlightTexture()
+    if hl then hl:SetTexture(nil); hl:SetColorTexture(1, 1, 1, 0.06); hl:ClearAllPoints(); hl:SetAllPoints(btn) end
+    local pushed = btn:GetPushedTexture()
+    if pushed then pushed:SetTexture(nil); pushed:SetColorTexture(1, 1, 1, 0.04); pushed:ClearAllPoints(); pushed:SetAllPoints(btn) end
+    slot.btn = btn
+    r.slot = slot
+end
+
+function bags.addSlots()
+    for _, r in ipairs(bags.rows or {}) do addSlot(r) end
+end
+
 local function makeRow(i)
     local r = CreateFrame("Button", nil, bags.list)
     r:RegisterForClicks("AnyUp")
@@ -206,6 +233,8 @@ local function makeRow(i)
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     r:SetScript("OnMouseWheel", function(_, delta) bags.scroll(-delta) end)
+    r.slot = false
+    addSlot(r)
     return r
 end
 
@@ -262,11 +291,23 @@ local function fillRow(r, rec, width)
         r.icon:ClearAllPoints()
         r.icon:SetPoint("LEFT", r, "LEFT", indent, 0)
         r.icon:Set(e.icon, e.quality, e.count)
+        local info = C_Container.GetContainerItemInfo(e.bag, e.slot)
+        r.icon.tex:SetDesaturated(info and info.isLocked or false)
         r.name:ClearAllPoints()
         r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
         r.name:SetPoint("RIGHT", r, "LEFT", x - 6, 0)
         local label = e.name or (e.link and e.link:match("%[(.-)%]")) or "Loading..."
         r.name:SetText(qualityHex(e.quality) .. label .. "|r" .. (ctx.protected and "  |cff8898a8protected|r" or ""))
+        if r.slot then
+            r.slot:ClearAllPoints()
+            r.slot:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+            r.slot:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", x, 0)
+            r.slot:SetID(e.bag)
+            r.slot.btn:SetID(e.slot)
+            r.slot:Show()
+            -- The template starts its button hidden.
+            r.slot.btn:Show()
+        end
     else
         local n = rec.node
         local mark = state().collapsed[n.key] and "+ " or "- "
@@ -276,6 +317,7 @@ local function fillRow(r, rec, width)
         local size = rec.kind == "parent" and 14 or 13
         Skin.font(r.title, size, rec.kind == "parent" and "accent" or "text")
         r.title:SetText(mark .. n.name .. "  |cff8898a8" .. rec.count .. "|r")
+        if r.slot then r.slot:Hide() end
     end
 end
 
@@ -684,7 +726,13 @@ function bags.build()
 
     local events = CreateFrame("Frame", nil, f)
     events:RegisterEvent("PLAYER_MONEY")
-    events:SetScript("OnEvent", function() if f:IsShown() then bags.drawFoot() end end)
+    events:RegisterEvent("ITEM_LOCK_CHANGED")
+    events:RegisterEvent("PLAYER_REGEN_ENABLED")
+    events:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_REGEN_ENABLED" then bags.addSlots() end
+        if not f:IsShown() then return end
+        if event == "PLAYER_MONEY" then bags.drawFoot() else bags.drawList() end
+    end)
     place(f)
 end
 
