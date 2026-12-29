@@ -35,7 +35,6 @@
 - Recent Items, Protected and History at the top of the sidebar: the last 15 items you gained (more of a stack counts), every protected item you carry, and a log of what left this character's bags (sold, mailed, posted, sold at auction) with when, how many and the gold, newest first.
 - Top bar icons: Bags (a bag bar to equip, swap or drag out bags), Sort Items (the game's own sort, which also fills partial stacks; chat says why when it cannot run) and, where the game has one, Keyring (lists your keys).
 - With EllesmereUI Bags turned off, the bag window is your bags: the bag keys open it, merchants, mailboxes and the bank open and close it, and the game's bag frames stay hidden. While EllesmereUI Bags runs, it asks once to turn it off and reload; /gfas takeover asks again.
-- Your EllesmereUI Bags choices are brought into Songbook once, for the items its defaults would leave in Miscellaneous.
 
 **Changed**
 - Categories come from Songbook, Categorizor's new name; Songbook is the required dependency in its place.

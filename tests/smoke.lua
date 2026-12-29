@@ -169,21 +169,6 @@ Songbook = { API = {
     end,
     AddListener = function(fn) catListeners[#catListeners + 1] = fn end,
 } }
-_G.EUI_CategoryManager = {
-    GetCategories = function()
-        return { { _defaultName = "Camp Items", name = "Camp Items" },
-            { _defaultName = "user:1", name = "Fishing Spots", icon = 136245, isUserCreated = true },
-            { _defaultName = "Item Set Gear", name = "Item Set Gear", isSetGear = true } }
-    end,
-    RuleSet = function(_, key)
-        if key == "user:1" then return { all = { classID = 17, quality = { [1] = true, [2] = true } } } end
-    end,
-    AssignedItems = function(_, key)
-        if key == "user:1" then return { 6256 } end
-        if key == "Camp Items" then return { 4 } end
-        return {}
-    end,
-}
 ForeverMailDB = { profile = { receivedHistory = {
     { subject = "Auction successful: Linen Cloth" }, { subject = "Auction expired: Silk Robe" },
 } } }
@@ -267,17 +252,7 @@ check(not GoingForASongBags:IsShown(), "bag window closes with EllesmereUI's bag
 check(popups[1] == "GOINGFORASONG_TAKEOVER", "it offers once to turn off EllesmereUI Bags")
 StaticPopupDialogs.GOINGFORASONG_TAKEOVER.OnCancel()
 check(SaibaSelloutDB.takeoverAsked == true, "Not now is remembered")
-do
-    local list = imported["GoingForASong:EllesmereUI"]
-    local byName = {}
-    for _, e in ipairs(list or {}) do byName[e.name] = e end
-    check(list and #list == 2, "EllesmereUI categories are brought into Songbook, Item Set Gear left out")
-    check(byName.Camp and byName.Camp.items[1] == 4, "a hand-placed item the defaults leave in Miscellaneous moves to the new default")
-    local fishing = byName["Fishing Spots"]
-    check(fishing and fishing.name == "Fishing Spots" and fishing.icon == 136245 and fishing.items[1] == 6256, "a player category keeps its icon and items")
-    check(fishing and fishing.rule.classID == 17 and fishing.rule.qualityMin == 1 and fishing.rule.qualityMax == 2, "its rule comes over")
-    check(#catListeners == 1, "listens to Songbook")
-end
+check(#catListeners == 1, "listens to Songbook")
 check(ns.db().lastScan ~= nil, "scan hook records the time for this ruleset")
 do
     local savedEnum, savedRules = Enum, C_GameRules

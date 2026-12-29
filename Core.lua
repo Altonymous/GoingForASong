@@ -810,53 +810,6 @@ local function convertHistory()
     for _, r in pairs(SaibaSelloutDB.rulesets) do Logic.convertCategoryKeys(r.mailLog, cats) end
 end
 
--- The player's categories lived in EllesmereUI Bags before Songbook; Songbook takes each source once.
--- Songbook takes each source once, so an item whose data has not arrived would be judged wrongly for good;
--- the import waits for it a few times first.
-function ns.importEllesmere(triesLeft)
-    triesLeft = triesLeft or 5
-    local api, mgr = songbook(), _G.EUI_CategoryManager
-    if not (api and api.AddCategories and mgr and mgr.GetCategories) then return end
-    local ok, cats = pcall(mgr.GetCategories, mgr)
-    if not ok or type(cats) ~= "table" then return end
-    local raw = {}
-    for _, c in ipairs(cats) do
-        local key = c._defaultName
-        if key and not (c.isVirtual or c.isSetGear or c.isReagentBag or c.isSpecialBag or c.isRecent or c.isPinned
-            or c.isKeyring or c.isCatchAll) then
-            local okSet, set = false, nil
-            if mgr.RuleSet then okSet, set = pcall(mgr.RuleSet, mgr, key) end
-            local okItems, items = false, nil
-            if mgr.AssignedItems then okItems, items = pcall(mgr.AssignedItems, mgr, key) end
-            raw[#raw + 1] = { key = key, name = c.name, icon = c.icon, user = c.isUserCreated, set = okSet and set or nil,
-                items = okItems and items or nil }
-        end
-    end
-    local okCats, all = pcall(api.GetCategories)
-    if not okCats then return end
-    local pending = false
-    local list, lost = Logic.ellesmereImport(raw, all, function(id)
-        local key = ns.categoryOf(id)
-        if key == nil then pending = true end
-        return key
-    end)
-    if pending and triesLeft > 0 then
-        C_Timer.After(2, function() ns.importEllesmere(triesLeft - 1) end)
-        return
-    end
-    local added, message = api.AddCategories("GoingForASong:EllesmereUI", list)
-    if not added then
-        print("|cff66ccffGoing for a Song:|r " .. tostring(message))
-    elseif #list > 0 then
-        local moved = 0
-        for _, entry in ipairs(list) do moved = moved + #(entry.items or {}) end
-        print(("|cff66ccffGoing for a Song:|r brought your EllesmereUI categories into Songbook (%d items placed by hand)."):format(moved))
-        if #lost > 0 then
-            print("|cff66ccffGoing for a Song:|r set these rules again in Songbook: " .. table.concat(lost, ", "))
-        end
-    end
-end
-
 local function categoriesChanged(itemID)
     if not itemID then convertHistory() end
     refreshSoon()
@@ -865,7 +818,6 @@ end
 local function startCategories()
     local api = songbook()
     if not api then return end
-    ns.importEllesmere()
     convertHistory()
     api.AddListener(categoriesChanged)
 end
