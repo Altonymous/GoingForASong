@@ -643,11 +643,6 @@ local function layoutRow(r, y, height, width)
 end
 
 local function logCell(rec, key)
-    if rec.buyback then
-        if key == "count" then return tostring(rec.count or 1) end
-        if key == "vendor" then return Logic.money(rec.gold) end
-        return ""
-    end
     if key == "count" then return rec.count and tostring(rec.count) or "" end
     if key == "vendor" then return rec.how or "" end
     if key == "ah" then return date("%b %d %H:%M", rec.t) end
@@ -668,42 +663,6 @@ local function extraButton(r, field, w, onClick)
     return extras[r][field]
 end
 
--- The Vendor button's coin with a green undo arrow; the circling arrows already mean "queued every visit".
-local BUYBACK_MARK = "Interface\\AddOns\\GoingForASong\\media\\Undo.png"
-
-local function buybackButton(r)
-    extras[r] = extras[r] or {}
-    local b = extras[r].buy
-    if b then return b end
-    b = CreateFrame("Button", nil, r)
-    b:SetSize(ACT_SIZE, ACT_SIZE)
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b.edge = b:CreateTexture(nil, "BORDER")
-    b.edge:SetAllPoints()
-    b.edge:SetColorTexture(0.16, 0.18, 0.2, 1)
-    b.tex = b:CreateTexture(nil, "ARTWORK")
-    b.tex:SetPoint("TOPLEFT", 1, -1)
-    b.tex:SetPoint("BOTTOMRIGHT", -1, 1)
-    b.tex:SetTexture(133785)
-    b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    b.mark = b:CreateTexture(nil, "OVERLAY")
-    b.mark:SetSize(ACT_SIZE * 0.8, ACT_SIZE * 0.8)
-    b.mark:SetPoint("CENTER")
-    b.mark:SetTexture(BUYBACK_MARK)
-    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
-    b.hl:SetAllPoints()
-    b.hl:SetColorTexture(1, 1, 1, 0.15)
-    b:SetScript("OnClick", function() if r.rec then ns.buyBack(r.rec) end end)
-    b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Buy back")
-        if r.rec and r.rec.gold then GameTooltip:AddLine("Costs " .. Logic.money(r.rec.gold), 1, 1, 1) end
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    extras[r].buy = b
-    return b
-end
 
 local function keepLine(r)
     extras[r] = extras[r] or {}
@@ -813,19 +772,10 @@ local function fillLog(r, rec, width)
         cl.main:SetPoint("LEFT", r, "LEFT", x, 0)
         cl.main:SetText(logCell(rec, col[1]))
         cl.sub:SetText("")
-        if col[1] == "actions" and rec.buyback then
-            -- under the last action button (Protect) on the item rows, so the column's right edge lines up
-            local b = buybackButton(r)
-            b:ClearAllPoints()
-            b:SetPoint("LEFT", r, "LEFT", x + 4 + (#BagLogic.ACTIONS - 1) * (ACT_SIZE + ACT_GAP), 0)
-            b:Show()
-        end
     end
     r.icon:Show()
     r.icon:ClearAllPoints()
-    -- a buyback row under its Vendor view header lines up with the item rows below it; History has no headers to follow
-    local indent = rec.buyback and 10 + (rec.depth or 0) * 16 + (bags.markW or 8) or 10
-    r.icon:SetPoint("LEFT", r, "LEFT", indent, 0)
+    r.icon:SetPoint("LEFT", r, "LEFT", 10, 0)
     r.icon:Set(rec.icon, rec.quality, 1)
     r.icon.tex:SetDesaturated(false)
     r.name:Show()
@@ -1011,7 +961,6 @@ function bags.onRowClick(row, button)
         if link then return linkToChat(link) end
     end
     if rec.kind == "log" then
-        if rec.buyback and button == "RightButton" then return ns.buyBack(rec) end
         if button == "LeftButton" and IsModifiedClick and IsModifiedClick() and rec.link and HandleModifiedItemClick then
             HandleModifiedItemClick(rec.link)
         end
@@ -1596,20 +1545,100 @@ end
 
 function bags.vendorArea(open) placeArea("gfas:vendor", open) end
 
--- The merchant's buyback list, as log rows above the Vendor view's own sections.
-local function buybackRows()
-    local list = ns.readBuyback()
-    if #list == 0 then return {} end
-    local key = "gfas:sec:buyback"
-    local out = { { kind = "parent", node = { key = key, name = "Buyback", children = {} }, count = #list, depth = 0, section = true } }
-    if state().collapsed[key] then return out end
-    for i = #list, 1, -1 do
-        local b = list[i]
-        local quality = b.link and select(3, C_Item.GetItemInfo(b.link))
-        out[#out + 1] = { kind = "log", buyback = b, name = b.name, itemID = b.itemID, link = b.link, icon = b.icon,
-            quality = quality or 1, count = b.qty, gold = b.price, depth = 1 }
+-- The merchant's buyback list in a panel beside the window, where the post panel sits at the auction house.
+local BB_ROW, BB_PAD = 34, 10
+
+local function buybackPanel()
+    if bags.buybackPanel then return bags.buybackPanel end
+    local p = CreateFrame("Frame", "GoingForASongBuybackPanel", bags.frame)
+    p:SetWidth(260)
+    p:SetPoint("TOPLEFT", bags.frame, "TOPRIGHT", 4, 0)
+    p:EnableMouse(true)
+    local bg = Skin.tex(p, "BACKGROUND", "bg")
+    bg:SetAllPoints()
+    Skin.border(p)
+    local topLine = Skin.tex(p, "BORDER", "accent")
+    topLine:SetPoint("TOPLEFT")
+    topLine:SetPoint("TOPRIGHT")
+    topLine:SetHeight(2)
+    topLine:SetAlpha(0.6)
+    p.title = Skin.fs(p, 13, "text", "LEFT")
+    p.title:SetPoint("TOPLEFT", BB_PAD, -BB_PAD)
+    p.title:SetText("Buyback")
+    p.count = Skin.fs(p, 12, "dim", "RIGHT")
+    p.count:SetPoint("TOPRIGHT", -BB_PAD, -BB_PAD)
+    p.hint = Skin.fs(p, 11, "dim", "LEFT")
+    p.hint:SetWidth(240)
+    bags.buybackRows = {}
+    bags.buybackPanel = p
+    return p
+end
+
+local function buybackRow(p, i)
+    local r = bags.buybackRows[i]
+    if r then return r end
+    r = CreateFrame("Button", nil, p)
+    r:SetHeight(BB_ROW)
+    r:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -(BB_PAD + 22 + (i - 1) * BB_ROW))
+    r:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+    r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    local hl = r:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.08)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(26, 26)
+    r.icon:SetPoint("LEFT", BB_PAD, 0)
+    r.price = Skin.fs(r, 12, "text", "RIGHT")
+    r.price:SetPoint("RIGHT", -BB_PAD, 0)
+    r.name = Skin.fs(r, 12, "text", "LEFT")
+    r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
+    r.name:SetPoint("RIGHT", r.price, "LEFT", -8, 0)
+    r.name:SetWordWrap(false)
+    r:SetScript("OnClick", function(self)
+        if not self.sale then return end
+        if linkClick() then return linkToChat(self.sale.link) end
+        ns.buyBack({ buyback = self.sale })
+    end)
+    r:SetScript("OnEnter", function(self)
+        if not self.sale then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if self.sale.link then GameTooltip:SetHyperlink(self.sale.link) else GameTooltip:AddLine(self.sale.name or "?") end
+        GameTooltip:AddLine("Click to buy it back for " .. Logic.money(self.sale.price or 0), 0.6, 0.6, 0.6)
+        GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    bags.buybackRows[i] = r
+    return r
+end
+
+function bags.paintBuyback()
+    local on = hasActs and not bags.offline and ns.merchantOpen and bags.frame and bags.frame:IsShown()
+    if not on then
+        if bags.buybackPanel then bags.buybackPanel:Hide() end
+        return
     end
-    return out
+    local p = buybackPanel()
+    p:SetHeight(bags.frame:GetHeight())
+    local list = ns.readBuyback()
+    p.count:SetText(#list == 1 and "1 item" or (#list .. " items"))
+    -- the game adds each sale at the end, so the newest is drawn first
+    local n = 0
+    for i = #list, 1, -1 do
+        n = n + 1
+        local b, r = list[i], buybackRow(p, n)
+        local quality = b.link and select(3, C_Item.GetItemInfo(b.link))
+        local hex = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality] and ITEM_QUALITY_COLORS[quality].hex or "|cffffffff"
+        r.sale = b
+        r.icon:SetTexture(b.icon)
+        r.name:SetText(hex .. (b.name or "?") .. "|r" .. ((b.qty or 1) > 1 and ("  |cff8898a8x" .. b.qty .. "|r") or ""))
+        r.price:SetText(Logic.money(b.price or 0))
+        r:Show()
+    end
+    for i = n + 1, #bags.buybackRows do bags.buybackRows[i].sale = nil; bags.buybackRows[i]:Hide() end
+    p.hint:ClearAllPoints()
+    p.hint:SetPoint("TOPLEFT", p, "TOPLEFT", BB_PAD, -(BB_PAD + 22 + n * BB_ROW + 8))
+    p.hint:SetText(n == 0 and "Nothing to buy back." or "Click a row to buy it back.")
+    p:Show()
 end
 
 function bags.update()
@@ -1682,10 +1711,8 @@ function bags.update()
         bags.repairFresh, bags.repairStale = fresh, {}
         for _, e in ipairs(fresh) do keys[BagLogic.stackKey(e)] = true end
         for _, e in ipairs(stale) do keys[BagLogic.stackKey(e)] = true; bags.repairStale[BagLogic.stackKey(e)] = true end
-        bags.data = buybackRows()
-        local rows = BagLogic.sections(entries, bags.tree, s.selected, matches,
+        bags.data = BagLogic.sections(entries, bags.tree, s.selected, matches,
             { hideEmpty = true, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending }, vendorDefs(keys))
-        for _, r in ipairs(rows) do bags.data[#bags.data + 1] = r end
     else
         bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
             { hideEmpty = (act or s.area) and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending })
@@ -1721,6 +1748,7 @@ function bags.update()
         ns.postPanelInit()
         ns.postRefresh()
     end
+    bags.paintBuyback()
 end
 
 local function savePlace(f)

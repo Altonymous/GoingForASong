@@ -1447,23 +1447,20 @@ do
     local realBuyback = buybackList
     buybackList = { { id = target.itemID, qty = 1 } }
     ns.updateBags()
-    check(B.data[1].section and B.data[1].node.name == "Buyback" and B.data[1].count == 1 and B.data[2].kind == "log" and B.data[2].buyback,
-        "the merchant's buyback list heads the Vendor view")
+    local panel, brow = B.buybackPanel, B.buybackRows and B.buybackRows[1]
+    check(panel and panel:IsShown() and brow and brow:IsShown() and brow.sale and brow.sale.itemID == target.itemID,
+        "the merchant's buyback list sits in a panel beside the window")
+    check(not (B.data[1] and B.data[1].node and B.data[1].node.name == "Buyback"), "and no longer in the Vendor view")
     local bought
     local realBuy = BuybackItem
     BuybackItem = function(i) bought = i end
-    ns.buyBack(B.data[2])
+    brow:GetScript("OnClick")(brow, "LeftButton")
     BuybackItem = realBuy
-    check(bought == 1, "Buy back buys that entry")
-    bought = nil
-    BuybackItem = function(i) bought = i end
-    B.onRowClick({ rec = B.data[2] }, "RightButton")
-    BuybackItem = realBuy
-    check(bought == 1, "right-click on a buyback row buys it back")
+    check(bought == 1, "clicking a buyback row buys it back")
     ctrlDown, shiftDown = true, true
-    B.onRowClick({ rec = B.data[2] }, "LeftButton")
+    brow:GetScript("OnClick")(brow, "LeftButton")
     ctrlDown, shiftDown = false, false
-    check(chatOpened == B.data[2].link and chatKind == "SAY", "Ctrl+Shift+click sends the item's link to chat")
+    check(chatOpened == brow.sale.link and chatKind == "SAY", "Ctrl+Shift+click sends the item's link to chat")
     local inserted
     local box = { SetAttribute = function() end, Insert = function(_, t) inserted = t end }
     ChatEdit_ChooseBoxForSend = function() return box end
@@ -1471,10 +1468,13 @@ do
     SlashCmdList.GOINGFORASONG("preview")
     chatOpened = nil
     ctrlDown, shiftDown = true, true
-    B.onRowClick({ rec = B.data[2] }, "LeftButton")
+    brow:GetScript("OnClick")(brow, "LeftButton")
     ctrlDown, shiftDown = false, false
     SlashCmdList.GOINGFORASONG("preview")
-    check(inserted == B.data[2].link and chatOpened == nil and not d.opts.linkPreview, "/gfas preview puts the link in the chat box instead of sending it")
+    check(inserted == brow.sale.link and chatOpened == nil and not d.opts.linkPreview, "/gfas preview puts the link in the chat box instead of sending it")
+    buybackList = {}
+    ns.updateBags()
+    check(not brow:IsShown(), "an empty buyback list leaves no rows")
     buybackList = realBuyback
     -- a redraw reads the bags again, so the repair list is stubbed; test_logic covers its rules
     local realToRepair = ns.Logic.toRepair
@@ -1509,6 +1509,7 @@ do
     fire("MERCHANT_CLOSED")
     ns.updateBags()
     check(d.bags.area == nil, "closing the merchant goes back to the view you had")
+    check(not B.buybackPanel:IsShown(), "and closes the buyback panel")
     -- Protect an amount: Protect on a stackable item opens the Protect box
     local realStack = C_Item.GetItemMaxStackSizeByID
     C_Item.GetItemMaxStackSizeByID = function() return 20 end
