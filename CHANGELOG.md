@@ -4,7 +4,7 @@
 
 **Added**
 - A bag window (/gfas bags, a key binding or the minimap icon): every item under its Categorizor category, with a sidebar of categories and a Gear Sets section (one entry per equipment set), search, sorting by column, foldable headers, and the vendor, auction and profit values. It also opens and closes with your existing bags.
-- An Actions column on every item: Auction, Vendor, Mail, Bank, Disenchant and Protect. Away from the place, left-click queues the item once and right-click every visit; the same click again takes it off; at a vendor Vendor sells at once and at the bank Bank deposits, and items queued for the bank go in when it opens. A queued button dims its icon under a check (once) or circling arrows (every visit), the recommended action has a gold border, a protected item's other buttons stop, and an item that keeps failing at auction is tinted yellow.
+- An Actions column on every item: Auction, Vendor, Mail, Bank, Disenchant and Protect. Away from the place, left-click queues the item once and right-click every visit; the same click again takes it off; at a vendor Vendor sells at once and at the bank Bank deposits, and items queued for the bank go in when it opens. A queued button dims its icon under a check (once) or green circling arrows (every visit), the recommended action has a gold border, a protected item's other buttons stop, and an item that keeps failing at auction is tinted yellow.
 - Your EllesmereUI Bags choices are brought into Categorizor once, for the items its defaults would leave in Miscellaneous.
 
 **Changed**

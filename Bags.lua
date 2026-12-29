@@ -118,7 +118,13 @@ local function paintAction(b, e, ctx)
     local shade = queued and 0.35 or (rec or pressed) and 1 or 0.75
     b.tex:SetVertexColor(shade, shade, shade)
     b.mark:SetShown(queued ~= nil)
-    if queued then b.mark:SetTexture(queued == "always" and QUEUE_ALWAYS or QUEUE_ONCE) end
+    if queued then
+        local always = queued == "always"
+        b.mark:SetTexture(always and QUEUE_ALWAYS or QUEUE_ONCE)
+        -- the refresh arrows are yellow in the game's art; green ties them to the once tick
+        b.mark:SetDesaturated(always)
+        if always then b.mark:SetVertexColor(0.35, 1, 0.45) else b.mark:SetVertexColor(1, 1, 1) end
+    end
     if rec and not queued then b.edge:SetColorTexture(1, 0.82, 0, 1)
     elseif pressed then b.edge:SetColorTexture(0.53, 0.6, 0.66, 1)
     else b.edge:SetColorTexture(0.16, 0.18, 0.2, 1) end
@@ -156,7 +162,10 @@ local function actionButton(r, a)
     b.mark:SetPoint("TOPLEFT", 2, -2)
     b.mark:SetPoint("BOTTOMRIGHT", -2, 2)
     b.mark:Hide()
-    b:SetScript("OnClick", function(self, button) bags.onAction(self:GetParent(), self.key, button) end)
+    b:SetScript("OnClick", function(self, button)
+        bags.onAction(self:GetParent(), self.key, button)
+        if GameTooltip:IsOwned(self) then actionTip(self) end
+    end)
     b:SetScript("OnEnter", actionTip)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return b
