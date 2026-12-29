@@ -34,6 +34,7 @@ The bag window opens beside them: pick a category on the left, or search.
 | Item row | Works like a bag slot: left-click picks the item up, drag moves it, right-click uses it, and modified clicks do what they do in your bags |
 | Actions | Auction, Vendor, Mail, Bank, Disenchant and Protect on each row; a click queues the item for that place; at a vendor, Vendor sells at once, and at the bank, Bank deposits |
 | Queue | An item waiting for its action: left-click queues it once (a check over the dimmed icon), right-click every visit (green circling arrows), the same click again takes it off; each item waits for one action |
+| Footer counts | Per action, the items queued for it, then in brackets those only recommended; a click shows just those items; hover your money for what they are worth |
 | Protected | An item the addon leaves alone: its other buttons stop |
 | Auto-sell | Gray items, and the Auto-Sell List, sell as soon as a vendor opens; gear set items never sell this way |
 

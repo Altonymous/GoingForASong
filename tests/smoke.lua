@@ -622,6 +622,25 @@ do
     ns.toggleBags()
 end
 
+-- the footer counts what waits and filters to it
+do
+    local d = ns.db()
+    d.queue, d.ignore = { [5] = "mail" }, {}
+    ns.toggleBags()
+    local B = ns.bags
+    local mail
+    for _, b in ipairs(B.footBtns) do if b.key == "mail" then mail = b end end
+    check(mail:IsShown() and mail.text:GetText() == "1", "the Mail count shows one queued item")
+    mail:GetScript("OnClick")(mail)
+    local names = {}
+    for _, rec in ipairs(B.data) do if rec.kind == "item" then names[#names + 1] = rec.e.name end end
+    check(#names == 1 and names[1] == "Smoldering Rune", "clicking it shows only that item")
+    mail:GetScript("OnClick")(mail)
+    check(#B.data > 2, "clicking again shows everything")
+    d.queue = {}
+    ns.toggleBags()
+end
+
 -- rows carry the game's bag-slot button, never built in combat
 do
     ns.toggleBags()

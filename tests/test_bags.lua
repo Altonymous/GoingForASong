@@ -119,4 +119,33 @@ do
     eq(q2, nil, "only the queued action shows a mark")
 end
 
+-- footer counts
+do
+    local items = {
+        { itemID = 1, count = 2, vendorUnit = 10, ahUnit = 100, quality = 1 },
+        { itemID = 2, count = 1, vendorUnit = 40, quality = 1 },
+        { itemID = 3, count = 1, vendorUnit = 40, quality = 1 },
+        { itemID = 4, count = 1, vendorUnit = 40, quality = 1 },
+        { itemID = 5, count = 1, vendorUnit = 0, quality = 1 },
+    }
+    local ctx = {
+        [1] = { queued = "auction", rec = "auction" },
+        [2] = { rec = "vendor" },
+        [3] = { queued = "mail", rec = "vendor" },
+        [4] = { protected = true },
+        [5] = { rec = "vendor" },
+    }
+    local fc = B.footCounts(items, function(e) return ctx[e.itemID] end, function(v) return v * 0.95 end)
+    eq(fc.auction.queued, 1, "a queued item counts under its action")
+    eq(fc.vendor.rec, 1, "a recommended item counts once, and not when it cannot be done")
+    eq(fc.mail.queued, 1, "queued wins over the recommendation")
+    eq(fc.vendor.queued, 0, "nothing queued for the vendor")
+    eq(fc.protected, 1, "protected items counted apart")
+    eq(fc.value.queued.auction, 190, "auction value after the cut")
+    eq(fc.value.rec.vendor, 40, "vendor value of the recommended")
+    eq(B.footMatch("mail", items[3], ctx[3]), true, "the Mail filter keeps a queued item")
+    eq(B.footMatch("vendor", items[3], ctx[3]), false, "and the Vendor filter drops it")
+    eq(B.footMatch("protect", items[4], ctx[4]), true, "the Protected filter keeps protected items")
+end
+
 if fails == 0 then print("ok") else print(fails .. " failures") os.exit(1) end

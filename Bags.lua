@@ -492,9 +492,68 @@ function bags.drawList()
     bags.empty:SetShown(#data == 0)
 end
 
+local function netAH(ahUnit) return Logic.netAH(ahUnit, db().opts) end
+
+local function currencyText()
+    if not (C_CurrencyInfo and C_CurrencyInfo.GetBackpackCurrencyInfo) then return "" end
+    local parts = {}
+    for i = 1, 10 do
+        local info = C_CurrencyInfo.GetBackpackCurrencyInfo(i)
+        if not info then break end
+        parts[#parts + 1] = "|T" .. info.iconFileID .. ":14:14:0:0|t " .. (BreakUpLargeNumbers and BreakUpLargeNumbers(info.quantity) or info.quantity)
+    end
+    return table.concat(parts, "   ")
+end
+
 function bags.drawFoot()
     local money = GetMoney and GetMoney() or 0
     bags.money:SetText(GetCoinTextureString and GetCoinTextureString(money) or Logic.money(money))
+    bags.currency:SetText(currencyText())
+    local fc = bags.footCounts
+    local right = bags.money
+    for i = #bags.footBtns, 1, -1 do
+        local b = bags.footBtns[i]
+        local c = fc and (b.key == "protect" and { queued = fc.protected, rec = 0 } or fc[b.key])
+        local shown = c and (c.queued > 0 or c.rec > 0) or bags.footFilter == b.key
+        b:SetShown(shown and true or false)
+        if shown then
+            c = c or { queued = 0, rec = 0 }
+            b.text:SetText(c.queued .. (c.rec > 0 and ("|cff8898a8 (" .. c.rec .. ")|r") or ""))
+            Skin.font(b.text, 12, bags.footFilter == b.key and "accent" or "text")
+            b.on:SetShown(bags.footFilter == b.key)
+            b:SetWidth(22 + b.text:GetStringWidth() + 6)
+            b:ClearAllPoints()
+            b:SetPoint("RIGHT", right, "LEFT", -10, 0)
+            right = b
+        end
+    end
+end
+
+local function footTip(self)
+    local fc = bags.footCounts
+    GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
+    if self.key then
+        local label = self.label
+        GameTooltip:AddLine(label)
+        if self.key == "protect" then
+            GameTooltip:AddLine(fc.protected .. " protected", 1, 1, 1)
+        else
+            local c = fc[self.key]
+            GameTooltip:AddLine(c.queued .. " queued", 1, 1, 1)
+            if c.rec > 0 then GameTooltip:AddLine(c.rec .. " more recommended", 1, 1, 1) end
+        end
+        GameTooltip:AddLine(bags.footFilter == self.key and "Click to show everything" or "Click to show only these", 0.53, 0.6, 0.66)
+    else
+        local money = GetMoney and GetMoney() or 0
+        for _, how in ipairs({ "queued", "rec" }) do
+            local v = fc.value[how]
+            GameTooltip:AddLine(how == "queued" and "Queued" or "Recommended")
+            GameTooltip:AddDoubleLine("Vendor", Logic.money(v.vendor), 1, 1, 1, 1, 1, 1)
+            GameTooltip:AddDoubleLine("Auction", Logic.money(v.auction), 1, 1, 1, 1, 1, 1)
+            GameTooltip:AddDoubleLine("New total", Logic.money(money + v.vendor + v.auction), 1, 1, 1, 1, 1, 1)
+        end
+    end
+    GameTooltip:Show()
 end
 
 function ns.updateBags()
@@ -507,9 +566,17 @@ function ns.updateBags()
     local s = state()
     if s.selected and not BagLogic.find(bags.tree, s.selected) then s.selected = nil end
     local query = bags.query or ""
-    local matches = query ~= "" and function(e) return Logic.matches(query, e.name, e.categoryName) end or nil
+    local search = query ~= "" and function(e) return Logic.matches(query, e.name, e.categoryName) end or nil
+    bags.footCounts = BagLogic.footCounts(BagLogic.shown(entries, bags.tree, s.selected, search), actionContext, netAH)
+    local act = bags.footFilter
+    local matches = search
+    if act then
+        matches = function(e)
+            return (not search or search(e)) and BagLogic.footMatch(act, e, actionContext(e))
+        end
+    end
     bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
-        { hideEmpty = db().opts.bagsHideEmpty, collapsed = s.collapsed, sortKey = s.sortKey, descending = s.descending })
+        { hideEmpty = act and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, sortKey = s.sortKey, descending = s.descending })
     bags.titleText:SetText(bags.ownerName() .. "'s Inventory")
     bags.freeText:SetText(bags.free .. " Slots free")
     bags.drawSide()
@@ -694,6 +761,38 @@ function bags.build()
     footLine:SetHeight(1)
     bags.money = Skin.fs(foot, 13, "text", "RIGHT")
     bags.money:SetPoint("RIGHT", foot, "RIGHT", -30, 0)
+    local moneyHit = CreateFrame("Frame", nil, foot)
+    moneyHit:SetAllPoints(bags.money)
+    moneyHit:EnableMouse(true)
+    moneyHit:SetScript("OnEnter", footTip)
+    moneyHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    bags.currency = Skin.fs(foot, 12, "text", "LEFT")
+    bags.currency:SetPoint("LEFT", foot, "LEFT", 10, 0)
+    bags.footBtns = {}
+    for i, a in ipairs(BagLogic.ACTIONS) do
+        local b = CreateFrame("Button", nil, foot)
+        b:SetHeight(FOOT_H - 6)
+        b.key, b.label = a.key, a.key == "protect" and "Protected" or a.label
+        b.on = b:CreateTexture(nil, "BACKGROUND")
+        b.on:SetAllPoints()
+        b.on:SetColorTexture(1, 1, 1, 0.08)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetSize(16, 16)
+        b.icon:SetPoint("LEFT", 3, 0)
+        b.icon:SetTexture(a.icon)
+        b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        b.text = Skin.fs(b, 12, "text", "LEFT")
+        b.text:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
+        b:SetScript("OnClick", function(self)
+            bags.footFilter = bags.footFilter ~= self.key and self.key or nil
+            bags.offset = 0
+            ns.updateBags()
+            if GameTooltip:IsOwned(self) then footTip(self) end
+        end)
+        b:SetScript("OnEnter", footTip)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        bags.footBtns[i] = b
+    end
 
     local sizer = CreateFrame("Button", nil, f)
     sizer:SetSize(16, 16)
@@ -728,10 +827,11 @@ function bags.build()
     events:RegisterEvent("PLAYER_MONEY")
     events:RegisterEvent("ITEM_LOCK_CHANGED")
     events:RegisterEvent("PLAYER_REGEN_ENABLED")
+    events:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
     events:SetScript("OnEvent", function(_, event)
         if event == "PLAYER_REGEN_ENABLED" then bags.addSlots() end
         if not f:IsShown() then return end
-        if event == "PLAYER_MONEY" then bags.drawFoot() else bags.drawList() end
+        if event == "PLAYER_MONEY" or event == "CURRENCY_DISPLAY_UPDATE" then bags.drawFoot() else bags.drawList() end
     end)
     place(f)
 end

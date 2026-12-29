@@ -218,4 +218,44 @@ function BagLogic.actionState(e, act, ctx)
     return enabled, queued, enabled and ctx.rec == act, false
 end
 
+-- The items a view shows, folds ignored, each once.
+function BagLogic.shown(entries, tree, selected, matches)
+    local out = {}
+    for _, r in ipairs(BagLogic.rows(entries, tree, selected, matches)) do
+        if r.kind == "item" then out[#out + 1] = r.e end
+    end
+    return out
+end
+
+-- An item counts once: under the action it is queued for, else under the one recommended for it.
+function BagLogic.footPick(e, ctx)
+    if ctx.protected then return nil end
+    if ctx.queued then return ctx.queued, "queued" end
+    if ctx.rec and BagLogic.actionState(e, ctx.rec, ctx) then return ctx.rec, "rec" end
+end
+
+function BagLogic.footCounts(items, ctxOf, netAH)
+    local out = { protected = 0, value = { queued = { vendor = 0, auction = 0 }, rec = { vendor = 0, auction = 0 } } }
+    for _, a in ipairs(BagLogic.ACTIONS) do out[a.key] = { queued = 0, rec = 0 } end
+    for _, e in ipairs(items) do
+        local ctx = ctxOf(e)
+        if ctx.protected then out.protected = out.protected + 1 end
+        local act, how = BagLogic.footPick(e, ctx)
+        if act and out[act] then
+            out[act][how] = out[act][how] + 1
+            local count = e.count or 1
+            local v = out.value[how]
+            if act == "vendor" then v.vendor = v.vendor + (e.vendorUnit or 0) * count
+            elseif act == "auction" and e.ahUnit then v.auction = v.auction + netAH(e.ahUnit) * count end
+        end
+    end
+    return out
+end
+
+-- The footer's filter: the items one of its counts covers.
+function BagLogic.footMatch(act, e, ctx)
+    if act == "protect" then return ctx.protected and true or false end
+    return BagLogic.footPick(e, ctx) == act
+end
+
 return BagLogic
