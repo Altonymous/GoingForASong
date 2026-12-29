@@ -177,7 +177,7 @@ local function openMenu(owner, w, kind)
     if menu:IsShown() and menu.owner == owner then menu:Hide() return end
     menu.owner = owner
     local own = kind == "guild" and ((GetGuildInfo and GetGuildInfo("player")) or "No guild") or w.myName()
-    local list = { { key = nil, label = own .. "  |cff8898a8(" .. (kind == "guild" and "yours" or "you") .. ")|r" } }
+    local list = { { key = nil, label = own } }
     for _, c in ipairs(ns.otherCharacters(kind)) do list[#list + 1] = { key = c.key, label = c.label or classColored(c.name, c.class) } end
     for i, item in ipairs(list) do
         local b = row(i)
