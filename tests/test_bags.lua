@@ -289,6 +289,10 @@ do
     eq(B.postNext(order.q, {}, 3, { e1, e2, e3 }).name, "Three", "an unqueued item picked by hand posts next")
     eq(B.postNext(order.q, {}, nil, nil, { [1] = true }).name, "Two", "an item posted this visit is passed over")
     eq(B.postNext(order.q, {}, nil, nil, { [1] = true, [2] = true }), nil, "once all are posted nothing is next")
+    e1.damaged = true
+    eq(B.postNext(order.q, {}).name, "Two", "damaged gear is passed over")
+    eq(B.postNext(order.q, {}, 1).name, "One", "unless picked by hand")
+    e1.damaged = nil
 end
 if fails == 0 then print("ok") else
 print(fails .. " failures") os.exit(1) end

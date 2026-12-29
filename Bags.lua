@@ -725,6 +725,11 @@ local function fillRow(r, rec, width)
         if state().area == "gfas:auction" and not rec.stack and bags.skipped and bags.skipped[BagLogic.stackKey(e)] then
             tag = "  |cff8898a8skipped|r"
         end
+        -- damaged gear the auction house would still pay for has to be repaired before it can go up
+        if e.damaged and not e.bound and not bags.offline then
+            local c = actionContext(e)
+            if c.rec == "auction" or c.queued == "auction" then tag = tag .. "  |cffff9933needs repair|r" end
+        end
         r.name:SetText(qualityHex(e.quality) .. label .. "|r" .. tag)
         paintHeld(r.icon)
         if ns.placeGuard then ns.placeGuard(r, x, ctx.protected) end

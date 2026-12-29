@@ -264,6 +264,30 @@ local function isQuestItem(bag, slot, itemID)
     return classID == QUEST_CLASS
 end
 
+-- Damaged gear cannot be posted until repaired. The cost comes from the tooltip's data where the client puts it
+-- there, else from the old SetBagItem return; nil when neither gives it (the item still counts as damaged).
+local repairTip
+local function repairOf(bag, slot)
+    local get = C_Container.GetContainerItemDurability
+    if not get then return false end
+    local cur, max = get(bag, slot)
+    if not (cur and max and max > 0 and cur < max) then return false end
+    local cost
+    if C_TooltipInfo and C_TooltipInfo.GetBagItem then
+        local ok, data = pcall(C_TooltipInfo.GetBagItem, bag, slot)
+        if ok and type(data) == "table" and type(data.repairCost) == "number" and data.repairCost > 0 then cost = data.repairCost end
+    end
+    if not cost then
+        repairTip = repairTip or CreateFrame("GameTooltip", "GoingForASongRepairTip", nil, "GameTooltipTemplate")
+        repairTip:SetOwner(UIParent, "ANCHOR_NONE")
+        local ok, _, c = pcall(repairTip.SetBagItem, repairTip, bag, slot)
+        repairTip:Hide()
+        if ok and type(c) == "number" and c > 0 then cost = c end
+    end
+    return true, cost, cur, max
+end
+ns.repairOf = repairOf
+
 -- One bag slot as an entry, for any item: vendorUnit is nil while the item's data has not arrived.
 function ns.readSlot(bag, slot)
     local C = C_Container
@@ -285,6 +309,7 @@ function ns.readSlot(bag, slot)
         setNames = type(setList) == "string" and setList or nil,
     }
     if e.bound and not e.inSet then e.unusable = cannotUse(bag, slot) end
+    if (classID == 2 or classID == 4) and not e.bound then e.damaged, e.repair = repairOf(bag, slot) end
     e.category, e.categoryName = ns.categoryOf(e.link or e.itemID, bag, slot)
     return e
 end
@@ -792,11 +817,32 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     end
 end)
 
+-- what the client gives for each damaged item, to check where it keeps the repair cost
+function ns.debugRepair()
+    local first, last = ns.bagRange()
+    local found = 0
+    for bag = first, last do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) do
+            local damaged, cost, cur, max = repairOf(bag, slot)
+            if damaged then
+                found = found + 1
+                local info = C_Container.GetContainerItemInfo(bag, slot)
+                local ok, data = pcall(C_TooltipInfo.GetBagItem, bag, slot)
+                print(("|cff66ccffGoing for a Song:|r %s durability %d/%d, repair %s (tooltip data repairCost: %s)"):format(
+                    info and info.hyperlink or "?", cur, max, cost and Logic.plainMoney(cost) or "unknown",
+                    tostring(ok and type(data) == "table" and data.repairCost)))
+            end
+        end
+    end
+    if found == 0 then print("|cff66ccffGoing for a Song:|r no damaged gear in your bags.") end
+end
+
 SLASH_GOINGFORASONG1 = "/gfas"
 SlashCmdList.GOINGFORASONG = function(input)
     if (input or ""):match("^%s*bags") then ns.toggleBags()
     elseif (input or ""):match("^%s*takeover") then ns.offerTakeover()
     elseif (input or ""):match("^%s*debug%s+gameguild") then ns.guildGameOnly()
-    elseif (input or ""):match("^%s*debug%s+guild") then ns.debugGuild() end
+    elseif (input or ""):match("^%s*debug%s+guild") then ns.debugGuild()
+    elseif (input or ""):match("^%s*debug%s+repair") then ns.debugRepair() end
 end
 

@@ -483,5 +483,13 @@ do
     eq(struck(L.markBait(tiers({ { 84, 33 }, { 140, 13 }, { 141, 100 } }), { baitJump = 50 })), "", "the jump is the player's setting")
 end
 
+do
+    local o = L.fillDefaults({}).opts
+    local e = { ahUnit = 1000, vendorUnit = 500, count = 1 }
+    local before = L.profitEa(e, o)
+    e.repair = 200
+    eq(before - L.profitEa(e, o), 200, "a repair comes off the auction profit")
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

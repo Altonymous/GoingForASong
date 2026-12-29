@@ -188,7 +188,7 @@ function ns.postRefresh()
     local deposit = ns.deposit(e)
     panel.vals.get:SetText(coins(get))
     panel.vals.deposit:SetText(coins(deposit))
-    local profit = get and get - (e.vendorUnit or 0) * qty
+    local profit = get and get - (e.vendorUnit or 0) * qty - (e.repair or 0)
     panel.vals.profit:SetText(profit and ((profit >= 0 and "+" or "-") .. coins(math.abs(profit))) or "-")
     if profit and profit < 0 then panel.vals.profit:SetTextColor(1, 0.4, 0.4) else panel.vals.profit:SetTextColor(0.4, 0.85, 0.4) end
     local block = ns.postBlock(e)

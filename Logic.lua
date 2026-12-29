@@ -299,9 +299,10 @@ function Logic.depositEa(vendorUnit)
     return vendorUnit * Logic.DEPOSIT_RATE
 end
 
+-- a repair is paid before posting, so it comes off what the auction house pays; the vendor buys it as it is
 function Logic.profitEa(e, opts)
     if not e.ahUnit then return nil end
-    local p = Logic.netAH(e.ahUnit, opts) - e.vendorUnit
+    local p = Logic.netAH(e.ahUnit, opts) - e.vendorUnit - (e.repair or 0) / math.max(1, e.count or 1)
     if opts.safety then p = p - Logic.depositEa(e.vendorUnit) end
     return p
 end

@@ -397,6 +397,9 @@ end
 function ns.postBlock(e)
     if not ns.ahOpen then return "Open the auction house to post this item." end
     if e.bound then return "This item is soulbound, so it cannot be posted." end
+    if e.damaged then
+        return "Repair first" .. (e.repair and (" (" .. Logic.plainMoney(e.repair) .. ")") or "") .. ": damaged gear can't be posted."
+    end
     if ns.available(e) <= 0 then return "You asked to keep all of this item, so nothing is above the keep amount." end
     if not (modern() or legacy()) then return "This game version gives this addon no way to post items." end
     if modern() then

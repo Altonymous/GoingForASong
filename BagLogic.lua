@@ -380,9 +380,10 @@ function BagLogic.postNext(queue, skipped, chosen, pool, done)
             if BagLogic.stackKey(e) == chosen then return e end
         end
     end
+    -- damaged gear cannot be posted until repaired, so posting passes it by unless picked by hand
     local left = {}
     for _, e in ipairs(queue) do
-        if not done[BagLogic.stackKey(e)] then left[#left + 1] = e end
+        if not done[BagLogic.stackKey(e)] and not e.damaged then left[#left + 1] = e end
     end
     for _, e in ipairs(left) do
         if not skipped[BagLogic.stackKey(e)] then return e end
