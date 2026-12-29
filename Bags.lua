@@ -1235,10 +1235,10 @@ function bags.build()
     bags.freeText:SetPoint("LEFT", bags.titleText, "RIGHT", 10, 0)
 
     local close = CreateFrame("Button", nil, top)
-    close:SetPoint("RIGHT", top, "RIGHT", -10, 0)
+    close:SetPoint("RIGHT", top, "RIGHT", -12, 0)
     local euiClose = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("EllesmereUI")
     if euiClose then
-        close:SetSize(12, 12)
+        close:SetSize(16, 16)
         close.icon = close:CreateTexture(nil, "OVERLAY")
         close.icon:SetAllPoints()
         close.icon:SetTexture("Interface\\AddOns\\EllesmereUI\\media\\icons\\eui-close.png")
@@ -1246,8 +1246,8 @@ function bags.build()
         close:SetScript("OnEnter", function() close.icon:SetAlpha(0.9) end)
         close:SetScript("OnLeave", function() close.icon:SetAlpha(0.7) end)
     else
-        close:SetSize(20, 20)
-        close.label = Skin.fs(close, 18, "dim", "CENTER")
+        close:SetSize(24, 24)
+        close.label = Skin.fs(close, 22, "dim", "CENTER")
         close.label:SetAllPoints()
         close.label:SetText("\195\151")
     end
