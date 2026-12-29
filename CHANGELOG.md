@@ -25,6 +25,7 @@
 - Your EllesmereUI Bags choices are brought into Categorizor once, for the items its defaults would leave in Miscellaneous.
 
 **Changed**
+- Protect, on rows, in the footer and as the sidebar's Protected entry, wears a painted gold shield with a padlock; the small padlock stays on protected items' icons.
 - Categories come from Categorizor, now a required addon, instead of EllesmereUI Bags; history keeps each sale's category through renames.
 - An item nobody is selling is priced from history (the last Auctionator scan, else the last price seen) instead of being blocked.
 - Selling never asks for confirmation; the vendor's buyback tab covers a mistake.

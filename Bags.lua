@@ -99,6 +99,7 @@ end
 
 -- The communities padlock where the client has it, else the pet battle one, which every client has.
 local LOCK_ATLAS, LOCK_FILE = "communities-icon-lock", "Interface\\PetBattles\\PetBattle-LockIcon"
+ns.PROTECT_ICON = "Interface\\AddOns\\GoingForASong\\media\\Protected.png"
 -- height: draw it that tall and only as wide as the art is, since the padlock is not square.
 function ns.setLockArt(t, height)
     t:SetTexCoord(0, 1, 0, 1)
@@ -351,9 +352,7 @@ local function actionButton(r, a)
     b.tex:SetPoint("TOPLEFT", 1, -1)
     b.tex:SetPoint("BOTTOMRIGHT", -1, 1)
     if a.key == "protect" then
-        b.tex:ClearAllPoints()
-        b.tex:SetPoint("CENTER", b, "CENTER", 0, 0)
-        ns.setLockArt(b.tex, ACT_SIZE - 4)
+        b.tex:SetTexture(ns.PROTECT_ICON)
     else
         b.tex:SetTexture(a.icon)
         if type(a.icon) == "number" or a.icon:find("Icons", 1, true) then b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
@@ -1133,7 +1132,7 @@ local function pinnedViews(entries)
     for _, e in ipairs(entries) do
         if d.ignore[e.itemID] ~= nil then protected[e.itemID] = true end
     end
-    local protectedView = { key = "gfas:protected", name = "Protected", icon = "Interface\\PetBattles\\PetBattle-LockIcon",
+    local protectedView = { key = "gfas:protected", name = "Protected", icon = ns.PROTECT_ICON,
         items = protected }
     if isBank then return { protectedView } end
     if isGuild then return ns.guildViews and ns.guildViews() or {} end
@@ -1569,7 +1568,7 @@ function bags.build()
         b.icon = b:CreateTexture(nil, "ARTWORK")
         b.icon:SetSize(16, 16)
         b.icon:SetPoint("LEFT", 3, 0)
-        if a.key == "protect" then ns.setLockArt(b.icon, 16)
+        if a.key == "protect" then b.icon:SetTexture(ns.PROTECT_ICON)
         else
             b.icon:SetTexture(a.icon)
             b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
