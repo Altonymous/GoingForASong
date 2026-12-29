@@ -854,12 +854,24 @@ function bags.build()
     footLine:SetPoint("TOPRIGHT")
     footLine:SetHeight(1)
     local lock = CreateFrame("Button", nil, foot)
-    lock:SetSize(18, 18)
+    lock:SetSize(ACT_SIZE, ACT_SIZE)
     lock:SetPoint("RIGHT", foot, "RIGHT", -24, 0)
+    lock.edge = lock:CreateTexture(nil, "BORDER")
+    lock.edge:SetAllPoints()
     lock.tex = lock:CreateTexture(nil, "ARTWORK")
-    lock.tex:SetAllPoints()
+    lock.tex:SetPoint("TOPLEFT", 1, -1)
+    lock.tex:SetPoint("BOTTOMRIGHT", -1, 1)
+    lock.tex:SetTexture("Interface\\PetBattles\\PetBattle-LockIcon")
+    local lockHl = lock:CreateTexture(nil, "HIGHLIGHT")
+    lockHl:SetAllPoints()
+    lockHl:SetColorTexture(1, 1, 1, 0.15)
+    -- drawn like the Protect button: pressed when locked
     local function paintLock()
-        lock.tex:SetTexture(state().locked and "Interface\\Buttons\\LockButton-Locked-Up" or "Interface\\Buttons\\LockButton-Unlocked-Up")
+        local on = state().locked
+        local shade = on and 1 or 0.6
+        lock.tex:SetVertexColor(shade, shade, shade)
+        lock.tex:SetDesaturated(not on)
+        if on then lock.edge:SetColorTexture(0.53, 0.6, 0.66, 1) else lock.edge:SetColorTexture(0.16, 0.18, 0.2, 1) end
     end
     local function lockTip(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
