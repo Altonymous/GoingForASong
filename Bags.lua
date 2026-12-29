@@ -1706,7 +1706,7 @@ function bags.update()
         if ns.paintGuildTop then ns.paintGuildTop(bags) end
     elseif isBank then
         bags.titleText:SetText(bags.ownerName() .. "'s Bank")
-        local slots = (bags.total - bags.free) .. " / " .. bags.total .. " slots"
+        local slots = (bags.total - bags.free) .. " / " .. bags.total .. " Slots"
         if not bags.offline or bags.viewing then bags.freeText:SetText(slots)
         elseif bags.known then bags.freeText:SetText(slots)
         elseif not ns.hasSyndicator() then bags.freeText:SetText("|cff8898a8install Syndicator to see it here|r")
@@ -1717,7 +1717,7 @@ function bags.update()
         if bags.offline and bags.bagBar then bags.bagBar:Hide() end
     else
         bags.titleText:SetText(bags.ownerName() .. "'s Inventory")
-        bags.freeText:SetText(bags.free .. " Slots free")
+        bags.freeText:SetText(bags.free .. " Slots Free")
         -- these work on your own bags, not the ones being looked at
         for _, b in ipairs({ bags.sortBtn or false, bags.bagBtn or false, bags.keyBtn or false }) do
             if b then ns.restButton(b, bags.offline) end

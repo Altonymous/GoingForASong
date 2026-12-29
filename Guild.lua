@@ -176,9 +176,9 @@ function ns.paintGuildTop(w)
     ns.restButton(w.tabBtn, w.offline)
     if w.offline then w.tabBar:Hide() end
     if w.viewing then
-        w.freeText:SetText((w.total - w.free) .. " / " .. w.total .. " slots")
+        w.freeText:SetText((w.total - w.free) .. " / " .. w.total .. " Slots")
     elseif w.offline then
-        local slots = (w.total - w.free) .. " / " .. w.total .. " slots"
+        local slots = (w.total - w.free) .. " / " .. w.total .. " Slots"
         w.freeText:SetText(w.known and slots
             or not ns.hasSyndicator() and "|cff8898a8install Syndicator to see it here|r"
             or "|cff8898a8visit your guild bank to see it here|r")
@@ -186,7 +186,7 @@ function ns.paintGuildTop(w)
         w.freeText:SetText("|cff8898a8no tabs bought yet|r")
     else
         local label = w.tab and tabInfo(w.tab).name
-        w.freeText:SetText((w.total - w.free) .. " / " .. w.total .. " slots" .. (label and ("  |cff8898a8" .. label .. "|r") or ""))
+        w.freeText:SetText((w.total - w.free) .. " / " .. w.total .. " Slots" .. (label and ("  |cff8898a8" .. label .. "|r") or ""))
     end
     local sel = ns.db().guild.area
     local text = info(w)

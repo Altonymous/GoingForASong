@@ -1211,7 +1211,7 @@ do
     for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
     check(items == 2, "listing the bank's items")
     check(K.rows[1] and #K.rows[1].acts == 0, "with no action buttons")
-    check(K.titleText:GetText():find("Bank", 1, true) and K.freeText:GetText() == "2 / 4 slots", "and its slots in the title")
+    check(K.titleText:GetText():find("Bank", 1, true) and K.freeText:GetText() == "2 / 4 Slots", "and its slots in the title")
     check(K.bagBtn and not K.bagBar:IsShown(), "the bank has a Bags icon")
     K.bagBtn:GetScript("OnClick")(K.bagBtn)
     local slotsShown = 0
@@ -1261,7 +1261,7 @@ do
     items = 0
     for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
     check(items == 2, "listing what the bank held")
-    check(K.freeText:GetText() == "2 / 4 slots" and K.visit:GetText() == "Last visit: unknown", "with its slots, and no visit time yet")
+    check(K.freeText:GetText() == "2 / 4 Slots" and K.visit:GetText() == "Last visit: unknown", "with its slots, and no visit time yet")
     check(K.money:GetText() == "", "the bank footer leaves the gold to the bag window")
     check(rawget(K.sortBtn, "alpha") == 0.35, "with Sort greyed")
     local slotShown = false
@@ -1304,7 +1304,7 @@ do
         end
     end
     check(items == 1 and acts > 0 and slots == 0, "an alt's bags list its items with their buttons greyed")
-    check(B.titleText:GetText():find("Altie", 1, true) and B.freeText:GetText() == "2 Slots free", "titled with the alt's name and free slots")
+    check(B.titleText:GetText():find("Altie", 1, true) and B.freeText:GetText() == "2 Slots Free", "titled with the alt's name and free slots")
     check(rawget(B.sortBtn, "alpha") == 0.35, "Sort greys while looking at an alt")
     check(B.money:GetText() == ns.Logic.money(123456), "the footer shows the alt's gold")
     ns.setBagsShown(false)
@@ -1346,7 +1346,7 @@ do
     local G = ns.guild
     check(G.frame and G.frame:IsShown() and ns.bags.frame:IsShown(), "the guild bank opens its own window, and the bags")
     check(GuildBankFrame:IsShown() and rawget(GuildBankFrame, "alpha") == 0, "the game's guild bank stays shown, but invisible")
-    check(G.titleText:GetText() == "Samurai Clan's Bank" and G.freeText:GetText() == "2 / 98 slots", "titled with the guild and its slots")
+    check(G.titleText:GetText() == "Samurai Clan's Bank" and G.freeText:GetText() == "2 / 98 Slots", "titled with the guild and its slots")
     local items, row = 0, nil
     for _, r in ipairs(G.rows or {}) do
         if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1; row = row or r end
