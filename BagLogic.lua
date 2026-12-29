@@ -5,7 +5,7 @@ ns.BagLogic = BagLogic
 
 -- The sidebar's own order for Categorizor's top-level categories; Categorizor's order says where items land, not
 -- where they are drawn.
-BagLogic.TOP_ORDER = { "gfas:recent", "gfas:protected", "gfas:history", "field_kit", "fishing", "professions", "equipment", "gfas:sets", "quests", "reputation",
+BagLogic.TOP_ORDER = { "gfas:recent", "gfas:protected", "gfas:auction", "gfas:history", "field_kit", "fishing", "professions", "equipment", "gfas:sets", "quests", "reputation",
     "containers", "keys", "junk", "miscellaneous", "gfas:guildlog", "gfas:moneylog", "gfas:guildinfo" }
 
 -- categories: Categorizor's list ({ key, name, icon, parent }). sets: the character's equipment sets
@@ -241,9 +241,22 @@ local function sortItems(list, sortKey, descending)
     end)
 end
 
+-- The sidebar's top part is the area you are in (All Items, or a pinned view such as Protected); its categories
+-- below filter within that area. The entries an area holds:
+function BagLogic.inArea(entries, tree, area)
+    local n = area and BagLogic.find(tree, area)
+    if not n then return entries end
+    local out = {}
+    for _, e in ipairs(entries) do
+        if n.items[e.itemID] then out[#out + 1] = e end
+    end
+    return out
+end
+
 -- The list to draw: { kind = "parent" | "category", node, count } headers and { kind = "item", e } rows, in sidebar
--- order. selected: a key from the tree, or nil for All Items. matches(e): the search. An item whose category is
--- not in the tree (still loading) goes under Loading at the end. hideEmpty leaves out headers with nothing under them.
+-- order. selected: a category key from the tree, or nil for every category. matches(e): the search. An item whose
+-- category is not in the tree (still loading) goes under Loading at the end. hideEmpty leaves out headers with
+-- nothing under them.
 function BagLogic.rows(entries, tree, selected, matches, opts)
     opts = opts or {}
     local by = {}

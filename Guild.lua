@@ -188,7 +188,7 @@ function ns.paintGuildTop(w)
         local label = w.tab and tabInfo(w.tab).name
         w.freeText:SetText((w.total - w.free) .. " / " .. w.total .. " slots" .. (label and ("  |cff8898a8" .. label .. "|r") or ""))
     end
-    local sel = ns.db().guild.selected
+    local sel = ns.db().guild.area
     local text = info(w)
     if sel == "gfas:guildinfo" and w.offline then
         text:SetText("|cff8898a8Info, Log and Money log are only shown at the guild bank.|r")

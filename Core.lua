@@ -770,8 +770,12 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     elseif event == "AUCTION_HOUSE_SHOW" then
         ns.ahOpen = true
         ns.ahShown()
+        ns.bags.auctionArea(true)
+        refreshSoon()
     elseif event == "AUCTION_HOUSE_CLOSED" then
         ns.ahOpen = false
+        ns.bags.auctionArea(false)
+        refreshSoon()
     elseif event == "BANKFRAME_OPENED" then
         ns.bankOpen = true
         C_Timer.After(0.3, function() if ns.bankOpen then ns.bankQueued() end end)

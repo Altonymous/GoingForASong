@@ -27,6 +27,7 @@
 - Your EllesmereUI Bags choices are brought into Categorizor once, for the items its defaults would leave in Miscellaneous.
 
 **Changed**
+- The sidebar has two parts. Views on top (All Items, now with an icon, Recent Items, Protected, Auction and History) pick what the list shows; Categories below the rule filter within that view, so Protected or Recent Items can be narrowed to one category. Click a category again, or All Items, to clear the filter. At the auction house the window opens on Auction (everything that can be listed: not bound, not protected); it leaves the sidebar when the auction house closes, and the window goes back to the view you had.
 - Category headers in the list fold with the same arrow as the sidebar and the stack rows, in place of + and - (with EllesmereUI installed; without it all three use + and -).
 - Protect, on rows, in the footer and as the sidebar's Protected entry, wears a painted gold shield with a padlock.
 - Categories come from Categorizor, now a required addon, instead of EllesmereUI Bags; history keeps each sale's category through renames.

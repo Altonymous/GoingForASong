@@ -121,11 +121,16 @@ if hasActs then COLS[#COLS + 1] = { "actions", "Actions", ACT_W } end
 
 local function db() return ns.db() end
 
+local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:auction"] = true, ["gfas:history"] = true,
+    ["gfas:guildlog"] = true, ["gfas:moneylog"] = true, ["gfas:guildinfo"] = true }
+
 local function state()
     local d = db()
     d[kind] = d[kind] or {}
     local s = d[kind]
     s.collapsed = s.collapsed or {}
+    -- a pinned view used to be saved as the sidebar pick; it is the area now, and the pick is a category filter
+    if s.selected and AREAS[s.selected] then s.area, s.selected = s.selected, nil end
     return s
 end
 
@@ -851,7 +856,15 @@ local function sideButton(i)
     end)
     b.fold:SetScript("OnMouseWheel", function(_, delta) bags.scrollSide(-delta) end)
     b:SetScript("OnClick", function(self)
-        state().selected = self.key
+        if self.isHeading then return end
+        local s = state()
+        if self.isArea then
+            -- All Items again is the way back to every category
+            if s.area == self.key and not self.key then s.selected = nil end
+            s.area = self.key
+        else
+            s.selected = s.selected ~= self.key and self.key or nil
+        end
         bags.offset = 0
         bags.update()
     end)
@@ -888,20 +901,22 @@ function bags.drawSide()
         chev:SetPoint("TOPRIGHT", side, "TOPRIGHT", -8, -4)
     end
     bags.sideTitle:SetShown(not rail)
-    local items = { { key = nil, name = "All Items", total = bags.counts and bags.counts.all or 0, depth = 0 } }
+    local items = { { key = nil, name = "All Items", icon = "Interface\\Icons\\INV_Misc_Bag_10", total = bags.counts and bags.counts.all or 0,
+        depth = 0, isArea = true } }
     local hideEmpty = db().opts.bagsHideEmpty
     local s0 = state()
     s0.sideFold = s0.sideFold or {}
     local folds = s0.sideFold
     local function add(n, depth)
-        local total = bags.counts and bags.counts[n.key] or 0
+        local counts = n.pinned and bags.counts or bags.catCounts or bags.counts
+        local total = counts and counts[n.key] or 0
         if hideEmpty and total == 0 and not n.pinned then return end
         local kids = 0
         for _, c in ipairs(n.children) do
-            if not (hideEmpty and (bags.counts and bags.counts[c.key] or 0) == 0) then kids = kids + 1 end
+            if not (hideEmpty and (counts and counts[c.key] or 0) == 0) then kids = kids + 1 end
         end
         items[#items + 1] = { key = n.key, name = n.name, icon = n.icon, depth = depth, total = n.noCount and "" or total,
-            kids = kids > 0, folded = folds[n.key] }
+            kids = kids > 0, folded = folds[n.key], isArea = n.pinned }
         if kids > 0 and folds[n.key] then return end
         for _, c in ipairs(n.children) do add(c, depth + 1) end
     end
@@ -909,6 +924,7 @@ function bags.drawSide()
     for _, n in ipairs(bags.tree or {}) do
         if not n.pinned and not ruled then
             items[#items].rule = true
+            if not rail then items[#items + 1] = { heading = "Categories", depth = 0, name = "Categories", total = "" } end
             ruled = true
         end
         add(n, 0)
@@ -916,7 +932,7 @@ function bags.drawSide()
     local fit = math.floor((side:GetHeight() - 30) / SIDE_ROW_H)
     bags.sideOffset = math.max(0, math.min(bags.sideOffset or 0, #items - fit))
     bags.sideButtons = bags.sideButtons or {}
-    local selected = state().selected
+    local selected, area = state().selected, state().area
     for i = 1, math.max(fit, #bags.sideButtons) do
         local b = bags.sideButtons[i]
         local it = items[i + bags.sideOffset]
@@ -926,15 +942,17 @@ function bags.drawSide()
             b:ClearAllPoints()
             b:SetPoint("TOPLEFT", side, "TOPLEFT", 0, -28 - (i - 1) * SIDE_ROW_H)
             b:SetPoint("TOPRIGHT", side, "TOPRIGHT", 0, -28 - (i - 1) * SIDE_ROW_H)
-            b.key, b.name, b.total = it.key, it.name, it.total
-            local on = it.key == selected
+            b.key, b.name, b.total, b.isArea, b.isHeading = it.key, it.name, it.total, it.isArea or false, it.heading and true or false
+            local on
+            if it.heading then on = false
+            elseif it.isArea then on = it.key == area else on = it.key == selected end
             b.on:SetShown(on)
             b.bar:SetShown(on)
             b.icon:SetTexture(it.icon or 134400)
             -- only Interface\Icons art has the rim the crop trims; a full path such as the quest "!" does not
             local framed = type(it.icon) ~= "string" or it.icon:find("Icons", 1, true)
             if framed then b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) else b.icon:SetTexCoord(0, 1, 0, 1) end
-            b.icon:SetShown(rail or it.icon ~= nil)
+            b.icon:SetShown((rail or it.icon ~= nil) and not it.heading)
             b.icon:ClearAllPoints()
             b.icon:SetPoint("LEFT", b, "LEFT", rail and 11 or (10 + it.depth * 16), 0)
             b.label:SetShown(not rail)
@@ -944,6 +962,8 @@ function bags.drawSide()
             else b.label:SetPoint("LEFT", b, "LEFT", 10 + it.depth * 16, 0) end
             b.label:SetPoint("RIGHT", b, "RIGHT", -34, 0)
             b.label:SetText(it.name)
+            Skin.font(b.label, it.heading and 12 or 14, it.heading and "dim" or "text")
+            b.hl:SetAlpha(it.heading and 0 or 1)
             b.count:ClearAllPoints()
             -- every count keeps clear of the fold arrow's column, so they all line up
             b.count:SetPoint("RIGHT", b, "RIGHT", -22, 0)
@@ -964,7 +984,7 @@ local HISTORY_HEAD = { name = "Item", count = "Count", vendor = "How", ah = "Whe
 
 -- the guild bank's logs share History's columns
 local LOG_VIEWS = { ["gfas:history"] = true, ["gfas:guildlog"] = true, ["gfas:moneylog"] = true }
-local function inHistory() return LOG_VIEWS[state().selected] or false end
+local function inHistory() return LOG_VIEWS[state().area] or false end
 
 local function paintHeader()
     local s = state()
@@ -1186,12 +1206,35 @@ local function pinnedViews(entries)
         items = protected }
     if isBank then return { protectedView } end
     if isGuild then return ns.guildViews and ns.guildViews() or {} end
-    return {
+    local views = {
         { key = "gfas:recent", name = "Recent Items", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
             items = BagLogic.idSet(state().recent or {}) },
         protectedView,
         { key = "gfas:history", name = "History", icon = "Interface\\Icons\\INV_Scroll_03", items = {}, noCount = true },
     }
+    -- away from the auction house there is nothing for it to show yet
+    if ns.where() == "auction" and not bags.offline then
+        local sellable = {}
+        for _, e in ipairs(entries) do
+            if not e.bound and d.ignore[e.itemID] == nil then sellable[e.itemID] = true end
+        end
+        views[#views + 1] = { key = "gfas:auction", name = "Auction", icon = 463874, items = sellable }
+    end
+    return views
+end
+
+-- The auction house opening takes the window to Auction, and closing it goes back to where you were.
+function bags.auctionArea(open)
+    if not hasActs then return end
+    local s = state()
+    if open then
+        if s.area ~= "gfas:auction" then s.areaBefore = s.area or false end
+        s.area = "gfas:auction"
+    elseif s.area == "gfas:auction" then
+        s.area = s.areaBefore or nil
+        s.areaBefore = nil
+    end
+    bags.offset = 0
 end
 
 function bags.update()
@@ -1204,6 +1247,10 @@ function bags.update()
     bags.counts = BagLogic.counts(entries, bags.tree)
     local s = state()
     if s.selected and not BagLogic.find(bags.tree, s.selected) then s.selected = nil end
+    -- an area that has gone (Auction once the auction house closes) falls back to All Items
+    if s.area and not BagLogic.find(bags.tree, s.area) then s.area = nil end
+    entries = BagLogic.inArea(entries, bags.tree, s.area)
+    bags.catCounts = BagLogic.counts(entries, bags.tree)
     local query = bags.query or ""
     local search = query ~= "" and function(e) return Logic.matches(query, e.name, e.categoryName) end or nil
     bags.footCounts = BagLogic.footCounts(BagLogic.shown(entries, bags.tree, s.selected, search), actionContext, netAH)
@@ -1219,18 +1266,18 @@ function bags.update()
         end
         matches = function(e) return (not search or search(e)) and bags.footSet[e.link or e.itemID] end
     end
-    if LOG_VIEWS[s.selected] then
+    if LOG_VIEWS[s.area] then
         local d = db()
         bags.data = {}
-        local log = s.selected == "gfas:history" and BagLogic.history(d.sold, d.mailLog, d.auctionLog, ns.me, d.known)
-            or ns.guildLog(s.selected)
+        local log = s.area == "gfas:history" and BagLogic.history(d.sold, d.mailLog, d.auctionLog, ns.me, d.known)
+            or ns.guildLog(s.area)
         for _, rec in ipairs(log) do
             if query == "" or Logic.matches(query, rec.name or "", "") then bags.data[#bags.data + 1] = rec end
         end
         BagLogic.sortHistory(bags.data, s.histSort, s.histDesc)
     else
         bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
-            { hideEmpty = act and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending })
+            { hideEmpty = (act or s.area) and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending })
     end
     if isGuild then
         if ns.paintGuildTop then ns.paintGuildTop(bags) end
@@ -1420,7 +1467,7 @@ function bags.build()
     bags.side = side
     bags.sideTitle = Skin.fs(side, 12, "dim", "LEFT")
     bags.sideTitle:SetPoint("TOPLEFT", side, "TOPLEFT", 10, -8)
-    bags.sideTitle:SetText("Categories")
+    bags.sideTitle:SetText("Views")
     local chev = CreateFrame("Button", nil, side)
     bags.chevronButton = chev
     chev.arrow = false

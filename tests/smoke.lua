@@ -672,16 +672,39 @@ do
     ns.toggleBags()
     local B = ns.bags
     ns.Logic.setIgnored(d, 5, true)
-    d.bags.selected = "gfas:protected"
+    d.bags.area = "gfas:protected"
     ns.updateBags()
-    check(B.data[2] and B.data[2].e.name == "Smoldering Rune", "Protected shows protected items")
+    local names = {}
+    for _, rec in ipairs(B.data) do if rec.kind == "item" then names[#names + 1] = rec.e.name end end
+    check(table.concat(names, ",") == "Smoldering Rune", "Protected shows only protected items")
+    check(B.data[1] and B.data[1].kind ~= "item", "under their category headers")
+    local filter
+    for _, b in ipairs(B.sideButtons) do if b:IsShown() and not rawget(b, "isArea") and not rawget(b, "isHeading") then filter = filter or b end end
+    filter:GetScript("OnClick")(filter)
+    check(d.bags.area == "gfas:protected" and d.bags.selected == filter.key, "a category filters within the area")
+    filter:GetScript("OnClick")(filter)
+    check(d.bags.selected == nil, "and a second click clears the filter")
     ns.Logic.setIgnored(d, 5, false)
-    d.bags.selected = "gfas:history"
+    d.bags.area = "gfas:history"
     ns.updateBags()
     check(#d.sold > 0 and B.data[1] and B.data[1].kind == "log" and B.data[1].how == "Sold", "History lists what was sold")
     check(B.headButtons[#B.headButtons].label:GetText() == "Item", "and its header reads Item")
-    d.bags.selected = nil
+    d.bags.area = "gfas:protected"
+    fire("AUCTION_HOUSE_SHOW")
+    ns.updateBags()
+    local keys = {}
+    for i = 1, 5 do keys[i] = rawget(B.sideButtons[i], "key") or "all" end
+    check(d.bags.area == "gfas:auction" and table.concat(keys, ",") == "all,gfas:recent,gfas:protected,gfas:auction,gfas:history",
+        "the auction house opens Auction, listed above History")
+    local bound = false
+    for _, rec in ipairs(B.data) do if rec.kind == "item" and rec.e.bound then bound = true end end
+    check(not bound, "Auction leaves out bound items")
+    fire("AUCTION_HOUSE_CLOSED")
+    ns.updateBags()
+    check(d.bags.area == "gfas:protected" and rawget(B.sideButtons[4], "key") == "gfas:history", "closing it goes back, and Auction leaves the sidebar")
+    d.bags.area = nil
     check(rawget(B.sideButtons[2], "key") == "gfas:recent" and B.sideButtons[4].rule:IsShown(), "Recent Items, Protected and History sit under All Items, above a rule")
+    check(rawget(B.sideButtons[5], "isHeading") and B.sideButtons[5].label:GetText() == "Categories", "Categories heads the part below the rule")
     ns.toggleBags()
 end
 
@@ -1169,16 +1192,16 @@ do
     local shown = 0
     for _, b in ipairs(G.tabBar.slots) do if b:IsShown() then shown = shown + 1 end end
     check(G.tabBar:IsShown() and shown == 6, "Tabs shows every tab, bought or not")
-    ns.db().guild.selected = "gfas:moneylog"
+    ns.db().guild.area = "gfas:moneylog"
     G.update()
     check(G.data[1] and G.data[1].kind == "log" and G.data[1].gold == 10000, "the Money log lists deposits")
-    ns.db().guild.selected = "gfas:guildlog"
+    ns.db().guild.area = "gfas:guildlog"
     G.update()
     check(G.data[1] and G.data[1].how == "Withdrawn by Crawler", "the Log lists who took what")
-    ns.db().guild.selected = "gfas:guildinfo"
+    ns.db().guild.area = "gfas:guildinfo"
     G.update()
     check(G.infoText:IsShown() and G.infoText:GetText() == "Mats only, please.", "Info shows the tab's text")
-    ns.db().guild.selected = nil
+    ns.db().guild.area = nil
     G.update()
     GetCursorInfo = function() return "item", 999 end
     ns.updateDrop()
