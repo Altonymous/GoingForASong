@@ -22,6 +22,19 @@ function Logic.fillRule(r)
     return r
 end
 
+-- Mail and auction lines from before they named their character cannot be shown per character, so they go.
+function Logic.ownLogs(r)
+    if r.ownedLogs then return end
+    for _, key in ipairs({ "mailLog", "auctionLog" }) do
+        local kept = {}
+        for _, rec in ipairs(r[key] or {}) do
+            if rec.from then kept[#kept + 1] = rec end
+        end
+        r[key] = kept
+    end
+    r.ownedLogs = true
+end
+
 function Logic.profileDefaults()
     return {
         ignore = {}, auto = {}, queue = {}, keep = {}, sold = {}, bags = {}, noGray = {},

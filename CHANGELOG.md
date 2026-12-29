@@ -8,7 +8,7 @@
 - Each item row works like a bag slot: left-click picks the item up, drag moves it, right-click uses it (at a vendor, sells it; at the bank, deposits it), Shift and Ctrl clicks link it or try it on, and the icon greys while the item is on the cursor. A row first drawn in combat takes clicks once the fight ends.
 - A footer that counts, for what is shown, the items queued for each action (and in brackets those recommended for it, whatever you queue) and the protected ones; clicking a count shows just those items, and they stay (dimmed) when you queue one for something else, until you click again to show everything. Hovering your money shows what the queued items are worth, what following every recommendation would bring, and your projected gold after each. Your tracked currencies sit on the left.
 - Gray items show as queued for the vendor every visit, since they sell when a vendor opens; right-click Vendor on one keeps it, and a gray queued for another action is left to that action.
-- Recent Items, Protected and History at the top of the sidebar: the last 15 items you gained (more of a stack counts), every protected item you carry, and a log of what left your bags (sold, mailed, posted, sold at auction) with when, how many and the gold, newest first.
+- Recent Items, Protected and History at the top of the sidebar: the last 15 items you gained (more of a stack counts), every protected item you carry, and a log of what left this character's bags (sold, mailed, posted, sold at auction) with when, how many and the gold, newest first.
 - Your EllesmereUI Bags choices are brought into Categorizor once, for the items its defaults would leave in Miscellaneous.
 
 **Changed**
@@ -18,6 +18,7 @@
 - Bind-on-pickup, quest and account-bound items always count as bound, so they are never sent to the auction house.
 
 **Removed**
+- Mail and auction history saved before it recorded which character it belonged to.
 - The Advisor window, with its History, Rules and Options tabs and its key binding. The bag window takes its place; selling, mailing and posting by hand come back in its Actions column.
 - The Reagent Bag group: items in the reagent bag show under their own category.
 - The Ask before selling options, the "do not ask again" lists and the Warnings Off tab, since selling no longer asks.

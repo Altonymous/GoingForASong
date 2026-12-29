@@ -320,6 +320,16 @@ do
     eq(#L.queuedFor(es, d, "bank"), 1, "queued for the bank"); eq(#L.auctionItems(es, d), 1, "bank items stay out of the auction queue")
 end
 
+-- lines with no character are dropped once
+do
+    local r = { mailLog = { { t = 1 }, { t = 2, from = "Me" } }, auctionLog = { { t = 3, kind = "posted" } } }
+    L.ownLogs(r)
+    eq(#r.mailLog, 1, "mail with no sender goes"); eq(#r.auctionLog, 0, "auctions with no character go")
+    r.auctionLog[1] = { t = 4 }
+    L.ownLogs(r)
+    eq(#r.auctionLog, 1, "only once")
+end
+
 -- grays sell every visit on their own, and show it
 do
     local d = L.fillDefaults({})

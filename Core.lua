@@ -106,6 +106,7 @@ local function migrate()
     end
     Logic.fillProfile(profile())
     Logic.fillRule(rules())
+    for _, r in pairs(SaibaSelloutDB.rulesets or {}) do Logic.ownLogs(r) end
     -- history was shared by everyone before: sales go to this character, mail and auctions to this ruleset
     local mine, shared = profile(), rules()
     if old.sold then

@@ -17,7 +17,7 @@ end
 
 local function logAuction(kind, name, itemID, count, received, t)
     local log = db().auctionLog
-    log[#log + 1] = { t = t or time(), kind = kind, name = name, itemID = itemID or (db().known[name] or {}).itemID,
+    log[#log + 1] = { t = t or time(), from = ns.me, kind = kind, name = name, itemID = itemID or (db().known[name] or {}).itemID,
         count = count or 1, received = received }
 end
 

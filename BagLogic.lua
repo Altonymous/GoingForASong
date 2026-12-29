@@ -294,8 +294,8 @@ function BagLogic.footMoved(act, e, ctx)
     return act ~= "protect" and ctx.queued ~= nil and ctx.queued ~= act
 end
 
--- History: what left the bags, newest first. Mail sent by other characters of the ruleset is left out; an
--- auction that expired brought the item back, so it is not listed.
+-- History: what left this character's bags, newest first. Mail and auctions are saved for the ruleset, so
+-- other characters' lines are left out; an auction that expired brought the item back, so it is not listed.
 function BagLogic.history(sold, mailLog, auctionLog, me, known)
     local out = {}
     local function add(r, how, count, gold)
@@ -305,11 +305,13 @@ function BagLogic.history(sold, mailLog, auctionLog, me, known)
     end
     for _, r in ipairs(sold or {}) do add(r, "Sold", r.count, r.total) end
     for _, r in ipairs(mailLog or {}) do
-        if not me or r.from == nil or r.from == me then add(r, r.to and ("Mailed to " .. r.to) or "Mailed", r.count) end
+        if r.from == me then add(r, r.to and ("Mailed to " .. r.to) or "Mailed", r.count) end
     end
     for _, r in ipairs(auctionLog or {}) do
-        if r.kind == "posted" then add(r, "Posted", r.count)
-        elseif r.kind == "sold" then add(r, "Sold at auction", r.count, r.received) end
+        if r.from == me then
+            if r.kind == "posted" then add(r, "Posted", r.count)
+            elseif r.kind == "sold" then add(r, "Sold at auction", r.count, r.received) end
+        end
     end
     table.sort(out, function(a, b) return a.t > b.t end)
     return out

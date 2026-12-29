@@ -179,10 +179,10 @@ do
     local h = B.history(
         { { t = 30, name = "Rag", count = 2, total = 8 } },
         { { t = 20, name = "Ore", count = 5, to = "Alt", from = "Me" }, { t = 25, name = "Hide", from = "Other" } },
-        { { t = 10, kind = "posted", name = "Ring", count = 1 }, { t = 40, kind = "sold", name = "Ring", received = 500 },
-          { t = 5, kind = "expired", name = "Ring" } },
+        { { t = 10, kind = "posted", name = "Ring", count = 1, from = "Me" }, { t = 40, kind = "sold", name = "Ring", received = 500, from = "Me" },
+          { t = 5, kind = "expired", name = "Ring", from = "Me" }, { t = 50, kind = "sold", name = "Gem", received = 9, from = "Other" } },
         "Me", { Ring = { itemID = 9, icon = 99 } })
-    eq(#h, 4, "sales, own mail and auctions, not expiries or others' mail")
+    eq(#h, 4, "sales, own mail and auctions, not expiries or others' lines")
     eq(h[1].how, "Sold at auction", "newest first"); eq(h[1].gold, 500, "with what it brought")
     eq(h[1].itemID, 9, "an auction row finds its item by name")
     eq(h[2].how, "Sold", "a vendor sale"); eq(h[3].how, "Mailed to Alt", "mail names who got it")
