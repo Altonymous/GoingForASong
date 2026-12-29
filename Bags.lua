@@ -182,7 +182,7 @@ function bags.readBank()
     return bags.entries
 end
 
-local function ago(at)
+function ns.ago(at)
     local s = math.max(0, time() - at)
     if s < 3600 then return math.max(1, math.floor(s / 60)) .. "m ago" end
     if s < 86400 then return math.floor(s / 3600) .. "h ago" end
@@ -250,7 +250,6 @@ function bags.read()
     if bags.viewing then return readOther() end
     if isBank then return bags.readBank() end
     if isGuild then
-        bags.offline = false
         local items, free, total = ns.readGuild(bags)
         bags.free, bags.total = free, total
         bags.entries = BagLogic.merge(items)
@@ -1225,7 +1224,7 @@ function bags.update()
         bags.titleText:SetText(bags.ownerName() .. "'s Bank")
         local slots = (bags.total - bags.free) .. " / " .. bags.total .. " slots"
         if not bags.offline or bags.viewing then bags.freeText:SetText(slots)
-        elseif bags.savedAt then bags.freeText:SetText(slots .. "  |cff8898a8saved " .. ago(bags.savedAt) .. "|r")
+        elseif bags.savedAt then bags.freeText:SetText(slots .. "  |cff8898a8saved " .. ns.ago(bags.savedAt) .. "|r")
         else bags.freeText:SetText("|cff8898a8visit a banker to see it here|r") end
         for _, b in ipairs({ bags.sortBtn or false, bags.bagBtn or false, bags.depositBtn or false }) do
             if b then ns.restButton(b, bags.offline) end

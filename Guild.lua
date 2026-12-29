@@ -19,7 +19,43 @@ end
 local function coin(n) return GetCoinTextureString and GetCoinTextureString(n) or Logic.money(n) end
 local function say(msg) print("|cff66ccffGoing for a Song:|r " .. msg) end
 
+local function state() return ns.db().guild end
+
+-- Away from the guild bank nothing can be read, so each visit saves a copy that is shown instead;
+-- prices and categories are looked up again, since they change after the visit.
+local function savedItems(saved)
+    local out = {}
+    for i, s in ipairs(saved.items or {}) do
+        local e = {}
+        for k, v in pairs(s) do e[k] = v end
+        e.ahUnit = ns.ahUnitPrice and ns.ahUnitPrice(e.link, e.itemID) or nil
+        local cat, catName = ns.categoryOf(e.link or e.itemID)
+        if cat then e.category, e.categoryName = cat, catName end
+        out[i] = e
+    end
+    return out
+end
+
+local function save(items, free, total)
+    local kept = {}
+    for i, e in ipairs(items) do
+        local c = {}
+        for k, v in pairs(e) do c[k] = v end
+        c.ahUnit, c.locked = nil, nil
+        kept[i] = c
+    end
+    state().saved = { at = time(), free = free, total = total, items = kept,
+        money = GetGuildBankMoney and GetGuildBankMoney() or 0 }
+end
+
 function ns.readGuild(w)
+    w.offline = not ns.guildOpen
+    if w.offline then
+        local saved = state().saved
+        w.savedAt = saved and saved.at
+        if not saved then return {}, 0, 0 end
+        return savedItems(saved), saved.free or 0, saved.total or 0
+    end
     local out, free, total = {}, 0, 0
     for t = 1, numTabs() do
         local info = tabInfo(t)
@@ -45,6 +81,8 @@ function ns.readGuild(w)
             end
         end
     end
+    -- items still loading would be saved without a name; the next update saves them whole
+    if total > 0 and not w.tab then save(out, free, total) end
     return out, free, total
 end
 
@@ -130,6 +168,7 @@ local MONEY_HOW = { deposit = "Deposit", withdraw = "Withdrawal", repair = "Repa
 
 function ns.guildLog(view)
     local out = {}
+    if not ns.guildOpen then return out end
     if view == "gfas:moneylog" then
         for i = 1, GetNumGuildBankMoneyTransactions and GetNumGuildBankMoneyTransactions() or 0 do
             local kind, who, amount, y, mo, d, h = GetGuildBankMoneyTransaction(i)
@@ -164,7 +203,13 @@ end
 function ns.paintGuildTop(w)
     local name = GetGuildInfo and GetGuildInfo("player") or "Guild"
     w.titleText:SetText((name or "Guild") .. "'s Bank")
-    if numTabs() == 0 then
+    ns.restButton(w.tabBtn, w.offline)
+    if w.offline then w.tabBar:Hide() end
+    if w.offline then
+        local slots = (w.total - w.free) .. " / " .. w.total .. " slots"
+        w.freeText:SetText(w.savedAt and (slots .. "  |cff8898a8saved " .. ns.ago(w.savedAt) .. "|r")
+            or "|cff8898a8visit your guild bank to see it here|r")
+    elseif numTabs() == 0 then
         w.freeText:SetText("|cff8898a8no tabs bought yet|r")
     else
         local label = w.tab and tabInfo(w.tab).name
@@ -172,7 +217,10 @@ function ns.paintGuildTop(w)
     end
     local sel = ns.db().guild.selected
     local text = info(w)
-    if sel == "gfas:guildinfo" then
+    if sel == "gfas:guildinfo" and w.offline then
+        text:SetText("|cff8898a8Info, Log and Money log are only shown at the guild bank.|r")
+        text:Show()
+    elseif sel == "gfas:guildinfo" then
         local t = w.tab or 1
         local body = numTabs() > 0 and GetGuildBankText and GetGuildBankText(t) or nil
         text:SetText(numTabs() == 0 and "|cff8898a8No tabs bought yet.|r"
@@ -321,6 +369,15 @@ function ns.buildGuildFoot(foot, w)
 end
 
 function ns.drawGuildFoot(w)
+    if w.offline then
+        local saved = state().saved
+        w.money:SetText(saved and ("Guild: " .. coin(saved.money or 0)) or "")
+        w.allowText:SetText("")
+        ns.restButton(w.withdrawBtn, true)
+        ns.restButton(w.depositMoneyBtn, true)
+        return
+    end
+    ns.restButton(w.depositMoneyBtn, false)
     w.money:SetText("Guild: " .. coin(GetGuildBankMoney and GetGuildBankMoney() or 0))
     local parts = {}
     local t = w.tab or (numTabs() == 1 and 1) or nil

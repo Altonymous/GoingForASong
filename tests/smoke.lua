@@ -1124,6 +1124,18 @@ do
     ns.updateDrop()
     fire("GUILDBANKFRAME_CLOSED")
     check(not G.frame:IsShown() and not ns.bags.frame:IsShown(), "it closes with the guild bank, and the bags it opened")
+    gslots = {}
+    IsInGuild = function() return true end
+    ns.setBagsShown(true)
+    ns.bags.guildBtn:GetScript("OnClick")(ns.bags.guildBtn)
+    items = 0
+    for _, r in ipairs(G.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
+    check(G.frame:IsShown() and G.offline and items == 2, "away from the guild bank, its Guild Bank icon shows the saved copy")
+    check(G.freeText:GetText():find("saved", 1, true) and rawget(G.tabBtn, "alpha") == 0.35, "saying when, with Tabs greyed")
+    check(G.money:GetText():find("Guild:", 1, true) and rawget(G.depositMoneyBtn, "alpha") == 0.35, "the saved gold shows, money buttons greyed")
+    G.frame:Hide()
+    ns.setBagsShown(false)
+    IsInGuild = nil
     StaticPopup_Show = realShow
     GetNumGuildBankTabs = nil
 end
