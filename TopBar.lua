@@ -243,13 +243,6 @@ function ns.buildTopBar(top, search)
         place(key)
     end
 
-    -- achievement_guildperk_mobilebanking, by file ID like the Bank action
-    local bankBtn = iconButton(top, 413587, "Bank", function() ns.bank.toggle() end, function()
-        return ns.bankOpen and "Shows or hides your bank." or "Shows what your bank held at your last visit."
-    end)
-    bags.bankBtn = bankBtn
-    place(bankBtn)
-
     local bagBtn = iconButton(top, "INV_Misc_Bag_08", "Bags", nil, "Shows or hides your bags, to swap them.")
     local bar = buildBagBar(bagBtn)
     bagBtn:SetScript("OnClick", function(self)
@@ -257,6 +250,20 @@ function ns.buildTopBar(top, search)
     end)
     bags.bagBtn, bags.bagBar = bagBtn, bar
     place(bagBtn)
+
+    -- the icons right of this act on the bags; those left of it go somewhere else
+    local divider = top:CreateTexture(nil, "ARTWORK")
+    divider:SetSize(1, ICON)
+    divider:SetColorTexture(1, 1, 1, 0.2)
+    place(divider)
+    bags.topDivider = divider
+
+    -- achievement_guildperk_mobilebanking, by file ID like the Bank action
+    local bankBtn = iconButton(top, 413587, "Bank", function() ns.bank.toggle() end, function()
+        return ns.bankOpen and "Shows or hides your bank." or "Shows what your bank held at your last visit."
+    end)
+    bags.bankBtn = bankBtn
+    place(bankBtn)
 
     local spot = CreateFrame("Frame", nil, top)
     spot:SetSize(ICON, ICON)

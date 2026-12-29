@@ -841,8 +841,8 @@ function bags.drawSide()
             if not (hideEmpty and (bags.counts and bags.counts[c.key] or 0) == 0) then kids = kids + 1 end
         end
         items[#items + 1] = { key = n.key, name = n.name, icon = n.icon, depth = depth, total = n.noCount and "" or total,
-            kids = kids > 0 and not n.view, folded = folds[n.key] }
-        if kids > 0 and folds[n.key] and not n.view then return end
+            kids = kids > 0, folded = folds[n.key] }
+        if kids > 0 and folds[n.key] then return end
         for _, c in ipairs(n.children) do add(c, depth + 1) end
     end
     local ruled = false
