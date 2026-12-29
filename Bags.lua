@@ -255,7 +255,13 @@ local function iconBox(parent, size)
     if box.cd.SetHideCountdownNumbers then box.cd:SetHideCountdownNumbers(false) end
     -- the game sizes its countdown for 36 px action buttons, too big for a row icon
     local cdText = box.cd.GetCountdownFontString and box.cd:GetCountdownFontString()
-    if cdText then cdText:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE") end
+    if cdText then
+        cdText:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+        -- the template's own anchor leaves smaller text left of and below the middle
+        cdText:ClearAllPoints()
+        cdText:SetPoint("CENTER", box.tex, "CENTER", 1, 0)
+        cdText:SetJustifyH("CENTER")
+    end
     box.count = box:CreateFontString(nil, "OVERLAY")
     box.count:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
     box.count:SetPoint("BOTTOMRIGHT", -2, 2)
