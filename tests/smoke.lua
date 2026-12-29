@@ -59,6 +59,7 @@ function CreateFrame(kind, name, parent, template)
     return f
 end
 inCombat = false
+function GetInventoryItemTexture() return 133 end
 function InCombatLockdown() return inCombat end
 UIParent = Frame.new()
 MerchantFrame = Frame.new(); MerchantFrame.h = 447
@@ -109,6 +110,8 @@ local bagItems = {
 local used = {}
 C_Container = {
     GetContainerNumSlots = function(bag) return bag == 0 and 5 or 0 end,
+    GetContainerNumFreeSlots = function() return 0 end,
+    ContainerIDToInventoryID = function(bag) return 30 + bag end,
     GetContainerItemInfo = function(bag, slot)
         local it = bagItems[bag] and bagItems[bag][slot]
         if not it or used[it.itemID] then return nil end
@@ -213,7 +216,7 @@ GetBuybackItemLink = function(i) return "|Hitem:" .. buybackList[i].id .. "|h[x]
 GetBuybackItemInfo = function(i) return "x", 1, 0, buybackList[i].qty end
 
 local ns = {}
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -671,6 +674,32 @@ do
     check(B.headButtons[#B.headButtons].label:GetText() == "Item", "and its header reads Item")
     d.bags.selected = nil
     check(rawget(B.sideButtons[2], "key") == "gfas:recent" and B.sideButtons[4].rule:IsShown(), "Recent Items, Protected and History sit under All Items, above a rule")
+    ns.toggleBags()
+end
+
+-- the top bar
+do
+    local d = ns.db()
+    d.auto = {}
+    ns.toggleBags()
+    local B = ns.bags
+    local sorted
+    C_Container.SortBags = function() sorted = true end
+    B.sortBtn:GetScript("OnClick")(B.sortBtn)
+    check(sorted, "Sort Items asks the game to sort")
+    B.bagBtn:GetScript("OnClick")(B.bagBtn)
+    check(B.bagBar:IsShown(), "Bags shows the bag bar")
+    B.bagBtn:GetScript("OnClick")(B.bagBtn)
+    check(not B.bagBar:IsShown(), "and hides it")
+    B.junkBtn:GetScript("OnClick")(B.junkBtn)
+    local row
+    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.quality > 0 then row = row or r end end
+    check(row and row.junk:IsShown(), "Junk mode covers the rows")
+    row.junk:GetScript("OnClick")(row.junk)
+    check(d.auto[row.rec.e.itemID] == true, "a click there puts the item on the Auto-Sell List")
+    B.junkBtn:GetScript("OnClick")(B.junkBtn)
+    check(not row.junk:IsShown(), "Junk again ends the mode")
+    d.auto = {}
     ns.toggleBags()
 end
 

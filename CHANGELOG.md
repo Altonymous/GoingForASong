@@ -9,6 +9,7 @@
 - A footer that counts, for what is shown, the items queued for each action (and in brackets those recommended for it, whatever you queue) and the protected ones; clicking a count shows just those items, and they stay (dimmed) when you queue one for something else, until you click again to show everything. Hovering your money shows what the queued items are worth, what following every recommendation would bring, and your projected gold after each. Your tracked currencies sit on the left.
 - Gray items show as queued for the vendor every visit, since they sell when a vendor opens; right-click Vendor on one keeps it, and a gray queued for another action is left to that action.
 - Recent Items, Protected and History at the top of the sidebar: the last 15 items you gained (more of a stack counts), every protected item you carry, and a log of what left this character's bags (sold, mailed, posted, sold at auction) with when, how many and the gold, newest first.
+- Top bar icons: Bags (a bag bar to equip, swap or drag out bags), Sort Items (the game's own sort, not in combat), Junk (click items to put them on the Auto-Sell List or take them off) and, where the game has one, Keyring (lists your keys).
 - Your EllesmereUI Bags choices are brought into Categorizor once, for the items its defaults would leave in Miscellaneous.
 
 **Changed**

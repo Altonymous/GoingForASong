@@ -24,6 +24,7 @@ BagLogic.lua
 Core.lua
 Skin.lua
 Bags.lua
+TopBar.lua
 Mail.lua
 Auction.lua
 Minimap.lua

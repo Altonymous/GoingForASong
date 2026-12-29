@@ -76,6 +76,13 @@ function bags.read()
         end
         free = free + (C_Container.GetContainerNumFreeSlots and C_Container.GetContainerNumFreeSlots(bag) or 0)
     end
+    if ns.keyringShown and ns.keyringShown() then
+        local keyring = ns.keyringBag()
+        for slot = 1, C_Container.GetContainerNumSlots(keyring) or 0 do
+            local e = ns.readSlot(keyring, slot)
+            if e then out[#out + 1] = e end
+        end
+    end
     bags.entries, bags.free = BagLogic.merge(out), free
     return bags.entries
 end
@@ -243,6 +250,13 @@ local function makeRow(i)
     r:SetScript("OnMouseWheel", function(_, delta) bags.scroll(-delta) end)
     r.slot = false
     addSlot(r)
+    r.junk = CreateFrame("Button", nil, r)
+    r.junk:SetFrameLevel((r:GetFrameLevel() or 1) + 20)
+    r.junk:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    r.junk:SetScript("OnClick", function() ns.junkClick(r) end)
+    r.junk:SetScript("OnEnter", function(self) r:GetScript("OnEnter")(r) end)
+    r.junk:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r.junk:Hide()
     return r
 end
 
@@ -266,6 +280,7 @@ local function fillLog(r, rec, width)
     r.title:Hide()
     r.fail:Hide()
     if r.slot then r.slot:Hide() end
+    r.junk:Hide()
     for _, b in ipairs(r.acts) do b:Hide() end
     r.icon:SetAlpha(1)
     r.name:SetAlpha(1)
@@ -353,6 +368,10 @@ local function fillRow(r, rec, width)
         r.name:SetPoint("RIGHT", r, "LEFT", x - 6, 0)
         local label = e.name or (e.link and e.link:match("%[(.-)%]")) or "Loading..."
         r.name:SetText(qualityHex(e.quality) .. label .. "|r" .. (ctx.protected and "  |cff8898a8protected|r" or ""))
+        r.junk:ClearAllPoints()
+        r.junk:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+        r.junk:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", x, 0)
+        r.junk:SetShown(ns.junkMode and ns.junkMode() or false)
         if r.slot then
             r.slot:ClearAllPoints()
             r.slot:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
@@ -373,6 +392,7 @@ local function fillRow(r, rec, width)
         Skin.font(r.title, size, rec.kind == "parent" and "accent" or "text")
         r.title:SetText(mark .. n.name .. "  |cff8898a8" .. rec.count .. "|r")
         if r.slot then r.slot:Hide() end
+        r.junk:Hide()
     end
 end
 
@@ -904,6 +924,7 @@ function bags.build()
     search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     Skin.font(search, 12, "text")
     bags.search = search
+    if ns.buildTopBar then ns.buildTopBar(top, search) end
 
     local side = CreateFrame("Frame", nil, f)
     side:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -(TOP_H + 1))
