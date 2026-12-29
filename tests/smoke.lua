@@ -914,6 +914,29 @@ do
     C_Item.GetItemCount = nil
 end
 
+-- a sidebar parent folds its sub-categories away
+do
+    ns.toggleBags()
+    local B = ns.bags
+    local function shown()
+        local n = 0
+        for _, b in ipairs(B.sideButtons) do if b:IsShown() then n = n + 1 end end
+        return n
+    end
+    local parent
+    for _, b in ipairs(B.sideButtons) do if b:IsShown() and b.fold:IsShown() then parent = parent or b end end
+    if parent then
+        local before = shown()
+        parent.fold:GetScript("OnClick")(parent.fold)
+        check(shown() < before, "folding a parent hides its sub-categories")
+        parent.fold:GetScript("OnClick")(parent.fold)
+        check(shown() == before, "and opening it shows them again")
+    else
+        check(false, "a sidebar parent has a fold arrow")
+    end
+    ns.toggleBags()
+end
+
 -- the bank opens its own window of the bank's items, with no Actions column
 do
     local savedEnum, slots, free = Enum, C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots

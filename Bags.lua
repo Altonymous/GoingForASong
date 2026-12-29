@@ -676,6 +676,15 @@ function bags.scroll(step)
     bags.drawList()
 end
 
+local EUI_ARROW = "Interface\\AddOns\\EllesmereUI\\media\\icons\\eui-arrow-left.png"
+local function euiArrow() return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("EllesmereUI") end
+
+-- the art points left: a half turn points it right (folded), a quarter turn down (open)
+local function paintFold(f, open)
+    if f.arrow then f.arrow:SetRotation(open and math.pi / 2 or math.pi)
+    else f.text:SetText(open and "-" or "+") end
+end
+
 local function sideButton(i)
     local b = CreateFrame("Button", nil, bags.side)
     b:SetHeight(SIDE_ROW_H)
@@ -701,6 +710,36 @@ local function sideButton(i)
     b.rule:SetPoint("BOTTOMLEFT", 8, 0)
     b.rule:SetPoint("BOTTOMRIGHT", -8, 0)
     b.rule:Hide()
+    b.fold = CreateFrame("Button", nil, b)
+    b.fold:SetSize(16, SIDE_ROW_H)
+    b.fold:SetPoint("RIGHT", b, "RIGHT", -4, 0)
+    b.fold.arrow, b.fold.text = false, false
+    if euiArrow() then
+        b.fold.arrow = b.fold:CreateTexture(nil, "OVERLAY")
+        b.fold.arrow:SetSize(10, 10)
+        b.fold.arrow:SetPoint("CENTER")
+        b.fold.arrow:SetTexture(EUI_ARROW)
+        b.fold.arrow:SetAlpha(0.4)
+    else
+        b.fold.text = Skin.fs(b.fold, 13, "dim", "CENTER")
+        b.fold.text:SetAllPoints()
+    end
+    b.fold:SetScript("OnClick", function()
+        local folds = state().sideFold
+        folds[b.key] = not folds[b.key] or nil
+        bags.drawSide()
+    end)
+    b.fold:SetScript("OnEnter", function(self)
+        if self.arrow then self.arrow:SetAlpha(0.9) end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(state().sideFold[b.key] and "Show its sub-categories" or "Hide its sub-categories")
+        GameTooltip:Show()
+    end)
+    b.fold:SetScript("OnLeave", function(self)
+        if self.arrow then self.arrow:SetAlpha(0.4) end
+        GameTooltip:Hide()
+    end)
+    b.fold:SetScript("OnMouseWheel", function(_, delta) bags.scrollSide(-delta) end)
     b:SetScript("OnClick", function(self)
         state().selected = self.key
         bags.offset = 0
@@ -741,10 +780,19 @@ function bags.drawSide()
     bags.sideTitle:SetShown(not rail)
     local items = { { key = nil, name = "All Items", total = bags.counts and bags.counts.all or 0, depth = 0 } }
     local hideEmpty = db().opts.bagsHideEmpty
+    local s0 = state()
+    s0.sideFold = s0.sideFold or {}
+    local folds = s0.sideFold
     local function add(n, depth)
         local total = bags.counts and bags.counts[n.key] or 0
         if hideEmpty and total == 0 and not n.pinned then return end
-        items[#items + 1] = { key = n.key, name = n.name, icon = n.icon, depth = depth, total = n.noCount and "" or total }
+        local kids = 0
+        for _, c in ipairs(n.children) do
+            if not (hideEmpty and (bags.counts and bags.counts[c.key] or 0) == 0) then kids = kids + 1 end
+        end
+        items[#items + 1] = { key = n.key, name = n.name, icon = n.icon, depth = depth, total = n.noCount and "" or total,
+            kids = kids > 0 and not n.view, folded = folds[n.key] }
+        if kids > 0 and folds[n.key] and not n.view then return end
         for _, c in ipairs(n.children) do add(c, depth + 1) end
     end
     local ruled = false
@@ -787,14 +835,18 @@ function bags.drawSide()
             b.label:SetPoint("RIGHT", b, "RIGHT", -34, 0)
             b.label:SetText(it.name)
             b.count:ClearAllPoints()
-            b.count:SetPoint("RIGHT", b, "RIGHT", -8, 0)
+            b.count:SetPoint("RIGHT", b, "RIGHT", it.kids and -22 or -8, 0)
             b.count:SetText(it.total)
+            b.fold:SetShown(it.kids and not rail or false)
+            if it.kids then paintFold(b.fold, not it.folded) end
             b.rule:SetShown(it.rule and not rail or false)
             b:Show()
         elseif b then
             b:Hide()
         end
     end
+    bags.sideUp:SetShown(bags.sideOffset > 0)
+    bags.sideDown:SetShown(bags.sideOffset + fit < #items)
 end
 
 local HISTORY_HEAD = { name = "Item", count = "Count", vendor = "How", ah = "When", profit = "Gold", actions = "" }
@@ -1234,6 +1286,47 @@ function bags.build()
         s.rail = not s.rail or nil
         bags.update()
     end)
+    -- More categories above or below: a fade with an arrow at that edge, which scrolls on a click.
+    local function hint(up)
+        local h = CreateFrame("Button", nil, side)
+        h:SetHeight(18)
+        h:SetFrameLevel((side:GetFrameLevel() or 1) + 10)
+        if up then
+            h:SetPoint("TOPLEFT", side, "TOPLEFT", 0, -28)
+            h:SetPoint("TOPRIGHT", side, "TOPRIGHT", -1, -28)
+        else
+            h:SetPoint("BOTTOMLEFT", side, "BOTTOMLEFT", 0, 0)
+            h:SetPoint("BOTTOMRIGHT", side, "BOTTOMRIGHT", -1, 0)
+        end
+        h.fade = h:CreateTexture(nil, "BACKGROUND")
+        h.fade:SetAllPoints()
+        h.fade:SetColorTexture(1, 1, 1, 1)
+        local dark, clear = { 0.06, 0.06, 0.07, 0.95 }, { 0.06, 0.06, 0.07, 0 }
+        if h.fade.SetGradient and CreateColor then
+            local a, b = CreateColor(unpack(up and clear or dark)), CreateColor(unpack(up and dark or clear))
+            h.fade:SetGradient("VERTICAL", a, b)
+        else
+            h.fade:SetColorTexture(unpack(dark))
+        end
+        h.arrow, h.text = false, false
+        if euiArrow() then
+            h.arrow = h:CreateTexture(nil, "OVERLAY")
+            h.arrow:SetSize(10, 10)
+            h.arrow:SetPoint("CENTER")
+            h.arrow:SetTexture(EUI_ARROW)
+            h.arrow:SetRotation(up and -math.pi / 2 or math.pi / 2)
+            h.arrow:SetAlpha(0.6)
+        else
+            h.text = Skin.fs(h, 12, "dim", "CENTER")
+            h.text:SetAllPoints()
+            h.text:SetText(up and "^" or "v")
+        end
+        h:SetScript("OnClick", function() bags.scrollSide(up and -3 or 3) end)
+        h:SetScript("OnMouseWheel", function(_, delta) bags.scrollSide(-delta) end)
+        h:Hide()
+        return h
+    end
+    bags.sideUp, bags.sideDown = hint(true), hint(false)
 
     local main = CreateFrame("Frame", nil, f)
     main:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0)
