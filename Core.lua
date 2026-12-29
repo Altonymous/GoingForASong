@@ -311,6 +311,10 @@ function ns.readSlot(bag, slot)
     if e.bound and not e.inSet then e.unusable = cannotUse(bag, slot) end
     if (classID == 2 or classID == 4) and not e.bound then e.damaged, e.repair = repairOf(bag, slot) end
     e.category, e.categoryName = ns.categoryOf(e.link or e.itemID, bag, slot)
+    if ns.ahOpen and ns.listingFor and not e.bound then
+        e.liveUnit = ns.listingFor(e)
+        e.handPriced = ns.handPriced(e) or nil
+    end
     return e
 end
 

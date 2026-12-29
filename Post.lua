@@ -146,8 +146,8 @@ end
 
 -- after the auction house's cut, each one sold earns less than a vendor pays for it
 local function belowVendor(e)
-    local price = ns.listingFor(e)
-    return price and e.vendorUnit and e.vendorUnit > 0 and price * (1 - Logic.AH_CUT) < e.vendorUnit
+    local p = e.vendorUnit and e.vendorUnit > 0 and Logic.profitEa(e, ns.db().opts)
+    return p and p < 0
 end
 
 function ns.postAge()
@@ -177,18 +177,22 @@ function ns.postRefresh()
         b.bg:SetColorTexture(unpack(b.hours == hours and Skin.style.tabOn or Skin.style.tabOff))
         b.text:SetTextColor(unpack(b.hours == hours and Skin.style.accent or Skin.style.dim))
     end
-    local price = ns.listingFor(e)
+    -- the same price the rows read, kept current while a price is typed or a listing picked
+    e.liveUnit = ns.listingFor(e)
+    local price = e.liveUnit
     local typing = panel.gold:HasFocus() or panel.silver:HasFocus() or panel.copper:HasFocus()
     if not typing then showPrice(price) end
     local tiers, at = paintTiers(e)
     panel.how:SetText(howWorkedOut(e, price, tiers, at))
     ns.postAge()
     local qty = ns.saleQty(e)
-    local get = price and math.floor(price * qty * (1 - Logic.AH_CUT)) or nil
+    local o = ns.db().opts
+    local get = price and math.floor(Logic.netAH(price, o) * qty) or nil
     local deposit = ns.deposit(e)
     panel.vals.get:SetText(coins(get))
     panel.vals.deposit:SetText(coins(deposit))
-    local profit = get and get - (e.vendorUnit or 0) * qty - (e.repair or 0)
+    local ea = e.vendorUnit and Logic.profitEa(e, o)
+    local profit = ea and math.floor(ea * qty + 0.5)
     panel.vals.profit:SetText(profit and ((profit >= 0 and "+" or "-") .. coins(math.abs(profit))) or "-")
     if profit and profit < 0 then panel.vals.profit:SetTextColor(1, 0.4, 0.4) else panel.vals.profit:SetTextColor(0.4, 0.85, 0.4) end
     local block = ns.postBlock(e)
@@ -332,7 +336,7 @@ local function build()
             local e = current()
             if not (byUser and e) then return end
             ns.sale(e).price = typedPrice()
-            ns.postRefresh()
+            ns.refresh()
         end)
         eb:SetScript("OnTabPressed", function(self)
             local order = { p.gold, p.silver, p.copper }
@@ -458,7 +462,7 @@ local function build()
             local e = current()
             if not (e and self.tier) then return end
             ns.pickPrice(e, self.tier.price)
-            ns.postRefresh()
+            ns.refresh()
         end)
         r:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -494,7 +498,8 @@ local function build()
     p:Hide()
 end
 
-ns.priceChanged = function() ns.postRefresh() end
+-- a new live price changes the rows (Auction, Profit, the recommendation), not just the panel
+ns.priceChanged = function() ns.refresh() end
 ns.onPriceTick = function() ns.postAge() end
 
 function ns.postPanelInit()

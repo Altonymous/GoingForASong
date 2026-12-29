@@ -77,6 +77,12 @@ local picked, sale = {}, {}
 
 function ns.pickedPrice(e) return picked[keyOf(e)] end
 
+-- the gamer set this item's price by hand, typed or by picking a listing
+function ns.handPriced(e)
+    local s = sale[keyOf(e)]
+    return (s and s.price) ~= nil or picked[keyOf(e)] ~= nil
+end
+
 -- choosing a listing sets the price to follow; a price typed in by hand is dropped
 function ns.pickPrice(e, price)
     picked[keyOf(e)] = price

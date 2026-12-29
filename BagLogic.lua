@@ -225,7 +225,7 @@ local function sortItems(list, sortKey, descending)
         local av, bv
         if sortKey == "count" then av, bv = a.count or 1, b.count or 1
         elseif sortKey == "vendor" then av, bv = (a.vendorUnit or 0) * (a.count or 1), (b.vendorUnit or 0) * (b.count or 1)
-        elseif sortKey == "ah" then av, bv = (a.ahUnit or 0) * (a.count or 1), (b.ahUnit or 0) * (b.count or 1)
+        elseif sortKey == "ah" then av, bv = (ns.Logic.unitPrice(a) or 0) * (a.count or 1), (ns.Logic.unitPrice(b) or 0) * (b.count or 1)
         end
         if av ~= nil and av ~= bv then
             if descending then return av > bv end
@@ -446,7 +446,7 @@ function BagLogic.footCounts(items, ctxOf, netAH)
         out[act][how] = out[act][how] + 1
         local count, v = e.count or 1, out.value[how]
         if act == "vendor" then v.vendor = v.vendor + (e.vendorUnit or 0) * count
-        elseif act == "auction" and e.ahUnit then v.auction = v.auction + netAH(e.ahUnit) * count end
+        elseif act == "auction" and ns.Logic.unitPrice(e) then v.auction = v.auction + netAH(ns.Logic.unitPrice(e)) * count end
     end
     for _, e in ipairs(items) do
         local ctx = ctxOf(e)

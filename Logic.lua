@@ -299,18 +299,26 @@ function Logic.depositEa(vendorUnit)
     return vendorUnit * Logic.DEPOSIT_RATE
 end
 
+-- The one auction price everything reads: what posting it now would list at, once the live auction house has been
+-- checked for it (or a price typed or picked), else Auctionator's last scan.
+function Logic.unitPrice(e)
+    return e.liveUnit or e.ahUnit
+end
+
 -- a repair is paid before posting, so it comes off what the auction house pays; the vendor buys it as it is
 function Logic.profitEa(e, opts)
-    if not e.ahUnit then return nil end
-    local p = Logic.netAH(e.ahUnit, opts) - e.vendorUnit - (e.repair or 0) / math.max(1, e.count or 1)
+    local unit = Logic.unitPrice(e)
+    if not unit then return nil end
+    local p = Logic.netAH(unit, opts) - e.vendorUnit - (e.repair or 0) / math.max(1, e.count or 1)
     if opts.safety then p = p - Logic.depositEa(e.vendorUnit) end
     return p
 end
 
 -- share of listings that must sell for the AH to beat the vendor
 function Logic.needPct(e, opts)
-    if not e.ahUnit then return nil end
-    local p = Logic.netAH(e.ahUnit, opts) - e.vendorUnit
+    local unit = Logic.unitPrice(e)
+    if not unit then return nil end
+    local p = Logic.netAH(unit, opts) - e.vendorUnit
     if p <= 0 then return nil end
     local d = Logic.depositEa(e.vendorUnit)
     if d <= 0 then return nil end
@@ -353,7 +361,7 @@ local function sellRate(t) return (t.sold + 1) / (t.sold + t.expired + 2) end
 
 -- The share of listings that must sell for the auction house to beat the vendor, 0 to 1; nil when it never does.
 local function breakEven(e, opts)
-    local p = Logic.netAH(e.ahUnit, opts) - e.vendorUnit
+    local p = Logic.netAH(Logic.unitPrice(e), opts) - e.vendorUnit
     local d = Logic.depositEa(e.vendorUnit)
     if p <= 0 or d <= 0 then return nil end
     return d / (p + d)
@@ -362,7 +370,7 @@ end
 -- True when the item has failed before and its record says it sells less often than it needs to
 -- to beat the vendor at today's prices.
 function Logic.losesOnAuction(e, db)
-    if not e.name or not e.ahUnit or (e.vendorUnit or 0) <= 0 then return false end
+    if not e.name or not Logic.unitPrice(e) or (e.vendorUnit or 0) <= 0 then return false end
     local t = Logic.listingTotals(db.auctionLog)[e.name]
     if not t or t.expired == 0 then return false end
     local need = breakEven(e, db.opts)
@@ -386,8 +394,9 @@ end
 function Logic.recommend(e, db, ageSecs, ignoreRecord)
     local o = db.opts
     if e.bound then return "" end
-    if not (e.ahUnit and e.ahUnit > 0) then return "scan" end
-    if o.staleOn and ageSecs and ageSecs > Logic.staleSeconds(o) then return "scan" end
+    local unit = Logic.unitPrice(e)
+    if not (unit and unit > 0) then return "scan" end
+    if not e.liveUnit and o.staleOn and ageSecs and ageSecs > Logic.staleSeconds(o) then return "scan" end
     if e.vendorUnit == 0 then return "auction" end
     local profit = Logic.profitEa(e, o)
     local belowLimit
@@ -809,7 +818,8 @@ function Logic.dropLosers(db, entries, opts)
     for _, e in ipairs(entries) do
         local amt = db.queueAmt and db.queueAmt[e.itemID]
         local queued = Logic.queueOf(db, e.itemID) == "auction" or (amt and amt.auction)
-        local p = queued and not e.bound and e.vendorUnit and Logic.profitEa(e, opts)
+        -- a price being typed or picked is the gamer's call, not a reason to take the item off
+        local p = queued and not e.bound and not e.handPriced and e.vendorUnit and Logic.profitEa(e, opts)
         if p and p < 0 then
             if Logic.queueOf(db, e.itemID) == "auction" then Logic.setQueue(db, e.itemID, nil) end
             if amt then
@@ -1144,7 +1154,7 @@ function Logic.explain(e, db, ageSecs)
             local need = Logic.needPct(e, o)
             if need then lines[2] = ("It would have to sell %d%% of the time to beat the vendor."):format(need) end
         elseif e.vendorUnit == 0 then
-            lines[1] = ("The vendor will not buy this. The AH pays %s each."):format(Logic.plainMoney(math.floor(Logic.netAH(e.ahUnit, o))))
+            lines[1] = ("The vendor will not buy this. The AH pays %s each."):format(Logic.plainMoney(math.floor(Logic.netAH(Logic.unitPrice(e), o))))
         else
             lines[1] = ("Auction is better. The AH pays %s more each than the vendor%s."):format(Logic.plainMoney(math.floor(p)), cut)
         end

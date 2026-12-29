@@ -1,4 +1,5 @@
 local ns = {}
+assert(loadfile("Logic.lua"))("GoingForASong", ns)
 assert(loadfile("BagLogic.lua"))("GoingForASong", ns)
 local B = ns.BagLogic
 local fails = 0
