@@ -395,14 +395,6 @@ ns.db().ignore = {}; ns.db().auto = {}
 ns.db().opts.grayOn = false
 fire("MERCHANT_SHOW")
 
--- the icon preview prints a heading and its candidates
-local printed = {}
-local realPrint = print
-print = function(...) printed[#printed + 1] = table.concat({ ... }, " ") end
-SlashCmdList.GOINGFORASONG("icons")
-print = realPrint
-check(#printed > 5 and printed[1]:find("candidate icons", 1, true), "/gfas icons lists the candidates")
-
 -- the mailbox: Auction items are mailed in one mail, and the history records them
 fire("MERCHANT_CLOSED")
 ns.db().ignore = {}

@@ -784,51 +784,9 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     end
 end)
 
--- /gfas icons: the candidate icons, drawn in chat so they can be compared in the game.
--- A green square means that texture does not exist on this client.
-local ICON_CANDIDATES = {
-    { "Keyring", { file = "INV_Misc_Key_03" }, { file = "INV_Misc_Key_04" }, { file = "INV_Misc_Key_10" },
-        { file = "INV_Misc_Key_13" }, { file = "INV_Misc_Key_14" } },
-    { "Bank", { path = "Interface\\Minimap\\Tracking\\Banker" }, { path = "Interface\\GossipFrame\\BankerGossipIcon" },
-        { atlas = "Banker" }, { atlas = "Crosshair_banker_32" }, { atlas = "ui-hud-minimap-tracking-banker" },
-        { atlas = "auctionhouse-icon-banker" } },
-}
-
-local function iconMarkup(c)
-    if c.atlas then return ("|A:%s:24:24|a atlas %s"):format(c.atlas, c.atlas) end
-    if c.spell then
-        local tex = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(c.spell)
-        return tex and ("|T%s:24|t the spell's own icon"):format(tex) or "spell icon not found"
-    end
-    if c.path then return ("|T%s:24|t %s"):format(c.path, c.path) end
-    return ("|TInterface\\Icons\\%s:24|t %s"):format(c.file, c.file)
-end
-
-function ns.previewIcons()
-    print("|cff66ccffGoing for a Song:|r candidate icons")
-    for _, row in ipairs(ICON_CANDIDATES) do
-        print("|cffffd100" .. row[1] .. "|r")
-        for i = 2, #row do print("   " .. iconMarkup(row[i])) end
-    end
-end
-
--- /gfas mouse: names the frame under the cursor 4 seconds later, so a key can be held over it first.
-local function printMouseFrame()
-    C_Timer.After(4, function()
-        local f = GetMouseFoci and GetMouseFoci()[1] or (GetMouseFocus and GetMouseFocus())
-        if not f then return print("GFAS mouse: nothing") end
-        local name = f.GetName and f:GetName() or (f.GetDebugName and f:GetDebugName()) or "?"
-        local attr = f.GetAttribute and function(k) return tostring(f:GetAttribute(k)) end or function() return "-" end
-        print(("GFAS mouse: %s, strata %s, type %s, alt-type1 %s, spell %s, macrotext %s"):format(name,
-            f.GetFrameStrata and f:GetFrameStrata() or "?", attr("type"), attr("alt-type1"), attr("spell"), attr("macrotext")))
-    end)
-end
-
 SLASH_GOINGFORASONG1 = "/gfas"
 SlashCmdList.GOINGFORASONG = function(input)
-    if (input or ""):match("^%s*icons") then ns.previewIcons()
-    elseif (input or ""):match("^%s*bags") then ns.toggleBags()
-    elseif (input or ""):match("^%s*takeover") then ns.offerTakeover()
-    elseif (input or ""):match("^%s*mouse") then printMouseFrame() end
+    if (input or ""):match("^%s*bags") then ns.toggleBags()
+    elseif (input or ""):match("^%s*takeover") then ns.offerTakeover() end
 end
 

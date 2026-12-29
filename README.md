@@ -47,7 +47,6 @@ The bag window opens beside them: pick a category on the left, or search.
 | Call | Arguments | Returns | Notes |
 |---|---|---|---|
 | `/gfas bags` | none | shows or hides the bag window | It also opens and closes with your existing bags |
-| `/gfas icons` | none | prints to chat | Shows the candidate icons for the action buttons |
 | Bag window key binding | Key Bindings, AddOns, Going for a Song | shows or hides the bag window | No key is bound by default |
 | Minimap icon | click | shows or hides the bag window | Drag it to move it |
 
