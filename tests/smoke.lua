@@ -1085,6 +1085,7 @@ do
     fire("GUILDBANKFRAME_OPENED")
     local G = ns.guild
     check(G.frame and G.frame:IsShown() and ns.bags.frame:IsShown(), "the guild bank opens its own window, and the bags")
+    check(GuildBankFrame:IsShown() and rawget(GuildBankFrame, "alpha") == 0, "the game's guild bank stays shown, but invisible")
     check(G.titleText:GetText() == "Samurai Clan's Bank" and G.freeText:GetText() == "2 / 98 slots", "titled with the guild and its slots")
     local items, row = 0, nil
     for _, r in ipairs(G.rows or {}) do

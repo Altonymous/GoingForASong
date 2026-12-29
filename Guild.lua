@@ -405,17 +405,30 @@ function ns.drawGuildFoot(w)
     ns.restButton(w.withdrawBtn, not canCash or held == 0)
 end
 
--- The game's guild bank frame is moved under a hidden parent, never hidden: hiding it ends the visit.
-local parked = CreateFrame("Frame")
-parked:Hide()
-
--- /gfas debug gameguild leaves the guild bank to the game's own frame until the next reload, to compare with it
+-- The game's guild bank frame stays shown, only invisible and too small to click: it loads as the vault opens,
+-- and hiding or reparenting it then ends the visit and starts a broken one that never closes when you walk away.
+-- /gfas debug gameguild leaves the guild bank to the game's own frame until the next reload, to compare with it.
 local gameOnly = false
-local function park() if _G.GuildBankFrame and not gameOnly then _G.GuildBankFrame:SetParent(parked) end end
-
+local hooked = false
+local function conceal()
+    local gb = _G.GuildBankFrame
+    if not gb or gameOnly then return end
+    gb:SetAlpha(0)
+    gb:SetScale(0.01)
+    gb:EnableMouse(false)
+    if not hooked then
+        hooked = true
+        gb:HookScript("OnShow", conceal)
+    end
+end
 function ns.guildGameOnly()
     gameOnly = true
-    if _G.GuildBankFrame then _G.GuildBankFrame:SetParent(UIParent) end
+    local gb = _G.GuildBankFrame
+    if gb then
+        gb:SetAlpha(1)
+        gb:SetScale(1)
+        gb:EnableMouse(true)
+    end
     if guild.frame then guild.frame:Hide() end
     say("the game's own guild bank is back until you reload; /gfas debug guild still records its events.")
 end
@@ -466,7 +479,7 @@ local function opened()
     if gameOnly then return end
     ns.guildOpen = true
     guild.tab, guild.viewing = nil, nil
-    park()
+    conceal()
     local bagsFrame = ns.bags.frame
     guild.openedBags = not (bagsFrame and bagsFrame:IsShown())
     if guild.openedBags then ns.setBagsShown(true) end
@@ -505,8 +518,7 @@ f:RegisterEvent("GUILDBANKFRAME_OPENED")
 f:RegisterEvent("GUILDBANKFRAME_CLOSED")
 f:SetScript("OnEvent", function(_, event, arg)
     if event == "ADDON_LOADED" then
-        -- parked as it loads, before the game shows it
-        if arg == "Blizzard_GuildBankUI" then park() end
+        if arg == "Blizzard_GuildBankUI" then conceal() end
         return
     end
     note(event, arg)
