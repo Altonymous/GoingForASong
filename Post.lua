@@ -1,7 +1,9 @@
 local _, ns = ...
 local Logic, BagLogic, Skin = ns.Logic, ns.BagLogic, ns.Skin
 
-local W, PAD, GAP, TIER_H, BOX_H, HEAD_H, FOOT_H, BAIT_W = 300, 14, 14, 18, 28, 24, 24, 34
+local W, PAD, GAP, TIER_H, BOX_H, HEAD_H, FOOT_H = 300, 14, 14, 18, 28, 24, 24
+-- the fishing skill's icon is a hook, the mark Chris picked for bait (Q114)
+local BAIT_ICON = "Interface\\Icons\\Trade_Fishing"
 local DURATIONS = { 2, 8, 24 }
 local COIN = {
     g = "Interface\\MoneyFrame\\UI-GoldIcon", s = "Interface\\MoneyFrame\\UI-SilverIcon", c = "Interface\\MoneyFrame\\UI-CopperIcon",
@@ -95,7 +97,7 @@ local function followed(e, tiers)
     local want = ns.pickedPrice(e)
     for i, t in ipairs(tiers or {}) do
         if want and t.price == want then return i end
-        if not want and not t.mine then return i end
+        if not want and not t.mine and not t.bait then return i end
     end
 end
 
@@ -125,6 +127,10 @@ local function paintTiers(e)
             local yours = t.mine and "  |cff8898a8yours|r" or ""
             row.price:SetText(coins(t.price) .. yours)
             row.qty:SetText(tostring(t.qty))
+            row.hook:SetShown(t.bait and true or false)
+            row.strikeP:SetShown(t.bait and true or false)
+            row.strikeQ:SetShown(t.bait and true or false)
+            row:SetAlpha(t.bait and 0.6 or 1)
             row.lit:SetShown(n == at)
             row.bar:SetShown(n == at)
             row:Show()
@@ -350,7 +356,7 @@ local function build()
     hLow:SetPoint("TOPLEFT", 10, -6)
     local hQty = Skin.fs(list, 11, "dim", "RIGHT")
     hQty:SetText("Available")
-    hQty:SetPoint("TOPRIGHT", -10 - BAIT_W, -7)
+    hQty:SetPoint("TOPRIGHT", -10, -7)
     local foot = Skin.tex(list, "BORDER", "border")
     foot:SetPoint("BOTTOMLEFT", 0, FOOT_H)
     foot:SetPoint("BOTTOMRIGHT", 0, FOOT_H)
@@ -384,17 +390,42 @@ local function build()
         r.bar:SetPoint("TOPLEFT")
         r.bar:SetPoint("BOTTOMLEFT")
         r.bar:SetWidth(3)
+        r.hook = r:CreateTexture(nil, "ARTWORK")
+        r.hook:SetSize(13, 13)
+        r.hook:SetPoint("LEFT", 8, 0)
+        r.hook:SetTexture(BAIT_ICON)
         r.price = Skin.fs(r, 12, "text", "LEFT")
-        r.price:SetPoint("LEFT", 9, 0)
+        r.price:SetPoint("LEFT", 26, 0)
         r.qty = Skin.fs(r, 12, "text", "RIGHT")
-        r.qty:SetPoint("RIGHT", -9 - BAIT_W, 0)
+        r.qty:SetPoint("RIGHT", -10, 0)
+        -- font strings cannot strike through, so a line is laid over the text
+        local function strike(fs)
+            local l = r:CreateTexture(nil, "OVERLAY")
+            l:SetColorTexture(0.9, 0.9, 0.9, 0.9)
+            l:SetHeight(1)
+            l:SetPoint("LEFT", fs, "LEFT", -1, 0)
+            l:SetPoint("RIGHT", fs, "RIGHT", 1, 0)
+            return l
+        end
+        r.strikeP, r.strikeQ = strike(r.price), strike(r.qty)
         r:SetScript("OnClick", function(self)
             local e = current()
             if not (e and self.tier) then return end
             ns.pickPrice(e, self.tier.price)
             ns.postRefresh()
         end)
-        tip(r, "Follow this listing", "Price this item from this listing instead.")
+        r:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            if self.tier and self.tier.bait then
+                GameTooltip:AddLine("Looks like bait")
+                GameTooltip:AddLine("This listing is far under the next one up, likely placed to drag prices down, so it is not followed. Click it to follow it anyway.", 1, 1, 1, true)
+            else
+                GameTooltip:AddLine("Follow this listing")
+                GameTooltip:AddLine("Price this item from this listing instead.", 1, 1, 1, true)
+            end
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
         pool[i] = r
     end
     p.layoutRows = function()

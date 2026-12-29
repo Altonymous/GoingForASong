@@ -771,6 +771,15 @@ do
         for i = 1, 3 do got[i] = P.tiers[i].tier and P.tiers[i].tier.price end
         check(table.concat(got, ",") == "4000,6000,9000" and select(2, ns.priceState(B.postNextE)) == 4000,
             "listings that come back out of order are sorted, and the cheapest is followed")
+        out = { 1000, 6000 }
+        local qty = { 1, 20 }
+        A.GetNumCommoditySearchResults = function() return 2 end
+        A.GetCommoditySearchResultInfo = function(_, i) return { unitPrice = out[i], quantity = qty[i] } end
+        ns.recheckNext()
+        fire("COMMODITY_SEARCH_RESULTS_UPDATED", B.postNextE.itemID)
+        A.GetNumCommoditySearchResults, A.GetCommoditySearchResultInfo = n, info
+        check(select(2, ns.priceState(B.postNextE)) == 6000 and P.tiers[1].hook:IsShown() and P.tiers[1].strikeP:IsShown()
+            and P.tiers[2].lit:IsShown() and not P.tiers[2].hook:IsShown(), "a bait listing is struck, hooked and passed over")
         ns.recheckNext()
         fire("COMMODITY_SEARCH_RESULTS_UPDATED", B.postNextE.itemID)
     end

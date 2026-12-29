@@ -47,7 +47,7 @@ function Logic.profileDefaults()
             postRule = "undercut", postUndercutNum = 1, postUndercutUnit = "copper", postHours = 8,
             mailHistForever = true, mailHistNum = 90, mailHistUnit = "days",
             auctionHistForever = true, auctionHistNum = 90, auctionHistUnit = "days", auctionProfit = "received",
-            bagsHideEmpty = true, keepFilter = false,
+            bagsHideEmpty = true, keepFilter = false, baitGap = 5,
         },
     }
 end
@@ -968,6 +968,26 @@ function Logic.batches(list, size)
 end
 
 Logic.COIN_COPPER = { copper = 1, silver = 100, gold = 10000 }
+
+-- Bait: a cheap listing placed to drag the price down. From the cheapest up, a listing far enough under the next
+-- one is bait, until one is not. Real sellers are guarded twice: bait can be only a small share of what is listed,
+-- and only a few listings, so a market that has simply fallen is still followed.
+local BAIT_SHARE, BAIT_MAX = 0.25, 3
+function Logic.markBait(tiers, gapPct)
+    local others, total = {}, 0
+    for _, t in ipairs(tiers) do
+        t.bait = nil
+        if not t.mine then others[#others + 1] = t; total = total + t.qty end
+    end
+    local gap, struck, n = (gapPct or 5) / 100, 0, 0
+    for i = 1, #others - 1 do
+        local t, up = others[i], others[i + 1]
+        if n >= BAIT_MAX or t.price > up.price * (1 - gap) or struck + t.qty > total * BAIT_SHARE then break end
+        t.bait = true
+        struck, n = struck + t.qty, n + 1
+    end
+    return tiers
+end
 
 function Logic.listingPrice(ahUnit, opts)
     if not ahUnit or ahUnit <= 0 then return nil end
