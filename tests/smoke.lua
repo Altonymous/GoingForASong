@@ -1167,6 +1167,30 @@ do
     ns.toggleBags()
 end
 
+-- an empty Junk stays in the sidebar, to drop things on
+do
+    local api = Songbook.API
+    local realCat = api.GetItemCategory
+    api.GetItemCategory = function(item)
+        local key, name = realCat(item)
+        if key == "junk" then return "miscellaneous", "Miscellaneous" end
+        return key, name
+    end
+    catListeners[1]()
+    ns.toggleBags()
+    ns.updateBags()
+    local B = ns.bags
+    local junk, herbs
+    for _, b in ipairs(B.sideButtons) do
+        if b:IsShown() and rawget(b, "key") == "junk" then junk = true end
+        if b:IsShown() and rawget(b, "key") == "custom:1" then herbs = true end
+    end
+    check(junk and not herbs, "Junk shows when empty; other empty categories stay hidden")
+    ns.toggleBags()
+    api.GetItemCategory = realCat
+    catListeners[1]()
+end
+
 -- a Hearthstone button in the top bar, shown while the window is open, hidden before combat
 do
     C_Item.GetItemCount = function(id) return id == 6948 and 1 or 0 end

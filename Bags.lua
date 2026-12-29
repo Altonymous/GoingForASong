@@ -121,6 +121,9 @@ if hasActs then COLS[#COLS + 1] = { "actions", "Actions", ACT_W } end
 
 local function db() return ns.db() end
 
+-- Junk stays in the sidebar when empty: it is where things are dropped to become junk.
+local SHOW_EMPTY = { junk = true }
+
 local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:history"] = true,
     ["gfas:guildlog"] = true, ["gfas:moneylog"] = true, ["gfas:guildinfo"] = true }
 
@@ -1141,10 +1144,10 @@ function bags.drawSide()
     local function add(n, depth)
         local counts = n.pinned and bags.counts or bags.catCounts or bags.counts
         local total = counts and counts[n.key] or 0
-        if hideEmpty and total == 0 and not n.pinned then return end
+        if hideEmpty and total == 0 and not n.pinned and not SHOW_EMPTY[n.key] then return end
         local kids = 0
         for _, c in ipairs(n.children) do
-            if not (hideEmpty and (counts and counts[c.key] or 0) == 0) then kids = kids + 1 end
+            if not (hideEmpty and (counts and counts[c.key] or 0) == 0 and not SHOW_EMPTY[c.key]) then kids = kids + 1 end
         end
         items[#items + 1] = { key = n.key, name = n.name, icon = n.icon, depth = depth, total = n.noCount and "" or total,
             kids = kids > 0, folded = folds[n.key], isArea = n.pinned }
@@ -1657,7 +1660,7 @@ function bags.update()
     entries = BagLogic.inArea(entries, bags.tree, s.area)
     bags.catCounts = BagLogic.counts(entries, bags.tree)
     -- a filter the view has nothing in would leave an empty list with no way back on screen
-    if s.selected and (bags.catCounts[s.selected] or 0) == 0 then s.selected = nil end
+    if s.selected and (bags.catCounts[s.selected] or 0) == 0 and not SHOW_EMPTY[s.selected] then s.selected = nil end
     local query = bags.query or ""
     local search = query ~= "" and function(e) return Logic.matches(query, e.name, e.categoryName) end or nil
     bags.footCounts = BagLogic.footCounts(BagLogic.shown(entries, bags.tree, s.selected, search), actionContext, netAH)
