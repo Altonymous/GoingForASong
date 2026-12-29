@@ -745,6 +745,20 @@ function Logic.findOwnSale(db, itemID, qty, now)
 end
 
 -- the newest matching sale that was not already bought back
+-- Where a Ctrl+Shift+clicked link goes: the group first, then whoever a whisper was last swapped with in the
+-- last minute, then Trade where it exists, else Say. at: { raid, instance, party, whisper = { name, t }, now, trade }.
+Logic.WHISPER_SECS = 60
+
+function Logic.linkTarget(at)
+    if at.raid then return "RAID" end
+    if at.instance then return "INSTANCE_CHAT" end
+    if at.party then return "PARTY" end
+    local w = at.whisper
+    if w and w.name and at.now - w.t <= Logic.WHISPER_SECS then return "WHISPER", w.name end
+    if at.trade then return "CHANNEL", at.trade end
+    return "SAY"
+end
+
 function Logic.markBuyback(db, itemID, qty, now)
     for i = #db.sold, 1, -1 do
         local r = db.sold[i]

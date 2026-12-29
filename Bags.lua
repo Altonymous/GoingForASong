@@ -438,16 +438,12 @@ function bags.debugClicks()
     say("logging bag-slot clicks until /reload: right-click an item at the merchant")
 end
 
--- Ctrl+Shift+click links to chat even with the chat box closed; Shift is the split and Ctrl the dressing room.
+-- Ctrl+Shift+click sends the link straight to chat; Shift is the split and Ctrl the dressing room.
 local function linkClick()
     return IsControlKeyDown() and IsShiftKeyDown()
 end
 
-local function linkToChat(link)
-    if not link then return end
-    if ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() then ChatEdit_InsertLink(link)
-    else ChatFrame_OpenChat(link) end
-end
+local function linkToChat(link) ns.sendLink(link) end
 
 -- The game's own bag-slot button, so clicks, drags and modified clicks behave exactly as in the bags.
 -- One built in combat is tainted (using its item is then blocked), so rows made in a fight get theirs later.

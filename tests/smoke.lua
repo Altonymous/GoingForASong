@@ -195,7 +195,10 @@ buybackList = {}
 ctrlDown, shiftDown, chatOpened = false, false, nil
 IsControlKeyDown = function() return ctrlDown end
 IsShiftKeyDown = function() return shiftDown end
-ChatFrame_OpenChat = function(text) chatOpened = text end
+SendChatMessage = function(text, kind) chatOpened = text; chatKind = kind end
+GetChannelName = function() return 0 end
+IsInRaid = IsInRaid or function() return false end
+IsInGroup = IsInGroup or function() return false end
 hooked = {}
 function hooksecurefunc(a, b, c)
     if type(a) == "table" then hooked[b] = c else _G["__hook_" .. a] = b end
@@ -1465,7 +1468,7 @@ do
     ctrlDown, shiftDown = true, true
     B.onRowClick({ rec = B.data[2] }, "LeftButton")
     ctrlDown, shiftDown = false, false
-    check(chatOpened == B.data[2].link, "Ctrl+Shift+click opens chat with the item's link")
+    check(chatOpened == B.data[2].link and chatKind == "SAY", "Ctrl+Shift+click sends the item's link to chat")
     buybackList = realBuyback
     -- a redraw reads the bags again, so the repair list is stubbed; test_logic covers its rules
     local realToRepair = ns.Logic.toRepair

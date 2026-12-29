@@ -630,6 +630,24 @@ function ns.buyBack(rec)
     print("|cff66ccffGoing for a Song:|r " .. (sale.name or "that item") .. " is no longer in the merchant's buyback list.")
 end
 
+local lastWhisper
+local function tradeChannel()
+    for i = 1, 20 do
+        local id, name = GetChannelName(i)
+        if id and id > 0 and type(name) == "string" and name:find("^Trade") then return id end
+    end
+end
+
+-- Sent from the click itself: Say and channel messages need the key or mouse press to still be happening.
+function ns.sendLink(link)
+    if not link then return end
+    local home = LE_PARTY_CATEGORY_HOME and IsInGroup(LE_PARTY_CATEGORY_HOME)
+    local instance = LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) and not home
+    local chatType, target = Logic.linkTarget({ raid = IsInRaid() and not instance, instance = instance,
+        party = IsInGroup() and not instance, whisper = lastWhisper, now = time(), trade = tradeChannel() })
+    SendChatMessage(link, chatType, nil, target)
+end
+
 function ns.addAuto(itemID)
     local name = C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID) or ("Item " .. itemID)
     local sell = select(11, C_Item.GetItemInfo(itemID))
@@ -707,6 +725,8 @@ frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("MERCHANT_SHOW")
 frame:RegisterEvent("MERCHANT_CLOSED")
 frame:RegisterEvent("MERCHANT_UPDATE")
+frame:RegisterEvent("CHAT_MSG_WHISPER")
+frame:RegisterEvent("CHAT_MSG_WHISPER_INFORM")
 frame:RegisterEvent("MAIL_SHOW")
 frame:RegisterEvent("MAIL_CLOSED")
 frame:RegisterEvent("AUCTION_HOUSE_SHOW")
@@ -842,7 +862,7 @@ local function startCategories()
     api.AddListener(categoriesChanged)
 end
 
-frame:SetScript("OnEvent", function(_, event, arg1)
+frame:SetScript("OnEvent", function(_, event, arg1, ...)
     if event == "ADDON_LOADED" then
         if arg1 ~= "GoingForASong" then return end
         ns.me = UnitName("player") or "Unknown"
@@ -889,6 +909,10 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         C_Timer.After(0.3, function() if ns.bankOpen then ns.bankQueued() end end)
     elseif event == "BANKFRAME_CLOSED" then
         ns.bankOpen = false
+    elseif event == "CHAT_MSG_WHISPER" or event == "CHAT_MSG_WHISPER_INFORM" then
+        local who = ...
+        -- a name can be a secret value in combat; those are left out rather than compared
+        if type(who) == "string" and not (issecretvalue and issecretvalue(who)) then lastWhisper = { name = who, t = time() } end
     elseif event == "MERCHANT_UPDATE" then
         recordOutsideSales(snapshotBuyback())
         refreshSoon()

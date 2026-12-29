@@ -519,5 +519,17 @@ do
     eq(#unknown, 1, "a price of unknown age asks for a scan too")
 end
 
+do
+    local w = { name = "Pal", t = 100 }
+    eq(L.linkTarget({ raid = true, party = true, whisper = w, now = 110, trade = 2 }), "RAID", "a raid comes first")
+    eq(L.linkTarget({ instance = true, now = 0 }), "INSTANCE_CHAT", "a dungeon-finder group uses instance chat")
+    eq(L.linkTarget({ party = true, whisper = w, now = 110 }), "PARTY", "then the party")
+    local t, who = L.linkTarget({ whisper = w, now = 160, trade = 2 })
+    eq(t .. ":" .. who, "WHISPER:Pal", "then a whisper from the last minute")
+    local c, id = L.linkTarget({ whisper = w, now = 161, trade = 2 })
+    eq(c .. ":" .. id, "CHANNEL:2", "an older whisper gives way to Trade")
+    eq(L.linkTarget({ now = 0 }), "SAY", "with nothing else, Say")
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)
