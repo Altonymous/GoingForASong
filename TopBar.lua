@@ -204,6 +204,14 @@ function ns.buildTopBar(top, search)
     end
     local eui = euiBags()
 
+    local sort = iconButton(top, eui and { file = EUI_MEDIA .. "clean-up.png" } or { file = "Interface\\Icons\\INV_Pet_Broom", crop = true },
+        "Sort Items", function()
+            if InCombatLockdown() or not C_Container.SortBags then return end
+            C_Container.SortBags()
+        end, "Asks the game to sort your bags. Not in combat.")
+    bags.sortBtn = sort
+    place(sort)
+
     if hasKeyring() then
         local key = iconButton(top, { file = "Interface\\Buttons\\UI-Button-KeyRing" }, "Keyring", function(self)
             state().keyring = not state().keyring or nil
@@ -221,13 +229,6 @@ function ns.buildTopBar(top, search)
     bags.junkBtn = junk
     place(junk)
 
-    local sort = iconButton(top, eui and { file = EUI_MEDIA .. "clean-up.png" } or { file = "Interface\\Icons\\INV_Pet_Broom", crop = true },
-        "Sort Items", function()
-            if InCombatLockdown() or not C_Container.SortBags then return end
-            C_Container.SortBags()
-        end, "Asks the game to sort your bags. Not in combat.")
-    bags.sortBtn = sort
-    place(sort)
 
     local bagBtn = iconButton(top, { atlas = "bag-main" }, "Bags", nil, "Shows or hides your bags, to swap them.")
     local bar = buildBagBar(bagBtn)

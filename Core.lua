@@ -780,14 +780,11 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     end
 end)
 
--- /gfas icons: the candidate icons for the action buttons, drawn in chat so they can be compared in the game.
+-- /gfas icons: the candidate icons, drawn in chat so they can be compared in the game.
 -- A green square means that texture does not exist on this client.
 local ICON_CANDIDATES = {
-    { "Auction", { atlas = "Auctioneer" }, { file = "INV_Hammer_20" }, { file = "INV_Misc_Coin_02" }, { file = "INV_Misc_Note_06" } },
-    { "Vendor", { atlas = "Vendor" }, { file = "INV_Misc_Coin_01" }, { file = "INV_Misc_Coin_17" }, { file = "INV_Misc_Bag_10" } },
-    { "Mail", { atlas = "Mailbox" }, { file = "INV_Letter_15" }, { file = "INV_Letter_02" }, { file = "INV_Letter_18" } },
-    { "Bank", { atlas = "Banker" }, { file = "INV_Box_02" }, { file = "INV_Misc_Bag_09" }, { file = "INV_Crate_01" } },
-    { "Disenchant", { spell = 13262 }, { file = "Spell_Holy_RemoveCurse" }, { file = "INV_Enchant_DustStrange" }, { file = "INV_Enchant_ShardGlimmeringLarge" } },
+    { "Sort Items", { atlas = "bags-button-autosort-up" }, { file = "INV_Pet_Broom" }, { file = "INV_Misc_EngGizmos_30" },
+        { file = "Trade_Engineering" }, { path = "Interface\\AddOns\\EllesmereUIBags\\Media\\clean-up.png" } },
 }
 
 local function iconMarkup(c)
@@ -796,11 +793,12 @@ local function iconMarkup(c)
         local tex = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(c.spell)
         return tex and ("|T%s:24|t the spell's own icon"):format(tex) or "spell icon not found"
     end
+    if c.path then return ("|T%s:24|t the current one"):format(c.path) end
     return ("|TInterface\\Icons\\%s:24|t %s"):format(c.file, c.file)
 end
 
 function ns.previewIcons()
-    print("|cff66ccffGoing for a Song:|r candidate icons for the action buttons")
+    print("|cff66ccffGoing for a Song:|r candidate icons")
     for _, row in ipairs(ICON_CANDIDATES) do
         print("|cffffd100" .. row[1] .. "|r")
         for i = 2, #row do print("   " .. iconMarkup(row[i])) end
