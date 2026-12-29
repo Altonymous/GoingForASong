@@ -264,13 +264,16 @@ function ns.buildTopBar(top, search)
     -- the icons right of this act on the bags; those left of it go somewhere else
     -- a frame, not a bare texture: the Hearthstone is a protected button anchored along this chain, and
     -- protected frames cannot hang off a region
-    local divider = CreateFrame("Frame", nil, top)
-    divider:SetSize(1, ICON)
-    divider.line = divider:CreateTexture(nil, "ARTWORK")
-    divider.line:SetAllPoints()
-    divider.line:SetColorTexture(1, 1, 1, 0.2)
-    place(divider)
-    bags.topDivider = divider
+    local function divider()
+        local d = CreateFrame("Frame", nil, top)
+        d:SetSize(1, ICON)
+        d.line = d:CreateTexture(nil, "ARTWORK")
+        d.line:SetAllPoints()
+        d.line:SetColorTexture(1, 1, 1, 0.2)
+        place(d)
+        return d
+    end
+    bags.topDivider = divider()
 
     ns.buildSwitch(top, bags, "bags", place)
 
@@ -320,6 +323,7 @@ function ns.buildTopBar(top, search)
     paintBank(ns.bankOpen and true or false)
     bags.bankBtn = bankBtn
     place(bankBtn)
+    bags.hearthDivider = divider()
 
     local spot = CreateFrame("Frame", nil, top)
     spot:SetSize(ICON, ICON)
