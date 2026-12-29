@@ -1229,7 +1229,8 @@ function bags.build()
     line:SetPoint("BOTTOMRIGHT")
     line:SetHeight(1)
     bags.titleText = Skin.fs(top, 20, "text", "LEFT")
-    bags.titleText:SetPoint("LEFT", top, "LEFT", 12, 0)
+    -- the sidebar starts 1 px in and its text 10 px past that; the bigger title font's own lead-in takes 1 more
+    bags.titleText:SetPoint("LEFT", top, "LEFT", 10, 0)
     bags.freeText = Skin.fs(top, 16, "dim", "LEFT")
     bags.freeText:SetPoint("LEFT", bags.titleText, "RIGHT", 10, 0)
 
@@ -1254,7 +1255,7 @@ function bags.build()
 
     -- drawn as EllesmereUI's own search box: a dark field under a one-pixel grey edge
     local search = CreateFrame("EditBox", nil, top)
-    search:SetSize(200, 30)
+    search:SetSize(200, 32)
     search:SetPoint("RIGHT", close, "LEFT", -14, 0)
     search:SetAutoFocus(false)
     search:SetTextInsets(8, 8, 0, 0)
