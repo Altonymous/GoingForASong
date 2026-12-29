@@ -268,6 +268,11 @@ do
     SlashCmdList.GOINGFORASONG("bags")
     local B = ns.bags
     check(B.frame and B.frame:IsShown(), "/gfas bags opens the bag window")
+    local realColors, realName = RAID_CLASS_COLORS, UnitNameUnmodified
+    RAID_CLASS_COLORS = { DRUID = { colorStr = "ffff7c0a" } }
+    UnitNameUnmodified = function() return "Crawler", "Smith" end
+    check(B.ownerName() == "|cffff7c0aCrawler Smith|r", "the title has the full name in the class colour")
+    RAID_CLASS_COLORS, UnitNameUnmodified = realColors, realName
     check(#B.entries == 5, "the bag window reads every slot")
     local kinds, names = {}, {}
     for _, rec in ipairs(B.data) do

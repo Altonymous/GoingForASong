@@ -8,7 +8,7 @@ end
 
 local cats = {
     { key = "junk", name = "Junk" },
-    { key = "quest_items", name = "Quest Items", parent = "quests" },
+    { key = "quest_starters", name = "Quest Starters", parent = "quests" },
     { key = "custom:1", name = "Herbs" },
     { key = "camp", name = "Camp", parent = "field_kit" },
     { key = "supplies", name = "Supplies", parent = "field_kit" },
@@ -90,5 +90,15 @@ local merged = B.merge({ { itemID = 1, link = "a", name = "Potion", count = 3, b
 eq(#merged, 3, "two potion stacks become one row, two swords stay apart")
 eq(merged[1].count, 8, "the counts add up"); eq(merged[1].bag .. ":" .. merged[1].slot, "0:2", "the first stack stands for the row")
 eq(#merged[1].stacks, 2, "the row knows its stacks")
+
+-- Quests holds plain quest items of its own as well as its sub-categories
+do
+    local q = { it("Letter", "quests"), it("Note", "quest_starters") }
+    local qc = B.counts(q, tree)
+    eq(qc.quests, 2, "Quests counts its own items and its sub-categories'")
+    local qr = B.rows(q, tree, "quests", nil, { hideEmpty = true })
+    eq(qr[1].node.key, "quests", "Quests header"); eq(qr[2].e.name, "Letter", "its own item sits right under it")
+    eq(qr[3].node.key, "quest_starters", "then its sub-category"); eq(qr[4].e.name, "Note", "with its item")
+end
 
 if fails == 0 then print("ok") else print(fails .. " failures") os.exit(1) end

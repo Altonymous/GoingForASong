@@ -97,7 +97,7 @@ r, whole = L.ellesmereRule({ all = { inSet = false, slots = {} } })
 eq(r, nil, "off conditions are no rule"); eq(whole, true, "and nothing is lost")
 eq(select(2, L.ellesmereRule(nil)), true, "no rule set is fine")
 local ccats = { { key = "junk", name = "Junk" }, { key = "camp", name = "Camp", parent = "field_kit" },
-    { key = "tools", name = "Tools" }, { key = "materials", name = "Materials" }, { key = "quest_items", name = "Quest Items" }, { key = "fishing", name = "Fishing" }, { key = "tackle", name = "Tackle", parent = "fishing" },
+    { key = "tools", name = "Tools" }, { key = "materials", name = "Materials" }, { key = "quests", name = "Quests" }, { key = "fishing", name = "Fishing" }, { key = "tackle", name = "Tackle", parent = "fishing" },
     { key = "miscellaneous", name = "Miscellaneous" } }
 local now = { [6948] = "miscellaneous", [211527] = "miscellaneous", [7005] = "tools", [6256] = "tackle", [216483] = "miscellaneous" }
 local list, lost, left = L.ellesmereImport({

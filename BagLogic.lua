@@ -5,7 +5,7 @@ ns.BagLogic = BagLogic
 
 -- The sidebar's own order for Categorizor's top-level categories; Categorizor's order says where items land, not
 -- where they are drawn.
-BagLogic.TOP_ORDER = { "field_kit", "fishing", "professions", "equipment", "gfas:sets", "quests",
+BagLogic.TOP_ORDER = { "field_kit", "fishing", "professions", "equipment", "gfas:sets", "quests", "reputation",
     "containers", "keys", "junk", "miscellaneous" }
 
 -- categories: Categorizor's list ({ key, name, icon, parent }). sets: the character's equipment sets

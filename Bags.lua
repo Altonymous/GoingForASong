@@ -53,6 +53,14 @@ local function cell(e, key)
     return "", ""
 end
 
+function bags.ownerName()
+    local name = ns.fullName() or ns.me or ""
+    local class = select(2, UnitClass("player"))
+    local color = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    if color and color.colorStr then return "|c" .. color.colorStr .. name .. "|r" end
+    return name
+end
+
 function bags.read()
     local out, free = {}, 0
     local first, last = ns.bagRange()
@@ -351,7 +359,7 @@ function ns.updateBags()
     local matches = query ~= "" and function(e) return Logic.matches(query, e.name, e.categoryName) end or nil
     bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
         { hideEmpty = db().opts.bagsHideEmpty, collapsed = s.collapsed, sortKey = s.sortKey, descending = s.descending })
-    bags.titleText:SetText((ns.me or UnitName("player") or "") .. "'s Inventory")
+    bags.titleText:SetText(bags.ownerName() .. "'s Inventory")
     bags.freeText:SetText(bags.free .. " Slots free")
     bags.drawSide()
     paintHeader()
