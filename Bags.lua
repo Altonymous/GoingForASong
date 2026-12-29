@@ -574,7 +574,7 @@ local function footTip(self)
 end
 
 local TIP_ROWS = { { "vendor", "Vendor" }, { "auction", "Auction" }, { "disenchant", "Disenchant" }, { "gain", "Gain", true },
-    { "now", "Your money now" }, { "total", "New total", true } }
+    { "now", "Current Gold" }, { "total", "Projected Gold", true } }
 
 local function moneyTip(owner)
     local tip = bags.moneyTip
