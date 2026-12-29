@@ -13,29 +13,66 @@ local SIDE_ROW_H = 30
 local ACT_SIZE, ACT_GAP = 30, 3
 local QUEUE_ONCE = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local QUEUE_ALWAYS = "Interface\\Buttons\\UI-RefreshButton"
--- Candidates for the recommended action's corner badge, tried in the game with /gfas rec.
-local REC_BADGES = {
-    { atlas = "auctionhouse-icon-favorite", name = "auction house star" },
-    { path = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1", name = "raid star" },
-    { path = "Interface\\COMMON\\ReputationStar", coords = { 0, 0.5, 0, 0.5 }, name = "reputation star" },
-    { path = "Interface\\MoneyFrame\\UI-GoldIcon", name = "gold coin" },
-    { path = "Interface\\BUTTONS\\UI-MicroStream-Yellow", name = "yellow arrow" },
-    { path = "Interface\\COMMON\\Indicator-Yellow", name = "yellow dot" },
+-- Candidates for marking the recommended action, tried in the game with /gfas rec.
+local REC_MARKS = {
+    { kind = "disc", atlas = "auctionhouse-icon-favorite", name = "auction house star on a dark disc" },
+    { kind = "disc", path = "Interface\\COMMON\\ReputationStar", coords = { 0, 0.5, 0, 0.5 }, name = "reputation star on a dark disc" },
+    { kind = "glow", name = "pulsing glow" },
+    { kind = "dim", name = "the other buttons dimmed" },
 }
-local recBadge = 1
+local recMark = 1
 
-local function paintBadge(t)
-    local c = REC_BADGES[recBadge]
-    local ok = true
-    if c.atlas then ok = t:SetAtlas(c.atlas) ~= false
-    else t:SetTexture(c.path); t:SetTexCoord(unpack(c.coords or { 0, 1, 0, 1 })) end
-    return ok
+local function paintStar(t, c)
+    if c.atlas then return t:SetAtlas(c.atlas) ~= false end
+    t:SetTexture(c.path)
+    t:SetTexCoord(unpack(c.coords or { 0, 1, 0, 1 }))
+    return true
+end
+
+local function pulse(b)
+    if b.glow then return b.glow end
+    local g = b:CreateTexture(nil, "OVERLAY", nil, 3)
+    g:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    g:SetBlendMode("ADD")
+    g:SetVertexColor(1, 0.85, 0.2)
+    g:SetSize(ACT_SIZE * 1.9, ACT_SIZE * 1.9)
+    g:SetPoint("CENTER", b, "CENTER", 0, 0)
+    local anim = b.CreateAnimationGroup and b:CreateAnimationGroup()
+    if anim then
+        anim:SetLooping("BOUNCE")
+        local fade = anim:CreateAnimation("Alpha")
+        if fade then
+            fade:SetTarget(g)
+            fade:SetFromAlpha(0.35)
+            fade:SetToAlpha(1)
+            fade:SetDuration(0.8)
+        end
+    end
+    g.anim = anim or false
+    b.glow = g
+    return g
+end
+
+-- What the recommended action gets, and how much the row's other buttons dim.
+local function paintRec(b, rec, queued, rowRec)
+    local c = REC_MARKS[recMark]
+    local on = rec and not queued
+    local disc = on and c.kind == "disc" and paintStar(b.badge, c)
+    b.badge:SetShown(disc and true or false)
+    b.disc:SetShown(disc and true or false)
+    b.discEdge:SetShown(disc and true or false)
+    if c.kind == "glow" or b.glow then
+        local g = pulse(b)
+        local show = on and c.kind == "glow"
+        g:SetShown(show and true or false)
+        if g.anim then if show then g.anim:Play() else g.anim:Stop() end end
+    end
+    return c.kind == "dim" and rowRec and not rec and not queued
 end
 
 function ns.nextRecBadge()
-    recBadge = recBadge % #REC_BADGES + 1
-    local c = REC_BADGES[recBadge]
-    print(("|cff66ccffGoing for a Song:|r badge %d of %d, %s"):format(recBadge, #REC_BADGES, c.name))
+    recMark = recMark % #REC_MARKS + 1
+    print(("|cff66ccffGoing for a Song:|r recommended mark %d of %d, %s"):format(recMark, #REC_MARKS, REC_MARKS[recMark].name))
     ns.updateBags()
 end
 local ACT_W = #BagLogic.ACTIONS * (ACT_SIZE + ACT_GAP) + 10
@@ -179,6 +216,7 @@ local function paintAction(b, e, ctx)
     b.tex:SetDesaturated(not enabled)
     -- a queued action dims its icon under a mark, so the mark reads at a glance
     local shade = queued and 0.35 or (rec or pressed) and 1 or 0.75
+    if paintRec(b, rec, queued, ctx.rec and enabled) then shade = 0.3 end
     b.tex:SetVertexColor(shade, shade, shade)
     b.mark:SetShown(queued ~= nil)
     if queued then
@@ -188,7 +226,6 @@ local function paintAction(b, e, ctx)
         b.mark:SetDesaturated(always)
         if always then b.mark:SetVertexColor(0.35, 1, 0.45) else b.mark:SetVertexColor(1, 1, 1) end
     end
-    b.badge:SetShown(rec and not queued and paintBadge(b.badge) and true or false)
     if pressed then b.edge:SetColorTexture(0.53, 0.6, 0.66, 1)
     else b.edge:SetColorTexture(0.16, 0.18, 0.2, 1) end
 end
@@ -232,10 +269,32 @@ local function actionButton(r, a)
     b.mark:SetPoint("TOPLEFT", 2, -2)
     b.mark:SetPoint("BOTTOMRIGHT", -2, 2)
     b.mark:Hide()
+    -- a dark disc under the star, since gold on the gold action icons hardly shows
+    b.discEdge = b:CreateTexture(nil, "OVERLAY", nil, 0)
+    b.discEdge:SetSize(19, 19)
+    b.discEdge:SetPoint("CENTER", b, "TOPRIGHT", -3, -3)
+    b.discEdge:SetColorTexture(0.55, 0.47, 0.2, 1)
+    b.disc = b:CreateTexture(nil, "OVERLAY", nil, 1)
+    b.disc:SetSize(17, 17)
+    b.disc:SetPoint("CENTER", b.discEdge, "CENTER", 0, 0)
+    b.disc:SetColorTexture(0.04, 0.04, 0.05, 1)
+    local mask = b.CreateMaskTexture and b:CreateMaskTexture()
+    if mask then
+        mask:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetAllPoints(b.discEdge)
+        b.discEdge:AddMaskTexture(mask)
+        local inner = b:CreateMaskTexture()
+        inner:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        inner:SetAllPoints(b.disc)
+        b.disc:AddMaskTexture(inner)
+    end
     b.badge = b:CreateTexture(nil, "OVERLAY", nil, 2)
     b.badge:SetSize(14, 14)
-    b.badge:SetPoint("TOPRIGHT", 2, 2)
+    b.badge:SetPoint("CENTER", b.discEdge, "CENTER", 0, 0)
+    b.discEdge:Hide()
+    b.disc:Hide()
     b.badge:Hide()
+    b.glow = false
     b:SetScript("OnClick", function(self, button)
         bags.onAction(self:GetParent(), self.key, button)
         if GameTooltip:IsOwned(self) then actionTip(self) end

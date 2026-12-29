@@ -923,5 +923,16 @@ do
     C_Item.GetItemCount = nil
 end
 
+-- each recommended-mark candidate draws without errors
+do
+    ns.toggleBags()
+    local p = print
+    print = function() end
+    for _ = 1, 4 do ns.nextRecBadge() end
+    print = p
+    check(true, "every recommended mark draws")
+    ns.toggleBags()
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)
