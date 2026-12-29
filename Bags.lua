@@ -1286,6 +1286,20 @@ local function pinnedViews(entries)
     return views
 end
 
+local function auctionDefs()
+    return {
+        { key = "gfas:sec:queued", name = "Queued for Auction", strip = true, has = function(e)
+            local c = actionContext(e)
+            return c.queued == "auction" or (c.part and c.part.auction) and true or false
+        end },
+        { key = "gfas:sec:recommended", name = "Recommended for Auction", has = function(e)
+            local c = actionContext(e)
+            return c.rec == "auction" and (BagLogic.actionState(e, "auction", c)) and true or false
+        end },
+        { key = "gfas:sec:other", name = "Other Auctionable Items", has = function() return true end },
+    }
+end
+
 -- The auction house opening takes the window to Auction, and closing it goes back to where you were.
 function bags.auctionArea(open)
     if not hasActs then return end
@@ -1317,6 +1331,7 @@ function bags.update()
     if s.selected and not BagLogic.find(bags.tree, s.selected) then s.selected = nil end
     -- an area that has gone (Auction once the auction house closes) falls back to All Items
     if s.area and not BagLogic.find(bags.tree, s.area) then s.area = nil end
+    local allEntries = entries
     entries = BagLogic.inArea(entries, bags.tree, s.area)
     bags.catCounts = BagLogic.counts(entries, bags.tree)
     -- a filter the view has nothing in would leave an empty list with no way back on screen
@@ -1336,6 +1351,22 @@ function bags.update()
         end
         matches = function(e) return (not search or search(e)) and bags.footSet[e.link or e.itemID] end
     end
+    -- The queue is worked through in the Auction view's order, filter and all; from any other view the post panel
+    -- keeps going through the whole queue.
+    local auctionData
+    if hasActs and BagLogic.find(bags.tree, "gfas:auction") then
+        local inAuction = s.area == "gfas:auction"
+        local order
+        auctionData, order = BagLogic.sections(BagLogic.inArea(allEntries, bags.tree, "gfas:auction"), bags.tree,
+            inAuction and s.selected or nil, inAuction and matches or nil,
+            { hideEmpty = true, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending }, auctionDefs())
+        bags.skipped = bags.skipped or {}
+        bags.postQueue = order["gfas:sec:queued"]
+        bags.postNextE = BagLogic.postNext(bags.postQueue, bags.skipped, bags.chosenNext)
+    else
+        bags.postQueue, bags.postNextE = {}, nil
+    end
+    if hasActs and ns.watchNext then ns.watchNext(bags.postNextE) end
     if LOG_VIEWS[s.area] then
         local d = db()
         bags.data = {}
@@ -1346,29 +1377,11 @@ function bags.update()
         end
         BagLogic.sortHistory(bags.data, s.histSort, s.histDesc)
     elseif s.area == "gfas:auction" then
-        local function ctxOf(e) return actionContext(e) end
-        local defs = {
-            { key = "gfas:sec:queued", name = "Queued for Auction", strip = true, has = function(e)
-                local c = ctxOf(e)
-                return c.queued == "auction" or (c.part and c.part.auction) and true or false
-            end },
-            { key = "gfas:sec:recommended", name = "Recommended for Auction", has = function(e)
-                local c = ctxOf(e)
-                return c.rec == "auction" and (BagLogic.actionState(e, "auction", c)) and true or false
-            end },
-            { key = "gfas:sec:other", name = "Other Auctionable Items", has = function() return true end },
-        }
-        local order
-        bags.data, order = BagLogic.sections(entries, bags.tree, s.selected, matches,
-            { hideEmpty = true, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending }, defs)
-        bags.skipped = bags.skipped or {}
-        bags.postQueue = order["gfas:sec:queued"]
-        bags.postNextE = BagLogic.postNext(bags.postQueue, bags.skipped, bags.chosenNext)
+        bags.data = auctionData
     else
         bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
             { hideEmpty = (act or s.area) and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending })
     end
-    if s.area ~= "gfas:auction" then bags.postQueue, bags.postNextE = {}, nil end
     bags.paintStrip()
     if isGuild then
         if ns.paintGuildTop then ns.paintGuildTop(bags) end

@@ -738,6 +738,20 @@ do
     ns.Logic.setQueue(d, sellable[2].itemID, "auction")
     ns.updateBags()
     check(#B.postQueue == 2 and B.strip.sub:GetText() == "1 of 2", "two queued: posting 1 of 2")
+    check(searched[#searched] == B.postNextE.itemID, "the item posting next gets its price checked")
+    local before = #searched
+    ns.updateBags()
+    check(#searched == before, "and not again on every redraw")
+    fire("COMMODITY_SEARCH_RESULTS_UPDATED", B.postNextE.itemID)
+    ns.priceTick()
+    check(#searched == before, "a fresh price is left alone")
+    local realTime = time
+    time = function() return realTime() + 16 end
+    ns.priceTick()
+    time = realTime
+    check(#searched == before + 1 and searched[#searched] == B.postNextE.itemID, "after 15 s waiting it is checked again")
+    check(ns.listingFor(B.postNextE) ~= nil, "and the old price stays usable while it is")
+    fire("COMMODITY_SEARCH_RESULTS_UPDATED", B.postNextE.itemID)
     local first = B.data[1]
     check(first and first.kind ~= "item" and not first.section, "the queue's rows start under the strip with their category")
     local lit
@@ -749,6 +763,7 @@ do
     local pickedID = other.rec.e.itemID
     B.onRowClick(other, "LeftButton")
     check(B.postNextE.itemID == pickedID and B.strip.sub:GetText() == "2 of 2", "left-click on a queued row makes it post next")
+    check(searched[#searched] == pickedID, "and checks its price")
     local lifted
     local realPickup = C_Container.PickupContainerItem
     C_Container.PickupContainerItem = function(bag, slot) lifted = true end

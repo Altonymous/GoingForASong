@@ -183,14 +183,24 @@ function ns.priceState(e)
 end
 
 local ATTEMPTS, ATTEMPT_SECONDS, EMPTY_PAUSE = 3, 6, 1
+local RECHECK_SECS = 15
+
+local function changed() if ns.priceChanged then ns.priceChanged() end end
+
+-- seconds since the last answer for this item, or nil while it has none
+function ns.priceAge(e)
+    local f = fresh[keyOf(e)]
+    if f and f.done then return math.max(0, time() - f.done) end
+end
 
 local startNext
 
 local function finishCheck(mine, state)
     if current ~= mine then return end
-    fresh[mine.key] = { state = state, t = time() }
+    fresh[mine.key] = { state = state, t = time(), done = time() }
     current = nil
     C_Timer.After(0.3, startNext)
+    changed()
 end
 
 local runAttempt
@@ -213,7 +223,7 @@ runAttempt = function(mine)
     local id = mine.attempt
     local a = ah()
     local old = fresh[mine.key]
-    fresh[mine.key] = { state = "checking", attempt = id, t = time(), tiers = old and old.tiers, price = old and old.price }
+    fresh[mine.key] = { state = "checking", attempt = id, t = time(), tiers = old and old.tiers, price = old and old.price, done = old and old.done }
     local function send()
         if current ~= mine or mine.attempt ~= id then return end
         local ready = not a.IsThrottledMessageSystemReady or a.IsThrottledMessageSystemReady()
@@ -301,9 +311,10 @@ local function onResults(kind, arg)
     -- the usual price is read before this check joins the record, so a price is never compared with itself
     local typical = ns.typicalPrice(mine.e)
     Logic.recordPrice(db().priceHist, mine.key, lowest, time())
-    fresh[mine.key] = { state = "ready", price = lowest, tiers = tiers, t = time(), typical = typical }
+    fresh[mine.key] = { state = "ready", price = lowest, tiers = tiers, t = time(), done = time(), typical = typical }
     current = nil
     C_Timer.After(0.3, startNext)
+    changed()
 end
 
 local searchEvents = CreateFrame("Frame")
@@ -313,6 +324,7 @@ end
 searchEvents:SetScript("OnEvent", function(_, event, arg)
     if event == "AUCTION_HOUSE_CLOSED" then
         waiting, current, fresh, picked, sale = {}, nil, {}, {}, {}
+        ns.watchedKey, ns.watchedE = nil, nil
     else
         onResults(event == "COMMODITY_SEARCH_RESULTS_UPDATED" and "commodity" or "item", arg)
     end
@@ -333,10 +345,36 @@ function ns.checkPrice(e, force)
         end
     end
     local old = fresh[k]
-    fresh[k] = { state = "checking", t = time(), tiers = old and old.tiers, price = old and old.price }
+    fresh[k] = { state = "checking", t = time(), tiers = old and old.tiers, price = old and old.price, done = old and old.done }
     table.insert(waiting, force and 1 or #waiting + 1, e)
     startNext()
+    changed()
 end
+
+-- Only the item posting next is price checked, when it gets there, never ahead: a minute can pass between posts.
+function ns.watchNext(e)
+    ns.watchedE = e
+    local k = e and keyOf(e)
+    if k == ns.watchedKey then return end
+    ns.watchedKey = k
+    if e then ns.checkPrice(e, true) end
+end
+
+-- the refresh button: check the item posting next again now
+function ns.recheckNext()
+    if ns.watchedE then ns.checkPrice(ns.watchedE, true) end
+end
+
+-- While it waits to be posted, an answer older than RECHECK_SECS is asked again so the price is never stale.
+function ns.priceTick()
+    local e = ns.watchedE
+    if not (e and ns.ahOpen) then return end
+    local age = ns.priceAge(e)
+    local state = ns.priceState(e)
+    if state ~= "checking" and age and age >= RECHECK_SECS then ns.checkPrice(e, true) end
+    if ns.onPriceTick then ns.onPriceTick() end
+end
+C_Timer.NewTicker(1, function() ns.priceTick() end)
 
 function ns.sellRow(e)
     if not (modern() and isCommodity(e)) then return e end
@@ -353,10 +391,10 @@ function ns.postBlock(e)
         local state, price = ns.priceState(e)
         price = picked[keyOf(e)] or price
         if sale[keyOf(e)] and sale[keyOf(e)].price then return nil end
-        if state == "checking" then return "Checking the current auction house price..." end
+        if state == "checking" and not price then return "Checking the current auction house price..." end
         if noLivePrice(state) and Logic.listingPrice(ns.historyPrice(e), db().opts) then return nil end
         if state == "none" then return "Nobody is selling this on the auction house and there is no earlier price, so there is nothing to follow. Click Check to look again." end
-        if state ~= "ready" or not Logic.listingPrice(price, db().opts) then return "The auction house price has not been checked yet. Click Check." end
+        if (state ~= "ready" and state ~= "checking") or not Logic.listingPrice(price, db().opts) then return "The auction house price has not been checked yet. Click Check." end
     elseif not Logic.listingPrice(e.ahUnit, db().opts) then
         return "Auctionator has no price for this item yet. Scan the AH first."
     end
@@ -370,7 +408,8 @@ function ns.listingFor(e)
         local state, price = ns.priceState(e)
         price = picked[keyOf(e)] or price
         if noLivePrice(state) then return Logic.listingPrice(ns.historyPrice(e), db().opts) end
-        return state == "ready" and Logic.listingPrice(price, db().opts) or nil
+        -- a re-check under way keeps the price it is checking again
+        return (state == "ready" or state == "checking") and Logic.listingPrice(price, db().opts) or nil
     end
     return Logic.listingPrice(e.ahUnit, db().opts)
 end
