@@ -181,6 +181,9 @@ function ns.buildHearth(top, spot)
     b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
     b.cd:SetAllPoints(b.icon)
+    -- the game sizes its countdown for 36 px action buttons, which spills off this 22 px icon
+    local count = b.cd.GetCountdownFontString and b.cd:GetCountdownFontString()
+    if count then count:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE") end
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
     hl:SetColorTexture(1, 1, 1, 0.15)
