@@ -221,6 +221,11 @@ local function cell(e, key)
 end
 
 function bags.ownerName()
+    if bags.viewing then return ns.characterLabel(bags.viewing) end
+    return bags.myName()
+end
+
+function bags.myName()
     local name = ns.fullName() or ns.me or ""
     local class = select(2, UnitClass("player"))
     local color = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
@@ -228,8 +233,20 @@ function bags.ownerName()
     return name
 end
 
+-- another character's items, as Syndicator or a saved bank copy last saw them; nothing in them can be clicked
+local function readOther()
+    local items, free, total = ns.characterItems(bags.viewing, kind)
+    if not items then bags.viewing = nil; return bags.read() end
+    bags.offline, bags.savedAt = true, nil
+    bags.free, bags.total = free, total
+    bags.entries = BagLogic.merge(items)
+    return bags.entries
+end
+
 function bags.read()
+    if bags.viewing then return readOther() end
     if isBank then return bags.readBank() end
+    bags.offline = false
     local out, free = {}, 0
     local first, last = ns.bagRange()
     for bag = first, last do
@@ -582,7 +599,7 @@ local function fillRow(r, rec, width)
             for n, b in ipairs(r.acts) do
                 b:ClearAllPoints()
                 b:SetPoint("LEFT", r, "LEFT", x + 4 + (n - 1) * (ACT_SIZE + ACT_GAP), 0)
-                local shown = isItem and not (rec.stack and wholeOnly(b.key))
+                local shown = isItem and not bags.offline and not (rec.stack and wholeOnly(b.key))
                 b:SetShown(shown)
                 if shown then paintAction(b, rec.e, ctx) end
             end
@@ -1165,7 +1182,7 @@ function bags.update()
     if isBank then
         bags.titleText:SetText(bags.ownerName() .. "'s Bank")
         local slots = (bags.total - bags.free) .. " / " .. bags.total .. " slots"
-        if not bags.offline then bags.freeText:SetText(slots)
+        if not bags.offline or bags.viewing then bags.freeText:SetText(slots)
         elseif bags.savedAt then bags.freeText:SetText(slots .. "  |cff8898a8saved " .. ago(bags.savedAt) .. "|r")
         else bags.freeText:SetText("|cff8898a8visit a banker to see it here|r") end
         for _, b in ipairs({ bags.sortBtn or false, bags.bagBtn or false, bags.depositBtn or false }) do
@@ -1175,6 +1192,11 @@ function bags.update()
     else
         bags.titleText:SetText(bags.ownerName() .. "'s Inventory")
         bags.freeText:SetText(bags.free .. " Slots free")
+        -- these work on your own bags, not the ones being looked at
+        for _, b in ipairs({ bags.sortBtn or false, bags.bagBtn or false, bags.keyBtn or false }) do
+            if b then b:SetShown(not bags.offline) end
+        end
+        if bags.offline and bags.bagBar then bags.bagBar:Hide() end
     end
     bags.drawSide()
     paintHeader()

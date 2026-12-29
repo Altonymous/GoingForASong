@@ -3,6 +3,7 @@
 ## Unreleased
 
 **Added**
+- A Switch character icon beside Bank in the bag window, and beside Bags in the bank window, lists your other characters: pick one to see their bags or bank as they last left them (from Syndicator; without it, the bank copies this addon saved). Nothing in them can be clicked, and Sort, Bags and the action buttons step aside until you pick yourself again.
 - A Bank icon in the bag window's top bar, left of a divider with the Hearthstone (the icons right of it work on your bags), opens your bank anywhere (at the banker it greys out, since the bank window is already open). Away from the banker it shows what the bank held at your last visit, with when that was in the title; prices and categories are current, and nothing in it can be clicked, sorted or dropped on.
 - In the sidebar, a main category with sub-categories (Gear Sets too) has an arrow that folds them away (each is remembered), and a fade with an arrow at the top or bottom shows there are more categories to scroll to; clicking it scrolls.
 - A bank window that opens at a banker in place of the game's: your bank's items under their categories, with the bag window's sidebar, search, columns and stack folding, and its slots in the title. A row works like a bank slot: right-click takes the item to your bags and drag moves it. Bags shows the bank's bag slots (drag bags in or out, and buy the next slot through the game's own button), Sort Items sorts the bank, and Deposit Reagents sits in the footer. Nothing is done to an item from the bank window, so it has no Actions column.

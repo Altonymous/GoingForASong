@@ -185,9 +185,10 @@ function ns.buildBankBar(top, search, w)
     w.sortBtn = ns.iconButton(top, "INV_Pet_Broom", "Sort Items", sortBank,
         "Asks the game to sort your bank and fill partial stacks. Not in combat.")
     place(w.sortBtn)
-    if not bankBagsSupported() then return end
+    if not bankBagsSupported() then return ns.buildSwitch(top, w, "bank", place) end
     local bagBtn = ns.iconButton(top, "INV_Misc_Bag_08", "Bags", nil, "Shows or hides your bank bags, to swap them or buy a slot.")
     place(bagBtn)
+    ns.buildSwitch(top, w, "bank", place)
     local bar = buildBagBar(w, bagBtn)
     bagBtn:SetScript("OnClick", function() bar:SetShown(not bar:IsShown()) end)
     w.bagBtn, w.bagBar = bagBtn, bar
@@ -252,6 +253,7 @@ f:SetScript("OnEvent", function(_, event)
     elseif event == "BANKFRAME_OPENED" then
         -- Core sets this too, but the window must not read the bank as away if this handler runs first
         ns.bankOpen = true
+        bank.viewing = nil
         if BankFrame then BankFrame:SetParent(parked) end
         -- a parked bank frame never runs its OnShow, which is what opened the bags with it
         local bagsFrame = ns.bags.frame

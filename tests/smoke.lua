@@ -224,7 +224,7 @@ GetCursorInfo = function() return nil end
 lockedGear = {}
 IsInventoryItemLocked = function(slot) return lockedGear[slot] end
 C_Item.GetItemInfoInstant = function(id) return id, nil, nil, id == 1 and "INVTYPE_HEAD" or "" end
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -1016,6 +1016,42 @@ do
     ns.bags.bankBtn:GetScript("OnClick")(ns.bags.bankBtn)
     check(not K.frame:IsShown(), "the Bank icon closes it again")
     ns.setBagsShown(false)
+end
+
+-- Switch character shows another character's bags from Syndicator, with nothing to click
+do
+    local alt = { details = { character = "Altie", className = "MAGE" }, money = 0,
+        bags = { { { itemID = 11, itemCount = 5, itemLink = "item:11", quality = 1 }, {}, {} } }, bankTabs = {}, bank = {} }
+    _G.Syndicator = { API = {
+        GetAllCharacters = function() return { "Me-Realm", "Altie-Realm" } end,
+        GetByCharacterFullName = function(k) return k == "Altie-Realm" and alt or { details = {}, bags = {} } end,
+        GetCurrentCharacter = function() return "Me-Realm" end,
+    } }
+    local B = ns.bags
+    ns.setBagsShown(true)
+    local list = ns.otherCharacters("bags")
+    check(#list == 1 and list[1].key == "Altie-Realm", "Syndicator's other characters are listed")
+    check(B.switchBtn, "the bags window has a Switch character icon")
+    B.switchBtn:GetScript("OnClick")(B.switchBtn)
+    B.viewing = "Altie-Realm"
+    B.update()
+    local items, acts, slots = 0, 0, 0
+    for _, r in ipairs(B.rows or {}) do
+        if r:IsShown() and r.rec and r.rec.kind == "item" then
+            items = items + 1
+            for _, a in ipairs(r.acts) do if a:IsShown() then acts = acts + 1 end end
+            if r.slot and r.slot:IsShown() then slots = slots + 1 end
+        end
+    end
+    check(items == 1 and acts == 0 and slots == 0, "an alt's bags list its items with nothing to click")
+    check(B.titleText:GetText():find("Altie", 1, true) and B.freeText:GetText() == "2 Slots free", "titled with the alt's name and free slots")
+    check(not B.sortBtn:IsShown(), "Sort hides while looking at an alt")
+    B.viewing = nil
+    B.update()
+    check(B.sortBtn:IsShown() and not B.offline, "switching back shows your own bags")
+    ns.closeSwitchMenu()
+    ns.setBagsShown(false)
+    _G.Syndicator = nil
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))

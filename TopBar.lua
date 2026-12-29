@@ -265,6 +265,8 @@ function ns.buildTopBar(top, search)
     place(divider)
     bags.topDivider = divider
 
+    ns.buildSwitch(top, bags, "bags", place)
+
     -- achievement_guildperk_mobilebanking, by file ID like the Bank action
     -- At the banker the bank window is the visit itself: closing it would end it, so the icon rests.
     local bankBtn = iconButton(top, 413587, "Bank", function() if not ns.bankOpen then ns.bank.toggle() end end,
