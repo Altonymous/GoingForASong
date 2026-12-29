@@ -102,6 +102,18 @@ ns.PROTECT_ICON = "Interface\\AddOns\\GoingForASong\\media\\Protected.png"
 local function paintHeld(box)
     box.tex:SetDesaturated(box.held or false)
 end
+
+-- Only live slots have a cooldown to ask for: alts, saved banks and guild bank slots are no container slots.
+-- Anything up to 1.5 s is the global cooldown, which would flash every row at each cast.
+local function paintCooldown(r, e)
+    local cd = r.icon and r.icon.cd
+    if not cd then return end
+    local start, dur, on
+    if e and e.bag and e.slot and not isGuild and not bags.offline and C_Container.GetContainerItemCooldown then
+        start, dur, on = C_Container.GetContainerItemCooldown(e.bag, e.slot)
+    end
+    if start and dur and dur > 1.5 and on ~= 0 and on ~= false then cd:SetCooldown(start, dur) else cd:Clear() end
+end
 local ACT_W = #BagLogic.ACTIONS * (ACT_SIZE + ACT_GAP) + 10
 local COLS = { { "count", "#", 50 }, { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 } }
 -- nothing can be done to an item while it is in the bank, so the bank has no Actions column
@@ -238,6 +250,12 @@ local function iconBox(parent, size)
     box.tex:SetPoint("TOPLEFT", 1, -1)
     box.tex:SetPoint("BOTTOMRIGHT", -1, 1)
     box.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    box.cd = CreateFrame("Cooldown", nil, box, "CooldownFrameTemplate")
+    box.cd:SetAllPoints(box.tex)
+    if box.cd.SetHideCountdownNumbers then box.cd:SetHideCountdownNumbers(false) end
+    -- the game sizes its countdown for 36 px action buttons, too big for a row icon
+    local cdText = box.cd.GetCountdownFontString and box.cd:GetCountdownFontString()
+    if cdText then cdText:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE") end
     box.count = box:CreateFontString(nil, "OVERLAY")
     box.count:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
     box.count:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -520,6 +538,7 @@ local function fillLog(r, rec, width)
     if r.slot then r.slot:Hide() end
     for _, b in ipairs(r.acts) do b:Hide() end
     paintHeld(r.icon)
+    paintCooldown(r)
     if r.guard then r.guard:Hide() end
     if r.fold then r.fold:Hide() end
     r.icon:SetAlpha(1)
@@ -630,6 +649,7 @@ local function fillRow(r, rec, width)
         r.icon:ClearAllPoints()
         r.icon:SetPoint("LEFT", r, "LEFT", indent, 0)
         r.icon:Set(e.icon, e.quality, e.count)
+        paintCooldown(r, e)
         local at = BagLogic.freeStack(e, function(bag, slot)
             local info = C_Container.GetContainerItemInfo(bag, slot)
             return info and info.isLocked
@@ -1630,6 +1650,7 @@ function bags.build()
     events:RegisterEvent("ITEM_LOCK_CHANGED")
     events:RegisterEvent("PLAYER_REGEN_ENABLED")
     events:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
+    if not isGuild then events:RegisterEvent("BAG_UPDATE_COOLDOWN") end
     local GATHERED = { BAG_UPDATE_DELAYED = true, PLAYERBANKSLOTS_CHANGED = true, GET_ITEM_INFO_RECEIVED = true,
         GUILDBANKBAGSLOTS_CHANGED = true, GUILDBANK_UPDATE_TABS = true, GUILDBANK_UPDATE_MONEY = true,
         GUILDBANK_UPDATE_WITHDRAWMONEY = true, GUILDBANKLOG_UPDATE = true, GUILDBANK_UPDATE_TEXT = true }
@@ -1646,6 +1667,12 @@ function bags.build()
     events:SetScript("OnEvent", function(_, event)
         if event == "PLAYER_REGEN_ENABLED" then bags.addSlots() end
         if not f:IsShown() then return end
+        if event == "BAG_UPDATE_COOLDOWN" then
+            for _, r in ipairs(bags.rows or {}) do
+                if r:IsShown() and r.rec and r.rec.kind == "item" then paintCooldown(r, r.rec.e) end
+            end
+            return
+        end
         if GATHERED[event] then
             -- item info arrives one item at a time, so the redraws are gathered up
             if bags.pending then return end

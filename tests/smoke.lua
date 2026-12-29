@@ -874,6 +874,30 @@ do
     ns.toggleBags()
 end
 
+-- an item on cooldown shows the swirl on its row icon; the global cooldown does not
+do
+    ns.toggleBags()
+    local B = ns.bags
+    local r
+    for _, x in ipairs(B.rows) do if x:IsShown() and x.rec and x.rec.kind == "item" then r = r or x end end
+    local e = r.rec.e
+    local cd = r.icon.cd
+    rawset(cd, "SetCooldown", function(self, _, dur) self.dur = dur end)
+    rawset(cd, "Clear", function(self) self.dur = nil end)
+    local dur = 300
+    C_Container.GetContainerItemCooldown = function(bag, slot)
+        if bag == e.bag and slot == e.slot then return 100, dur, 1 end
+        return 0, 0, 1
+    end
+    fire("BAG_UPDATE_COOLDOWN")
+    check(rawget(cd, "dur") == 300, "an item on cooldown shows the swirl")
+    dur = 1.5
+    fire("BAG_UPDATE_COOLDOWN")
+    check(rawget(cd, "dur") == nil, "the global cooldown leaves it alone")
+    C_Container.GetContainerItemCooldown = nil
+    ns.toggleBags()
+end
+
 -- a protected item wears a lock, and at a vendor its clicks are caught
 do
     ns.toggleBags()
