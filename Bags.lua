@@ -187,8 +187,10 @@ local function cell(e, key)
         return count > 1 and tostring(count) or "", stacks > 1 and (stacks .. " stacks") or ""
     end
     if key == "vendor" then
-        if not e.vendorUnit or e.vendorUnit == 0 then return "|cff8898a8-|r", "" end
-        return Logic.money(e.vendorUnit * count), count > 1 and e.vendorUnit >= 1 and (Logic.money(e.vendorUnit) .. " ea") or ""
+        -- the repair is paid before posting, so it sits under the vendor price that profit is measured against
+        local repair = e.damaged and e.repair and not e.bound and ("|cffff9933repair|r " .. Logic.money(e.repair)) or nil
+        if not e.vendorUnit or e.vendorUnit == 0 then return "|cff8898a8-|r", repair or "" end
+        return Logic.money(e.vendorUnit * count), repair or (count > 1 and e.vendorUnit >= 1 and (Logic.money(e.vendorUnit) .. " ea")) or ""
     end
     if key == "ah" then
         if not e.ahUnit or e.bound then return "|cff8898a8-|r", "" end
@@ -724,11 +726,6 @@ local function fillRow(r, rec, width)
         local tag = ""
         if state().area == "gfas:auction" and not rec.stack and bags.skipped and bags.skipped[BagLogic.stackKey(e)] then
             tag = "  |cff8898a8skipped|r"
-        end
-        -- damaged gear the auction house would still pay for has to be repaired before it can go up
-        if e.damaged and not e.bound and not bags.offline then
-            local c = actionContext(e)
-            if c.rec == "auction" or c.queued == "auction" then tag = tag .. "  |cffff9933needs repair|r" end
         end
         r.name:SetText(qualityHex(e.quality) .. label .. "|r" .. tag)
         paintHeld(r.icon)
