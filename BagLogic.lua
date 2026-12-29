@@ -320,8 +320,8 @@ end
 
 BagLogic.ACTIONS = {
     { key = "auction", label = "Auction", icon = "Interface\\Icons\\INV_Hammer_20" },
-    -- garrison_building_tradingpost; newer icons load only by file ID
-    { key = "vendor", label = "Vendor", icon = 975746 },
+    -- inv_misc_coinbag_special; newer icons load only by file ID
+    { key = "vendor", label = "Vendor", icon = 901746 },
     { key = "mail", label = "Mail", icon = "Interface\\Icons\\INV_Letter_15" },
     -- achievement_guildperk_mobilebanking; newer icons load only by file ID
     { key = "bank", label = "Bank", icon = 413587 },
