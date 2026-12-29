@@ -91,7 +91,7 @@ The bag window's settings panel is planned; until then these defaults apply.
 
 | Task | Command |
 |---|---|
-| Run tests | `lua5.4 tests/test_logic.lua && lua5.4 tests/test_bags.lua && lua5.4 tests/smoke.lua` |
+| Run tests | `luajit tests/test_logic.lua && luajit tests/test_bags.lua && luajit tests/smoke.lua` (LuaJIT speaks Lua 5.1, as the game does) |
 | Install locally | none: this folder is the installed copy |
 | Release | Bump `## Version` in the toc and CHANGELOG.md, tag `vX.Y`, push; CurseForge packages it with `.pkgmeta` |
 
