@@ -189,4 +189,17 @@ do
     eq(h[4].how, "Posted", "a posting")
 end
 
-if fails == 0 then print("ok") else print(fails .. " failures") os.exit(1) end
+do
+    local e = { bag = 0, slot = 1, stacks = { { bag = 0, slot = 1 }, { bag = 1, slot = 4 } } }
+    local locked = { ["0:1"] = true }
+    local function isLocked(b, sl) return locked[b .. ":" .. sl] end
+    local at = B.freeStack(e, isLocked)
+    eq(at.bag .. ":" .. at.slot, "1:4", "a locked stack hands the button to the next one")
+    eq(at.locked, false, "and the row stays bright")
+    locked["1:4"] = true
+    at = B.freeStack(e, isLocked)
+    eq(at.bag .. ":" .. at.slot .. tostring(at.locked), "0:1true", "all locked: first stack, greyed")
+    eq(B.freeStack({ bag = 2, slot = 3 }, isLocked).slot, 3, "a single stack is its own")
+end
+if fails == 0 then print("ok") else
+print(fails .. " failures") os.exit(1) end

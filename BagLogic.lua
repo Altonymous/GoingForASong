@@ -119,6 +119,15 @@ function BagLogic.idSet(list)
     return out
 end
 
+-- The game locks a stack while it sits in a trade, mail or auction, so a merged row's button moves on to the
+-- next stack that is still free.
+function BagLogic.freeStack(e, isLocked)
+    for _, st in ipairs(e.stacks or { e }) do
+        if not isLocked(st.bag, st.slot) then return { bag = st.bag, slot = st.slot, locked = false } end
+    end
+    return { bag = e.bag, slot = e.slot, locked = true }
+end
+
 -- One row per item: stacks of the same item add up. Gear with another item level or suffix has another link,
 -- so it keeps its own row. The first stack's bag and slot stand for the row (tooltip, clicks).
 function BagLogic.merge(entries)
