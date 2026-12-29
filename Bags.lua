@@ -254,7 +254,7 @@ local function fillRow(r, rec, width)
     r.title:SetShown(not isItem)
     local ctx = isItem and actionContext(rec.e)
     r.fail:SetShown(isItem and not ctx.protected and ns.failWarn(rec.e) and true or false)
-    local moved = isItem and bags.footFilter and not BagLogic.footMatch(bags.footFilter, rec.e, ctx)
+    local moved = isItem and bags.footFilter and BagLogic.footMoved(bags.footFilter, rec.e, ctx)
     local fade = moved and 0.35 or 1
     r.icon:SetAlpha(fade)
     r.name:SetAlpha(fade)
@@ -567,7 +567,7 @@ local function footTip(self)
     else
         local c = fc[self.key]
         GameTooltip:AddLine(c.queued .. " queued", 1, 1, 1)
-        if c.rec > 0 then GameTooltip:AddLine(c.rec .. " more recommended", 1, 1, 1) end
+        if c.rec > 0 then GameTooltip:AddLine(c.rec .. " recommended", 1, 1, 1) end
     end
     GameTooltip:AddLine(bags.footFilter == self.key and "Click to show everything" or "Click to show only these", 0.53, 0.6, 0.66)
     GameTooltip:Show()
@@ -618,7 +618,7 @@ local function moneyTip(owner)
         tip.note = Skin.fs(tip, 11, "dim", "LEFT")
         tip.note:SetPoint("TOPLEFT", tip, "TOPLEFT", 10, -tip.bottom)
         tip.note:SetWidth(380)
-        tip.note:SetText("Queued is what happens at your next visits. Recommended is advised but not queued yet; its New total adds both. Mail and Bank have no value, so they are not listed.")
+        tip.note:SetText("Queued is what happens at your next visits. Recommended is what following every recommendation would bring, whatever is queued. Mail and Bank have no value, so they are not listed.")
         bags.moneyTip = tip
     end
     local fc = bags.footCounts
@@ -632,7 +632,7 @@ local function moneyTip(owner)
         disenchant = { "|cff8898a8none|r", "|cff8898a8none|r" },
         gain = { coin(gq), coin(gr) },
         now = { coin(money), "" },
-        total = { coin(money + gq), coin(money + gq + gr) },
+        total = { coin(money + gq), coin(money + gr) },
     }
     for key, row in pairs(tip.rows) do
         row.q:SetText(cells[key][1])

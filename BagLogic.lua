@@ -227,26 +227,27 @@ function BagLogic.shown(entries, tree, selected, matches)
     return out
 end
 
--- An item counts once: under the action it is queued for, else under the one recommended for it.
-function BagLogic.footPick(e, ctx)
-    if ctx.protected then return nil end
-    if ctx.queued then return ctx.queued, "queued" end
-    if ctx.rec and BagLogic.actionState(e, ctx.rec, ctx) then return ctx.rec, "rec" end
+-- Queued and recommended are counted apart: queuing an item elsewhere does not change what is recommended.
+local function recommended(act, e, ctx)
+    return ctx.rec == act and BagLogic.actionState(e, act, ctx) and true or false
 end
 
 function BagLogic.footCounts(items, ctxOf, netAH)
     local out = { protected = 0, value = { queued = { vendor = 0, auction = 0 }, rec = { vendor = 0, auction = 0 } } }
     for _, a in ipairs(BagLogic.ACTIONS) do out[a.key] = { queued = 0, rec = 0 } end
+    local function add(how, act, e)
+        out[act][how] = out[act][how] + 1
+        local count, v = e.count or 1, out.value[how]
+        if act == "vendor" then v.vendor = v.vendor + (e.vendorUnit or 0) * count
+        elseif act == "auction" and e.ahUnit then v.auction = v.auction + netAH(e.ahUnit) * count end
+    end
     for _, e in ipairs(items) do
         local ctx = ctxOf(e)
-        if ctx.protected then out.protected = out.protected + 1 end
-        local act, how = BagLogic.footPick(e, ctx)
-        if act and out[act] then
-            out[act][how] = out[act][how] + 1
-            local count = e.count or 1
-            local v = out.value[how]
-            if act == "vendor" then v.vendor = v.vendor + (e.vendorUnit or 0) * count
-            elseif act == "auction" and e.ahUnit then v.auction = v.auction + netAH(e.ahUnit) * count end
+        if ctx.protected then
+            out.protected = out.protected + 1
+        else
+            if ctx.queued and out[ctx.queued] then add("queued", ctx.queued, e) end
+            if ctx.rec and out[ctx.rec] and recommended(ctx.rec, e, ctx) then add("rec", ctx.rec, e) end
         end
     end
     return out
@@ -255,7 +256,14 @@ end
 -- The footer's filter: the items one of its counts covers.
 function BagLogic.footMatch(act, e, ctx)
     if act == "protect" then return ctx.protected and true or false end
-    return BagLogic.footPick(e, ctx) == act
+    if ctx.protected then return false end
+    return ctx.queued == act or recommended(act, e, ctx)
+end
+
+-- A filtered row queued for another action stays in the list, faded.
+function BagLogic.footMoved(act, e, ctx)
+    if not BagLogic.footMatch(act, e, ctx) then return true end
+    return act ~= "protect" and ctx.queued ~= nil and ctx.queued ~= act
 end
 
 return BagLogic

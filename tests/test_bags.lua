@@ -137,15 +137,19 @@ do
     }
     local fc = B.footCounts(items, function(e) return ctx[e.itemID] end, function(v) return v * 0.95 end)
     eq(fc.auction.queued, 1, "a queued item counts under its action")
-    eq(fc.vendor.rec, 1, "a recommended item counts once, and not when it cannot be done")
-    eq(fc.mail.queued, 1, "queued wins over the recommendation")
+    eq(fc.auction.rec, 1, "and under its recommendation too")
+    eq(fc.vendor.rec, 2, "queuing elsewhere leaves the recommendation; one that cannot be done is not counted")
+    eq(fc.mail.queued, 1, "queued for mail")
     eq(fc.vendor.queued, 0, "nothing queued for the vendor")
     eq(fc.protected, 1, "protected items counted apart")
     eq(fc.value.queued.auction, 190, "auction value after the cut")
-    eq(fc.value.rec.vendor, 40, "vendor value of the recommended")
+    eq(fc.value.rec.vendor, 80, "vendor value of the recommended")
+    eq(B.footMatch("vendor", items[3], ctx[3]), true, "the Vendor filter keeps an item queued elsewhere")
+    eq(B.footMoved("vendor", items[3], ctx[3]), true, "but shows it moved")
+    eq(B.footMoved("vendor", items[2], ctx[2]), false, "a recommended item not queued is not moved")
     eq(B.footMatch("mail", items[3], ctx[3]), true, "the Mail filter keeps a queued item")
-    eq(B.footMatch("vendor", items[3], ctx[3]), false, "and the Vendor filter drops it")
     eq(B.footMatch("protect", items[4], ctx[4]), true, "the Protected filter keeps protected items")
+    eq(B.footMatch("vendor", items[4], ctx[4]), false, "and no other filter does")
 end
 
 if fails == 0 then print("ok") else print(fails .. " failures") os.exit(1) end
