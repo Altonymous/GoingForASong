@@ -39,30 +39,34 @@ end
 
 -- Another character's guild bank: the copies this addon saved on each character's visits, and any guild bank
 -- Syndicator has seen; your own guild's copy is what the window already shows.
+-- One entry per guild by its name: the newest copy a character saved here wins, then Syndicator's; your own
+-- guild is the window's own entry.
 local function otherGuilds()
-    local out = {}
+    local out, byName = {}, {}
+    local mine = GetGuildInfo and GetGuildInfo("player")
     for name, p in pairs(SaibaSelloutDB and SaibaSelloutDB.profiles or {}) do
         local saved = name ~= ns.me and p.guild and p.guild.saved
-        if saved then
-            out[#out + 1] = { key = "gfas:" .. name, name = name, title = saved.guildName or name,
-                label = name .. "  |cff8898a8" .. (saved.guildName or "") .. "|r" }
+        local gname = saved and saved.guildName
+        if gname and gname ~= mine and (not byName[gname] or (saved.at or 0) > byName[gname].at) then
+            byName[gname] = { key = "gfas:" .. name, name = gname, title = gname, label = gname, at = saved.at or 0 }
         end
     end
     local api = synd()
     if api and api.GetAllGuilds and api.GetByGuildFullName then
-        local mine = api.GetCurrentGuild and api.GetCurrentGuild()
+        local mineKey = api.GetCurrentGuild and api.GetCurrentGuild()
         for _, key in ipairs(api.GetAllGuilds() or {}) do
-            local g = key ~= mine and api.GetByGuildFullName(key)
+            local g = key ~= mineKey and api.GetByGuildFullName(key)
             local any = false
             for _, tab in ipairs(g and g.bank or {}) do
                 for _, s in ipairs(tab.slots or {}) do if s.itemID then any = true end end
             end
-            if any then
-                local gname = g.details and g.details.guild or key
-                out[#out + 1] = { key = "sguild:" .. key, name = gname, title = gname, label = gname }
+            local gname = g and (g.details and g.details.guild or key)
+            if any and gname ~= mine and not byName[gname] then
+                byName[gname] = { key = "sguild:" .. key, name = gname, title = gname, label = gname }
             end
         end
     end
+    for _, entry in pairs(byName) do out[#out + 1] = entry end
     return out
 end
 
@@ -221,7 +225,8 @@ local function openMenu(owner, w, kind)
     end
     if menu:IsShown() and menu.owner == owner then menu:Hide() return end
     menu.owner = owner
-    local list = { { key = nil, label = w.myName() .. "  |cff8898a8(you)|r" } }
+    local own = kind == "guild" and ((GetGuildInfo and GetGuildInfo("player")) or "No guild") or w.myName()
+    local list = { { key = nil, label = own .. "  |cff8898a8(" .. (kind == "guild" and "yours" or "you") .. ")|r" } }
     for _, c in ipairs(ns.otherCharacters(kind)) do list[#list + 1] = { key = c.key, label = c.label or classColored(c.name, c.class) } end
     for i, item in ipairs(list) do
         local b = row(i)

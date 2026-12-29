@@ -1143,7 +1143,7 @@ do
     SaibaSelloutDB.profiles.Altie = { guild = { saved = { at = 1, free = 97, total = 98, money = 5000, guildName = "Other Clan",
         items = { { itemID = 4, link = "item:4", name = "Silk Robe", quality = 2, count = 1, tab = 1, slot = 1 } } } } }
     local others = ns.otherCharacters("guild")
-    check(#others == 1 and others[1].key == "gfas:Altie", "Switch character lists another character's saved guild bank")
+    check(#others == 1 and others[1].key == "gfas:Altie" and others[1].label == "Other Clan", "Switch character lists another guild bank by its guild's name")
     check(G.switchBtn, "the guild bank window has Switch character")
     G.viewing = "gfas:Altie"
     G.update()
