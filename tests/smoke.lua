@@ -224,7 +224,7 @@ GetCursorInfo = function() return nil end
 lockedGear = {}
 IsInventoryItemLocked = function(slot) return lockedGear[slot] end
 C_Item.GetItemInfoInstant = function(id) return id, nil, nil, id == 1 and "INVTYPE_HEAD" or "" end
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Takeover.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -876,6 +876,34 @@ do
     place(r.slot.btn)
     check(de:IsShown(), "an unprotected item keeps it")
     _G.FojjiCoreQuickDisenchant = nil
+    ns.toggleBags()
+end
+
+-- a protected item wears a lock, and at a vendor its clicks are caught
+do
+    ns.toggleBags()
+    local B = ns.bags
+    local d = ns.db()
+    local r
+    for _, x in ipairs(B.rows) do if x:IsShown() and x.slot and x.rec and x.rec.e then r = r or x end end
+    local id = r.rec.e.itemID
+    d.ignore[id] = { by = "test" }
+    ns.updateBags()
+    check(r.icon.lock:IsShown(), "a protected item wears a lock")
+    check(not (r.guard and r.guard:IsShown()), "away from a vendor its clicks are its own")
+    MerchantFrame:Show()
+    ns.updateBags()
+    check(r.guard and r.guard:IsShown(), "at a vendor a guard takes its clicks")
+    local said
+    local p = print
+    print = function(m) said = m end
+    r.guard:GetScript("OnClick")(r.guard, "RightButton")
+    print = p
+    check(said and said:find("not sold", 1, true), "and says it is not sold")
+    MerchantFrame:Hide()
+    d.ignore[id] = nil
+    ns.updateBags()
+    check(not r.icon.lock:IsShown() and not r.guard:IsShown(), "unprotected: no lock, no guard")
     ns.toggleBags()
 end
 

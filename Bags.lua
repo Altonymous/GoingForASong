@@ -90,6 +90,14 @@ function bags.read()
     return bags.entries
 end
 
+-- WoW Forever's own locked bank slot padlock where the client has it, as EllesmereUI uses, else the
+-- quest-sharing padlock.
+function ns.lockArt(tex)
+    local atlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("bankslot-icon-lock-c60")
+        and "bankslot-icon-lock-c60" or "QuestSharing-Padlock"
+    tex:SetAtlas(atlas)
+end
+
 local function iconBox(parent, size)
     local box = CreateFrame("Frame", nil, parent)
     box:SetSize(size, size)
@@ -102,6 +110,11 @@ local function iconBox(parent, size)
     box.count = box:CreateFontString(nil, "OVERLAY")
     box.count:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
     box.count:SetPoint("BOTTOMRIGHT", -2, 2)
+    box.lock = box:CreateTexture(nil, "OVERLAY", nil, 2)
+    box.lock:SetSize(math.floor(size * 0.45), math.floor(size * 0.5))
+    box.lock:SetPoint("BOTTOMRIGHT", 3, -3)
+    ns.lockArt(box.lock)
+    box.lock:Hide()
     function box:Set(icon, quality, count)
         self.tex:SetTexture(icon or 134400)
         local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality or 1]
@@ -230,6 +243,7 @@ deWatch:SetScript("OnEvent", function(self)
     end)
 end)
 ns.guardQuickDE = guardQuickDE
+function ns.claimRowFrame(f, r) rowOfButton[f] = r end
 
 local function addSlot(r)
     if r.slot or InCombatLockdown() then return end
@@ -302,7 +316,9 @@ local function makeRow(i)
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     r:SetScript("OnMouseWheel", function(_, delta) bags.scroll(-delta) end)
-    r.slot = false
+    r.slot, r.guard = false, false
+    -- the tooltip's owner is the row itself when the name is hovered
+    rowOfButton[r] = r
     addSlot(r)
     return r
 end
@@ -328,6 +344,8 @@ local function fillLog(r, rec, width)
     r.fail:Hide()
     if r.slot then r.slot:Hide() end
     for _, b in ipairs(r.acts) do b:Hide() end
+    r.icon.lock:Hide()
+    if r.guard then r.guard:Hide() end
     r.icon:SetAlpha(1)
     r.name:SetAlpha(1)
     local x = width
@@ -428,7 +446,9 @@ local function fillRow(r, rec, width)
         r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
         r.name:SetPoint("RIGHT", r, "LEFT", x - 6, 0)
         local label = e.name or (e.link and e.link:match("%[(.-)%]")) or "Loading..."
-        r.name:SetText(qualityHex(e.quality) .. label .. "|r" .. (ctx.protected and "  |cff8898a8protected|r" or ""))
+        r.name:SetText(qualityHex(e.quality) .. label .. "|r")
+        r.icon.lock:SetShown(ctx.protected and true or false)
+        if ns.placeGuard then ns.placeGuard(r, x, ctx.protected) end
         if r.slot then
             r.slot:ClearAllPoints()
             r.slot:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
@@ -449,6 +469,7 @@ local function fillRow(r, rec, width)
         Skin.font(r.title, size, rec.kind == "parent" and "accent" or "text")
         r.title:SetText(mark .. n.name .. "  |cff8898a8" .. rec.count .. "|r")
         if r.slot then r.slot:Hide() end
+        if r.guard then r.guard:Hide() end
     end
 end
 

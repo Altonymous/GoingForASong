@@ -27,6 +27,7 @@ Bags.lua
 TopBar.lua
 Drop.lua
 Split.lua
+Protect.lua
 Takeover.lua
 Mail.lua
 Auction.lua
