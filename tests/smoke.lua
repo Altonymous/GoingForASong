@@ -44,6 +44,7 @@ function Frame.new(parent)
 end
 function Frame.SetParent(self, p) self.parent = p end
 function Frame.SetID(self, id) self.id = id end
+function Frame.SetAlpha(self, a) self.alpha = a end
 function Frame.GetID(self) return rawget(self, "id") or 0 end
 
 function CreateFrame(kind, name, parent, template)
@@ -635,6 +636,14 @@ do
     local names = {}
     for _, rec in ipairs(B.data) do if rec.kind == "item" then names[#names + 1] = rec.e.name end end
     check(#names == 1 and names[1] == "Smoldering Rune", "clicking it shows only that item")
+    d.queue[5] = "bank"
+    ns.updateBags()
+    local still
+    for _, rec in ipairs(B.data) do if rec.kind == "item" and rec.e.name == "Smoldering Rune" then still = true end end
+    check(still, "queuing it for another action keeps its row in the filter")
+    local faded
+    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.name == "Smoldering Rune" then faded = r.name.alpha end end
+    check(faded and faded < 1, "and dims it")
     mail:GetScript("OnClick")(mail)
     check(#B.data > 2, "clicking again shows everything")
     B.moneyHit:GetScript("OnEnter")(B.moneyHit)

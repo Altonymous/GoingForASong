@@ -254,6 +254,11 @@ local function fillRow(r, rec, width)
     r.title:SetShown(not isItem)
     local ctx = isItem and actionContext(rec.e)
     r.fail:SetShown(isItem and not ctx.protected and ns.failWarn(rec.e) and true or false)
+    local moved = isItem and bags.footFilter and not BagLogic.footMatch(bags.footFilter, rec.e, ctx)
+    local fade = moved and 0.35 or 1
+    r.icon:SetAlpha(fade)
+    r.name:SetAlpha(fade)
+    for _, cl in ipairs(r.cells) do cl.main:SetAlpha(fade); cl.sub:SetAlpha(fade) end
     local x = width
     for c = #COLS, 1, -1 do
         local col = COLS[c]
@@ -655,9 +660,14 @@ function ns.updateBags()
     local act = bags.footFilter
     local matches = search
     if act then
-        matches = function(e)
-            return (not search or search(e)) and BagLogic.footMatch(act, e, actionContext(e))
+        -- The filter keeps the rows it started with, so acting on one does not pull it out from under the mouse.
+        if not bags.footSet then
+            bags.footSet = {}
+            for _, e in ipairs(entries) do
+                if BagLogic.footMatch(act, e, actionContext(e)) then bags.footSet[e.link or e.itemID] = true end
+            end
         end
+        matches = function(e) return (not search or search(e)) and bags.footSet[e.link or e.itemID] end
     end
     bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
         { hideEmpty = act and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, sortKey = s.sortKey, descending = s.descending })
@@ -891,6 +901,7 @@ function bags.build()
         b.text:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
         b:SetScript("OnClick", function(self)
             bags.footFilter = bags.footFilter ~= self.key and self.key or nil
+            bags.footSet = nil
             bags.offset = 0
             ns.updateBags()
             if GameTooltip:IsOwned(self) then footTip(self) end
