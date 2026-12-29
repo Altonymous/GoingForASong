@@ -256,5 +256,34 @@ do
     eq(h[1].t .. h[2].t, "32", "equal counts stay newest first")
     eq(#B.sortHistory(h, nil), 3, "no column: left as built, newest first")
 end
+do
+    local tree = B.tree({ { key = "a", name = "A" }, { key = "b", name = "B" } }, {}, {})
+    local e1 = { itemID = 1, name = "One", category = "a" }
+    local e2 = { itemID = 2, name = "Two", category = "b" }
+    local e3 = { itemID = 3, name = "Three", category = "a" }
+    local queued = { [1] = true, [2] = true }
+    local defs = {
+        { key = "q", name = "Queued", strip = true, has = function(e) return queued[e.itemID] end },
+        { key = "r", name = "Recommended", has = function(e) return e.itemID ~= 2 end },
+        { key = "o", name = "Other", has = function() return true end },
+    }
+    local rows, order = B.sections({ e1, e2, e3 }, tree, nil, nil, { hideEmpty = true, collapsed = {} }, defs)
+    local seq = {}
+    for _, r in ipairs(rows) do seq[#seq + 1] = r.kind == "item" and r.e.name or (r.node.key .. r.depth) end
+    eq(table.concat(seq, ","), "a0,One,b0,Two,r0,a1,Three", "queued rows sit under the strip; a section header carries its categories")
+    eq(#order.q .. #order.r .. #order.o, "210", "each item in its first section only; an empty section has no header")
+    rows = B.sections({ e1, e2, e3 }, tree, nil, nil, { hideEmpty = true, collapsed = { q = true, r = true } }, defs)
+    seq = {}
+    for _, r in ipairs(rows) do seq[#seq + 1] = r.kind == "item" and r.e.name or r.node.key end
+    eq(table.concat(seq, ","), "r", "a folded section keeps only its header")
+    local skipped = {}
+    eq(B.postNext(order.q, skipped).name, "One", "posting starts at the top of the queue")
+    skipped[1] = true
+    eq(B.postNext(order.q, skipped).name, "Two", "a skipped item is passed over")
+    skipped[2] = true
+    eq(B.postNext(order.q, skipped).name, "One", "once all are skipped it starts over")
+    eq(next(skipped), nil, "and the skips are forgotten")
+    eq(B.postNext({}, {}), nil, "nothing queued, nothing next")
+end
 if fails == 0 then print("ok") else
 print(fails .. " failures") os.exit(1) end

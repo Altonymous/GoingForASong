@@ -455,6 +455,14 @@ local function makeRow(i)
     r.fail = r:CreateTexture(nil, "BACKGROUND", nil, 1)
     r.fail:SetAllPoints()
     r.fail:SetColorTexture(0.17, 0.15, 0.06, 1)
+    r.next = r:CreateTexture(nil, "BACKGROUND", nil, 2)
+    r.next:SetAllPoints()
+    r.next:SetColorTexture(0.165, 0.145, 0.043, 1)
+    r.nextBar = r:CreateTexture(nil, "ARTWORK")
+    r.nextBar:SetColorTexture(1, 0.82, 0, 1)
+    r.nextBar:SetPoint("TOPLEFT")
+    r.nextBar:SetPoint("BOTTOMLEFT")
+    r.nextBar:SetWidth(3)
     r.acts = {}
     if hasActs then
         for n, a in ipairs(BagLogic.ACTIONS) do r.acts[n] = actionButton(r, a) end
@@ -570,6 +578,8 @@ local function fillLog(r, rec, width)
     r.hdr:Hide()
     r.title:Hide()
     r.fail:Hide()
+    r.next:Hide()
+    r.nextBar:Hide()
     if r.slot then r.slot:Hide() end
     for _, b in ipairs(r.acts) do b:Hide() end
     paintHeld(r.icon)
@@ -614,6 +624,10 @@ local function fillRow(r, rec, width)
     r.title:SetShown(not isItem)
     local ctx = isItem and actionContext(rec.e, rec)
     r.fail:SetShown(isItem and not ctx.protected and ns.failWarn(rec.e) and true or false)
+    local isNext = isItem and not rec.stack and bags.postNextE and state().area == "gfas:auction"
+        and BagLogic.stackKey(rec.e) == BagLogic.stackKey(bags.postNextE) or false
+    r.next:SetShown(isNext)
+    r.nextBar:SetShown(isNext)
     local moved = isItem and bags.footFilter and BagLogic.footMoved(bags.footFilter, rec.e, ctx)
     local noFit = isItem and ns.dropSlot and ns.dropSlot()
         and not BagLogic.slotTakes(ns.dropSlot(), select(4, C_Item.GetItemInfoInstant(rec.e.itemID)))
@@ -695,7 +709,11 @@ local function fillRow(r, rec, width)
         r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
         r.name:SetPoint("RIGHT", r, "LEFT", x - 6, 0)
         local label = e.name or (e.link and e.link:match("%[(.-)%]")) or "Loading..."
-        r.name:SetText(qualityHex(e.quality) .. label .. "|r")
+        local tag = ""
+        if state().area == "gfas:auction" and not rec.stack and bags.skipped and bags.skipped[BagLogic.stackKey(e)] then
+            tag = "  |cff8898a8skipped|r"
+        end
+        r.name:SetText(qualityHex(e.quality) .. label .. "|r" .. tag)
         paintHeld(r.icon)
         if ns.placeGuard then ns.placeGuard(r, x, ctx.protected) end
         -- a saved copy's slots are not there to click
@@ -1029,6 +1047,37 @@ end
 
 local function netAH(ahUnit) return Logic.netAH(ahUnit, db().opts) end
 
+function bags.paintStrip()
+    local strip, head = bags.strip, bags.head
+    if not strip then return end
+    local on = state().area == "gfas:auction"
+    strip:SetShown(on)
+    head:ClearAllPoints()
+    head:SetPoint("TOPLEFT", on and strip or head:GetParent(), on and "BOTTOMLEFT" or "TOPLEFT")
+    head:SetPoint("TOPRIGHT", on and strip or head:GetParent(), on and "BOTTOMRIGHT" or "TOPRIGHT")
+    if not on then return end
+    local open = not state().collapsed["gfas:sec:queued"]
+    if strip.arrow then turnArrow(strip.arrow, open) end
+    strip.title:SetText((strip.arrow and "" or (open and "- " or "+ ")) .. "Queued for Auction")
+    local queue, posted = bags.postQueue or {}, bags.posted or 0
+    local at
+    for i, e in ipairs(queue) do if e == bags.postNextE then at = i end end
+    if #queue == 0 then
+        strip.sub:SetText(posted > 0 and ("all " .. posted .. " posted") or "nothing queued: click Auction on an item to add it")
+    else
+        strip.sub:SetText((posted + (at or 1)) .. " of " .. (posted + #queue))
+    end
+end
+
+-- Skip leaves the item queued and moves posting on to the next one.
+function bags.skipNext()
+    local e = bags.postNextE
+    if not e then return end
+    bags.skipped = bags.skipped or {}
+    bags.skipped[BagLogic.stackKey(e)] = true
+    bags.update()
+end
+
 local function currencyLabel(icon, quantity)
     return "|T" .. icon .. ":14:14:0:0|t " .. (BreakUpLargeNumbers and BreakUpLargeNumbers(quantity) or quantity)
 end
@@ -1231,10 +1280,13 @@ function bags.auctionArea(open)
         if s.area ~= "gfas:auction" then s.areaBefore = s.area or false end
         s.area = "gfas:auction"
         if not db().opts.keepFilter then s.selected = nil end
-    elseif s.area == "gfas:auction" then
-        s.area = s.areaBefore or nil
-        s.areaBefore = nil
-        if not db().opts.keepFilter then s.selected = nil end
+    else
+        bags.skipped, bags.posted = {}, 0
+        if s.area == "gfas:auction" then
+            s.area = s.areaBefore or nil
+            s.areaBefore = nil
+            if not db().opts.keepFilter then s.selected = nil end
+        end
     end
     bags.offset = 0
 end
@@ -1279,10 +1331,31 @@ function bags.update()
             if query == "" or Logic.matches(query, rec.name or "", "") then bags.data[#bags.data + 1] = rec end
         end
         BagLogic.sortHistory(bags.data, s.histSort, s.histDesc)
+    elseif s.area == "gfas:auction" then
+        local function ctxOf(e) return actionContext(e) end
+        local defs = {
+            { key = "gfas:sec:queued", name = "Queued for Auction", strip = true, has = function(e)
+                local c = ctxOf(e)
+                return c.queued == "auction" or (c.part and c.part.auction) and true or false
+            end },
+            { key = "gfas:sec:recommended", name = "Recommended for Auction", has = function(e)
+                local c = ctxOf(e)
+                return c.rec == "auction" and (BagLogic.actionState(e, "auction", c)) and true or false
+            end },
+            { key = "gfas:sec:other", name = "Other Auctionable Items", has = function() return true end },
+        }
+        local order
+        bags.data, order = BagLogic.sections(entries, bags.tree, s.selected, matches,
+            { hideEmpty = true, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending }, defs)
+        bags.skipped = bags.skipped or {}
+        bags.postQueue = order["gfas:sec:queued"]
+        bags.postNextE = BagLogic.postNext(bags.postQueue, bags.skipped)
     else
         bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
             { hideEmpty = (act or s.area) and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending })
     end
+    if s.area ~= "gfas:auction" then bags.postQueue, bags.postNextE = {}, nil end
+    bags.paintStrip()
     if isGuild then
         if ns.paintGuildTop then ns.paintGuildTop(bags) end
     elseif isBank then
@@ -1547,10 +1620,44 @@ function bags.build()
     local main = CreateFrame("Frame", nil, f)
     main:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0)
     main:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, FOOT_H + 1)
+    -- Queued for Auction stays above the column headers while the list scrolls under it
+    local strip = CreateFrame("Button", nil, main)
+    strip:SetPoint("TOPLEFT")
+    strip:SetPoint("TOPRIGHT")
+    strip:SetHeight(GROUP_H)
+    strip.bg = Skin.tex(strip, "BACKGROUND", "header")
+    strip.bg:SetAllPoints()
+    strip.rule = strip:CreateTexture(nil, "BORDER")
+    strip.rule:SetColorTexture(0.54, 0.48, 0.1, 1)
+    strip.rule:SetPoint("BOTTOMLEFT")
+    strip.rule:SetPoint("BOTTOMRIGHT")
+    strip.rule:SetHeight(1)
+    strip.arrow = false
+    if euiArrow() then
+        strip.arrow = strip:CreateTexture(nil, "OVERLAY")
+        strip.arrow:SetSize(12, 12)
+        strip.arrow:SetTexture(EUI_ARROW)
+        strip.arrow:SetAlpha(0.6)
+        strip.arrow:SetPoint("LEFT", strip, "LEFT", 12, 0)
+    end
+    strip.title = Skin.fs(strip, 14, "accent", "LEFT")
+    strip.title:SetPoint("LEFT", strip, "LEFT", strip.arrow and 28 or 10, 0)
+    strip.sub = Skin.fs(strip, 12, "dim", "LEFT")
+    strip.sub:SetPoint("LEFT", strip.title, "RIGHT", 10, 0)
+    strip:SetScript("OnClick", function()
+        local c = state().collapsed
+        c["gfas:sec:queued"] = not c["gfas:sec:queued"] or nil
+        bags.update()
+    end)
+    strip:SetScript("OnMouseWheel", function(_, delta) bags.scroll(-delta) end)
+    strip:Hide()
+    bags.strip = strip
+
     local head = CreateFrame("Frame", nil, main)
     head:SetPoint("TOPLEFT")
     head:SetPoint("TOPRIGHT")
     head:SetHeight(HEAD_H)
+    bags.head = head
     local headBg = Skin.tex(head, "BACKGROUND", "header")
     headBg:SetAllPoints()
     bags.headButtons = {}

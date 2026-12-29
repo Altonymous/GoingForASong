@@ -727,8 +727,38 @@ do
     local bound = false
     for _, rec in ipairs(B.data) do if rec.kind == "item" and rec.e.bound then bound = true end end
     check(not bound, "Auction leaves out bound items")
+    local sellable = {}
+    for _, rec in ipairs(B.data) do if rec.kind == "item" and not rec.stack then sellable[#sellable + 1] = rec.e end end
+    check(#sellable >= 2, "something to queue")
+    check(B.strip:IsShown() and B.strip.sub:GetText():find("nothing queued", 1, true), "the Queued strip sits above the headers, saying how to add")
+    local secs = {}
+    for _, rec in ipairs(B.data) do if rec.section then secs[#secs + 1] = rec.node.name end end
+    check(secs[#secs] == "Other Auctionable Items" or secs[#secs] == "Recommended for Auction", "unqueued items sit in their own sections, with headers")
+    ns.Logic.setQueue(d, sellable[1].itemID, "auction")
+    ns.Logic.setQueue(d, sellable[2].itemID, "auction")
+    ns.updateBags()
+    check(#B.postQueue == 2 and B.strip.sub:GetText() == "1 of 2", "two queued: posting 1 of 2")
+    local first = B.data[1]
+    check(first and first.kind ~= "item" and not first.section, "the queue's rows start under the strip with their category")
+    local lit
+    for _, r in ipairs(B.rows) do if r:IsShown() and r.next:IsShown() then lit = r end end
+    check(lit and lit.rec.e == B.postNextE, "the item posting next is lit")
+    local was = B.postNextE
+    B.skipNext()
+    check(B.postNextE.itemID ~= was.itemID and B.strip.sub:GetText() == "2 of 2", "Skip moves on to the next")
+    local tagged
+    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec.e and r.rec.e.itemID == was.itemID then tagged = r.name:GetText():find("skipped", 1, true) end end
+    check(tagged, "a skipped item says so")
+    B.strip:GetScript("OnClick")(B.strip)
+    local queuedShown = false
+    for _, rec in ipairs(B.data) do if rec.kind == "item" and rec.e.itemID == was.itemID then queuedShown = true end end
+    check(d.bags.collapsed["gfas:sec:queued"] and not queuedShown, "clicking the strip folds the queue")
+    B.strip:GetScript("OnClick")(B.strip)
+    ns.Logic.setQueue(d, sellable[1].itemID, nil)
+    ns.Logic.setQueue(d, sellable[2].itemID, nil)
     fire("AUCTION_HOUSE_CLOSED")
     ns.updateBags()
+    check(not B.strip:IsShown(), "the strip goes with the auction house")
     check(d.bags.area == "gfas:protected" and rawget(B.sideButtons[4], "key") == "gfas:history", "closing it goes back, and Auction leaves the sidebar")
     d.bags.area = nil
     check(rawget(B.sideButtons[2], "key") == "gfas:recent" and B.sideButtons[4].rule:IsShown(), "Recent Items, Protected and History sit under All Items, above a rule")

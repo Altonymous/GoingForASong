@@ -331,6 +331,55 @@ function BagLogic.rows(entries, tree, selected, matches, opts)
     return out
 end
 
+-- A view split into sections, each with the categories inside it. defs: { key, name, has(e), strip } in order; an
+-- item goes to the first section that has it. A strip section has no header row: its title is drawn above the
+-- column headers instead. Returns the rows and, per section key, its items in the order they are drawn.
+function BagLogic.sections(entries, tree, selected, matches, opts, defs)
+    opts = opts or {}
+    local split, taken = {}, {}
+    for _, def in ipairs(defs) do split[def.key] = {} end
+    for _, e in ipairs(entries) do
+        for _, def in ipairs(defs) do
+            if not taken[e] and def.has(e) then
+                taken[e] = true
+                table.insert(split[def.key], e)
+            end
+        end
+    end
+    local out, order = {}, {}
+    for _, def in ipairs(defs) do
+        local inner = BagLogic.rows(split[def.key], tree, selected, matches, opts)
+        local items = {}
+        for _, r in ipairs(BagLogic.rows(split[def.key], tree, selected, matches, { hideEmpty = true, sortKey = opts.sortKey, descending = opts.descending })) do
+            if r.kind == "item" then items[#items + 1] = r.e end
+        end
+        order[def.key] = items
+        local folded = opts.collapsed and opts.collapsed[def.key]
+        if not def.strip and #items > 0 then
+            out[#out + 1] = { kind = "parent", node = { key = def.key, name = def.name, children = {} }, count = #items, depth = 0, section = true }
+        end
+        if not folded and (def.strip or #items > 0) then
+            for _, r in ipairs(inner) do
+                r.depth = (r.depth or 0) + (def.strip and 0 or 1)
+                out[#out + 1] = r
+            end
+        end
+    end
+    return out, order
+end
+
+-- The item posting goes to next: the first in the queue's order not skipped this visit; once every one has been
+-- skipped, the skips are forgotten and it starts over.
+function BagLogic.postNext(queue, skipped)
+    for _, e in ipairs(queue) do
+        if not skipped[BagLogic.stackKey(e)] then return e end
+    end
+    if next(skipped) then
+        for k in pairs(skipped) do skipped[k] = nil end
+        return queue[1]
+    end
+end
+
 BagLogic.ACTIONS = {
     -- achievement_goblinhead; icons go by file ID
     { key = "auction", label = "Auction", icon = 463874 },
