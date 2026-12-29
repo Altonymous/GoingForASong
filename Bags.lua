@@ -609,7 +609,7 @@ local function layoutRow(r, y, height, width)
 end
 
 local function logCell(rec, key)
-    if rec.soldHere then
+    if rec.buyback then
         if key == "count" then return tostring(rec.count or 1) end
         if key == "vendor" then return Logic.money(rec.gold) end
         return ""
@@ -666,7 +666,7 @@ local function fillLog(r, rec, width)
         cl.main:SetPoint("LEFT", r, "LEFT", x, 0)
         cl.main:SetText(logCell(rec, col[1]))
         cl.sub:SetText("")
-        if col[1] == "actions" and rec.soldHere then
+        if col[1] == "actions" and rec.buyback then
             local b = extraButton(r, "buyBtn", 80, function(sold) if sold then ns.buyBack(sold) end end)
             b.text:SetText("Buy back")
             b:ClearAllPoints()
@@ -676,8 +676,8 @@ local function fillLog(r, rec, width)
     end
     r.icon:Show()
     r.icon:ClearAllPoints()
-    -- a sale under its Vendor view header lines up with the item rows below it; History has no headers to follow
-    local indent = rec.soldHere and 10 + (rec.depth or 0) * 16 + (bags.markW or 8) or 10
+    -- a buyback row under its Vendor view header lines up with the item rows below it; History has no headers to follow
+    local indent = rec.buyback and 10 + (rec.depth or 0) * 16 + (bags.markW or 8) or 10
     r.icon:SetPoint("LEFT", r, "LEFT", indent, 0)
     r.icon:Set(rec.icon, rec.quality, 1)
     r.icon.tex:SetDesaturated(false)
@@ -1433,17 +1433,18 @@ end
 
 function bags.vendorArea(open) placeArea("gfas:vendor", open) end
 
--- What this merchant visit sold, as a section of log rows above the Vendor view's own sections.
-local function soldRows()
-    local list = Logic.soldSince(db().sold, ns.merchantAt)
+-- The merchant's buyback list, as log rows above the Vendor view's own sections.
+local function buybackRows()
+    local list = ns.readBuyback()
     if #list == 0 then return {} end
-    local key = "gfas:sec:sold"
-    local out = { { kind = "parent", node = { key = key, name = "Sold this visit", children = {} }, count = #list, depth = 0, section = true } }
+    local key = "gfas:sec:buyback"
+    local out = { { kind = "parent", node = { key = key, name = "Buyback", children = {} }, count = #list, depth = 0, section = true } }
     if state().collapsed[key] then return out end
     for i = #list, 1, -1 do
-        local r = list[i]
-        out[#out + 1] = { kind = "log", soldHere = r, name = r.name, itemID = r.itemID, link = r.link, icon = r.icon,
-            quality = r.quality, count = r.count, gold = r.total, t = r.t, depth = 1 }
+        local b = list[i]
+        local quality = b.link and select(3, C_Item.GetItemInfo(b.link))
+        out[#out + 1] = { kind = "log", buyback = b, name = b.name, itemID = b.itemID, link = b.link, icon = b.icon,
+            quality = quality or 1, count = b.qty, gold = b.price, depth = 1 }
     end
     return out
 end
@@ -1518,7 +1519,7 @@ function bags.update()
         bags.repairFresh, bags.repairStale = fresh, {}
         for _, e in ipairs(fresh) do keys[BagLogic.stackKey(e)] = true end
         for _, e in ipairs(stale) do keys[BagLogic.stackKey(e)] = true; bags.repairStale[BagLogic.stackKey(e)] = true end
-        bags.data = soldRows()
+        bags.data = buybackRows()
         local rows = BagLogic.sections(entries, bags.tree, s.selected, matches,
             { hideEmpty = true, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending }, vendorDefs(keys))
         for _, r in ipairs(rows) do bags.data[#bags.data + 1] = r end

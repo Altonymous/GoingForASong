@@ -745,16 +745,6 @@ function Logic.findOwnSale(db, itemID, qty, now)
 end
 
 -- the newest matching sale that was not already bought back
--- What a vendor visit sold, still in the vendor's buyback list as far as this addon knows.
-function Logic.soldSince(sold, since)
-    local out = {}
-    if not since then return out end
-    for _, r in ipairs(sold or {}) do
-        if (r.t or 0) >= since and not r.back then out[#out + 1] = r end
-    end
-    return out
-end
-
 function Logic.markBuyback(db, itemID, qty, now)
     for i = #db.sold, 1, -1 do
         local r = db.sold[i]

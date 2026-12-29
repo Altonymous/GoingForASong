@@ -519,12 +519,5 @@ do
     eq(#unknown, 1, "a price of unknown age asks for a scan too")
 end
 
-do
-    local sold = { { t = 90, name = "Old" }, { t = 100, name = "Now" }, { t = 101, name = "Back", back = 102 } }
-    local out = L.soldSince(sold, 100)
-    eq(#out == 1 and out[1].name, "Now", "a visit lists what it sold and was not bought back")
-    eq(#L.soldSince(sold, nil), 0, "with no visit, nothing")
-end
-
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

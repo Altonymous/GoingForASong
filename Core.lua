@@ -375,15 +375,20 @@ function ns.recommendation(e)
 end
 
 -- the vendor's buyback list as it stood before a click, since the game removes the entry on purchase
-local function snapshotBuyback()
+function ns.readBuyback()
     local list = {}
     local n = GetNumBuybackItems and GetNumBuybackItems() or 0
     for i = 1, n do
         local link = GetBuybackItemLink and GetBuybackItemLink(i)
         local name, icon, price, qty = GetBuybackItemInfo(i)
-        list[i] = { itemID = link and tonumber(link:match("item:(%d+)")), qty = qty,
+        list[i] = { index = i, itemID = link and tonumber(link:match("item:(%d+)")), qty = qty,
             link = link, name = name, icon = icon, price = price }
     end
+    return list
+end
+
+local function snapshotBuyback()
+    local list = ns.readBuyback()
     local old = ns.buyback
     ns.buyback = list
     return old
@@ -607,15 +612,15 @@ function ns.offerRepairs()
     if dialog then dialog.data = fresh end
 end
 
--- The buyback list holds the last 12 sales; match the row's sale by link, then by item and amount.
+-- The list can shift between drawing the row and the click (another sale), so the entry is found again by link.
 function ns.buyBack(rec)
     if not ns.merchantOpen then return end
-    local sale = rec.soldHere
+    local sale = rec.buyback
     for i = GetNumBuybackItems() or 0, 1, -1 do
         local link = GetBuybackItemLink(i)
         local qty = select(4, GetBuybackItemInfo(i))
         local id = link and tonumber(link:match("item:(%d+)"))
-        if (sale.link and link == sale.link) or (id == sale.itemID and qty == sale.count) then
+        if (sale.link and link == sale.link) or (not sale.link and id == sale.itemID and qty == sale.qty) then
             snapshotBuyback()
             BuybackItem(i)
             C_Timer.After(0.3, function() snapshotBuyback(); ns.refresh() end)
@@ -853,7 +858,6 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         if ns.followBags then ns.followBags() end
     elseif event == "MERCHANT_SHOW" then
         ns.merchantOpen = true
-        ns.merchantAt = time()
         snapshotBuyback()
         ns.bags.vendorArea(true)
         C_Timer.After(0.3, function()
@@ -887,6 +891,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         ns.bankOpen = false
     elseif event == "MERCHANT_UPDATE" then
         recordOutsideSales(snapshotBuyback())
+        refreshSoon()
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         if ns.missingInfo then refreshSoon() end
     else

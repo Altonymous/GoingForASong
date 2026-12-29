@@ -1442,20 +1442,18 @@ do
     for _, e in ipairs(ns.entries) do
         if not target and (e.vendorUnit or 0) > 0 and not e.bound and d.ignore[e.itemID] == nil then target = e end
     end
-    d.sold[#d.sold + 1] = { t = time(), itemID = target.itemID, link = target.link, name = target.name, count = 1, total = 50 }
+    local realBuyback = buybackList
+    buybackList = { { id = target.itemID, qty = 1 } }
     ns.updateBags()
-    check(B.data[1].section and B.data[1].node.name == "Sold this visit" and B.data[2].kind == "log" and B.data[2].soldHere,
-        "what this visit sold heads the Vendor view")
+    check(B.data[1].section and B.data[1].node.name == "Buyback" and B.data[1].count == 1 and B.data[2].kind == "log" and B.data[2].buyback,
+        "the merchant's buyback list heads the Vendor view")
     local bought
-    buybackList[#buybackList + 1] = { id = target.itemID, qty = 1 }
     local realBuy = BuybackItem
     BuybackItem = function(i) bought = i end
-    d.sold[#d.sold].link = nil
     ns.buyBack(B.data[2])
     BuybackItem = realBuy
-    check(bought == #buybackList, "Buy back finds the sale in the merchant's buyback list")
-    buybackList[#buybackList] = nil
-    d.sold[#d.sold] = nil
+    check(bought == 1, "Buy back buys that entry")
+    buybackList = realBuyback
     -- a redraw reads the bags again, so the repair list is stubbed; test_logic covers its rules
     local realToRepair = ns.Logic.toRepair
     ns.Logic.toRepair = function(entries, _, _, ageOf)
