@@ -802,6 +802,26 @@ function Logic.cycleQueue(db, itemID, act, button, e)
     end
 end
 
+-- An item queued for auction that now earns less there than from a vendor (a repair, a fallen price) leaves the
+-- auction queue, so its recommendation (Vendor) shows again. Returns the names taken off.
+function Logic.dropLosers(db, entries, opts)
+    local out = {}
+    for _, e in ipairs(entries) do
+        local amt = db.queueAmt and db.queueAmt[e.itemID]
+        local queued = Logic.queueOf(db, e.itemID) == "auction" or (amt and amt.auction)
+        local p = queued and not e.bound and e.vendorUnit and Logic.profitEa(e, opts)
+        if p and p < 0 then
+            if Logic.queueOf(db, e.itemID) == "auction" then Logic.setQueue(db, e.itemID, nil) end
+            if amt then
+                amt.auction = nil
+                if next(amt) == nil then db.queueAmt[e.itemID] = nil end
+            end
+            out[#out + 1] = e.name or ("item " .. e.itemID)
+        end
+    end
+    return out
+end
+
 -- Mail and bank entries that are done once leave the queue; every-visit entries stay.
 function Logic.doneOnce(db, itemID, act)
     local cur, always = Logic.queueOf(db, itemID)

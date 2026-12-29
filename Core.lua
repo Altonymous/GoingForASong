@@ -581,6 +581,10 @@ end
 
 function ns.refresh()
     ns.scan()
+    local dropped = Logic.dropLosers(db(), ns.entries or {}, db().opts)
+    if #dropped > 0 then
+        print("|cff66ccffGoing for a Song:|r off the auction queue, a vendor pays more now: " .. table.concat(dropped, ", "))
+    end
     ns.updateBags()
 end
 

@@ -490,6 +490,18 @@ do
     e.repair = 200
     eq(before - L.profitEa(e, o), 200, "a repair comes off the auction profit")
 end
+do
+    local d = L.fillDefaults({})
+    local o = d.opts
+    local sword = { itemID = 7, name = "Sword", ahUnit = 1950, vendorUnit = 1916, count = 1, repair = 90 }
+    local hat = { itemID = 8, name = "Hat", ahUnit = 5000, vendorUnit = 1557, count = 1, repair = 99 }
+    L.setQueue(d, 7, "auction")
+    L.setQueue(d, 8, "auction", true)
+    local out = L.dropLosers(d, { sword, hat }, o)
+    eq(#out == 1 and out[1], "Sword", "an item that now loses at auction leaves the queue")
+    eq(L.queueOf(d, 7), nil, "and is not queued for anything")
+    eq(L.queueOf(d, 8), "auction", "a winner stays queued")
+end
 
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)
