@@ -39,6 +39,33 @@ local function iconButton(parent, icon, label, onClick, sub)
     return b
 end
 
+local function say(msg) print("|cff66ccffGoing for a Song:|r " .. msg) end
+
+-- The list is ordered by category, so the game's sort barely shows in it: chat says how it went. The game
+-- sorts over several bag updates, and an already tidy bag raises none.
+local sortWatch = CreateFrame("Frame")
+sortWatch:SetScript("OnEvent", function(self)
+    self:UnregisterAllEvents()
+    self.waiting = nil
+    say("bags sorted.")
+end)
+
+function ns.sortBags()
+    if InCombatLockdown() then return say("bags cannot be sorted in combat.") end
+    if not (C_Container and C_Container.SortBags) then return say("this client has no bag sort.") end
+    if GetCursorInfo and GetCursorInfo() then return say("put down the item on your cursor first.") end
+    sortWatch.waiting = {}
+    local this = sortWatch.waiting
+    sortWatch:RegisterEvent("BAG_UPDATE_DELAYED")
+    C_Container.SortBags()
+    C_Timer.After(3, function()
+        if sortWatch.waiting ~= this then return end
+        sortWatch:UnregisterAllEvents()
+        sortWatch.waiting = nil
+        say("bags were already sorted.")
+    end)
+end
+
 function ns.keyringShown()
     return KEYRING and state().keyring and true or false
 end
@@ -218,11 +245,8 @@ function ns.buildTopBar(top, search)
         right = b
     end
 
-    local sort = iconButton(top, "INV_Pet_Broom",
-        "Sort Items", function()
-            if InCombatLockdown() or not C_Container.SortBags then return end
-            C_Container.SortBags()
-        end, "Asks the game to sort your bags. Not in combat.")
+    local sort = iconButton(top, "INV_Pet_Broom", "Sort Items", ns.sortBags,
+        "Asks the game to sort your bags and fill partial stacks. Not in combat.")
     bags.sortBtn = sort
     place(sort)
 
