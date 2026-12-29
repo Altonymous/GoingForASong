@@ -5,7 +5,7 @@ ns.BagLogic = BagLogic
 
 -- The sidebar's own order for Categorizor's top-level categories; Categorizor's order says where items land, not
 -- where they are drawn.
-BagLogic.TOP_ORDER = { "gfas:recent", "gfas:protected", "field_kit", "fishing", "professions", "equipment", "gfas:sets", "quests", "reputation",
+BagLogic.TOP_ORDER = { "gfas:recent", "gfas:protected", "gfas:history", "field_kit", "fishing", "professions", "equipment", "gfas:sets", "quests", "reputation",
     "containers", "keys", "junk", "miscellaneous" }
 
 -- categories: Categorizor's list ({ key, name, icon, parent }). sets: the character's equipment sets
@@ -36,7 +36,7 @@ function BagLogic.tree(categories, sets, pinned)
         top[#top + 1] = view
     end
     for _, v in ipairs(pinned or {}) do
-        top[#top + 1] = { key = v.key, name = v.name, icon = v.icon, view = true, pinned = true, items = v.items, children = {} }
+        top[#top + 1] = { key = v.key, name = v.name, icon = v.icon, view = true, pinned = true, items = v.items, noCount = v.noCount, children = {} }
     end
     local rank = {}
     for i, key in ipairs(BagLogic.TOP_ORDER) do rank[key] = i end
@@ -292,6 +292,27 @@ end
 function BagLogic.footMoved(act, e, ctx)
     if not BagLogic.footMatch(act, e, ctx) then return true end
     return act ~= "protect" and ctx.queued ~= nil and ctx.queued ~= act
+end
+
+-- History: what left the bags, newest first. Mail sent by other characters of the ruleset is left out; an
+-- auction that expired brought the item back, so it is not listed.
+function BagLogic.history(sold, mailLog, auctionLog, me, known)
+    local out = {}
+    local function add(r, how, count, gold)
+        local k = known and r.name and known[r.name] or {}
+        out[#out + 1] = { kind = "log", t = r.t or 0, name = r.name, itemID = r.itemID or k.itemID, link = r.link,
+            icon = r.icon or k.icon, quality = r.quality or k.quality, how = how, count = count or 1, gold = gold }
+    end
+    for _, r in ipairs(sold or {}) do add(r, "Sold", r.count, r.total) end
+    for _, r in ipairs(mailLog or {}) do
+        if not me or r.from == nil or r.from == me then add(r, r.to and ("Mailed to " .. r.to) or "Mailed", r.count) end
+    end
+    for _, r in ipairs(auctionLog or {}) do
+        if r.kind == "posted" then add(r, "Posted", r.count)
+        elseif r.kind == "sold" then add(r, "Sold at auction", r.count, r.received) end
+    end
+    table.sort(out, function(a, b) return a.t > b.t end)
+    return out
 end
 
 return BagLogic

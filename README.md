@@ -30,6 +30,7 @@ The bag window opens beside them: pick a category on the left, or search.
 |---|---|
 | Category | Where Categorizor files an item; the sidebar shows each one with a count |
 | Recent Items | The last 15 items you gained, newest first; logging in marks nothing |
+| History | What left your bags, newest first: sold, mailed, posted, or sold at auction, with when, how many and the gold |
 | Gear Sets | One sidebar entry per equipment set; an item keeps its own category as well |
 | Profit | What the auction house pays after the 5% cut, minus what the vendor pays |
 | Item row | Works like a bag slot: left-click picks the item up, drag moves it, right-click uses it, and modified clicks do what they do in your bags |

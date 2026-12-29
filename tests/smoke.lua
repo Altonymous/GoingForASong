@@ -665,8 +665,12 @@ do
     ns.updateBags()
     check(B.data[2] and B.data[2].e.name == "Smoldering Rune", "Protected shows protected items")
     ns.Logic.setIgnored(d, 5, false)
+    d.bags.selected = "gfas:history"
+    ns.updateBags()
+    check(#d.sold > 0 and B.data[1] and B.data[1].kind == "log" and B.data[1].how == "Sold", "History lists what was sold")
+    check(B.headButtons[#B.headButtons].label:GetText() == "Item", "and its header reads Item")
     d.bags.selected = nil
-    check(rawget(B.sideButtons[2], "key") == "gfas:recent" and B.sideButtons[3].rule:IsShown(), "Recent Items and Protected sit under All Items, above a rule")
+    check(rawget(B.sideButtons[2], "key") == "gfas:recent" and B.sideButtons[4].rule:IsShown(), "Recent Items, Protected and History sit under All Items, above a rule")
     ns.toggleBags()
 end
 

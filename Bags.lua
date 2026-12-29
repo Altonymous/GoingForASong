@@ -225,7 +225,15 @@ local function makeRow(i)
     end
     r:SetScript("OnClick", function(self, button) bags.onRowClick(self, button) end)
     r:SetScript("OnEnter", function(self)
-        local e = self.rec and self.rec.e
+        local rec = self.rec
+        if rec and rec.kind == "log" then
+            if not (rec.link or rec.itemID) then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetHyperlink(rec.link or ("item:" .. rec.itemID))
+            GameTooltip:Show()
+            return
+        end
+        local e = rec and rec.e
         if not e then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetBagItem(e.bag, e.slot)
@@ -244,8 +252,50 @@ local function layoutRow(r, y, height, width)
     r:SetSize(width, height)
 end
 
+local function logCell(rec, key)
+    if key == "count" then return tostring(rec.count) end
+    if key == "vendor" then return rec.how end
+    if key == "ah" then return date("%b %d %H:%M", rec.t) end
+    if key == "profit" then return rec.gold and rec.gold > 0 and Logic.money(rec.gold) or "|cff8898a8-|r" end
+    return ""
+end
+
+local function fillLog(r, rec, width)
+    r.bg:Show()
+    r.hdr:Hide()
+    r.title:Hide()
+    r.fail:Hide()
+    if r.slot then r.slot:Hide() end
+    for _, b in ipairs(r.acts) do b:Hide() end
+    r.icon:SetAlpha(1)
+    r.name:SetAlpha(1)
+    local x = width
+    for c = #COLS, 1, -1 do
+        local col, cl = COLS[c], r.cells[c]
+        x = x - col[3]
+        cl.main:ClearAllPoints()
+        cl.sub:ClearAllPoints()
+        cl.main:SetAlpha(1)
+        cl.main:SetWidth(col[3] - 8)
+        cl.main:SetPoint("LEFT", r, "LEFT", x, 0)
+        cl.main:SetText(logCell(rec, col[1]))
+        cl.sub:SetText("")
+    end
+    r.icon:Show()
+    r.icon:ClearAllPoints()
+    r.icon:SetPoint("LEFT", r, "LEFT", 10, 0)
+    r.icon:Set(rec.icon, rec.quality, 1)
+    r.icon.tex:SetDesaturated(false)
+    r.name:Show()
+    r.name:ClearAllPoints()
+    r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
+    r.name:SetPoint("RIGHT", r, "LEFT", x - 6, 0)
+    r.name:SetText(qualityHex(rec.quality) .. (rec.name or "?") .. "|r")
+end
+
 local function fillRow(r, rec, width)
     r.rec = rec
+    if rec.kind == "log" then return fillLog(r, rec, width) end
     local isItem = rec.kind == "item"
     r.bg:SetShown(isItem)
     r.hdr:SetShown(not isItem)
@@ -329,6 +379,12 @@ end
 function bags.onRowClick(row, button)
     local rec = row.rec
     if not rec then return end
+    if rec.kind == "log" then
+        if button == "LeftButton" and IsModifiedClick and IsModifiedClick() and rec.link and HandleModifiedItemClick then
+            HandleModifiedItemClick(rec.link)
+        end
+        return
+    end
     if rec.kind ~= "item" then
         local c = state().collapsed
         c[rec.node.key] = not c[rec.node.key] or nil
@@ -427,7 +483,7 @@ function bags.drawSide()
     local function add(n, depth)
         local total = bags.counts and bags.counts[n.key] or 0
         if hideEmpty and total == 0 and not n.pinned then return end
-        items[#items + 1] = { key = n.key, name = n.name, icon = n.icon, depth = depth, total = total }
+        items[#items + 1] = { key = n.key, name = n.name, icon = n.icon, depth = depth, total = n.noCount and "" or total }
         for _, c in ipairs(n.children) do add(c, depth + 1) end
     end
     local ruled = false
@@ -477,13 +533,19 @@ function bags.drawSide()
     end
 end
 
+local HISTORY_HEAD = { name = "Item", count = "Count", vendor = "How", ah = "When", profit = "Gold", actions = "" }
+
+local function inHistory() return state().selected == "gfas:history" end
+
 local function paintHeader()
     local s = state()
+    local hist = inHistory()
     for _, h in ipairs(bags.headButtons) do
-        local on = s.sortKey == h.key
+        local on = not hist and s.sortKey == h.key
         local arrow = on and (s.descending and " v" or " ^") or ""
-        h.label:SetText(h.text .. arrow)
+        h.label:SetText((hist and HISTORY_HEAD[h.key] or h.text) .. arrow)
         Skin.font(h.label, 12, on and "text" or "dim")
+        h:SetEnabled(not hist and h.key ~= "actions")
     end
 end
 
@@ -496,7 +558,7 @@ function bags.drawList()
     local y, used = 0, 0
     for i = 1 + bags.offset, #data do
         local rec = data[i]
-        local h = rec.kind == "item" and ITEM_H or GROUP_H
+        local h = (rec.kind == "item" or rec.kind == "log") and ITEM_H or GROUP_H
         if y + h > height then break end
         used = used + 1
         local r = bags.rows[used] or makeRow(used)
@@ -684,6 +746,7 @@ local function pinnedViews(entries)
         { key = "gfas:recent", name = "Recent Items", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
             items = BagLogic.idSet(state().recent or {}) },
         { key = "gfas:protected", name = "Protected", icon = "Interface\\PetBattles\\PetBattle-LockIcon", items = protected },
+        { key = "gfas:history", name = "History", icon = "Interface\\Icons\\INV_Scroll_03", items = {}, noCount = true },
     }
 end
 
@@ -712,8 +775,16 @@ function ns.updateBags()
         end
         matches = function(e) return (not search or search(e)) and bags.footSet[e.link or e.itemID] end
     end
-    bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
-        { hideEmpty = act and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, sortKey = s.sortKey, descending = s.descending })
+    if s.selected == "gfas:history" then
+        local d = db()
+        bags.data = {}
+        for _, rec in ipairs(BagLogic.history(d.sold, d.mailLog, d.auctionLog, ns.me, d.known)) do
+            if query == "" or Logic.matches(query, rec.name or "", "") then bags.data[#bags.data + 1] = rec end
+        end
+    else
+        bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
+            { hideEmpty = act and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, sortKey = s.sortKey, descending = s.descending })
+    end
     bags.titleText:SetText(bags.ownerName() .. "'s Inventory")
     bags.freeText:SetText(bags.free .. " Slots free")
     bags.drawSide()
