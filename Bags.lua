@@ -259,8 +259,11 @@ local function addSlot(r)
         if btn[key] then btn[key]:SetAlpha(0) end
     end
     if btn.newitemglowAnim then btn.newitemglowAnim:Stop() end
+    -- the row's own highlight spans every column, so the button lights that instead of just itself
     local hl = btn:GetHighlightTexture()
-    if hl then hl:SetTexture(nil); hl:SetColorTexture(1, 1, 1, 0.06); hl:ClearAllPoints(); hl:SetAllPoints(btn) end
+    if hl then hl:SetAlpha(0) end
+    btn:HookScript("OnEnter", function() r:LockHighlight() end)
+    btn:HookScript("OnLeave", function() r:UnlockHighlight() end)
     local pushed = btn:GetPushedTexture()
     if pushed then pushed:SetTexture(nil); pushed:SetColorTexture(1, 1, 1, 0.04); pushed:ClearAllPoints(); pushed:SetAllPoints(btn) end
     slot.btn = btn
