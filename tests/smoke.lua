@@ -923,17 +923,5 @@ do
     C_Item.GetItemCount = nil
 end
 
--- each padlock candidate draws without errors
-do
-    ns.toggleBags()
-    local p = print
-    print = function() end
-    for _ = 1, 8 do ns.nextLockArt() end
-    ns.nextLockPlace(); ns.nextLockPlace()
-    print = p
-    check(true, "every padlock draws")
-    ns.toggleBags()
-end
-
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

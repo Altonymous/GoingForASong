@@ -13,20 +13,6 @@ local SIDE_ROW_H = 30
 local ACT_SIZE, ACT_GAP = 30, 3
 local QUEUE_ONCE = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local QUEUE_ALWAYS = "Interface\\Buttons\\UI-RefreshButton"
--- Candidates for a protected item's padlock, tried in the game: /gfas lock picks the art, /gfas lockpos the place.
-local LOCK_ART = {
-    { atlas = "bankslot-icon-lock-c60", name = "bank slot padlock (EllesmereUI's)" },
-    { atlas = "QuestSharing-Padlock", name = "quest sharing padlock" },
-    { path = "Interface\\PetBattles\\PetBattle-LockIcon", name = "pet battle padlock (the Protect button's)" },
-    { path = "Interface\\LFGFrame\\UI-LFG-ICON-LOCK", name = "dungeon finder padlock" },
-    { path = "Interface\\Buttons\\LockButton-Locked-Up", name = "lock button" },
-    { atlas = "AdventureMapIcon-Lock", name = "adventure map padlock" },
-    { atlas = "Garr_LockedBuilding", name = "garrison padlock" },
-    { atlas = "communities-icon-lock", name = "communities padlock" },
-}
-local LOCK_PLACES = { "top-left", "middle" }
-local lockArt, lockPlace = 1, 1
-
 local function pulse(b)
     if b.glow then return b.glow end
     local g = b:CreateTexture(nil, "OVERLAY", nil, 3)
@@ -58,52 +44,20 @@ local function paintRec(b, on)
     if g.anim then if on then g.anim:Play() else g.anim:Stop() end end
 end
 
--- Returns false when the client has no such art, so a candidate that is missing says so.
-local function setLockArt(t)
-    local c = LOCK_ART[lockArt]
+-- The communities padlock where the client has it, else the pet battle one, which every client has.
+local LOCK_ATLAS, LOCK_FILE = "communities-icon-lock", "Interface\\PetBattles\\PetBattle-LockIcon"
+function ns.setLockArt(t)
     t:SetTexCoord(0, 1, 0, 1)
-    if c.atlas then
-        if C_Texture and C_Texture.GetAtlasInfo and not C_Texture.GetAtlasInfo(c.atlas) then return false end
-        t:SetAtlas(c.atlas)
-        return true
+    if not (C_Texture and C_Texture.GetAtlasInfo) or C_Texture.GetAtlasInfo(LOCK_ATLAS) then
+        t:SetAtlas(LOCK_ATLAS)
+    else
+        t:SetTexture(LOCK_FILE)
     end
-    t:SetTexture(c.path)
-    return true
 end
 
 local function paintLock(box, protected)
-    local l = box.lock
     box.tex:SetDesaturated(box.held or false)
-    l:ClearAllPoints()
-    if lockPlace == 1 then
-        l:SetSize(18, 20)
-        l:SetPoint("TOPLEFT", box, "TOPLEFT", -3, 3)
-        l:SetAlpha(1)
-    else
-        l:SetSize(22, 24)
-        l:SetPoint("CENTER", box, "CENTER", 0, 0)
-        l:SetAlpha(0.85)
-    end
-    l:SetShown(protected and true or false)
-end
-
-local function sayLock(found)
-    print(("|cff66ccffGoing for a Song:|r padlock %d of %d, %s, %s%s"):format(lockArt, #LOCK_ART, LOCK_ART[lockArt].name,
-        LOCK_PLACES[lockPlace], found and "" or " (this client does not have it)"))
-end
-
-function ns.nextLockArt()
-    lockArt = lockArt % #LOCK_ART + 1
-    local found = true
-    for _, r in ipairs(bags.rows or {}) do found = setLockArt(r.icon.lock) and found end
-    sayLock(found)
-    ns.updateBags()
-end
-
-function ns.nextLockPlace()
-    lockPlace = lockPlace % #LOCK_PLACES + 1
-    sayLock(true)
-    ns.updateBags()
+    box.lock:SetShown(protected and true or false)
 end
 local ACT_W = #BagLogic.ACTIONS * (ACT_SIZE + ACT_GAP) + 10
 local COLS = { { "count", "#", 50 }, { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 },
@@ -197,7 +151,9 @@ local function iconBox(parent, size)
     box.count:SetPoint("BOTTOMRIGHT", -2, 2)
     box.lock = box:CreateTexture(nil, "OVERLAY", nil, 2)
     box.held = false
-    setLockArt(box.lock)
+    box.lock:SetSize(18, 20)
+    box.lock:SetPoint("TOPLEFT", box, "TOPLEFT", -3, 3)
+    ns.setLockArt(box.lock)
     box.lock:Hide()
     function box:Set(icon, quality, count)
         self.tex:SetTexture(icon or 134400)
@@ -281,8 +237,11 @@ local function actionButton(r, a)
     b.tex = b:CreateTexture(nil, "ARTWORK")
     b.tex:SetPoint("TOPLEFT", 1, -1)
     b.tex:SetPoint("BOTTOMRIGHT", -1, 1)
-    b.tex:SetTexture(a.icon)
-    if a.icon:find("Icons", 1, true) then b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    if a.key == "protect" then ns.setLockArt(b.tex)
+    else
+        b.tex:SetTexture(a.icon)
+        if a.icon:find("Icons", 1, true) then b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    end
     b.hl = b:CreateTexture(nil, "HIGHLIGHT")
     b.hl:SetAllPoints()
     b.hl:SetColorTexture(1, 1, 1, 0.15)
@@ -1358,8 +1317,11 @@ function bags.build()
         b.icon = b:CreateTexture(nil, "ARTWORK")
         b.icon:SetSize(16, 16)
         b.icon:SetPoint("LEFT", 3, 0)
-        b.icon:SetTexture(a.icon)
-        b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        if a.key == "protect" then ns.setLockArt(b.icon)
+        else
+            b.icon:SetTexture(a.icon)
+            b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        end
         b.text = Skin.fs(b, 12, "text", "LEFT")
         b.text:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
         b:SetScript("OnClick", function(self)
