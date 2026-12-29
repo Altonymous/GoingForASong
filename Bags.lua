@@ -135,9 +135,9 @@ local function actionTip(b)
     if not e then return end
     local a = b.action
     local ctx = actionContext(e)
-    local _, queued, rec = BagLogic.actionState(e, b.key, ctx)
+    local _, queued = BagLogic.actionState(e, b.key, ctx)
     GameTooltip:SetOwner(b, "ANCHOR_TOP")
-    GameTooltip:SetText(a.label .. (rec and "  |cffffd100recommended|r" or ""))
+    GameTooltip:SetText(a.label)
     if b.key == "protect" and ctx.protected then GameTooltip:AddLine("Protected", 0.6, 0.6, 0.6)
     elseif queued then GameTooltip:AddLine(queued == "always" and "Queued every visit" or "Queued once", 0.47, 0.82, 0.53) end
     GameTooltip:Show()
