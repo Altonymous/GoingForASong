@@ -785,9 +785,6 @@ end)
 local ICON_CANDIDATES = {
     { "Keyring", { file = "INV_Misc_Key_03" }, { file = "INV_Misc_Key_04" }, { file = "INV_Misc_Key_10" },
         { file = "INV_Misc_Key_13" }, { file = "INV_Misc_Key_14" } },
-    { "Junk", { path = "Interface\\GossipFrame\\VendorGossipIcon" }, { path = "Interface\\Buttons\\UI-GroupLoot-Coin-Up" },
-        { file = "Ability_Racial_PackHobgoblin" }, { file = "INV_Misc_Coin_03" }, { file = "INV_Misc_Coin_05" },
-        { file = "INV_Misc_Gear_08" }, { file = "INV_Fabric_Linen_01" }, { file = "INV_Misc_Bag_11" } },
 }
 
 local function iconMarkup(c)
