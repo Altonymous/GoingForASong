@@ -614,6 +614,9 @@ function bags.drawSide()
             b.on:SetShown(on)
             b.bar:SetShown(on)
             b.icon:SetTexture(it.icon or 134400)
+            -- only Interface\Icons art has the rim the crop trims; a full path such as the quest "!" does not
+            local framed = type(it.icon) ~= "string" or it.icon:find("Icons", 1, true)
+            if framed then b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) else b.icon:SetTexCoord(0, 1, 0, 1) end
             b.icon:SetShown(rail or it.icon ~= nil)
             b.icon:ClearAllPoints()
             b.icon:SetPoint("LEFT", b, "LEFT", rail and 11 or (10 + it.depth * 14), 0)
