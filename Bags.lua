@@ -47,16 +47,16 @@ local function cell(e, key)
     end
     if key == "vendor" then
         if not e.vendorUnit or e.vendorUnit == 0 then return "|cff8898a8-|r", "" end
-        return Logic.money(e.vendorUnit * count), count > 1 and (Logic.money(e.vendorUnit) .. " ea") or ""
+        return Logic.money(e.vendorUnit * count), count > 1 and e.vendorUnit >= 1 and (Logic.money(e.vendorUnit) .. " ea") or ""
     end
     if key == "ah" then
         if not e.ahUnit or e.bound then return "|cff8898a8-|r", "" end
-        return Logic.money(e.ahUnit * count), count > 1 and (Logic.money(e.ahUnit) .. " ea") or ""
+        return Logic.money(e.ahUnit * count), count > 1 and e.ahUnit >= 1 and (Logic.money(e.ahUnit) .. " ea") or ""
     end
     if key == "profit" then
         local p = (not e.bound and e.vendorUnit) and Logic.profitEa(e, db().opts)
         if not p then return "|cff8898a8-|r", "" end
-        return signed(p * count), count > 1 and (signed(p) .. " ea") or ""
+        return signed(p * count), count > 1 and math.abs(p) >= 1 and (signed(p) .. " ea") or ""
     end
     return "", ""
 end
