@@ -347,7 +347,6 @@ do
     eq(#L.autoTargets({ gray }, d), 0, "and the vendor leaves it alone")
 end
 
-print(fails == 0 and "ok" or (fails .. " failures"))
 
 do
     local l = {
@@ -405,7 +404,6 @@ do
     eq(L.historyPrice(nil, { { p = 300 }, { p = 400 } }), 400, "the last price seen is the fallback")
     eq(L.historyPrice(nil, nil), nil, "no history gives no price")
 end
-os.exit(fails == 0 and 0 or 1)
 do
     local list = { { itemID = 1, name = "A", vendorUnit = 0, count = 1, bag = 0, slot = 1 }, { itemID = 2, name = "B", vendorUnit = 5, count = 1, bag = 0, slot = 2 } }
     L.sortByValue(list)
@@ -480,6 +478,10 @@ do
     local crate = tiers({ { 3498, 10 }, { 3499, 7 }, { 3500, 18 }, { 3600, 3 }, { 3699, 25 }, { 3700, 2 }, { 3900, 3 }, { 3905, 2 }, { 3908, 2 }, { 3999, 1 }, { 4000, 43 }, { 4100, 20 }, { 4567, 1 }, { 4568, 2 }, { 4569, 3 }, { 4969, 3 }, { 4970, 4 }, { 4999, 1 } })
     eq(struck(L.markBait(crate)), "", "small steady steps are the market")
     eq(struck(L.markBait(tiers({ { 822, 4 }, { 965, 474 }, { 1000000, 5000 } }))), "1", "a huge pile at an absurd price is left out")
+    eq(struck(L.markBait(tiers({ { 822, 4 }, { 965, 300 }, { 1200, 50 }, { 500000, 400 } }))), "1", "however many there are")
     eq(struck(L.markBait(tiers({ { 50, 1, true }, { 60, 1 }, { 100, 20 } }))), "2", "your own listing is never bait and is passed over")
     eq(struck(L.markBait(tiers({ { 84, 33 }, { 140, 13 }, { 141, 100 } }), { baitJump = 50 })), "", "the jump is the player's setting")
 end
+
+print(fails == 0 and "ok" or (fails .. " failures"))
+os.exit(fails == 0 and 0 or 1)

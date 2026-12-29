@@ -47,7 +47,7 @@ function Logic.profileDefaults()
             postRule = "undercut", postUndercutNum = 1, postUndercutUnit = "copper", postHours = 8,
             mailHistForever = true, mailHistNum = 90, mailHistUnit = "days",
             auctionHistForever = true, auctionHistNum = 90, auctionHistUnit = "days", auctionProfit = "received",
-            bagsHideEmpty = true, keepFilter = false, baitListings = 15, baitJump = 5, baitSlope = 50,
+            bagsHideEmpty = true, keepFilter = false, baitListings = 15, baitOutlier = 3, baitJump = 5, baitSlope = 50,
         },
     }
 end
@@ -970,24 +970,35 @@ end
 Logic.COIN_COPPER = { copper = 1, silver = 100, gold = 10000 }
 
 -- Bait: cheap listings placed to drag the price down, often several close together so each looks like a normal step.
--- Only the cheapest few listings count, so items posted at absurd prices (gold selling) cannot skew it. Within the
--- cheapest half of those, the highest jump between neighbours that clears its bar splits bait from the market. The
+-- Listings priced far over the middle price (gold selling, scams) are left out, however many there are, and only the
+-- cheapest few of the rest count. Within the
+-- cheapest half of those, the jump between neighbours that best clears its bar splits bait from the market. The
 -- bar rises with the share of items under the jump: a handful under a wall needs a small jump, hundreds a big one.
 function Logic.markBait(tiers, opts)
     opts = opts or {}
     local limit = opts.baitListings or 15
     local base, slope = (opts.baitJump or 5) / 100, (opts.baitSlope or 50) / 100
-    local others, total = {}, 0
+    local all = {}
     for _, t in ipairs(tiers) do
         t.bait = nil
-        if not t.mine and #others < limit then others[#others + 1] = t; total = total + t.qty end
+        if not t.mine then all[#all + 1] = t end
     end
-    local cum, at = 0, nil
+    -- the middle listing's price; by listing, not by item, so one huge pile at an absurd price cannot become the middle
+    local middle = all[math.ceil((#all + 1) / 2)]
+    local cap = middle and middle.price * (opts.baitOutlier or 3)
+    local others, total = {}, 0
+    for _, t in ipairs(all) do
+        if #others >= limit or t.price > cap then break end
+        others[#others + 1] = t
+        total = total + t.qty
+    end
+    -- of the jumps that clear their bar, the one clearing it by most is where bait ends
+    local cum, at, best = 0, nil, 0
     for i = 1, #others - 1 do
         cum = cum + others[i].qty
         if cum > total / 2 then break end
-        local jump = 1 - others[i].price / others[i + 1].price
-        if jump >= base + slope * cum / total then at = i end
+        local over = (1 - others[i].price / others[i + 1].price) - (base + slope * cum / total)
+        if over >= 0 and (not at or over > best) then at, best = i, over end
     end
     for i = 1, at or 0 do others[i].bait = true end
     return tiers
