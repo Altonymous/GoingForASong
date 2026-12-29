@@ -196,6 +196,41 @@ function ns.bagSpace()
     return list
 end
 
+local rowOfButton = setmetatable({}, { __mode = "k" })
+
+-- FojjiCore's Quick Disenchant lays a secure Alt+click button over the bag slot under the tooltip; it knows
+-- nothing of Protect, so over a protected row it is hidden again. It only shows out of combat.
+local function guardQuickDE()
+    local de = _G.FojjiCoreQuickDisenchant
+    if not de or bags.deGuarded then return end
+    bags.deGuarded = true
+    local function protectedOwner(owner)
+        local r = owner and rowOfButton[owner]
+        local e = r and r.rec and r.rec.e
+        return e and db().ignore[e.itemID] ~= nil
+    end
+    hooksecurefunc(de, "SetAllPoints", function(self, owner)
+        bags.deOwner = owner
+        if protectedOwner(owner) and not InCombatLockdown() then self:Hide() end
+    end)
+    de:HookScript("OnShow", function(self)
+        if protectedOwner(bags.deOwner) and not InCombatLockdown() then self:Hide() end
+    end)
+    local _, anchor = de:GetPoint()
+    bags.deOwner = anchor
+    if de:IsShown() and protectedOwner(anchor) and not InCombatLockdown() then de:Hide() end
+end
+local deWatch = CreateFrame("Frame")
+deWatch:RegisterEvent("MODIFIER_STATE_CHANGED")
+-- Fojji makes its button on the first Alt press, in the same event, so the check waits a frame.
+deWatch:SetScript("OnEvent", function(self)
+    C_Timer.After(0, function()
+        guardQuickDE()
+        if bags.deGuarded then self:UnregisterAllEvents() end
+    end)
+end)
+ns.guardQuickDE = guardQuickDE
+
 local function addSlot(r)
     if r.slot or InCombatLockdown() then return end
     local slot = CreateFrame("Frame", nil, r)
@@ -214,6 +249,7 @@ local function addSlot(r)
     local pushed = btn:GetPushedTexture()
     if pushed then pushed:SetTexture(nil); pushed:SetColorTexture(1, 1, 1, 0.04); pushed:ClearAllPoints(); pushed:SetAllPoints(btn) end
     slot.btn = btn
+    rowOfButton[btn] = r
     -- the game opens its split popup in the click itself; the window's own Split box takes its place after it
     btn:HookScript("PostClick", function(self) if ns.takeSplit then ns.takeSplit(self, r) end end)
     r.slot = slot

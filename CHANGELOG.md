@@ -3,6 +3,7 @@
 ## Unreleased
 
 **Added**
+- A protected item can no longer be disenchanted with FojjiCore's Alt+click from the bag window.
 - Holding an item that did not come from your bags (gear off your character, an item from the bank) shows a Drop here window over the bag window: drop or click on it to put the item in your first free bag slot. Right-drag moves it, and it remembers where. With gear from your character, rows that cannot go in that slot dim.
 - Shift-click on a stack opens a Split Stack box in place of the game's popup, as in EllesmereUI. Split puts one stack of the amount in an empty slot (its own bag first, then a plain bag, then a profession bag that takes it); Auto Split (or Alt+Enter) keeps splitting until the amount or less is left; on a row of several stacks it takes from all of them, filling the biggest from the rest when no one stack is big enough. A stack just split off keeps its own row until the window closes. A row of several stacks says how many under its count, and moves on to the next stack the game has not locked, so a trade, mail or auction can take every stack.
 - A bag window (/gfas bags, a key binding or the minimap icon): every item under its Categorizor category, with a sidebar of categories and a Gear Sets section (one entry per equipment set), search, sorting by column, foldable headers, and the vendor, auction and profit values. It also opens and closes with your existing bags.

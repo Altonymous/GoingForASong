@@ -856,5 +856,28 @@ do
     ns.toggleBags()
 end
 
+-- FojjiCore's Alt+click disenchant button is hidden again over a protected row
+do
+    ns.toggleBags()
+    local B = ns.bags
+    local d = ns.db()
+    local r
+    for _, x in ipairs(B.rows) do if x:IsShown() and x.slot and x.rec and x.rec.e then r = r or x end end
+    local id = r.rec.e.itemID
+    d.ignore[id] = { by = "test" }
+    local de = CreateFrame("Button", "FojjiCoreQuickDisenchant", UIParent, "SecureActionButtonTemplate")
+    function de:GetPoint() return "TOPLEFT", self.anchor end
+    ns.guardQuickDE()
+    -- the stub's hooksecurefunc only records the hook, so the test calls it as the game would
+    local function place(owner) de.anchor = owner; hooked.SetAllPoints(de, owner); de:Show() end
+    place(r.slot.btn)
+    check(not de:IsShown(), "no Alt+click disenchant over a protected item")
+    d.ignore[id] = nil
+    place(r.slot.btn)
+    check(de:IsShown(), "an unprotected item keeps it")
+    _G.FojjiCoreQuickDisenchant = nil
+    ns.toggleBags()
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)
