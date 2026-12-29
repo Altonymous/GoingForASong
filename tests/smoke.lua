@@ -18,6 +18,7 @@ function Frame.GetStringWidth(self) return 5 * #(rawget(self, "text") or "") end
 function Frame.GetStringHeight(self) return 14 end
 function Frame.SetText(self, t) self.text = t end
 function Frame.GetText(self) return rawget(self, "text") or "" end
+function Frame.GetNumber(self) return tonumber(rawget(self, "text")) or 0 end
 function Frame.SetChecked(self, c) self.checked = c end
 function Frame.GetChecked(self) return rawget(self, "checked") end
 function Frame.Show(self) self.shown = true; if rawget(self, "scripts").OnShow then self.scripts.OnShow(self) end end
@@ -1514,6 +1515,24 @@ do
     fire("MERCHANT_CLOSED")
     ns.updateBags()
     check(d.bags.area == nil, "closing the merchant goes back to the view you had")
+    -- Keep an amount: the count opens the Keep box, Enter saves it
+    local realStack = C_Item.GetItemMaxStackSizeByID
+    C_Item.GetItemMaxStackSizeByID = function() return 20 end
+    d.bags.area = nil
+    ns.updateBags()
+    local krow
+    for _, r in ipairs(B.rows) do
+        if not krow and r:IsShown() and r.rec and r.rec.kind == "item" and not r.rec.stack then krow = r end
+    end
+    B.openKeep(krow)
+    local box = B.keepBox
+    box.eb:SetText("1")
+    box.eb:GetScript("OnEnterPressed")(box.eb)
+    check(d.keep[krow.rec.e.itemID] == 1 and not box:IsShown(), "the Keep box saves how many to keep")
+    B.openKeep(krow)
+    box.clear:GetScript("OnClick")(box.clear)
+    check(d.keep[krow.rec.e.itemID] == nil, "Clear takes it off")
+    C_Item.GetItemMaxStackSizeByID = realStack
     SlashCmdList.GOINGFORASONG("debug click")
     check(B.clickDebug, "/gfas debug click starts logging bag-slot clicks")
     B.clickDebug = nil

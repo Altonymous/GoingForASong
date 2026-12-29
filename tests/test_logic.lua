@@ -531,5 +531,13 @@ do
     eq(L.linkTarget({ now = 0 }), "SAY", "with nothing else, Say")
 end
 
+do
+    local d = { keep = {} }
+    L.setKeep(d, 5, "3")
+    eq(d.keep[5], 3, "a keep amount is saved")
+    L.setKeep(d, 5, 0)
+    eq(d.keep[5], nil, "0 clears it")
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

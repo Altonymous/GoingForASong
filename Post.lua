@@ -40,22 +40,7 @@ end
 
 local button = Skin.button
 
-local function editBox(parent, w, letters, h, rightInset)
-    local eb = CreateFrame("EditBox", nil, parent)
-    eb:SetSize(w, h or 22)
-    eb:SetAutoFocus(false)
-    eb:SetNumeric(true)
-    eb:SetMaxLetters(letters)
-    eb:SetJustifyH("RIGHT")
-    eb:SetTextInsets(6, rightInset or 8, 0, 0)
-    Skin.font(eb, 14)
-    eb.bg = Skin.tex(eb, "BACKGROUND", "field")
-    eb.bg:SetAllPoints()
-    Skin.border(eb)
-    eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    eb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    return eb
-end
+local editBox = Skin.editBox
 
 local function label(parent, text, size, role)
     local f = Skin.fs(parent, size or 12, role or "dim", "LEFT")
@@ -161,6 +146,11 @@ function ns.postRefresh()
     panel.icon:SetTexture(e.icon)
     local hex = e.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[e.quality] and ITEM_QUALITY_COLORS[e.quality].hex or "|cffffffff"
     panel.name:SetText(hex .. (e.name or "?") .. "|r")
+    local keep = ns.keepOf(e)
+    panel.name:ClearAllPoints()
+    panel.name:SetPoint(keep > 0 and "BOTTOMLEFT" or "LEFT", panel.icon, "RIGHT", 10, keep > 0 and 2 or 0)
+    panel.name:SetPoint("RIGHT", panel, "RIGHT", -PAD, 0)
+    panel.keepLine:SetText(keep > 0 and ("Keeping " .. keep) or "")
     if not panel.qty:HasFocus() then panel.qty:SetText(tostring(ns.saleQty(e))) end
     local hours = ns.saleHours(e)
     for _, b in ipairs(panel.durations) do
@@ -272,6 +262,8 @@ local function build()
     p.name:SetPoint("LEFT", p.icon, "RIGHT", 10, 0)
     p.name:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
     p.name:SetWordWrap(false)
+    p.keepLine = Skin.fs(p, 12, "accent", "LEFT")
+    p.keepLine:SetPoint("TOPLEFT", p.icon, "RIGHT", 10, -2)
 
     -- Quantity and Duration side by side, each with its label above it
     local fieldsY = -(PAD + 46 + GAP)

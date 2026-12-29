@@ -178,11 +178,17 @@ local function signed(n)
     return "|cffe06060-|r" .. Logic.money(-n)
 end
 
+-- An item that can stack shows its count even at 1, so there is always a count to click for Keep an amount.
+local function stackable(e)
+    local most = C_Item.GetItemMaxStackSizeByID and C_Item.GetItemMaxStackSizeByID(e.itemID)
+    return (most or 1) > 1
+end
+
 local function cell(e, key)
     local count = e.count or 1
     if key == "count" then
         local stacks = e.stacks and #e.stacks or 1
-        return count > 1 and tostring(count) or "", stacks > 1 and (stacks .. " stacks") or ""
+        return (count > 1 or stackable(e)) and tostring(count) or "", stacks > 1 and (stacks .. " stacks") or ""
     end
     if key == "vendor" then
         -- the repair is paid before posting, so it sits under the vendor price that profit is measured against
@@ -684,6 +690,100 @@ local function buybackButton(r)
     return b
 end
 
+local function keepLine(r)
+    extras[r] = extras[r] or {}
+    if not extras[r].keepLine then extras[r].keepLine = Skin.fs(r, 11, "accent", "LEFT") end
+    return extras[r].keepLine
+end
+
+local function keepBox()
+    if bags.keepBox then return bags.keepBox end
+    local f = CreateFrame("Frame", nil, bags.frame)
+    f:SetSize(250, 150)
+    f:SetFrameStrata("DIALOG")
+    f:EnableMouse(true)
+    local bg = Skin.tex(f, "BACKGROUND", "bg")
+    bg:SetAllPoints()
+    Skin.border(f)
+    f.title = Skin.fs(f, 13, "text", "LEFT")
+    f.title:SetPoint("TOPLEFT", 12, -10)
+    f.title:SetText("Keep an amount")
+    f.desc = Skin.fs(f, 11, "dim", "LEFT")
+    f.desc:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -6)
+    f.desc:SetWidth(226)
+    local lbl = Skin.fs(f, 12, "text", "LEFT")
+    lbl:SetPoint("TOPLEFT", f.desc, "BOTTOMLEFT", 0, -10)
+    lbl:SetText("Keep")
+    f.eb = Skin.editBox(f, 52, 4, 24)
+    f.eb:SetPoint("LEFT", lbl, "RIGHT", 8, 0)
+    f.of = Skin.fs(f, 12, "dim", "LEFT")
+    f.of:SetPoint("LEFT", f.eb, "RIGHT", 8, 0)
+    f.info = Skin.fs(f, 11, "dim", "LEFT")
+    f.info:SetPoint("TOPLEFT", lbl, "BOTTOMLEFT", 0, -12)
+    f.info:SetWidth(226)
+    local function save(n)
+        Logic.setKeep(db(), f.itemID, n)
+        f:Hide()
+        bags.update()
+    end
+    f.save = Skin.button(f, "Save", 60, 22)
+    f.save:SetPoint("BOTTOMRIGHT", -10, 10)
+    f.save:SetScript("OnClick", function() save(f.eb:GetNumber()) end)
+    f.clear = Skin.button(f, "Clear", 60, 22)
+    f.clear:SetPoint("RIGHT", f.save, "LEFT", -6, 0)
+    f.clear:SetScript("OnClick", function() save(0) end)
+    f.eb:SetScript("OnEnterPressed", function() save(f.eb:GetNumber()) end)
+    f.eb:SetScript("OnEscapePressed", function() f:Hide() end)
+    f.eb:SetScript("OnTextChanged", function()
+        local left = math.max(0, (f.total or 0) - f.eb:GetNumber())
+        f.info:SetText(left .. " can be sold, mailed or posted. 0 clears it.")
+    end)
+    f:Hide()
+    bags.keepBox = f
+    return f
+end
+
+function bags.openKeep(r)
+    local e = r.rec and r.rec.e
+    if not e then return end
+    local f = keepBox()
+    f.itemID, f.total = e.itemID, e.count or 1
+    f.desc:SetText((e.name or "This item") .. ": selling, mailing and posting leave this many in your bags.")
+    f.of:SetText("of " .. f.total)
+    f:ClearAllPoints()
+    f:SetPoint("LEFT", extras[r].countHit, "RIGHT", 4, 0)
+    f:Show()
+    f.eb:SetText(tostring(db().keep[e.itemID] or 0))
+    f.eb:SetFocus()
+    f.eb:HighlightText()
+end
+
+local function countHit(r)
+    extras[r] = extras[r] or {}
+    local h = extras[r].countHit
+    if h then return h end
+    h = CreateFrame("Button", nil, r)
+    h:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    local hl = h:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.08)
+    h:SetScript("OnClick", function()
+        local e = r.rec and r.rec.e
+        if not e then return end
+        if IsControlKeyDown() and IsShiftKeyDown() then return ns.sendLink(e.link) end
+        bags.openKeep(r)
+    end)
+    h:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Keep an amount")
+        GameTooltip:AddLine("Click to set how many stay in your bags.", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    h:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    extras[r].countHit = h
+    return h
+end
+
 local function hideExtras(r)
     for _, b in pairs(extras[r] or {}) do b:Hide() end
 end
@@ -762,10 +862,12 @@ local function fillRow(r, rec, width)
     r.name:SetAlpha(fade)
     for _, cl in ipairs(r.cells) do cl.main:SetAlpha(fade); cl.sub:SetAlpha(fade) end
     local x = width
+    local countX, countW
     for c = #COLS, 1, -1 do
         local col = COLS[c]
         local cl = r.cells[c]
         x = x - colW(col)
+        if col[1] == "count" then countX, countW = x, colW(col) end
         cl.main:ClearAllPoints()
         cl.sub:ClearAllPoints()
         cl.main:SetWidth(colW(col) - 8)
@@ -833,9 +935,25 @@ local function fillRow(r, rec, width)
             return info and info.isLocked
         end)
         r.icon.held = at.locked
+        -- what Keep an amount holds back sits under the name, where it fits on one line
+        local keep = hasActs and not rec.stack and db().keep[e.itemID]
         r.name:ClearAllPoints()
-        r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
-        r.name:SetPoint("RIGHT", r, "LEFT", x - 6, 0)
+        r.name:SetPoint(keep and "BOTTOMLEFT" or "LEFT", r.icon, "RIGHT", 8, keep and 1 or 0)
+        r.name:SetPoint(keep and "BOTTOMRIGHT" or "RIGHT", r, "LEFT", x - 6, keep and 1 or 0)
+        if keep then
+            local k = keepLine(r)
+            k:ClearAllPoints()
+            k:SetPoint("TOPLEFT", r.icon, "RIGHT", 8, -1)
+            k:SetText("Keeping " .. keep)
+            k:Show()
+        end
+        if hasActs and not bags.offline and not rec.stack and countX and stackable(e) then
+            local h = countHit(r)
+            h:ClearAllPoints()
+            h:SetPoint("TOPLEFT", r, "TOPLEFT", countX, 0)
+            h:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", countX + countW, 0)
+            h:Show()
+        end
         local label = e.name or (e.link and e.link:match("%[(.-)%]")) or "Loading..."
         local tag = ""
         if state().area == "gfas:auction" and not rec.stack and bags.skipped and bags.skipped[BagLogic.stackKey(e)] then
@@ -965,6 +1083,7 @@ function bags.onAction(row, act, button)
 end
 
 function bags.scroll(step)
+    if bags.keepBox then bags.keepBox:Hide() end
     bags.offset = math.max(0, math.min((bags.offset or 0) + step, math.max(0, #(bags.data or {}) - 1)))
     bags.drawList()
 end
@@ -2134,6 +2253,7 @@ function bags.build()
     f:SetScript("OnHide", function()
         -- a closed window opens again on the character playing, not the one last looked at
         bags.viewing = nil
+        if bags.keepBox then bags.keepBox:Hide() end
         if isGuild then
             if ns.guildClosedByWindow then ns.guildClosedByWindow() end
             return

@@ -759,6 +759,12 @@ function Logic.linkTarget(at)
     return "SAY"
 end
 
+-- 0 or nothing clears it, so an item keeps none unless asked.
+function Logic.setKeep(db, itemID, n)
+    n = tonumber(n)
+    db.keep[itemID] = n and n >= 1 and math.floor(n) or nil
+end
+
 function Logic.markBuyback(db, itemID, qty, now)
     for i = #db.sold, 1, -1 do
         local r = db.sold[i]

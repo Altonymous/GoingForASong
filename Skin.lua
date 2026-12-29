@@ -61,6 +61,23 @@ function Skin.button(parent, label, w, h, size)
     return b
 end
 
+function Skin.editBox(parent, w, letters, h, rightInset)
+    local eb = CreateFrame("EditBox", nil, parent)
+    eb:SetSize(w, h or 22)
+    eb:SetAutoFocus(false)
+    eb:SetNumeric(true)
+    eb:SetMaxLetters(letters)
+    eb:SetJustifyH("RIGHT")
+    eb:SetTextInsets(6, rightInset or 8, 0, 0)
+    Skin.font(eb, 14)
+    eb.bg = Skin.tex(eb, "BACKGROUND", "field")
+    eb.bg:SetAllPoints()
+    Skin.border(eb)
+    eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    eb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    return eb
+end
+
 function Skin.border(frame, role)
     role = role or "border"
     local function line(a, b, w, h)
