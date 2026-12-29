@@ -952,6 +952,8 @@ do
     local K = ns.bank
     check(K.frame and K.frame:IsShown(), "the bank opens its own window")
     check(ns.bags.frame:IsShown(), "and the bags with it")
+    ns.bags.bankBtn:GetScript("OnClick")(ns.bags.bankBtn)
+    check(K.frame:IsShown(), "the Bank icon leaves an open bank alone")
     local items = 0
     for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
     check(items == 2, "listing the bank's items")
