@@ -634,6 +634,44 @@ local function extraButton(r, field, w, onClick)
     return extras[r][field]
 end
 
+-- The Vendor button's coin with a green turn-back arrow; the circling arrows already mean "queued every visit".
+local BUYBACK_MARK = "Interface\\Buttons\\UI-RotationLeft-Button-Up"
+
+local function buybackButton(r)
+    extras[r] = extras[r] or {}
+    local b = extras[r].buy
+    if b then return b end
+    b = CreateFrame("Button", nil, r)
+    b:SetSize(ACT_SIZE, ACT_SIZE)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b.edge = b:CreateTexture(nil, "BORDER")
+    b.edge:SetAllPoints()
+    b.edge:SetColorTexture(0.16, 0.18, 0.2, 1)
+    b.tex = b:CreateTexture(nil, "ARTWORK")
+    b.tex:SetPoint("TOPLEFT", 1, -1)
+    b.tex:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.tex:SetTexture(133785)
+    b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.mark = b:CreateTexture(nil, "OVERLAY")
+    b.mark:SetSize(ACT_SIZE * 0.6, ACT_SIZE * 0.6)
+    b.mark:SetPoint("BOTTOMRIGHT", 1, -1)
+    b.mark:SetTexture(BUYBACK_MARK)
+    b.mark:SetVertexColor(0.35, 1, 0.4)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetAllPoints()
+    b.hl:SetColorTexture(1, 1, 1, 0.15)
+    b:SetScript("OnClick", function() if r.rec then ns.buyBack(r.rec) end end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Buy back")
+        if r.rec and r.rec.gold then GameTooltip:AddLine("Costs " .. Logic.money(r.rec.gold), 1, 1, 1) end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    extras[r].buy = b
+    return b
+end
+
 local function hideExtras(r)
     for _, b in pairs(extras[r] or {}) do b:Hide() end
 end
@@ -667,10 +705,10 @@ local function fillLog(r, rec, width)
         cl.main:SetText(logCell(rec, col[1]))
         cl.sub:SetText("")
         if col[1] == "actions" and rec.buyback then
-            local b = extraButton(r, "buyBtn", 80, function(sold) if sold then ns.buyBack(sold) end end)
-            b.text:SetText("Buy back")
+            -- under the last action button (Protect) on the item rows, so the column's right edge lines up
+            local b = buybackButton(r)
             b:ClearAllPoints()
-            b:SetPoint("LEFT", r, "LEFT", x + 4, 0)
+            b:SetPoint("LEFT", r, "LEFT", x + 4 + (#BagLogic.ACTIONS - 1) * (ACT_SIZE + ACT_GAP), 0)
             b:Show()
         end
     end
