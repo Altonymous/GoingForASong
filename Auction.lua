@@ -254,14 +254,14 @@ end
 local MAX_TIERS = 60
 
 -- the listings found, cheapest first, with equal prices added together: { price, qty, mine }
+-- The game's price sort is not to be trusted (item results came back out of order), so they are sorted here.
+-- An item listing's buyout is for the whole stack; it is divided down to a price each.
 local function tiersOf(kind, arg)
     local a = ah()
-    local tiers = {}
+    local all = {}
     local function add(price, qty, mine)
         if not price or price <= 0 then return end
-        local last = tiers[#tiers]
-        if last and last.price == price and last.mine == mine then last.qty = last.qty + qty
-        elseif #tiers < MAX_TIERS then tiers[#tiers + 1] = { price = price, qty = qty, mine = mine } end
+        all[#all + 1] = { price = price, qty = qty, mine = mine }
     end
     if kind == "commodity" then
         for i = 1, a.GetNumCommoditySearchResults(arg) or 0 do
@@ -271,8 +271,19 @@ local function tiersOf(kind, arg)
     else
         for i = 1, a.GetNumItemSearchResults(arg) or 0 do
             local r = a.GetItemSearchResultInfo(arg, i)
-            if r then add(r.buyoutAmount, r.quantity or 1, r.containsOwnerItem and true or false) end
+            local qty = r and math.max(1, r.quantity or 1)
+            if r and r.buyoutAmount then add(math.floor(r.buyoutAmount / qty), qty, r.containsOwnerItem and true or false) end
         end
+    end
+    table.sort(all, function(x, y)
+        if x.price ~= y.price then return x.price < y.price end
+        return (x.mine and 1 or 0) < (y.mine and 1 or 0)
+    end)
+    local tiers = {}
+    for _, t in ipairs(all) do
+        local last = tiers[#tiers]
+        if last and last.price == t.price and last.mine == t.mine then last.qty = last.qty + t.qty
+        elseif #tiers < MAX_TIERS then tiers[#tiers + 1] = t end
     end
     return tiers
 end
