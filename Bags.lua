@@ -1043,8 +1043,15 @@ function bags.fileDropped(b)
     local api = _G.Songbook and _G.Songbook.API
     if not (api and api.SetItemCategory) then return false end
     ClearCursor()
-    if api.SetItemCategory(itemID, key) then
-        print(("|cff66ccffGoing for a Song:|r moved %s to %s."):format(link or "the item", b.name or key))
+    local item = link or "the item"
+    -- Songbook files nothing into its catch-all, so a drop there hands the item back to Songbook's own rules
+    if key == "miscellaneous" and api.RemoveItemCategory then
+        api.RemoveItemCategory(itemID)
+        print(("|cff66ccffGoing for a Song:|r %s is filed automatically again."):format(item))
+    elseif api.SetItemCategory(itemID, key) then
+        print(("|cff66ccffGoing for a Song:|r moved %s to %s."):format(item, b.name or key))
+    else
+        print(("|cff66ccffGoing for a Song:|r Songbook could not file %s in %s."):format(item, b.name or key))
     end
     return true
 end

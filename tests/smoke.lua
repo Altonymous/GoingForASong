@@ -1200,6 +1200,15 @@ do
     print = function() end
     junkBtn:GetScript("OnReceiveDrag")(junkBtn)
     check(filed == "42>junk" and cleared, "dropping an item on a category files it there in Songbook")
+    local misc
+    for _, b in ipairs(B.sideButtons) do if b:IsShown() and rawget(b, "key") == "miscellaneous" then misc = b end end
+    local unpinned
+    api.RemoveItemCategory = function(item) unpinned = item end
+    filed = nil
+    check(misc, "Miscellaneous is in the sidebar")
+    if misc then misc:GetScript("OnReceiveDrag")(misc) end
+    check(unpinned == 42 and filed == nil, "a drop on Miscellaneous hands the item back to Songbook's rules")
+    api.RemoveItemCategory = nil
     filed = nil
     allBtn:GetScript("OnClick")(allBtn)
     check(filed == nil, "a view such as All Items takes no drops")
