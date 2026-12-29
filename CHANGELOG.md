@@ -3,6 +3,7 @@
 ## Unreleased
 
 **Added**
+- Picking a sub-category in the sidebar keeps its main category's header on top of the list, with only that sub-category under it.
 - Protect holds everywhere in the bag window: a protected item wears a padlock on its icon, and while a vendor, the auction house, a trade, the mail Send tab or the scrapper is open, or Disenchant waits for a target, clicking or dragging it does nothing but say so in chat. FojjiCore's Alt+click disenchant is kept off it, deleting it is called off, and when the game's Sell All Junk would sell a protected grey, chat names it.
 - Holding an item that did not come from your bags (gear off your character, an item from the bank) shows a Drop here window over the bag window: drop or click on it to put the item in your first free bag slot. Right-drag moves it, and it remembers where. With gear from your character, rows that cannot go in that slot dim.
 - Shift-click on a stack opens a Split Stack box in place of the game's popup, as in EllesmereUI. Split puts one stack of the amount in an empty slot (its own bag first, then a plain bag, then a profession bag that takes it); Auto Split (or Alt+Enter) keeps splitting until the amount or less is left; on a row of several stacks it takes from all of them, filling the biggest from the rest when no one stack is big enough. A stack just split off keeps its own row until the window closes. A row of several stacks says how many under its count, and moves on to the next stack the game has not locked, so a trade, mail or auction can take every stack.

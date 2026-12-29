@@ -309,7 +309,7 @@ do
     check(setButton and setButton.name == "Feral", "each equipment set has its own sidebar entry")
     if setButton then
         setButton:GetScript("OnClick")(setButton)
-        check(B.data[1].node.name == "Feral" and B.data[2].e.itemID == 2, "a set shows the items in it")
+        check(B.data[2].node.name == "Feral" and B.data[3].e.itemID == 2, "a set shows the items in it, under Gear Sets")
         ns.db().bags.selected = nil
         ns.updateBags()
     end

@@ -67,6 +67,14 @@ function BagLogic.find(tree, key)
     end
 end
 
+function BagLogic.parentOf(tree, key, parent)
+    for _, n in ipairs(tree) do
+        if n.key == key then return parent end
+        local hit = BagLogic.parentOf(n.children, key, n)
+        if hit then return hit end
+    end
+end
+
 -- item count per key; a parent counts what its categories hold
 function BagLogic.counts(entries, tree)
     local own = {}
@@ -280,8 +288,21 @@ function BagLogic.rows(entries, tree, selected, matches, opts)
         local n = BagLogic.find(tree, selected)
         roots = n and { n } or {}
     end
-    for _, n in ipairs(roots) do
-        if selected or not n.view then emit(n, 0) end
+    -- a picked sub-category keeps its main category's header above it
+    local parent = selected and BagLogic.parentOf(tree, selected)
+    if parent and roots[1] then
+        local at = #out + 1
+        local shown = emit(roots[1], 1)
+        if shown > 0 or not opts.hideEmpty then
+            table.insert(out, at, { kind = "parent", node = parent, count = shown, depth = 0 })
+            if opts.collapsed and opts.collapsed[parent.key] then
+                for i = #out, at + 1, -1 do out[i] = nil end
+            end
+        end
+    else
+        for _, n in ipairs(roots) do
+            if selected or not n.view then emit(n, 0) end
+        end
     end
     if not selected and #loading > 0 then
         out[#out + 1] = { kind = "category", node = { key = "gfas:loading", name = "Loading", children = {} }, count = #loading, depth = 0 }

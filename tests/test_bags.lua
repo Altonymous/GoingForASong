@@ -52,11 +52,13 @@ eq(rows[#rows - 2].node.key, "gfas:loading", "under Loading"); eq(rows[#rows - 2
 rows = B.rows(entries, tree, "field_kit", nil, { hideEmpty = true })
 eq(rows[1].node.key, "field_kit", "selecting a parent shows it"); eq(#rows, 6, "and only its categories, no Loading")
 rows = B.rows(entries, tree, "supplies", function(e) return e.name == "Potion" end, { hideEmpty = true })
-eq(#rows, 2, "search inside a category"); eq(rows[2].e.name, "Potion", "the match")
+eq(#rows, 3, "search inside a category"); eq(rows[3].e.name, "Potion", "the match")
+eq(rows[1].node.key, "field_kit", "a picked sub-category keeps its main category's header"); eq(rows[1].count, 1, "counting what shows")
+eq(rows[2].depth, 1, "the sub-category sits under it as in All Items")
 rows = B.rows(entries, tree, nil, nil, { hideEmpty = true, collapsed = { field_kit = true } })
 eq(rows[2].node.key, "professions", "a collapsed header hides what is under it")
 rows = B.rows(entries, tree, "supplies", nil, { sortKey = "count", descending = true })
-eq(rows[2].e.name, "Potion", "sort by count, most first")
+eq(rows[3].e.name, "Potion", "sort by count, most first")
 rows = B.rows(entries, tree, "field_kit", nil, { hideEmpty = false })
 eq(#rows, 6, "nothing empty there to show")
 rows = B.rows({}, tree, nil, nil, { hideEmpty = false })
@@ -81,7 +83,7 @@ eq(rows[1].node.key, "gfas:sets", "Gear Sets selected"); eq(rows[2].node.name, "
 eq(rows[3].e.name, "Claws", "with its items"); eq(rows[5].node.name, "Fishing", "the second set")
 eq(rows[6].e.name, "Pole", "the pole shows in both sets"); eq(#rows, 6, "and nothing else")
 rows = B.rows(gear, stree, "gfas:set:2", nil, { hideEmpty = true })
-eq(#rows, 2, "one set selected"); eq(rows[2].e.name, "Pole", "its item")
+eq(#rows, 3, "one set selected, under Gear Sets"); eq(rows[1].node.key, "gfas:sets", "Gear Sets on top"); eq(rows[3].e.name, "Pole", "its item")
 
 -- stacks of one item share a row; gear with another link keeps its own
 local merged = B.merge({ { itemID = 1, link = "a", name = "Potion", count = 3, bag = 0, slot = 2 },
