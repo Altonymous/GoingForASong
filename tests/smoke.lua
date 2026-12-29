@@ -1424,5 +1424,72 @@ do
     GetNumGuildBankTabs = nil
 end
 
+do
+    local d, B = ns.db(), ns.bags
+    ns.setBagsShown(true)
+    d.bags.area, d.bags.selected = nil, nil
+    fire("MERCHANT_SHOW")
+    ns.updateBags()
+    local hasView = false
+    for _, b in ipairs(B.sideButtons) do if rawget(b, "key") == "gfas:vendor" then hasView = true end end
+    check(d.bags.area == "gfas:vendor" and hasView, "a merchant opens the Vendor view, listed in the sidebar")
+    local secs = {}
+    for _, rec in ipairs(B.data) do if rec.section then secs[#secs + 1] = rec.node.name end end
+    local last = secs[#secs]
+    check(last == "Other Sellable Items" or last == "Recommended for Vendor", "Vendor sorts what a vendor buys into its sections")
+    local target
+    for _, e in ipairs(ns.entries) do
+        if not target and (e.vendorUnit or 0) > 0 and not e.bound and d.ignore[e.itemID] == nil then target = e end
+    end
+    d.sold[#d.sold + 1] = { t = time(), itemID = target.itemID, link = target.link, name = target.name, count = 1, total = 50 }
+    ns.updateBags()
+    check(B.data[1].section and B.data[1].node.name == "Sold this visit" and B.data[2].kind == "log" and B.data[2].soldHere,
+        "what this visit sold heads the Vendor view")
+    local bought
+    buybackList[#buybackList + 1] = { id = target.itemID, qty = 1 }
+    local realBuy = BuybackItem
+    BuybackItem = function(i) bought = i end
+    d.sold[#d.sold].link = nil
+    ns.buyBack(B.data[2])
+    BuybackItem = realBuy
+    check(bought == #buybackList, "Buy back finds the sale in the merchant's buyback list")
+    buybackList[#buybackList] = nil
+    d.sold[#d.sold] = nil
+    -- a redraw reads the bags again, so the repair list is stubbed; test_logic covers its rules
+    local realToRepair = ns.Logic.toRepair
+    ns.Logic.toRepair = function(entries, _, _, ageOf)
+        for _, e in ipairs(entries) do
+            if e.itemID == target.itemID then
+                e.repair = 10
+                if ageOf(e) <= 900 then return { e }, {} end
+                return {}, { e }
+            end
+        end
+        return {}, {}
+    end
+    CanMerchantRepair = function() return true end
+    local realAge = ns.ahAge
+    ns.ahAge = function() return 60 end
+    ns.updateBags()
+    local function hasSection(name)
+        for _, rec in ipairs(B.data) do if rec.section and rec.node.name == name then return true end end
+    end
+    check(#B.repairFresh == 1 and hasSection("Repair for Auction"), "queued gear worth repairing gets its own section")
+    local shown = #popups
+    ns.offerRepairs()
+    check(popups[#popups] == "GOINGFORASONG_REPAIR" and #popups == shown + 1, "its Repair button asks before spending")
+    ns.ahAge = function() return 16 * 60 end
+    ns.updateBags()
+    check(#B.repairFresh == 0 and B.repairStale[ns.BagLogic.stackKey(target)] and hasSection("Repair for Auction"),
+        "an old price leaves it out of the button and says so")
+    ns.ahAge = realAge
+    ns.Logic.toRepair = realToRepair
+    CanMerchantRepair = nil
+    fire("MERCHANT_CLOSED")
+    ns.updateBags()
+    check(d.bags.area == nil, "closing the merchant goes back to the view you had")
+    ns.setBagsShown(false)
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

@@ -121,7 +121,7 @@ if hasActs then COLS[#COLS + 1] = { "actions", "Actions", ACT_W } end
 
 local function db() return ns.db() end
 
-local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:auction"] = true, ["gfas:history"] = true,
+local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:history"] = true,
     ["gfas:guildlog"] = true, ["gfas:moneylog"] = true, ["gfas:guildinfo"] = true }
 
 local function state()
@@ -575,6 +575,11 @@ local function layoutRow(r, y, height, width)
 end
 
 local function logCell(rec, key)
+    if rec.soldHere then
+        if key == "count" then return tostring(rec.count or 1) end
+        if key == "vendor" then return Logic.money(rec.gold) end
+        return ""
+    end
     if key == "count" then return rec.count and tostring(rec.count) or "" end
     if key == "vendor" then return rec.how or "" end
     if key == "ah" then return date("%b %d %H:%M", rec.t) end
@@ -582,7 +587,25 @@ local function logCell(rec, key)
     return ""
 end
 
+-- Buttons only some rows need (Buy back, Repair), made on first use and kept per row.
+local extras = setmetatable({}, { __mode = "k" })
+
+local function extraButton(r, field, w, onClick)
+    extras[r] = extras[r] or {}
+    if not extras[r][field] then
+        local b = Skin.button(r, "", w, 22, 11)
+        b:SetScript("OnClick", function() onClick(r.rec) end)
+        extras[r][field] = b
+    end
+    return extras[r][field]
+end
+
+local function hideExtras(r)
+    for _, b in pairs(extras[r] or {}) do b:Hide() end
+end
+
 local function fillLog(r, rec, width)
+    hideExtras(r)
     r.bg:Show()
     r.hdr:Hide()
     r.title:Hide()
@@ -609,6 +632,13 @@ local function fillLog(r, rec, width)
         cl.main:SetPoint("LEFT", r, "LEFT", x, 0)
         cl.main:SetText(logCell(rec, col[1]))
         cl.sub:SetText("")
+        if col[1] == "actions" and rec.soldHere then
+            local b = extraButton(r, "buyBtn", 80, function(sold) if sold then ns.buyBack(sold) end end)
+            b.text:SetText("Buy back")
+            b:ClearAllPoints()
+            b:SetPoint("LEFT", r, "LEFT", x + 4, 0)
+            b:Show()
+        end
     end
     r.icon:Show()
     r.icon:ClearAllPoints()
@@ -626,6 +656,7 @@ local function fillRow(r, rec, width)
     r.rec = rec
     if rec.kind == "log" then return fillLog(r, rec, width) end
     local isItem = rec.kind == "item"
+    hideExtras(r)
     r.bg:SetShown(isItem)
     r.hdr:SetShown(not isItem)
     r.icon:SetShown(isItem)
@@ -723,6 +754,8 @@ local function fillRow(r, rec, width)
         local tag = ""
         if state().area == "gfas:auction" and not rec.stack and bags.skipped and bags.skipped[BagLogic.stackKey(e)] then
             tag = "  |cff8898a8skipped|r"
+        elseif state().area == "gfas:vendor" and bags.repairStale and bags.repairStale[BagLogic.stackKey(e)] then
+            tag = "  |cffffe14dprice over " .. (db().opts.repairFreshMins or 15) .. " min old: scan the auction house|r"
         end
         r.name:SetText(qualityHex(e.quality) .. label .. "|r" .. tag)
         paintHeld(r.icon)
@@ -762,6 +795,16 @@ local function fillRow(r, rec, width)
         local size = rec.kind == "parent" and 14 or 13
         Skin.font(r.title, size, rec.kind == "parent" and "accent" or "text")
         r.title:SetText(mark .. n.name .. "  |cff8898a8" .. rec.count .. "|r")
+        local fresh = n.key == "gfas:sec:repair" and bags.repairFresh or {}
+        if #fresh > 0 then
+            local total = 0
+            for _, e in ipairs(fresh) do total = total + e.repair end
+            local b = extraButton(r, "repairBtn", 170, function() ns.offerRepairs() end)
+            b.text:SetText("Repair " .. #fresh .. " for " .. Logic.money(total))
+            b:ClearAllPoints()
+            b:SetPoint("RIGHT", r, "RIGHT", -10, 0)
+            b:Show()
+        end
         if r.fold then r.fold:Hide() end
         if r.slot then r.slot:Hide() end
         if r.guard then r.guard:Hide() end
@@ -1294,6 +1337,13 @@ local function pinnedViews(entries)
         end
         views[#views + 1] = { key = "gfas:auction", name = "Auction", icon = 463874, items = sellable }
     end
+    if ns.where() == "vendor" and not bags.offline then
+        local sellable = {}
+        for _, e in ipairs(entries) do
+            if (e.vendorUnit or 0) > 0 and d.ignore[e.itemID] == nil then sellable[e.itemID] = true end
+        end
+        views[#views + 1] = { key = "gfas:vendor", name = "Vendor", icon = 133785, items = sellable }
+    end
     return views
 end
 
@@ -1311,23 +1361,55 @@ local function auctionDefs()
     }
 end
 
--- The auction house opening takes the window to Auction, and closing it goes back to where you were.
-function bags.auctionArea(open)
+local function vendorDefs(repairKeys)
+    return {
+        { key = "gfas:sec:repair", name = "Repair for Auction", has = function(e)
+            return repairKeys[BagLogic.stackKey(e)] or false
+        end },
+        { key = "gfas:sec:vrecommended", name = "Recommended for Vendor", has = function(e)
+            local c = actionContext(e)
+            return c.rec == "vendor" and (BagLogic.actionState(e, "vendor", c)) and true or false
+        end },
+        { key = "gfas:sec:vother", name = "Other Sellable Items", has = function() return true end },
+    }
+end
+
+-- Opening the auction house or a merchant takes the window to its view, and closing it goes back to where you were.
+local function placeArea(key, open)
     if not hasActs then return end
     local s = state()
     if open then
-        if s.area ~= "gfas:auction" then s.areaBefore = s.area or false end
-        s.area = "gfas:auction"
+        if s.area ~= key then s.areaBefore = s.area or false end
+        s.area = key
         if not db().opts.keepFilter then s.selected = nil end
-    else
-        bags.skipped, bags.posted, bags.chosenNext, bags.done = {}, 0, nil, {}
-        if s.area == "gfas:auction" then
-            s.area = s.areaBefore or nil
-            s.areaBefore = nil
-            if not db().opts.keepFilter then s.selected = nil end
-        end
+    elseif s.area == key then
+        s.area = s.areaBefore or nil
+        s.areaBefore = nil
+        if not db().opts.keepFilter then s.selected = nil end
     end
     bags.offset = 0
+end
+
+function bags.auctionArea(open)
+    if not open then bags.skipped, bags.posted, bags.chosenNext, bags.done = {}, 0, nil, {} end
+    placeArea("gfas:auction", open)
+end
+
+function bags.vendorArea(open) placeArea("gfas:vendor", open) end
+
+-- What this merchant visit sold, as a section of log rows above the Vendor view's own sections.
+local function soldRows()
+    local list = Logic.soldSince(db().sold, ns.merchantAt)
+    if #list == 0 then return {} end
+    local key = "gfas:sec:sold"
+    local out = { { kind = "parent", node = { key = key, name = "Sold this visit", children = {} }, count = #list, depth = 0, section = true } }
+    if state().collapsed[key] then return out end
+    for i = #list, 1, -1 do
+        local r = list[i]
+        out[#out + 1] = { kind = "log", soldHere = r, name = r.name, itemID = r.itemID, link = r.link, icon = r.icon,
+            quality = r.quality, count = r.count, gold = r.total, t = r.t, depth = 1 }
+    end
+    return out
 end
 
 function bags.update()
@@ -1391,6 +1473,19 @@ function bags.update()
         BagLogic.sortHistory(bags.data, s.histSort, s.histDesc)
     elseif s.area == "gfas:auction" then
         bags.data = auctionData
+    elseif s.area == "gfas:vendor" then
+        local fresh, stale = {}, {}
+        if CanMerchantRepair and CanMerchantRepair() then
+            fresh, stale = Logic.toRepair(ns.entries or {}, db(), db().opts, ns.ahAge)
+        end
+        local keys = {}
+        bags.repairFresh, bags.repairStale = fresh, {}
+        for _, e in ipairs(fresh) do keys[BagLogic.stackKey(e)] = true end
+        for _, e in ipairs(stale) do keys[BagLogic.stackKey(e)] = true; bags.repairStale[BagLogic.stackKey(e)] = true end
+        bags.data = soldRows()
+        local rows = BagLogic.sections(entries, bags.tree, s.selected, matches,
+            { hideEmpty = true, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending }, vendorDefs(keys))
+        for _, r in ipairs(rows) do bags.data[#bags.data + 1] = r end
     else
         bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
             { hideEmpty = (act or s.area) and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending })

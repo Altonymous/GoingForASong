@@ -49,6 +49,18 @@ function Skin.font(fs, size, role, keepColor)
     texts[#texts + 1] = { fs, size, role or "text", keepColor }
 end
 
+function Skin.button(parent, label, w, h, size)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(w, h)
+    b.bg = Skin.tex(b, "BACKGROUND", "header")
+    b.bg:SetAllPoints()
+    b.text = Skin.fs(b, size or 12, "text", "CENTER")
+    b.text:SetPoint("CENTER")
+    b.text:SetText(label)
+    Skin.border(b)
+    return b
+end
+
 function Skin.border(frame, role)
     role = role or "border"
     local function line(a, b, w, h)

@@ -38,17 +38,7 @@ local function tip(frame, title, body, action)
     frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
-local function button(parent, label, w, h, size)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetSize(w, h)
-    b.bg = Skin.tex(b, "BACKGROUND", "header")
-    b.bg:SetAllPoints()
-    Skin.border(b)
-    b.text = Skin.fs(b, size or 12, "text", "CENTER")
-    b.text:SetPoint("CENTER")
-    b.text:SetText(label)
-    return b
-end
+local button = Skin.button
 
 local function editBox(parent, w, letters, h, rightInset)
     local eb = CreateFrame("EditBox", nil, parent)

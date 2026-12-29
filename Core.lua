@@ -596,13 +596,7 @@ StaticPopupDialogs.GOINGFORASONG_REPAIR = {
 function ns.offerRepairs()
     if not (CanMerchantRepair and CanMerchantRepair()) or InCombatLockdown() then return end
     ns.scan()
-    local fresh, stale = Logic.toRepair(ns.entries, db(), db().opts, ns.ahAge)
-    if #stale > 0 then
-        local names = {}
-        for _, e in ipairs(stale) do names[#names + 1] = itemName(e) end
-        print("|cff66ccffGoing for a Song:|r auction prices are over " .. (db().opts.repairFreshMins or 15)
-            .. " minutes old; scan the auction house again to repair " .. table.concat(names, ", "))
-    end
+    local fresh = Logic.toRepair(ns.entries, db(), db().opts, ns.ahAge)
     if #fresh == 0 then return end
     local lines, total = {}, 0
     for _, e in ipairs(fresh) do
@@ -611,6 +605,24 @@ function ns.offerRepairs()
     end
     local dialog = StaticPopup_Show("GOINGFORASONG_REPAIR", table.concat(lines, "\n"), Logic.money(total))
     if dialog then dialog.data = fresh end
+end
+
+-- The buyback list holds the last 12 sales; match the row's sale by link, then by item and amount.
+function ns.buyBack(rec)
+    if not ns.merchantOpen then return end
+    local sale = rec.soldHere
+    for i = GetNumBuybackItems() or 0, 1, -1 do
+        local link = GetBuybackItemLink(i)
+        local qty = select(4, GetBuybackItemInfo(i))
+        local id = link and tonumber(link:match("item:(%d+)"))
+        if (sale.link and link == sale.link) or (id == sale.itemID and qty == sale.count) then
+            snapshotBuyback()
+            BuybackItem(i)
+            C_Timer.After(0.3, function() snapshotBuyback(); ns.refresh() end)
+            return
+        end
+    end
+    print("|cff66ccffGoing for a Song:|r " .. (sale.name or "that item") .. " is no longer in the merchant's buyback list.")
 end
 
 function ns.addAuto(itemID)
@@ -841,16 +853,19 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         if ns.followBags then ns.followBags() end
     elseif event == "MERCHANT_SHOW" then
         ns.merchantOpen = true
+        ns.merchantAt = time()
         snapshotBuyback()
+        ns.bags.vendorArea(true)
         C_Timer.After(0.3, function()
             if not ns.merchantOpen then return end
             ns.autoSell()
-            ns.offerRepairs()
             ns.refresh()
         end)
     elseif event == "MERCHANT_CLOSED" then
         ns.merchantOpen = false
         if StaticPopup_Hide then StaticPopup_Hide("GOINGFORASONG_REPAIR") end
+        ns.bags.vendorArea(false)
+        refreshSoon()
     elseif event == "MAIL_SHOW" then
         ns.mailOpen = true
         watchMail()
