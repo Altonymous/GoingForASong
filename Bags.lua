@@ -892,7 +892,7 @@ local function footTip(self)
     GameTooltip:Show()
 end
 
-local TIP_ROWS = { { "vendor", "Vendor" }, { "auction", "Auction" }, { "disenchant", "Disenchant" }, { "gain", "Gain", true },
+local TIP_ROWS = { { "vendor", "Vendor" }, { "auction", "Auction" }, { "gain", "Gain", true },
     { "now", "Current Gold" }, { "total", "Projected Gold", true } }
 
 local function moneyTip(owner)
@@ -948,7 +948,6 @@ local function moneyTip(owner)
     local cells = {
         vendor = { coin(q.vendor), coin(r.vendor) },
         auction = { coin(q.auction), coin(r.auction) },
-        disenchant = { "|cff8898a8none|r", "|cff8898a8none|r" },
         gain = { coin(gq), coin(gr) },
         now = { coin(money), "" },
         total = { coin(money + gq), coin(money + gr) },

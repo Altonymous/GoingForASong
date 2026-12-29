@@ -326,7 +326,6 @@ BagLogic.ACTIONS = {
     { key = "mail", label = "Mail", icon = "Interface\\Icons\\INV_Letter_15" },
     -- achievement_guildperk_mobilebanking; newer icons load only by file ID
     { key = "bank", label = "Bank", icon = 413587 },
-    { key = "disenchant", label = "Disenchant", icon = "Interface\\Icons\\Spell_Holy_RemoveCurse" },
     { key = "protect", label = "Protect", icon = "Interface\\PetBattles\\PetBattle-LockIcon" },
 }
 
@@ -345,8 +344,7 @@ function BagLogic.actionState(e, act, ctx)
     if ctx.protected then return false, nil, false, false end
     local enabled = true
     if act == "auction" or act == "mail" then enabled = not e.bound
-    elseif act == "vendor" then enabled = (e.vendorUnit or 0) > 0
-    elseif act == "disenchant" then enabled = BagLogic.canDisenchant(e) end
+    elseif act == "vendor" then enabled = (e.vendorUnit or 0) > 0 end
     local queued = ctx.queued == act and (ctx.always and "always" or "once") or nil
     return enabled, queued, enabled and ctx.rec == act, false
 end

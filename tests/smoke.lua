@@ -608,7 +608,7 @@ do
         for _, b in ipairs(r.acts) do if b.key == key then b:GetScript("OnClick")(b, button or "LeftButton") end end
     end
     local r = row("Smoldering Rune")
-    check(r and #r.acts == 6, "each item row has six action buttons")
+    check(r and #r.acts == 5, "each item row has five action buttons")
     press(r, "mail"); check(d.queue[5] == "mail", "Mail away from a mailbox queues the item once")
     press(row("Smoldering Rune"), "mail"); check(d.queue[5] == nil, "a second click takes it off")
     press(row("Smoldering Rune"), "bank", "RightButton"); check(d.queue[5] == "bank:always", "right-click queues every visit")

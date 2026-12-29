@@ -97,6 +97,11 @@ function Logic.fillProfile(p)
     end
     for _, k in ipairs(ADVISOR_OPTS) do o2[k] = nil end
     p.collapsed, p.lastTab = nil, nil
+    -- the Disenchant action was removed; its queued items would otherwise wait for nothing
+    for id, q in pairs(p.queue or {}) do
+        if tostring(q):match("^disenchant") then p.queue[id] = nil end
+    end
+    for _, amt in pairs(p.queueAmt or {}) do amt.disenchant = nil end
     local o = d.opts
     d.opts = nil
     fillMissing(p, d)
@@ -739,7 +744,7 @@ end
 
 -- One queue entry per item: which action it waits for, once or every visit. Vendor every visit is the
 -- Auto-Sell List; auction keeps its older "once" and "always" values, which saved data already holds.
-Logic.QUEUE_ACTIONS = { "auction", "vendor", "mail", "bank", "disenchant" }
+Logic.QUEUE_ACTIONS = { "auction", "vendor", "mail", "bank" }
 
 function Logic.grayItem(db, e)
     return db.opts.grayOn and e.quality == 0 and (e.vendorUnit or 0) > 0 and not e.inSet and not db.ignore[e.itemID]
@@ -793,7 +798,7 @@ function Logic.cycleQueue(db, itemID, act, button, e)
     end
 end
 
--- Mail, bank and disenchant entries that are done once leave the queue; every-visit entries stay.
+-- Mail and bank entries that are done once leave the queue; every-visit entries stay.
 function Logic.doneOnce(db, itemID, act)
     local cur, always = Logic.queueOf(db, itemID)
     if cur == act and not always then Logic.setQueue(db, itemID, nil) end
@@ -807,7 +812,7 @@ end
 -- Part of an item queued by amount: queueAmt[itemID][act] = { n = count, at = { [slot key] = true } }, where
 -- "keep" holds stacks back from the whole-item queue. The game keeps no lasting id for a stack and a sort
 -- moves them, so the amount is what counts; at only says which stacks to mark first.
-local AMT_ORDER = { "auction", "vendor", "mail", "bank", "disenchant", "keep" }
+local AMT_ORDER = { "auction", "vendor", "mail", "bank", "keep" }
 
 function Logic.slotKey(e) return (e.bag or 0) * 1000 + (e.slot or 0) end
 

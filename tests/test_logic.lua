@@ -314,7 +314,7 @@ do
     L.cycleQueue(d, 7, "vendor", "RightButton"); eq(d.auto[7], true, "vendor every visit is the Auto-Sell List"); eq(d.queue[7], nil, "and nothing else")
     L.setQueue(d, 8, "auction", true); eq(d.queue[8], "always", "auction keeps its saved values")
     d.queue[9] = true; eq(st(9), "auction", "an old true means auction once")
-    L.setQueue(d, 10, "disenchant", false); L.doneOnce(d, 10, "disenchant"); eq(st(10), "nil", "a once entry leaves when done")
+    L.setQueue(d, 10, "mail", false); L.doneOnce(d, 10, "mail"); eq(st(10), "nil", "a once entry leaves when done")
     L.setQueue(d, 11, "bank", true); L.doneOnce(d, 11, "bank"); eq(st(11), "bank+", "an every-visit entry stays")
     local es = { { itemID = 11, count = 1 }, { itemID = 8, count = 1 } }
     eq(#L.queuedFor(es, d, "bank"), 1, "queued for the bank"); eq(#L.auctionItems(es, d), 1, "bank items stay out of the auction queue")
