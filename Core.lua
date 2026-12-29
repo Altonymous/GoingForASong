@@ -9,7 +9,7 @@ ns.session = tostring(time()) .. "-" .. tostring(math.random(1000, 9999))
 ns.stat = { scans = 0, sold = 0 }
 
 -- Settings, the ignore, auto-sell and warning lists belong to the character. History and prices are shared.
-local PROFILE_KEYS = { opts = true, auto = true, queue = true, keep = true, sold = true, bags = true, noGray = true }
+local PROFILE_KEYS = { opts = true, auto = true, queue = true, queueAmt = true, keep = true, sold = true, bags = true, noGray = true }
 local RULE_KEYS = { mailLog = true, auctionLog = true, auctionSeen = true, known = true, lastScan = true, priceHist = true }
 
 -- WoW Forever has no realms and GetRealmName is empty there; the game says which ruleset is active.
@@ -450,6 +450,7 @@ function ns.sellOne(e, how, take)
     if e.vendorUnit == 0 then return false end
     if take and take < e.count then return sellPart(e, take, how) end
     C_Container.UseContainerItem(e.bag, e.slot)
+    if how == "Queue" then Logic.spendAmt(db(), e, "vendor") end
     if db().queue[e.itemID] == "vendor" then db().queue[e.itemID] = nil end
     recordSale(e, how, e.count)
     return true
@@ -487,8 +488,11 @@ local function depositStacks(stacks, done)
     end)
 end
 
+-- A stack row deposits only its stack, so only what that stack had queued for the bank is done.
 function ns.bankItem(row)
-    depositStacks(row.stacks or { row }, function() Logic.doneOnce(db(), row.itemID, "bank") end)
+    depositStacks(row.stacks or { row }, function()
+        if row.stacks then Logic.doneOnce(db(), row.itemID, "bank") else Logic.spendAmt(db(), row, "bank") end
+    end)
 end
 
 function ns.bankQueued()

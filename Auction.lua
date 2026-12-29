@@ -416,6 +416,11 @@ end
 
 function ns.dequeue(e)
     if ns.lastPartial then ns.lastPartial = false return end
+    local amt = db().queueAmt[e.itemID]
+    if amt and amt.auction then
+        for _, st in ipairs(e.stacks or { e }) do Logic.spendAmt(db(), st, "auction") end
+        return
+    end
     if db().queue[e.itemID] ~= "once" and db().queue[e.itemID] ~= true then return end
     if e.stacks then db().queue[e.itemID] = nil return end
     for _, o in ipairs(ns.entries) do

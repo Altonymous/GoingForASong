@@ -424,3 +424,36 @@ do
     eq(a[1].itemID, 2, "the Auction queue holds the auction item")
 end
 
+
+-- part of an item queued by amount: each stack row queues its own count
+do
+    local d = L.fillProfile({})
+    local function stacks() return { { itemID = 5, count = 20, bag = 0, slot = 1, vendorUnit = 1 },
+        { itemID = 5, count = 20, bag = 0, slot = 2, vendorUnit = 1 }, { itemID = 5, count = 2, bag = 0, slot = 3, vendorUnit = 1 } } end
+    local s = stacks()
+    L.toggleStack(d, 5, s, 2, "bank")
+    local acts = L.stackActs(d, 5, s)
+    eq(tostring(acts[1].act) .. tostring(acts[2].act), "nilbank", "the clicked stack goes to the bank, the rest stays")
+    eq(d.queueAmt[5].bank.n, 20, "the queue holds its amount")
+    L.setQueue(d, 5, "auction")
+    acts = L.stackActs(d, 5, s)
+    eq(acts[1].act .. acts[2].act .. acts[3].act, "auctionbankauction", "the item's queue takes the rest")
+    L.toggleStack(d, 5, s, 3, "auction")
+    acts = L.stackActs(d, 5, s)
+    eq(tostring(acts[3].act), "nil", "a stack taken off the item's queue is held back")
+    eq(#L.queuedFor(s, d, "bank"), 1, "only the bank stack goes in at the bank")
+    eq(#L.auctionItems(s, d), 1, "and only the rest goes to auction")
+    local moved = stacks()
+    moved[1].slot, moved[2].slot = 2, 1
+    acts = L.stackActs(d, 5, moved)
+    eq(acts[1].act, "bank", "after a sort the marked slot keeps its share")
+    L.doneOnce(d, 5, "bank")
+    eq(d.queueAmt[5].bank, nil, "done at the bank, its amount leaves")
+    L.toggleStack(d, 5, s, 3, "auction")
+    L.setQueue(d, 5, nil)
+    L.toggleStack(d, 5, s, 1, "vendor")
+    local t = L.autoTargets(s, d)
+    eq(#t == 1 and t[1].e.slot, 1, "at a vendor only the queued stack sells")
+    L.spendAmt(d, s[1], "vendor")
+    eq(d.queueAmt[5], nil, "and its amount leaves once sold")
+end

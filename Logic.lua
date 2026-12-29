@@ -37,7 +37,7 @@ end
 
 function Logic.profileDefaults()
     return {
-        ignore = {}, auto = {}, queue = {}, keep = {}, sold = {}, bags = {}, noGray = {},
+        ignore = {}, auto = {}, queue = {}, queueAmt = {}, keep = {}, sold = {}, bags = {}, noGray = {},
         opts = {
             grayOn = true, autoOnOpen = true,
             keepForever = true, keepNum = 30, keepUnit = "days",
@@ -422,7 +422,13 @@ end
 
 function Logic.autoTargets(entries, db)
     local out, planned = {}, {}
-    local function sellable(e) return not e.inSet and e.vendorUnit > 0 end
+    local map = Logic.stackActMap(entries, db)
+    local function info(e) return map[e] or {} end
+    -- stacks queued by amount for something else, or held back, stay out of the whole-item selling
+    local function sellable(e)
+        local i = info(e)
+        return not e.inSet and e.vendorUnit > 0 and i.act == "vendor" and not i.amount
+    end
     for _, e in ipairs(entries) do
         if db.auto[e.itemID] and sellable(e) then
             local keep = db.keep and db.keep[e.itemID]
@@ -437,12 +443,14 @@ function Logic.autoTargets(entries, db)
         end
     end
     for _, e in ipairs(entries) do
-        if db.queue[e.itemID] == "vendor" and not e.inSet and e.vendorUnit > 0 and not db.auto[e.itemID] then
+        local i = info(e)
+        local queued = i.act == "vendor" and (i.amount or (db.queue[e.itemID] == "vendor" and not db.auto[e.itemID]))
+        if queued and not e.inSet and e.vendorUnit > 0 then
             out[#out + 1] = { e = e, how = "Queue" }
         end
     end
     for _, e in ipairs(entries) do
-        if Logic.graySells(db, e) then out[#out + 1] = { e = e, how = "Gray" } end
+        if Logic.graySells(db, e) and sellable(e) then out[#out + 1] = { e = e, how = "Gray" } end
     end
     return out
 end
@@ -789,12 +797,106 @@ end
 function Logic.doneOnce(db, itemID, act)
     local cur, always = Logic.queueOf(db, itemID)
     if cur == act and not always then Logic.setQueue(db, itemID, nil) end
+    local amt = db.queueAmt and db.queueAmt[itemID]
+    if amt then
+        amt[act] = nil
+        if next(amt) == nil then db.queueAmt[itemID] = nil end
+    end
+end
+
+-- Part of an item queued by amount: queueAmt[itemID][act] = { n = count, at = { [slot key] = true } }, where
+-- "keep" holds stacks back from the whole-item queue. The game keeps no lasting id for a stack and a sort
+-- moves them, so the amount is what counts; at only says which stacks to mark first.
+local AMT_ORDER = { "auction", "vendor", "mail", "bank", "disenchant", "keep" }
+
+function Logic.slotKey(e) return (e.bag or 0) * 1000 + (e.slot or 0) end
+
+-- For each stack of one item, in order: { act, always, amount } (amount: queued by amount, not whole).
+function Logic.stackActs(db, itemID, stacks, e)
+    local left = {}
+    for k, a in pairs(db.queueAmt and db.queueAmt[itemID] or {}) do left[k] = a end
+    local whole, always = Logic.queueOf(db, itemID, e)
+    local out, used = {}, {}
+    local function take(i, k)
+        local n = stacks[i].count or 1
+        local a = left[k]
+        out[i] = { act = k ~= "keep" and k or nil, amount = true }
+        left[k] = { n = a.n - n, at = a.at }
+    end
+    for i, st in ipairs(stacks) do
+        for _, k in ipairs(AMT_ORDER) do
+            local a = left[k]
+            if a and a.at[Logic.slotKey(st)] and a.n >= (st.count or 1) then take(i, k) break end
+        end
+    end
+    for i, st in ipairs(stacks) do
+        if not out[i] then
+            for _, k in ipairs(AMT_ORDER) do
+                local a = left[k]
+                if a and a.n >= (st.count or 1) then take(i, k) break end
+            end
+        end
+        out[i] = out[i] or { act = whole, always = always }
+    end
+    return out
+end
+
+-- A stack row's button: that stack goes to act, or back out of it when it already goes there.
+function Logic.toggleStack(db, itemID, stacks, i, act, e)
+    local cur = Logic.stackActs(db, itemID, stacks, e)[i]
+    local st = stacks[i]
+    local n, key = st.count or 1, Logic.slotKey(st)
+    local amt = db.queueAmt[itemID] or {}
+    db.queueAmt[itemID] = amt
+    local function add(k, d)
+        local a = amt[k] or { n = 0, at = {} }
+        a.n = a.n + d
+        a.at[key] = d > 0 or nil
+        amt[k] = a.n > 0 and a or nil
+    end
+    if cur.amount then add(cur.act or "keep", -n) end
+    local want = cur.act ~= act and act or nil
+    local whole = Logic.queueOf(db, itemID, e)
+    if want == nil then
+        if whole then add("keep", n) end
+    elseif want ~= whole then
+        add(want, n)
+    end
+    if next(amt) == nil then db.queueAmt[itemID] = nil end
+end
+
+-- What one stack queued by amount took from that amount once it is done.
+function Logic.spendAmt(db, e, act)
+    local amt = db.queueAmt and db.queueAmt[e.itemID]
+    local a = amt and amt[act]
+    if not a then return end
+    a.n = a.n - (e.count or 1)
+    a.at[Logic.slotKey(e)] = nil
+    if a.n <= 0 then amt[act] = nil end
+    if next(amt) == nil then db.queueAmt[e.itemID] = nil end
+end
+
+-- Every stack's queue, by entry, for a flat list of bag entries.
+function Logic.stackActMap(entries, db)
+    local groups, order = {}, {}
+    for _, e in ipairs(entries) do
+        local g = groups[e.itemID]
+        if not g then g = {}; groups[e.itemID] = g; order[#order + 1] = e.itemID end
+        g[#g + 1] = e
+    end
+    local map = {}
+    for _, id in ipairs(order) do
+        local g = groups[id]
+        for i, info in ipairs(Logic.stackActs(db, id, g, g[1])) do map[g[i]] = info end
+    end
+    return map
 end
 
 function Logic.queuedFor(entries, db, act)
     local out = {}
+    local map = Logic.stackActMap(entries, db)
     for _, e in ipairs(entries) do
-        if Logic.queueOf(db, e.itemID) == act and not db.ignore[e.itemID] then out[#out + 1] = e end
+        if map[e].act == act and not db.ignore[e.itemID] then out[#out + 1] = e end
     end
     return out
 end
@@ -805,11 +907,12 @@ function Logic.auctionItems(entries, db)
     for _, e in ipairs(entries) do
         totals[e.itemID] = (totals[e.itemID] or 0) + e.count
     end
+    local map = Logic.stackActMap(entries, db)
     for _, e in ipairs(entries) do
-        local act, always = Logic.queueOf(db, e.itemID)
-        local keep = always and db.keep and db.keep[e.itemID]
+        local info = map[e]
+        local keep = info.always and db.keep and db.keep[e.itemID]
         local held = keep and totals[e.itemID] <= keep
-        if not e.bound and act == "auction" and not held then out[#out + 1] = e end
+        if not e.bound and info.act == "auction" and (info.amount or not held) then out[#out + 1] = e end
     end
     return out
 end

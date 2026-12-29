@@ -281,7 +281,9 @@ function BagLogic.rows(entries, tree, selected, matches, opts)
             for _, e in ipairs(items) do
                 out[#out + 1] = { kind = "item", e = e, depth = depth }
                 if e.stacks and #e.stacks > 1 and opts.openStacks and opts.openStacks[BagLogic.stackKey(e)] then
-                    for _, st in ipairs(e.stacks) do out[#out + 1] = { kind = "item", e = st, depth = depth, stack = true } end
+                    for i, st in ipairs(e.stacks) do
+                        out[#out + 1] = { kind = "item", e = st, depth = depth, stack = true, parent = e, index = i }
+                    end
                 end
             end
             for _, r in ipairs(childRows) do out[#out + 1] = r end

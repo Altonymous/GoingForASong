@@ -151,15 +151,29 @@ local function iconBox(parent, size)
     return box
 end
 
-local function actionContext(e)
+-- rec: the list row, when it is one stack of a merged item; its queue is that stack's share.
+local function actionContext(e, rec)
     local d = db()
     local protected = d.ignore[e.itemID] ~= nil
     local queued, always = Logic.queueOf(d, e.itemID, e)
-    return { protected = protected, queued = queued, always = always, rec = not protected and ns.recommendation(e) or nil }
+    local part
+    if rec and rec.stack then
+        local info = Logic.stackActs(d, e.itemID, rec.parent.stacks, rec.parent)[rec.index] or {}
+        queued, always = info.act, info.always
+    elseif d.queueAmt and d.queueAmt[e.itemID] then
+        part = {}
+        for k, a in pairs(d.queueAmt[e.itemID]) do if k ~= "keep" then part[k] = a.n end end
+    end
+    return { protected = protected, queued = queued, always = always, part = part,
+        rec = not protected and ns.recommendation(e) or nil }
 end
+
+-- Junk and Protect hold for the whole item, so a stack row leaves them to its item's row.
+local function wholeOnly(key) return key == "junk" or key == "protect" end
 
 local function paintAction(b, e, ctx)
     local enabled, queued, rec, pressed = BagLogic.actionState(e, b.key, ctx)
+    if not queued and enabled and ctx.part and ctx.part[b.key] then queued = "once" end
     b.enabled = enabled
     b:SetAlpha(enabled and 1 or 0.25)
     b.tex:SetDesaturated(not enabled)
@@ -180,10 +194,11 @@ local function paintAction(b, e, ctx)
 end
 
 local function actionTip(b)
-    local e = b:GetParent().rec and b:GetParent().rec.e
+    local row = b:GetParent().rec
+    local e = row and row.e
     if not e then return end
     local a = b.action
-    local ctx = actionContext(e)
+    local ctx = actionContext(e, row)
     local _, queued = BagLogic.actionState(e, b.key, ctx)
     GameTooltip:SetOwner(b, "ANCHOR_TOP")
     GameTooltip:SetText(a.label)
@@ -191,7 +206,10 @@ local function actionTip(b)
     elseif b.key == "junk" then
         local _, _, _, on = BagLogic.actionState(e, "junk", ctx)
         GameTooltip:AddLine(on and "On the Auto-Sell List" or "Click to sell it every vendor visit", 0.6, 0.6, 0.6)
+    elseif ctx.part and ctx.part[b.key] and ctx.queued ~= b.key then
+        GameTooltip:AddLine(ctx.part[b.key] .. " of " .. (e.count or 1) .. " queued", 0.47, 0.82, 0.53)
     elseif queued then GameTooltip:AddLine(queued == "always" and "Queued every visit" or "Queued once", 0.47, 0.82, 0.53) end
+    if row.stack and not wholeOnly(b.key) then GameTooltip:AddLine("This stack only", 0.6, 0.6, 0.6) end
     GameTooltip:Show()
 end
 
@@ -455,7 +473,7 @@ local function fillRow(r, rec, width)
     r.icon:SetShown(isItem)
     r.name:SetShown(isItem)
     r.title:SetShown(not isItem)
-    local ctx = isItem and actionContext(rec.e)
+    local ctx = isItem and actionContext(rec.e, rec)
     r.fail:SetShown(isItem and not ctx.protected and ns.failWarn(rec.e) and true or false)
     local moved = isItem and bags.footFilter and BagLogic.footMoved(bags.footFilter, rec.e, ctx)
     local noFit = isItem and ns.dropSlot and ns.dropSlot()
@@ -477,8 +495,9 @@ local function fillRow(r, rec, width)
             for n, b in ipairs(r.acts) do
                 b:ClearAllPoints()
                 b:SetPoint("LEFT", r, "LEFT", x + 4 + (n - 1) * (ACT_SIZE + ACT_GAP), 0)
-                b:SetShown(isItem and not rec.stack)
-                if isItem and not rec.stack then paintAction(b, rec.e, ctx) end
+                local shown = isItem and not (rec.stack and wholeOnly(b.key))
+                b:SetShown(shown)
+                if shown then paintAction(b, rec.e, ctx) end
             end
         elseif isItem then
             local main, sub = cell(rec.e, col[1])
@@ -584,17 +603,18 @@ function bags.onRowClick(row, button)
 end
 
 function bags.onAction(row, act, button)
-    local e = row.rec and row.rec.e
+    local rec = row.rec
+    local e = rec and rec.e
     if not e then return end
     local d = db()
     if act == "protect" then
         local on = d.ignore[e.itemID] == nil
         Logic.setIgnored(d, e.itemID, on)
-        if on then Logic.setQueue(d, e.itemID, nil) end
+        if on then Logic.setQueue(d, e.itemID, nil); d.queueAmt[e.itemID] = nil end
         ns.updateBags()
         return
     end
-    if not BagLogic.actionState(e, act, actionContext(e)) then return end
+    if not BagLogic.actionState(e, act, actionContext(e, rec)) then return end
     if act == "junk" then
         Logic.cycleQueue(d, e.itemID, "vendor", "RightButton", e)
         ns.updateBags()
@@ -605,6 +625,13 @@ function bags.onAction(row, act, button)
         if act == "vendor" and where == "vendor" then return ns.sellItem(e) end
         if act == "bank" and where == "bank" then return ns.bankItem(e) end
     end
+    if rec.stack then
+        Logic.toggleStack(d, e.itemID, rec.parent.stacks, rec.index, act, rec.parent)
+        ns.updateBags()
+        return
+    end
+    -- the item's row queues all of it, so any part queued by amount gives way
+    d.queueAmt[e.itemID] = nil
     Logic.cycleQueue(d, e.itemID, act, button, e)
     ns.updateBags()
 end
