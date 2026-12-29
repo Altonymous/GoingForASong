@@ -440,7 +440,20 @@ local function queryAll()
     if QueryGuildBankLog then QueryGuildBankLog(moneyTab()) end
 end
 
+-- what the guild bank's events did, for /gfas debug guild
+local trace = {}
+local function note(event, arg)
+    local talk = C_PlayerInteractionManager and C_PlayerInteractionManager.IsInteractingWithNpcOfType
+    local gb = _G.GuildBankFrame
+    trace[#trace + 1] = date("%H:%M:%S") .. " " .. event:gsub("PLAYER_INTERACTION_MANAGER_FRAME_", "PIM_")
+        .. (arg ~= nil and (" " .. tostring(arg)) or "")
+        .. " |cff8898a8talk " .. tostring(talk and GUILD_BANKER and talk(GUILD_BANKER))
+        .. " frame " .. tostring(gb and gb:IsShown()) .. " open " .. tostring(ns.guildOpen) .. "|r"
+    if #trace > 20 then table.remove(trace, 1) end
+end
+
 local function opened()
+    note("our open")
     ns.guildOpen = true
     guild.tab, guild.viewing = nil, nil
     park()
@@ -453,6 +466,7 @@ local function opened()
 end
 
 function closed()
+    note("our close")
     ns.guildOpen = false
     openedAs = nil
     closing = true
@@ -461,13 +475,6 @@ function closed()
     if guild.openedBags then ns.setBagsShown(false) end
     guild.openedBags = nil
     if ns.bags.paintGuild then ns.bags.paintGuild() end
-end
-
--- what the guild bank's events did, for /gfas debug guild
-local trace = {}
-local function note(event, arg)
-    trace[#trace + 1] = date("%H:%M:%S") .. " " .. event .. (arg ~= nil and (" " .. tostring(arg)) or "")
-    if #trace > 12 then table.remove(trace, 1) end
 end
 
 function ns.debugGuild()
