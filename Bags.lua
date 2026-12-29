@@ -56,7 +56,7 @@ local isBank = kind == "bank"
 
 local W, H = 1020, 600
 local MIN_W, MIN_H, MAX_W, MAX_H = 640, 360, 1800, 1200
-local TOP_H, FOOT_H, HEAD_H = 38, 30, 26
+local TOP_H, FOOT_H, HEAD_H = 44, 30, 26
 local SIDE_W, RAIL_W = 184, 46
 local ITEM_H, GROUP_H = 44, 28
 local SIDE_ROW_H = 30

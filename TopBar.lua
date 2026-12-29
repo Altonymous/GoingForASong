@@ -2,7 +2,7 @@ local _, ns = ...
 local Logic, Skin = ns.Logic, ns.Skin
 local bags = ns.bags
 
-local ICON = 22
+local ICON = 30
 local KEYRING = Enum and Enum.BagIndex and Enum.BagIndex.Keyring
 
 local function state() return ns.db().bags end
@@ -181,9 +181,9 @@ function ns.buildHearth(top, spot)
     b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
     b.cd:SetAllPoints(b.icon)
-    -- the game sizes its countdown for 36 px action buttons, which spills off this 22 px icon
+    -- the game sizes its countdown for 36 px action buttons, which spills off this 30 px icon
     local count = b.cd.GetCountdownFontString and b.cd:GetCountdownFontString()
-    if count then count:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE") end
+    if count then count:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE") end
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
     hl:SetColorTexture(1, 1, 1, 0.15)
