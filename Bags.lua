@@ -851,6 +851,7 @@ function bags.onRowClick(row, button)
     local rec = row.rec
     if not rec then return end
     if rec.kind == "log" then
+        if rec.buyback and button == "RightButton" then return ns.buyBack(rec) end
         if button == "LeftButton" and IsModifiedClick and IsModifiedClick() and rec.link and HandleModifiedItemClick then
             HandleModifiedItemClick(rec.link)
         end

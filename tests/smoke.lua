@@ -1453,6 +1453,11 @@ do
     ns.buyBack(B.data[2])
     BuybackItem = realBuy
     check(bought == 1, "Buy back buys that entry")
+    bought = nil
+    BuybackItem = function(i) bought = i end
+    B.onRowClick({ rec = B.data[2] }, "RightButton")
+    BuybackItem = realBuy
+    check(bought == 1, "right-click on a buyback row buys it back")
     buybackList = realBuyback
     -- a redraw reads the bags again, so the repair list is stubbed; test_logic covers its rules
     local realToRepair = ns.Logic.toRepair
