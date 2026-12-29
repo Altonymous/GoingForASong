@@ -881,17 +881,25 @@ function bags.drawSide()
             local on = it.key == selected
             b.on:SetShown(on)
             b.bar:SetShown(on)
-            b.icon:SetTexture(it.icon or 134400)
-            -- only Interface\Icons art has the rim the crop trims; a full path such as the quest "!" does not
-            local framed = type(it.icon) ~= "string" or it.icon:find("Icons", 1, true)
-            if framed then b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) else b.icon:SetTexCoord(0, 1, 0, 1) end
+            -- the padlock is narrower than 24, so it is centred in the 24 px slot to keep labels lined up
+            local pad = 0
+            if it.key == "gfas:protected" then
+                ns.setLockArt(b.icon, 24)
+                pad = (24 - b.icon:GetWidth()) / 2
+            else
+                b.icon:SetSize(24, 24)
+                b.icon:SetTexture(it.icon or 134400)
+                -- only Interface\Icons art has the rim the crop trims; a full path such as the quest "!" does not
+                local framed = type(it.icon) ~= "string" or it.icon:find("Icons", 1, true)
+                if framed then b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) else b.icon:SetTexCoord(0, 1, 0, 1) end
+            end
             b.icon:SetShown(rail or it.icon ~= nil)
             b.icon:ClearAllPoints()
-            b.icon:SetPoint("LEFT", b, "LEFT", rail and 11 or (10 + it.depth * 16), 0)
+            b.icon:SetPoint("LEFT", b, "LEFT", (rail and 11 or (10 + it.depth * 16)) + pad, 0)
             b.label:SetShown(not rail)
             b.count:SetShown(not rail)
             b.label:ClearAllPoints()
-            if it.icon then b.label:SetPoint("LEFT", b.icon, "RIGHT", 8, 0)
+            if it.icon then b.label:SetPoint("LEFT", b.icon, "RIGHT", 8 + pad, 0)
             else b.label:SetPoint("LEFT", b, "LEFT", 10 + it.depth * 16, 0) end
             b.label:SetPoint("RIGHT", b, "RIGHT", -34, 0)
             b.label:SetText(it.name)
