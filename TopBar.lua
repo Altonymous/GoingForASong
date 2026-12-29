@@ -3,17 +3,9 @@ local Logic, Skin = ns.Logic, ns.Skin
 local bags = ns.bags
 
 local ICON = 22
-local EUI_MEDIA = "Interface\\AddOns\\EllesmereUIBags\\Media\\"
 local KEYRING = Enum and Enum.BagIndex and Enum.BagIndex.Keyring
 
 local function state() return ns.db().bags end
-
--- Its art stays on disk when EllesmereUI Bags is turned off, so being installed is enough.
-local function euiBags()
-    if not (C_AddOns and C_AddOns.GetAddOnInfo) then return false end
-    local ok, name = pcall(C_AddOns.GetAddOnInfo, "EllesmereUIBags")
-    return ok and name ~= nil
-end
 
 local function tip(owner, text, sub)
     GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
@@ -185,9 +177,10 @@ function ns.buildTopBar(top, search)
         b:SetPoint("RIGHT", right, "LEFT", -10, 0)
         right = b
     end
-    local eui = euiBags()
 
-    local sort = iconButton(top, eui and { file = EUI_MEDIA .. "clean-up.png" } or { file = "Interface\\Icons\\INV_Pet_Broom", crop = true },
+    local sortArt = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("bags-button-autosort-up")
+        and { atlas = "bags-button-autosort-up" } or { file = "Interface\\Icons\\INV_Pet_Broom", crop = true }
+    local sort = iconButton(top, sortArt,
         "Sort Items", function()
             if InCombatLockdown() or not C_Container.SortBags then return end
             C_Container.SortBags()
