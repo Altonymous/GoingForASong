@@ -311,8 +311,10 @@ local function actionContext(e, rec)
         part = {}
         for k, a in pairs(d.queueAmt[e.itemID]) do if k ~= "keep" then part[k] = a.n end end
     end
+    local held = (rec and rec.stack and rec.parent or e).count or 1
+    local allKept = (d.keep[e.itemID] or 0) >= held
     return { protected = protected, queued = queued, always = always, part = part,
-        rec = not protected and ns.recommendation(e) or nil }
+        rec = not protected and not allKept and ns.recommendation(e) or nil }
 end
 
 -- Protect holds for the whole item, so a stack row leaves it to its item's row.

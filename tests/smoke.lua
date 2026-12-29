@@ -742,6 +742,26 @@ do
     local secs = {}
     for _, rec in ipairs(B.data) do if rec.section then secs[#secs + 1] = rec.node.name end end
     check(secs[#secs] == "Other Auctionable Items" or secs[#secs] == "Recommended for Auction", "unqueued items sit in their own sections, with headers")
+    local function recommendedIDs()
+        local ids, inRec = {}, false
+        for _, rec in ipairs(B.data) do
+            if rec.section then inRec = rec.node.name == "Recommended for Auction"
+            elseif inRec and rec.kind == "item" and not rec.stack then ids[rec.e.itemID] = rec.e.count end
+        end
+        return ids
+    end
+    local keptID, keptCount = next(recommendedIDs())
+    check(keptID, "something is recommended for auction")
+    if keptID then
+        d.keep[keptID] = keptCount
+        ns.updateBags()
+        check(not recommendedIDs()[keptID], "keeping all of an item takes it off Recommended for Auction")
+        d.keep[keptID] = keptCount - 1
+        ns.updateBags()
+        check(keptCount < 2 or recommendedIDs()[keptID], "holding more than the keep leaves it recommended")
+        d.keep[keptID] = nil
+        ns.updateBags()
+    end
     ns.Logic.setQueue(d, sellable[1].itemID, "auction")
     ns.Logic.setQueue(d, sellable[2].itemID, "auction")
     ns.updateBags()
