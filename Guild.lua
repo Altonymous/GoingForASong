@@ -45,7 +45,7 @@ local function save(items, free, total)
         kept[i] = c
     end
     state().saved = { at = time(), free = free, total = total, items = kept,
-        money = GetGuildBankMoney and GetGuildBankMoney() or 0 }
+        money = GetGuildBankMoney and GetGuildBankMoney() or 0, guildName = GetGuildInfo and GetGuildInfo("player") or nil }
 end
 
 function ns.readGuild(w)
@@ -201,11 +201,13 @@ local function info(w)
 end
 
 function ns.paintGuildTop(w)
-    local name = GetGuildInfo and GetGuildInfo("player") or "Guild"
+    local name = w.viewing and ns.characterLabel(w.viewing, "guild") or (GetGuildInfo and GetGuildInfo("player")) or "Guild"
     w.titleText:SetText((name or "Guild") .. "'s Bank")
     ns.restButton(w.tabBtn, w.offline)
     if w.offline then w.tabBar:Hide() end
-    if w.offline then
+    if w.viewing then
+        w.freeText:SetText((w.total - w.free) .. " / " .. w.total .. " slots")
+    elseif w.offline then
         local slots = (w.total - w.free) .. " / " .. w.total .. " slots"
         w.freeText:SetText(w.savedAt and (slots .. "  |cff8898a8saved " .. ns.ago(w.savedAt) .. "|r")
             or "|cff8898a8visit your guild bank to see it here|r")
@@ -304,6 +306,7 @@ function ns.buildGuildBar(top, search, w)
     end
     local tabBtn = ns.iconButton(top, "INV_Misc_Bag_08", "Tabs", nil, "Shows or hides the guild bank's tabs, to pick one or buy the next.")
     place(tabBtn)
+    ns.buildSwitch(top, w, "guild", place)
     local f = w.frame
     local bar = CreateFrame("Frame", nil, f)
     bar:SetHeight(42)
@@ -371,7 +374,8 @@ end
 function ns.drawGuildFoot(w)
     if w.offline then
         local saved = state().saved
-        w.money:SetText(saved and ("Guild: " .. coin(saved.money or 0)) or "")
+        local money = w.viewing and ns.characterMoney(w.viewing, "guild") or (not w.viewing and saved and saved.money)
+        w.money:SetText(money and ("Guild: " .. coin(money)) or "")
         w.allowText:SetText("")
         ns.restButton(w.withdrawBtn, true)
         ns.restButton(w.depositMoneyBtn, true)
@@ -428,9 +432,27 @@ local function queryAll()
     if QueryGuildBankLog then QueryGuildBankLog(moneyTab()) end
 end
 
+local closed
+
+-- Walking away does not always send a close event, so while open the game's own frame is checked: the game
+-- hides it when the visit ends, and IsShown reads its own flag even under the hidden parent.
+local watch
+local function stillOpen()
+    if not ns.guildOpen then
+        if watch then watch:Cancel(); watch = nil end
+        return
+    end
+    local gb = _G.GuildBankFrame
+    local banker = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.GuildBanker
+    local talking = C_PlayerInteractionManager and C_PlayerInteractionManager.IsInteractingWithNpcOfType and banker
+        and C_PlayerInteractionManager.IsInteractingWithNpcOfType(banker)
+    if talking == false or (talking == nil and not (gb and gb:IsShown())) then closed() end
+end
+
 local function opened()
     ns.guildOpen = true
-    guild.tab = nil
+    if not watch and C_Timer.NewTicker then watch = C_Timer.NewTicker(0.5, stillOpen) end
+    guild.tab, guild.viewing = nil, nil
     park()
     local bagsFrame = ns.bags.frame
     guild.openedBags = not (bagsFrame and bagsFrame:IsShown())
@@ -439,8 +461,9 @@ local function opened()
     queryAll()
 end
 
-local function closed()
+function closed()
     ns.guildOpen = false
+    if watch then watch:Cancel(); watch = nil end
     closing = true
     if guild.frame then guild.frame:Hide() end
     closing = false

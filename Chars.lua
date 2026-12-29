@@ -37,10 +37,41 @@ local function myKey()
     return api and api.GetCurrentCharacter and api.GetCurrentCharacter() or nil
 end
 
+-- Another character's guild bank: the copies this addon saved on each character's visits, and any guild bank
+-- Syndicator has seen; your own guild's copy is what the window already shows.
+local function otherGuilds()
+    local out = {}
+    for name, p in pairs(SaibaSelloutDB and SaibaSelloutDB.profiles or {}) do
+        local saved = name ~= ns.me and p.guild and p.guild.saved
+        if saved and saved.items and #saved.items > 0 then
+            out[#out + 1] = { key = "gfas:" .. name, name = name, title = saved.guildName or name,
+                label = name .. "  |cff8898a8" .. (saved.guildName or "") .. "|r" }
+        end
+    end
+    local api = synd()
+    if api and api.GetAllGuilds and api.GetByGuildFullName then
+        local mine = api.GetCurrentGuild and api.GetCurrentGuild()
+        for _, key in ipairs(api.GetAllGuilds() or {}) do
+            local g = key ~= mine and api.GetByGuildFullName(key)
+            local any = false
+            for _, tab in ipairs(g and g.bank or {}) do
+                for _, s in ipairs(tab.slots or {}) do if s.itemID then any = true end end
+            end
+            if any then
+                local gname = g.details and g.details.guild or key
+                out[#out + 1] = { key = "sguild:" .. key, name = gname, title = gname, label = gname }
+            end
+        end
+    end
+    return out
+end
+
 function ns.otherCharacters(kind)
     local out = {}
     local api = synd()
-    if api then
+    if kind == "guild" then
+        out = otherGuilds()
+    elseif api then
         local me = myKey()
         for _, key in ipairs(api.GetAllCharacters() or {}) do
             local c = api.GetByCharacterFullName(key)
@@ -58,10 +89,10 @@ function ns.otherCharacters(kind)
     return out
 end
 
-function ns.characterLabel(key)
-    for _, kind in ipairs({ "bags", "bank" }) do
-        for _, c in ipairs(ns.otherCharacters(kind)) do
-            if c.key == key then return classColored(c.name, c.class) end
+function ns.characterLabel(key, kind)
+    for _, k in ipairs(kind and { kind } or { "bags", "bank" }) do
+        for _, c in ipairs(ns.otherCharacters(k)) do
+            if c.key == key then return c.title or classColored(c.name, c.class) end
         end
     end
     return key
@@ -80,8 +111,45 @@ local function entryOf(s, bag, slot)
 end
 
 -- Returns the alt's items, free slots and total slots, or nil when nothing is known of them.
+local function rehydrate(saved)
+    local out = {}
+    for i, s in ipairs(saved.items or {}) do
+        local e = {}
+        for k, v in pairs(s) do e[k] = v end
+        e.bag = FAKE_BAG
+        local name, _, quality, _, _, _, _, _, _, icon, sellPrice = C_Item.GetItemInfo(e.link or e.itemID)
+        e.name, e.quality, e.icon = e.name or name, e.quality or quality, e.icon or icon
+        if e.vendorUnit == nil then e.vendorUnit = sellPrice end
+        e.ahUnit = ns.ahUnitPrice and ns.ahUnitPrice(e.link, e.itemID) or nil
+        local cat, catName = ns.categoryOf(e.link or e.itemID)
+        if cat then e.category, e.categoryName = cat, catName end
+        out[i] = e
+    end
+    return out
+end
+
 function ns.characterItems(key, kind)
     local own = key:match("^gfas:(.+)$")
+    if own and kind == "guild" then
+        local p = SaibaSelloutDB.profiles[own]
+        local saved = p and p.guild and p.guild.saved
+        if not saved then return nil end
+        return rehydrate(saved), saved.free or 0, saved.total or 0
+    end
+    local guildKey = key:match("^sguild:(.+)$")
+    if guildKey then
+        local api = synd()
+        local g = api and api.GetByGuildFullName(guildKey)
+        if not g then return nil end
+        local out, free, total = {}, 0, 0
+        for t, tab in ipairs(g.bank or {}) do
+            for slot, s in ipairs(tab.slots or {}) do
+                total = total + 1
+                if s.itemID then out[#out + 1] = entryOf(s, FAKE_BAG + t, slot) else free = free + 1 end
+            end
+        end
+        return out, free, total
+    end
     if own then
         local p = SaibaSelloutDB.profiles[own]
         local saved = p and p.bank and p.bank.saved
@@ -106,7 +174,15 @@ function ns.characterItems(key, kind)
     return out, free, total
 end
 
-function ns.characterMoney(key)
+function ns.characterMoney(key, kind)
+    if kind == "guild" then
+        local own = key:match("^gfas:(.+)$")
+        local p = own and SaibaSelloutDB.profiles[own]
+        if p then return p.guild and p.guild.saved and p.guild.saved.money end
+        local api = synd()
+        local g = api and api.GetByGuildFullName and api.GetByGuildFullName(key:match("^sguild:(.+)$") or "")
+        return g and g.money
+    end
     local api = synd()
     local c = api and not key:match("^gfas:") and api.GetByCharacterFullName(key)
     return c and c.money or nil
@@ -146,7 +222,7 @@ local function openMenu(owner, w, kind)
     if menu:IsShown() and menu.owner == owner then menu:Hide() return end
     menu.owner = owner
     local list = { { key = nil, label = w.myName() .. "  |cff8898a8(you)|r" } }
-    for _, c in ipairs(ns.otherCharacters(kind)) do list[#list + 1] = { key = c.key, label = classColored(c.name, c.class) } end
+    for _, c in ipairs(ns.otherCharacters(kind)) do list[#list + 1] = { key = c.key, label = c.label or classColored(c.name, c.class) } end
     for i, item in ipairs(list) do
         local b = row(i)
         b.text:SetText((w.viewing == item.key and "|cffffd100>|r " or "   ") .. item.label)
@@ -170,8 +246,10 @@ end
 function ns.buildSwitch(top, w, kind, place)
     local b = ns.iconButton(top, 134148, "Switch character", function(self) openMenu(self, w, kind) end, function()
         if #ns.otherCharacters(kind) == 0 then
+            if kind == "guild" then return "No other character has visited a guild bank yet." end
             return synd() and "No other character has been seen yet." or "Install Syndicator to see your other characters."
         end
+        if kind == "guild" then return "Shows the guild bank another character saw at their last visit." end
         return "Shows another character's " .. (kind == "bank" and "bank" or "bags") .. ", as they last left it."
     end)
     place(b)

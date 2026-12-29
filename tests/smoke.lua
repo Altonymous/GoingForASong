@@ -1080,7 +1080,12 @@ do
     local realShow = StaticPopup_Show
     StaticPopup_Show = function(which) popped = which end
 
+    GuildBankFrame = Frame.new()
+    GuildBankFrame:Show()
+    local guildTick, realTicker = nil, C_Timer.NewTicker
+    C_Timer.NewTicker = function(d, fn) guildTick = fn; return realTicker(d, fn) end
     fire("GUILDBANKFRAME_OPENED")
+    C_Timer.NewTicker = realTicker
     local G = ns.guild
     check(G.frame and G.frame:IsShown() and ns.bags.frame:IsShown(), "the guild bank opens its own window, and the bags")
     check(G.titleText:GetText() == "Samurai Clan's Bank" and G.freeText:GetText() == "2 / 98 slots", "titled with the guild and its slots")
@@ -1122,8 +1127,10 @@ do
     check(picked == "1:2", "a click there puts it in the first free guild slot")
     GetCursorInfo = function() return nil end
     ns.updateDrop()
-    fire("GUILDBANKFRAME_CLOSED")
-    check(not G.frame:IsShown() and not ns.bags.frame:IsShown(), "it closes with the guild bank, and the bags it opened")
+    -- walking away hides the game's frame without a close event
+    GuildBankFrame:Hide()
+    guildTick()
+    check(not ns.guildOpen and not G.frame:IsShown() and not ns.bags.frame:IsShown(), "leaving the guild bank closes it, and the bags it opened")
     gslots = {}
     IsInGuild = function() return true end
     ns.setBagsShown(true)
@@ -1133,7 +1140,20 @@ do
     check(G.frame:IsShown() and G.offline and items == 2, "away from the guild bank, its Guild Bank icon shows the saved copy")
     check(G.freeText:GetText():find("saved", 1, true) and rawget(G.tabBtn, "alpha") == 0.35, "saying when, with Tabs greyed")
     check(G.money:GetText():find("Guild:", 1, true) and rawget(G.depositMoneyBtn, "alpha") == 0.35, "the saved gold shows, money buttons greyed")
+    SaibaSelloutDB.profiles.Altie = { guild = { saved = { at = 1, free = 97, total = 98, money = 5000, guildName = "Other Clan",
+        items = { { itemID = 4, link = "item:4", name = "Silk Robe", quality = 2, count = 1, tab = 1, slot = 1 } } } } }
+    local others = ns.otherCharacters("guild")
+    check(#others == 1 and others[1].key == "gfas:Altie", "Switch character lists another character's saved guild bank")
+    check(G.switchBtn, "the guild bank window has Switch character")
+    G.viewing = "gfas:Altie"
+    G.update()
+    items = 0
+    for _, r in ipairs(G.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
+    check(items == 1 and G.titleText:GetText() == "Other Clan's Bank", "showing that guild bank under its guild's name")
+    check(G.money:GetText():find("Guild:", 1, true), "with that guild's gold")
+    SaibaSelloutDB.profiles.Altie = nil
     G.frame:Hide()
+    check(G.viewing == nil, "closing goes back to your own guild bank")
     ns.setBagsShown(false)
     IsInGuild = nil
     StaticPopup_Show = realShow

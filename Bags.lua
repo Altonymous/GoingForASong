@@ -224,7 +224,7 @@ local function cell(e, key)
 end
 
 function bags.ownerName()
-    if bags.viewing then return ns.characterLabel(bags.viewing) end
+    if bags.viewing then return ns.characterLabel(bags.viewing, kind) end
     return bags.myName()
 end
 
@@ -1034,7 +1034,7 @@ end
 
 function bags.drawFoot()
     local money = GetMoney and GetMoney() or 0
-    if bags.viewing then money = ns.characterMoney(bags.viewing) end
+    if bags.viewing then money = ns.characterMoney(bags.viewing, kind) end
     if money then bags.money:SetText(GetCoinTextureString and GetCoinTextureString(money) or Logic.money(money))
     else bags.money:SetText("") end
     if isGuild and ns.drawGuildFoot then ns.drawGuildFoot(bags) end
