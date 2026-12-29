@@ -7,9 +7,9 @@ ns.bags = bags
 local W, H = 1020, 600
 local MIN_W, MIN_H, MAX_W, MAX_H = 640, 360, 1800, 1200
 local TOP_H, FOOT_H, HEAD_H = 38, 30, 26
-local SIDE_W, RAIL_W = 156, 40
+local SIDE_W, RAIL_W = 184, 46
 local ITEM_H, GROUP_H = 44, 28
-local SIDE_ROW_H = 26
+local SIDE_ROW_H = 30
 local ACT_SIZE, ACT_GAP = 22, 3
 local QUEUE_ONCE = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local QUEUE_ALWAYS = "Interface\\Buttons\\UI-RefreshButton"
@@ -541,11 +541,11 @@ local function sideButton(i)
     b.hl:SetAllPoints()
     b.hl:SetColorTexture(1, 1, 1, 0.06)
     b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetSize(18, 18)
+    b.icon:SetSize(24, 24)
     b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    b.label = Skin.fs(b, 13, "text", "LEFT")
+    b.label = Skin.fs(b, 14, "text", "LEFT")
     b.label:SetWordWrap(false)
-    b.count = Skin.fs(b, 12, "dim", "RIGHT")
+    b.count = Skin.fs(b, 13, "dim", "RIGHT")
     b.rule = Skin.tex(b, "BORDER", "border")
     b.rule:SetHeight(1)
     b.rule:SetPoint("BOTTOMLEFT", 8, 0)
@@ -628,12 +628,12 @@ function bags.drawSide()
             if framed then b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) else b.icon:SetTexCoord(0, 1, 0, 1) end
             b.icon:SetShown(rail or it.icon ~= nil)
             b.icon:ClearAllPoints()
-            b.icon:SetPoint("LEFT", b, "LEFT", rail and 11 or (10 + it.depth * 14), 0)
+            b.icon:SetPoint("LEFT", b, "LEFT", rail and 11 or (10 + it.depth * 16), 0)
             b.label:SetShown(not rail)
             b.count:SetShown(not rail)
             b.label:ClearAllPoints()
-            if it.icon then b.label:SetPoint("LEFT", b.icon, "RIGHT", 7, 0)
-            else b.label:SetPoint("LEFT", b, "LEFT", 10 + it.depth * 14, 0) end
+            if it.icon then b.label:SetPoint("LEFT", b.icon, "RIGHT", 8, 0)
+            else b.label:SetPoint("LEFT", b, "LEFT", 10 + it.depth * 16, 0) end
             b.label:SetPoint("RIGHT", b, "RIGHT", -34, 0)
             b.label:SetText(it.name)
             b.count:ClearAllPoints()
@@ -1038,7 +1038,7 @@ function bags.build()
     sideEdge:SetPoint("BOTTOMRIGHT")
     sideEdge:SetWidth(1)
     bags.side = side
-    bags.sideTitle = Skin.fs(side, 11, "dim", "LEFT")
+    bags.sideTitle = Skin.fs(side, 12, "dim", "LEFT")
     bags.sideTitle:SetPoint("TOPLEFT", side, "TOPLEFT", 10, -8)
     bags.sideTitle:SetText("Categories")
     local chev = CreateFrame("Button", nil, side)
