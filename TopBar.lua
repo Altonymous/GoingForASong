@@ -295,7 +295,7 @@ function ns.buildTopBar(top, search)
     -- the guild bank's own handler sets ns.guildOpen on the same events, so the paint waits a frame for it
     guildBtn:SetScript("OnEvent", function() C_Timer.After(0, paintGuild) end)
     paintGuild()
-    bags.guildBtn = guildBtn
+    bags.guildBtn, bags.paintGuild = guildBtn, paintGuild
     place(guildBtn)
 
     -- achievement_guildperk_mobilebanking, by file ID like the Bank action

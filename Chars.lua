@@ -43,7 +43,7 @@ local function otherGuilds()
     local out = {}
     for name, p in pairs(SaibaSelloutDB and SaibaSelloutDB.profiles or {}) do
         local saved = name ~= ns.me and p.guild and p.guild.saved
-        if saved and saved.items and #saved.items > 0 then
+        if saved then
             out[#out + 1] = { key = "gfas:" .. name, name = name, title = saved.guildName or name,
                 label = name .. "  |cff8898a8" .. (saved.guildName or "") .. "|r" }
         end

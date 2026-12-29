@@ -82,7 +82,7 @@ function ns.readGuild(w)
         end
     end
     -- items still loading would be saved without a name; the next update saves them whole
-    if total > 0 and not w.tab then save(out, free, total) end
+    if (total > 0 or numTabs() == 0) and not w.tab then save(out, free, total) end
     return out, free, total
 end
 
@@ -411,14 +411,20 @@ parked:Hide()
 
 local function park() if _G.GuildBankFrame then _G.GuildBankFrame:SetParent(parked) end end
 
-local closing
+local closing, closed
+local GUILD_BANKER = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.GuildBanker
+-- the interaction type the guild bank opened with, in case this client numbers it its own way
+local openedAs
+
 function ns.guildClosedByWindow()
     if closing or not ns.guildOpen then return end
-    if C_PlayerInteractionManager and C_PlayerInteractionManager.ClearInteraction and Enum.PlayerInteractionType then
-        C_PlayerInteractionManager.ClearInteraction(Enum.PlayerInteractionType.GuildBanker)
-    elseif _G.CloseGuildBankFrame then
-        _G.CloseGuildBankFrame()
+    local kind = openedAs or GUILD_BANKER
+    if C_PlayerInteractionManager and C_PlayerInteractionManager.ClearInteraction and kind then
+        C_PlayerInteractionManager.ClearInteraction(kind)
     end
+    if _G.CloseGuildBankFrame then _G.CloseGuildBankFrame() end
+    -- the window is gone either way; waiting for the game's event left the visit counted as open
+    closed()
 end
 
 local function queryAll()
@@ -432,26 +438,8 @@ local function queryAll()
     if QueryGuildBankLog then QueryGuildBankLog(moneyTab()) end
 end
 
-local closed
-
--- Walking away does not always send a close event, so while open the game's own frame is checked: the game
--- hides it when the visit ends, and IsShown reads its own flag even under the hidden parent.
-local watch
-local function stillOpen()
-    if not ns.guildOpen then
-        if watch then watch:Cancel(); watch = nil end
-        return
-    end
-    local gb = _G.GuildBankFrame
-    local banker = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.GuildBanker
-    local talking = C_PlayerInteractionManager and C_PlayerInteractionManager.IsInteractingWithNpcOfType and banker
-        and C_PlayerInteractionManager.IsInteractingWithNpcOfType(banker)
-    if talking == false or (talking == nil and not (gb and gb:IsShown())) then closed() end
-end
-
 local function opened()
     ns.guildOpen = true
-    if not watch and C_Timer.NewTicker then watch = C_Timer.NewTicker(0.5, stillOpen) end
     guild.tab, guild.viewing = nil, nil
     park()
     local bagsFrame = ns.bags.frame
@@ -459,20 +447,37 @@ local function opened()
     if guild.openedBags then ns.setBagsShown(true) end
     guild.setShown(true)
     queryAll()
+    if ns.bags.paintGuild then ns.bags.paintGuild() end
 end
 
 function closed()
     ns.guildOpen = false
-    if watch then watch:Cancel(); watch = nil end
+    openedAs = nil
     closing = true
     if guild.frame then guild.frame:Hide() end
     closing = false
     if guild.openedBags then ns.setBagsShown(false) end
     guild.openedBags = nil
+    if ns.bags.paintGuild then ns.bags.paintGuild() end
 end
 
-local GUILD_BANKER = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.GuildBanker
+-- what the guild bank's events did, for /gfas debug guild
+local trace = {}
+local function note(event, arg)
+    trace[#trace + 1] = date("%H:%M:%S") .. " " .. event .. (arg ~= nil and (" " .. tostring(arg)) or "")
+    if #trace > 12 then table.remove(trace, 1) end
+end
 
+function ns.debugGuild()
+    say("guild bank: open " .. tostring(ns.guildOpen) .. ", opened as " .. tostring(openedAs)
+        .. ", GuildBanker " .. tostring(GUILD_BANKER) .. ", frame " .. tostring(_G.GuildBankFrame ~= nil)
+        .. (_G.GuildBankFrame and (" shown " .. tostring(_G.GuildBankFrame:IsShown())) or ""))
+    local talk = C_PlayerInteractionManager and C_PlayerInteractionManager.IsInteractingWithNpcOfType
+    if talk and GUILD_BANKER then say("talking to the guild banker: " .. tostring(talk(GUILD_BANKER))) end
+    for _, line in ipairs(trace) do print("  " .. line) end
+end
+
+local lastShown
 local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
@@ -483,11 +488,25 @@ f:SetScript("OnEvent", function(_, event, arg)
     if event == "ADDON_LOADED" then
         -- parked as it loads, before the game shows it
         if arg == "Blizzard_GuildBankUI" then park() end
-    elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" or event == "GUILDBANKFRAME_OPENED" then
-        if event == "GUILDBANKFRAME_OPENED" or arg == GUILD_BANKER then
+        return
+    end
+    note(event, arg)
+    if event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
+        lastShown = arg
+        if arg == GUILD_BANKER then
+            openedAs = arg
             if not ns.guildOpen then opened() end
+        elseif ns.guildOpen and not openedAs then
+            openedAs = arg
         end
-    elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" or event == "GUILDBANKFRAME_CLOSED" then
-        if (event == "GUILDBANKFRAME_CLOSED" or arg == GUILD_BANKER) and ns.guildOpen then closed() end
+    elseif event == "GUILDBANKFRAME_OPENED" then
+        if not ns.guildOpen then
+            openedAs = openedAs or lastShown
+            opened()
+        end
+    elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+        if ns.guildOpen and (arg == GUILD_BANKER or arg == openedAs) then closed() end
+    elseif event == "GUILDBANKFRAME_CLOSED" then
+        if ns.guildOpen then closed() end
     end
 end)

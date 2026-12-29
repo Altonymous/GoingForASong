@@ -1082,10 +1082,7 @@ do
 
     GuildBankFrame = Frame.new()
     GuildBankFrame:Show()
-    local guildTick, realTicker = nil, C_Timer.NewTicker
-    C_Timer.NewTicker = function(d, fn) guildTick = fn; return realTicker(d, fn) end
     fire("GUILDBANKFRAME_OPENED")
-    C_Timer.NewTicker = realTicker
     local G = ns.guild
     check(G.frame and G.frame:IsShown() and ns.bags.frame:IsShown(), "the guild bank opens its own window, and the bags")
     check(G.titleText:GetText() == "Samurai Clan's Bank" and G.freeText:GetText() == "2 / 98 slots", "titled with the guild and its slots")
@@ -1127,9 +1124,10 @@ do
     check(picked == "1:2", "a click there puts it in the first free guild slot")
     GetCursorInfo = function() return nil end
     ns.updateDrop()
-    -- walking away hides the game's frame without a close event
-    GuildBankFrame:Hide()
-    guildTick()
+    G.frame:Hide()
+    check(not ns.guildOpen, "closing the window with its X ends the visit")
+    fire("GUILDBANKFRAME_OPENED")
+    fire("GUILDBANKFRAME_CLOSED")
     check(not ns.guildOpen and not G.frame:IsShown() and not ns.bags.frame:IsShown(), "leaving the guild bank closes it, and the bags it opened")
     gslots = {}
     IsInGuild = function() return true end
