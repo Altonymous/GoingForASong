@@ -409,7 +409,16 @@ end
 local parked = CreateFrame("Frame")
 parked:Hide()
 
-local function park() if _G.GuildBankFrame then _G.GuildBankFrame:SetParent(parked) end end
+-- /gfas debug gameguild leaves the guild bank to the game's own frame until the next reload, to compare with it
+local gameOnly = false
+local function park() if _G.GuildBankFrame and not gameOnly then _G.GuildBankFrame:SetParent(parked) end end
+
+function ns.guildGameOnly()
+    gameOnly = true
+    if _G.GuildBankFrame then _G.GuildBankFrame:SetParent(UIParent) end
+    if guild.frame then guild.frame:Hide() end
+    say("the game's own guild bank is back until you reload; /gfas debug guild still records its events.")
+end
 
 local closing, closed
 local GUILD_BANKER = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.GuildBanker
@@ -453,7 +462,8 @@ local function note(event, arg)
 end
 
 local function opened()
-    note("our open")
+    note(gameOnly and "game's open" or "our open")
+    if gameOnly then return end
     ns.guildOpen = true
     guild.tab, guild.viewing = nil, nil
     park()
