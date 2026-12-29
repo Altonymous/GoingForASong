@@ -154,6 +154,35 @@ local function setJunk(on)
     ns.updateBags()
 end
 
+-- The game's own keyring glyph under the gold rim of the bag buttons, as EllesmereUI draws it, so it sits with
+-- the round Bags, Sort and Junk art.
+local function keyArt(b)
+    b.icon:ClearAllPoints()
+    b.icon:SetSize(ICON - 5, ICON - 5)
+    b.icon:SetPoint("CENTER")
+    b.icon:SetTexCoord(0, 1, 0, 1)
+    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("bag-border") then
+        b.rim = b:CreateTexture(nil, "OVERLAY")
+        b.rim:SetAllPoints()
+        b.rim:SetAtlas("bag-border")
+    end
+    local src = _G.KeyRingButtonIconTexture
+    if not (src and src.GetTexture and src:GetTexture()) then
+        local kb = _G.KeyRingButton
+        src = kb and kb.GetNormalTexture and kb:GetNormalTexture()
+    end
+    local atlas = src and src.GetAtlas and src:GetAtlas()
+    if atlas then
+        b.icon:SetAtlas(atlas)
+    elseif src and src:GetTexture() then
+        b.icon:SetTexture(src:GetTexture())
+        b.icon:SetTexCoord(src:GetTexCoord())
+    else
+        b.icon:SetTexture("Interface\\Buttons\\UI-Button-KeyRing")
+        b.icon:SetTexCoord(0, 0.5625, 0, 0.609375)
+    end
+end
+
 function ns.buildTopBar(top, search)
     local right = search
     local function place(b)
@@ -163,12 +192,13 @@ function ns.buildTopBar(top, search)
     local eui = euiBags()
 
     if hasKeyring() then
-        local key = iconButton(top, { file = "Interface\\Icons\\INV_Misc_Key_14", crop = true }, "Keyring", function(self)
+        local key = iconButton(top, { file = "Interface\\Buttons\\UI-Button-KeyRing" }, "Keyring", function(self)
             state().keyring = not state().keyring or nil
             self.on:SetShown(ns.keyringShown())
             ns.updateBags()
         end, function() return ns.keyringShown() and "Your keys are in the list" or "Click to list your keys" end)
         key.on:SetShown(ns.keyringShown())
+        keyArt(key)
         bags.keyBtn = key
         place(key)
     end
