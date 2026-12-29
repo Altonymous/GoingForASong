@@ -472,9 +472,11 @@ local function addSlot(r)
     rowOfButton[btn] = r
     -- the game opens its split popup in the click itself; the window's own Split box takes its place after it
     if hasActs then btn:HookScript("PostClick", function(self) if ns.takeSplit and not linkClick() then ns.takeSplit(self, r) end end) end
-    -- Ctrl+Shift matches none of the game's modified clicks, so the button itself did nothing
+        -- the game still takes Ctrl+Shift for its split popup on a stack, so that is closed again
     btn:HookScript("PostClick", function()
-        if linkClick() and r.rec and r.rec.e then linkToChat(r.rec.e.link) end
+        if not (linkClick() and r.rec and r.rec.e) then return end
+        if StackSplitFrame and StackSplitFrame:IsShown() then StackSplitFrame:Hide() end
+        linkToChat(r.rec.e.link)
     end)
     r.slot = slot
     if bags.clickDebug then hookClicks(btn) end
@@ -645,8 +647,8 @@ local function extraButton(r, field, w, onClick)
     return extras[r][field]
 end
 
--- The Vendor button's coin with a green turn-back arrow; the circling arrows already mean "queued every visit".
-local BUYBACK_MARK = "Interface\\Buttons\\UI-RotationLeft-Button-Up"
+-- The Vendor button's coin with a green undo arrow; the circling arrows already mean "queued every visit".
+local BUYBACK_MARK = "Interface\\AddOns\\GoingForASong\\media\\Undo.png"
 
 local function buybackButton(r)
     extras[r] = extras[r] or {}
@@ -664,10 +666,9 @@ local function buybackButton(r)
     b.tex:SetTexture(133785)
     b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     b.mark = b:CreateTexture(nil, "OVERLAY")
-    b.mark:SetSize(ACT_SIZE * 0.6, ACT_SIZE * 0.6)
-    b.mark:SetPoint("BOTTOMRIGHT", 1, -1)
+    b.mark:SetSize(ACT_SIZE * 0.8, ACT_SIZE * 0.8)
+    b.mark:SetPoint("CENTER")
     b.mark:SetTexture(BUYBACK_MARK)
-    b.mark:SetVertexColor(0.35, 1, 0.4)
     b.hl = b:CreateTexture(nil, "HIGHLIGHT")
     b.hl:SetAllPoints()
     b.hl:SetColorTexture(1, 1, 1, 0.15)
