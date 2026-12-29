@@ -224,7 +224,7 @@ GetCursorInfo = function() return nil end
 lockedGear = {}
 IsInventoryItemLocked = function(slot) return lockedGear[slot] end
 C_Item.GetItemInfoInstant = function(id) return id, nil, nil, id == 1 and "INVTYPE_HEAD" or "" end
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -1053,6 +1053,74 @@ do
     ns.closeSwitchMenu()
     ns.setBagsShown(false)
     _G.Syndicator = nil
+end
+
+-- the guild bank opens its own window: tabs, items with no actions, logs and money
+do
+    local gslots = { [1] = { [1] = { id = 1, count = 20 }, [5] = { id = 4, count = 1 } } }
+    local stored, picked, popped
+    GetNumGuildBankTabs = function() return 1 end
+    GetGuildBankTabInfo = function(t) return "Mats", 133784, true, true, 20, 12 end
+    GetGuildBankItemLink = function(t, s) local it = gslots[t] and gslots[t][s]; return it and ("item:" .. it.id) or nil end
+    GetGuildBankItemInfo = function(t, s) local it = gslots[t] and gslots[t][s]; if it then return 100, it.count, false, false, 1 end end
+    GetGuildBankMoney = function() return 2401200 end
+    GetGuildBankWithdrawMoney = function() return 500000 end
+    CanWithdrawGuildBankMoney = function() return true end
+    GetGuildInfo = function() return "Samurai Clan" end
+    QueryGuildBankTab, QueryGuildBankLog, QueryGuildBankText = function() end, function() end, function() end
+    GetCurrentGuildBankTab, SetCurrentGuildBankTab = function() return 1 end, function() end
+    PickupGuildBankItem = function(t, s) picked = t .. ":" .. s end
+    AutoStoreGuildBankItem = function(t, s) stored = t .. ":" .. s end
+    GetNumGuildBankMoneyTransactions = function() return 1 end
+    GetGuildBankMoneyTransaction = function() return "deposit", "Crawler", 10000, 0, 0, 1, 2 end
+    GetNumGuildBankTransactions = function() return 1 end
+    GetGuildBankTransaction = function() return "withdraw", "Crawler", "item:1", 5, 1, nil, 0, 0, 0, 3 end
+    GetGuildBankText = function() return "Mats only, please." end
+    StaticPopupDialogs.GUILDBANK_DEPOSIT = {}
+    local realShow = StaticPopup_Show
+    StaticPopup_Show = function(which) popped = which end
+
+    fire("GUILDBANKFRAME_OPENED")
+    local G = ns.guild
+    check(G.frame and G.frame:IsShown() and ns.bags.frame:IsShown(), "the guild bank opens its own window, and the bags")
+    check(G.titleText:GetText() == "Samurai Clan's Bank" and G.freeText:GetText() == "2 / 98 slots", "titled with the guild and its slots")
+    local items, row = 0, nil
+    for _, r in ipairs(G.rows or {}) do
+        if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1; row = row or r end
+    end
+    check(items == 2 and #row.acts == 0, "listing the guild's items with no action buttons")
+    row:GetScript("OnClick")(row, "RightButton")
+    check(stored and stored:match("^1:"), "a right-click takes the item to the bags")
+    check(G.allowText:GetText():find("12 of 20 items left", 1, true), "the footer says what can still be withdrawn today")
+    check(G.money:GetText():find("Guild:", 1, true), "and shows the guild's gold")
+    G.depositMoneyBtn:GetScript("OnClick")(G.depositMoneyBtn)
+    check(popped == "GUILDBANK_DEPOSIT", "Deposit money opens the game's deposit box")
+    G.tabBtn:GetScript("OnClick")(G.tabBtn)
+    local shown = 0
+    for _, b in ipairs(G.tabBar.slots) do if b:IsShown() then shown = shown + 1 end end
+    check(G.tabBar:IsShown() and shown == 6, "Tabs shows every tab, bought or not")
+    ns.db().guild.selected = "gfas:moneylog"
+    G.update()
+    check(G.data[1] and G.data[1].kind == "log" and G.data[1].gold == 10000, "the Money log lists deposits")
+    ns.db().guild.selected = "gfas:guildlog"
+    G.update()
+    check(G.data[1] and G.data[1].how == "Withdrawn by Crawler", "the Log lists who took what")
+    ns.db().guild.selected = "gfas:guildinfo"
+    G.update()
+    check(G.infoText:IsShown() and G.infoText:GetText() == "Mats only, please.", "Info shows the tab's text")
+    ns.db().guild.selected = nil
+    G.update()
+    GetCursorInfo = function() return "item", 999 end
+    ns.updateDrop()
+    check(G.dropWin and G.dropWin:IsShown(), "holding an item shows the guild bank's Drop here")
+    G.dropWin:GetScript("OnClick")(G.dropWin)
+    check(picked == "1:2", "a click there puts it in the first free guild slot")
+    GetCursorInfo = function() return nil end
+    ns.updateDrop()
+    fire("GUILDBANKFRAME_CLOSED")
+    check(not G.frame:IsShown() and not ns.bags.frame:IsShown(), "it closes with the guild bank, and the bags it opened")
+    StaticPopup_Show = realShow
+    GetNumGuildBankTabs = nil
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))

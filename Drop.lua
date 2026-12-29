@@ -46,11 +46,12 @@ local function fromBank(itemID)
 end
 
 -- One "Drop here" box per window: it puts what the cursor holds in that window's first free slot.
-local function dropBox(w, space, where)
+local function dropBox(w, space, where, target)
     local box
     local function put()
         local kind, itemID = GetCursorInfo()
         if kind ~= "item" then return end
+        if target then return target() end
         local family = C_Item.GetItemFamily and C_Item.GetItemFamily(itemID) or 0
         local bag, slot = BagLogic.splitTarget(nil, family, space())
         if bag then C_Container.PickupContainerItem(bag, slot) end
@@ -76,7 +77,7 @@ local function dropBox(w, space, where)
         box:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:AddLine("Drop here")
-            GameTooltip:AddLine("Puts what you hold in your first free " .. (where == "bank" and "bank" or "bag")
+            GameTooltip:AddLine("Puts what you hold in your first free " .. (where == "bags" and "bag" or where)
                 .. " slot.", 1, 1, 1, true)
             GameTooltip:Show()
         end)
@@ -99,6 +100,10 @@ end
 
 local bagsBox = dropBox(bags, ns.bagSpace, "bags")
 local bankBox = dropBox(ns.bank, bankSpace, "bank")
+local guildBox = dropBox(ns.guild, nil, "guild bank", function()
+    local t, slot = ns.guildDropTarget()
+    if t then ns.guildPut(t, slot) end
+end)
 
 function ns.updateDrop()
     local kind, itemID = GetCursorInfo()
@@ -109,6 +114,8 @@ function ns.updateDrop()
     local from = holding and lockedGearSlot() or nil
     bagsBox(holding)
     bankBox(bankOpen and held and not fromBank(itemID))
+    local guildOpen = ns.guildOpen and ns.guild.frame and ns.guild.frame:IsShown()
+    guildBox(guildOpen and held and not ns.guildHeld(itemID))
     if from ~= dropFrom then
         dropFrom = from
         if open then ns.updateBags() end

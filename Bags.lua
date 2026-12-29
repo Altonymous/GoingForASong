@@ -52,6 +52,9 @@ function ns.claimRowFrame(f, r) rowOfButton[f] = r end
 -- The bag window and the bank window are one design; window() builds either, kind "bags" or "bank".
 local function window(bags, kind)
 local isBank = kind == "bank"
+local isGuild = kind == "guild"
+-- only your own bags act on items; the bank and the guild bank just hold them
+local hasActs = kind == "bags"
 
 
 local W, H = 1020, 600
@@ -113,7 +116,7 @@ end
 local ACT_W = #BagLogic.ACTIONS * (ACT_SIZE + ACT_GAP) + 10
 local COLS = { { "count", "#", 50 }, { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 } }
 -- nothing can be done to an item while it is in the bank, so the bank has no Actions column
-if not isBank then COLS[#COLS + 1] = { "actions", "Actions", ACT_W } end
+if hasActs then COLS[#COLS + 1] = { "actions", "Actions", ACT_W } end
 
 local function db() return ns.db() end
 
@@ -246,6 +249,13 @@ end
 function bags.read()
     if bags.viewing then return readOther() end
     if isBank then return bags.readBank() end
+    if isGuild then
+        bags.offline = false
+        local items, free, total = ns.readGuild(bags)
+        bags.free, bags.total = free, total
+        bags.entries = BagLogic.merge(items)
+        return bags.entries
+    end
     bags.offline = false
     local out, free = {}, 0
     local first, last = ns.bagRange()
@@ -406,7 +416,8 @@ end
 -- The game's own bag-slot button, so clicks, drags and modified clicks behave exactly as in the bags.
 -- One built in combat is tainted (using its item is then blocked), so rows made in a fight get theirs later.
 local function addSlot(r)
-    if r.slot or InCombatLockdown() then return end
+    -- a guild bank slot is no container slot: its rows pick up and store through the guild bank's own calls
+    if isGuild or r.slot or InCombatLockdown() then return end
     local slot = CreateFrame("Frame", nil, r)
     local btn = CreateFrame("ItemButton", nil, slot, "ContainerFrameItemButtonTemplate")
     btn:SetAllPoints(slot)
@@ -428,7 +439,7 @@ local function addSlot(r)
     slot.btn = btn
     rowOfButton[btn] = r
     -- the game opens its split popup in the click itself; the window's own Split box takes its place after it
-    if not isBank then btn:HookScript("PostClick", function(self) if ns.takeSplit then ns.takeSplit(self, r) end end) end
+    if hasActs then btn:HookScript("PostClick", function(self) if ns.takeSplit then ns.takeSplit(self, r) end end) end
     r.slot = slot
 end
 
@@ -456,7 +467,7 @@ local function makeRow(i)
     r.fail:SetAllPoints()
     r.fail:SetColorTexture(0.17, 0.15, 0.06, 1)
     r.acts = {}
-    if not isBank then
+    if hasActs then
         for n, a in ipairs(BagLogic.ACTIONS) do r.acts[n] = actionButton(r, a) end
     end
     r.cells = {}
@@ -464,6 +475,11 @@ local function makeRow(i)
         r.cells[c] = { main = Skin.fs(r, 12, "text", "RIGHT"), sub = Skin.fs(r, 10, "dim", "RIGHT") }
     end
     r:SetScript("OnClick", function(self, button) bags.onRowClick(self, button) end)
+    if isGuild then
+        r:RegisterForDrag("LeftButton")
+        r:SetScript("OnDragStart", function(self) bags.onRowClick(self, "LeftButton") end)
+        r:SetScript("OnReceiveDrag", function(self) bags.onRowClick(self, "LeftButton") end)
+    end
     r:SetScript("OnEnter", function(self)
         local rec = self.rec
         if rec and rec.kind == "log" then
@@ -477,6 +493,7 @@ local function makeRow(i)
         if not e then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         if bags.offline then GameTooltip:SetHyperlink(e.link or ("item:" .. e.itemID))
+        elseif isGuild then GameTooltip:SetGuildBankItem(e.tab, e.slot)
         else GameTooltip:SetBagItem(e.bag, e.slot) end
         GameTooltip:Show()
     end)
@@ -536,8 +553,8 @@ local function layoutRow(r, y, height, width)
 end
 
 local function logCell(rec, key)
-    if key == "count" then return tostring(rec.count) end
-    if key == "vendor" then return rec.how end
+    if key == "count" then return rec.count and tostring(rec.count) or "" end
+    if key == "vendor" then return rec.how or "" end
     if key == "ah" then return date("%b %d %H:%M", rec.t) end
     if key == "profit" then return rec.gold and rec.gold > 0 and Logic.money(rec.gold) or "|cff8898a8-|r" end
     return ""
@@ -719,7 +736,9 @@ function bags.onRowClick(row, button)
     local e = rec.e
     if button == "LeftButton" and IsModifiedClick and IsModifiedClick() and e.link and HandleModifiedItemClick then
         HandleModifiedItemClick(e.link)
+        return
     end
+    if isGuild and not bags.offline and ns.guildRowClick then ns.guildRowClick(row, button) end
 end
 
 function bags.onAction(row, act, button)
@@ -932,7 +951,9 @@ end
 
 local HISTORY_HEAD = { name = "Item", count = "Count", vendor = "How", ah = "When", profit = "Gold", actions = "" }
 
-local function inHistory() return state().selected == "gfas:history" end
+-- the guild bank's logs share History's columns
+local LOG_VIEWS = { ["gfas:history"] = true, ["gfas:guildlog"] = true, ["gfas:moneylog"] = true }
+local function inHistory() return LOG_VIEWS[state().selected] or false end
 
 local function paintHeader()
     local s = state()
@@ -1017,7 +1038,8 @@ function bags.drawFoot()
     if bags.viewing then money = ns.characterMoney(bags.viewing) end
     if money then bags.money:SetText(GetCoinTextureString and GetCoinTextureString(money) or Logic.money(money))
     else bags.money:SetText("") end
-    if isBank then return end
+    if isGuild and ns.drawGuildFoot then ns.drawGuildFoot(bags) end
+    if not hasActs then return end
     bags.currency:SetText(currencyText())
     local fc = bags.footCounts
     local right = bags.money
@@ -1150,6 +1172,7 @@ local function pinnedViews(entries)
     local protectedView = { key = "gfas:protected", name = "Protected", icon = "Interface\\PetBattles\\PetBattle-LockIcon",
         items = protected }
     if isBank then return { protectedView } end
+    if isGuild then return ns.guildViews and ns.guildViews() or {} end
     return {
         { key = "gfas:recent", name = "Recent Items", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
             items = BagLogic.idSet(state().recent or {}) },
@@ -1161,7 +1184,7 @@ end
 function bags.update()
     local f = bags.frame
     if not (f and f:IsShown()) then return end
-    if not isBank then bags.trackRecent() end
+    if hasActs then bags.trackRecent() end
     local entries = bags.read()
     local cats = ns.allCategories and ns.allCategories() or {}
     bags.tree = BagLogic.tree(cats, ns.gearSets(), pinnedViews(entries))
@@ -1183,10 +1206,12 @@ function bags.update()
         end
         matches = function(e) return (not search or search(e)) and bags.footSet[e.link or e.itemID] end
     end
-    if s.selected == "gfas:history" then
+    if LOG_VIEWS[s.selected] then
         local d = db()
         bags.data = {}
-        for _, rec in ipairs(BagLogic.history(d.sold, d.mailLog, d.auctionLog, ns.me, d.known)) do
+        local log = s.selected == "gfas:history" and BagLogic.history(d.sold, d.mailLog, d.auctionLog, ns.me, d.known)
+            or ns.guildLog(s.selected)
+        for _, rec in ipairs(log) do
             if query == "" or Logic.matches(query, rec.name or "", "") then bags.data[#bags.data + 1] = rec end
         end
         BagLogic.sortHistory(bags.data, s.histSort, s.histDesc)
@@ -1194,7 +1219,9 @@ function bags.update()
         bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
             { hideEmpty = act and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending })
     end
-    if isBank then
+    if isGuild then
+        if ns.paintGuildTop then ns.paintGuildTop(bags) end
+    elseif isBank then
         bags.titleText:SetText(bags.ownerName() .. "'s Bank")
         local slots = (bags.total - bags.free) .. " / " .. bags.total .. " slots"
         if not bags.offline or bags.viewing then bags.freeText:SetText(slots)
@@ -1228,7 +1255,7 @@ local function place(f)
     local s = state()
     f:ClearAllPoints()
     if s.pos then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", s.pos.left, s.pos.top)
-    elseif isBank then f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -110)
+    elseif not hasActs then f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -110)
     else f:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -40, 90) end
     local size = s.size
     f:SetSize(size and size.w or W, size and size.h or H)
@@ -1237,7 +1264,7 @@ end
 function bags.build()
     if bags.frame then return end
     Skin.detect()
-    local name = isBank and "GoingForASongBank" or "GoingForASongBags"
+    local name = isGuild and "GoingForASongGuildBank" or isBank and "GoingForASongBank" or "GoingForASongBags"
     local f = CreateFrame("Frame", name, UIParent)
     bags.frame = f
     f:SetFrameStrata("HIGH")
@@ -1358,7 +1385,9 @@ function bags.build()
     search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     Skin.font(search, 14, "text")
     bags.search = search
-    if isBank then
+    if isGuild then
+        if ns.buildGuildBar then ns.buildGuildBar(top, search, bags) end
+    elseif isBank then
         if ns.buildBankBar then ns.buildBankBar(top, search, bags) end
     elseif ns.buildTopBar then
         ns.buildTopBar(top, search)
@@ -1547,7 +1576,9 @@ function bags.build()
     paintLock()
     bags.money = Skin.fs(foot, 13, "text", "RIGHT")
     bags.money:SetPoint("RIGHT", lock, "LEFT", -8, 0)
-    if isBank then
+    if isGuild then
+        if ns.buildGuildFoot then ns.buildGuildFoot(foot, bags) end
+    elseif isBank then
         if ns.buildBankFoot then ns.buildBankFoot(foot, bags) end
     else
     local moneyHit = CreateFrame("Frame", nil, foot)
@@ -1622,6 +1653,10 @@ function bags.build()
     f:SetScript("OnHide", function()
         -- a closed window opens again on the character playing, not the one last looked at
         bags.viewing = nil
+        if isGuild then
+            if ns.guildClosedByWindow then ns.guildClosedByWindow() end
+            return
+        end
         if isBank then
             if ns.bankClosedByWindow then ns.bankClosedByWindow() end
             return
@@ -1636,15 +1671,23 @@ function bags.build()
     events:RegisterEvent("ITEM_LOCK_CHANGED")
     events:RegisterEvent("PLAYER_REGEN_ENABLED")
     events:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
+    local GATHERED = { BAG_UPDATE_DELAYED = true, PLAYERBANKSLOTS_CHANGED = true, GET_ITEM_INFO_RECEIVED = true,
+        GUILDBANKBAGSLOTS_CHANGED = true, GUILDBANK_UPDATE_TABS = true, GUILDBANK_UPDATE_MONEY = true,
+        GUILDBANK_UPDATE_WITHDRAWMONEY = true, GUILDBANKLOG_UPDATE = true, GUILDBANK_UPDATE_TEXT = true }
     if isBank then
         events:RegisterEvent("BAG_UPDATE_DELAYED")
         events:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
         events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+    elseif isGuild then
+        for _, ev in ipairs({ "GUILDBANKBAGSLOTS_CHANGED", "GUILDBANK_UPDATE_TABS", "GUILDBANK_UPDATE_MONEY",
+            "GUILDBANK_UPDATE_WITHDRAWMONEY", "GUILDBANKLOG_UPDATE", "GUILDBANK_UPDATE_TEXT", "GET_ITEM_INFO_RECEIVED" }) do
+            events:RegisterEvent(ev)
+        end
     end
     events:SetScript("OnEvent", function(_, event)
         if event == "PLAYER_REGEN_ENABLED" then bags.addSlots() end
         if not f:IsShown() then return end
-        if event == "BAG_UPDATE_DELAYED" or event == "PLAYERBANKSLOTS_CHANGED" or event == "GET_ITEM_INFO_RECEIVED" then
+        if GATHERED[event] then
             -- item info arrives one item at a time, so the redraws are gathered up
             if bags.pending then return end
             bags.pending = true
@@ -1668,10 +1711,11 @@ function bags.setShown(shown)
 end
 end
 
-local bags, bank = {}, {}
-ns.bags, ns.bank = bags, bank
+local bags, bank, guild = {}, {}, {}
+ns.bags, ns.bank, ns.guild = bags, bank, guild
 window(bags, "bags")
 window(bank, "bank")
+window(guild, "guild")
 ns.updateBags, ns.toggleBags, ns.setBagsShown = bags.update, bags.toggle, bags.setShown
 
 local recentWatch = CreateFrame("Frame")
