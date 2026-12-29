@@ -47,7 +47,7 @@ function Logic.profileDefaults()
             postRule = "undercut", postUndercutNum = 1, postUndercutUnit = "copper", postHours = 8,
             mailHistForever = true, mailHistNum = 90, mailHistUnit = "days",
             auctionHistForever = true, auctionHistNum = 90, auctionHistUnit = "days", auctionProfit = "received",
-            bagsHideEmpty = true, keepFilter = false, baitListings = 15, baitOutlier = 3, baitJump = 5, baitSlope = 50,
+            bagsHideEmpty = true, keepFilter = false, baitListings = 15, baitOutlier = 3, baitJump = 5, baitSlope = 50, repairFreshMins = 15,
         },
     }
 end
@@ -957,12 +957,17 @@ function Logic.auctionItems(entries, db)
 end
 
 -- Queued auction gear worth repairing: profitEa already takes the repair off, so above zero it still beats the vendor.
-function Logic.toRepair(entries, db, opts)
-    local out = {}
+-- Spending gold on a repair is only trusted on a recent price; the rest comes back as stale to ask for a scan.
+function Logic.toRepair(entries, db, opts, ageOf)
+    local fresh, stale = {}, {}
+    local limit = (opts.repairFreshMins or 15) * 60
     for _, e in ipairs(Logic.auctionItems(entries, db)) do
-        if e.damaged and (e.repair or 0) > 0 and e.vendorUnit and Logic.profitEa(e, opts) > 0 then out[#out + 1] = e end
+        if e.damaged and (e.repair or 0) > 0 and e.vendorUnit and Logic.profitEa(e, opts) > 0 then
+            local age = ageOf(e)
+            if age and age <= limit then fresh[#fresh + 1] = e else stale[#stale + 1] = e end
+        end
     end
-    return out
+    return fresh, stale
 end
 
 -- What an auction house price is compared with: the lowest prices seen on earlier visits, newest last.

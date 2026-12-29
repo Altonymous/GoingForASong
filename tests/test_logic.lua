@@ -511,8 +511,12 @@ do
     local hat = { itemID = 9, name = "Hat", ahUnit = 5000, vendorUnit = 1557, count = 1, repair = 99, damaged = true }
     local whole = { itemID = 10, name = "Mace", ahUnit = 5000, vendorUnit = 1557, count = 1 }
     for id = 7, 10 do if id ~= 9 then L.setQueue(d, id, "auction") end end
-    local out = L.toRepair({ sword, bow, hat, whole }, d, o)
-    eq(#out == 1 and out[1].name, "Bow", "only queued, damaged gear that still profits after repair is fixed")
+    local fresh = L.toRepair({ sword, bow, hat, whole }, d, o, function() return 60 end)
+    eq(#fresh == 1 and fresh[1].name, "Bow", "only queued, damaged gear that still profits after repair is offered")
+    local now, stale = L.toRepair({ bow }, d, o, function() return 16 * 60 end)
+    eq(#now == 0 and #stale == 1 and stale[1].name, "Bow", "a price over 15 minutes old asks for a scan")
+    local _, unknown = L.toRepair({ bow }, d, o, function() return nil end)
+    eq(#unknown, 1, "a price of unknown age asks for a scan too")
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))

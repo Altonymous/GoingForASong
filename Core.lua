@@ -561,23 +561,56 @@ function ns.autoSell()
     ns.sellMany(targets)
 end
 
--- Repair All would also pay for gear that is going to a vendor, so only what still profits at auction is fixed.
-function ns.repairQueued()
-    if not (CanMerchantRepair and CanMerchantRepair()) or InCombatLockdown() then return end
-    ns.scan()
+local function itemName(e) return e.name or ("item " .. e.itemID) end
+
+-- Repair All would also pay for gear that is going to a vendor, so only what still profits at auction is offered.
+local function repairNow(list)
+    if not ns.merchantOpen or InCombatLockdown() then return end
     local done, spent = {}, 0
-    for _, e in ipairs(Logic.toRepair(ns.entries, db(), db().opts)) do
-        if GetMoney() - spent >= e.repair then
+    for _, e in ipairs(list) do
+        local still = C_Container.GetContainerItemID(e.bag, e.slot) == e.itemID
+        if still and GetMoney() >= e.repair then
             ShowRepairCursor()
             C_Container.PickupContainerItem(e.bag, e.slot)
             HideRepairCursor()
             spent = spent + e.repair
-            done[#done + 1] = (e.name or ("item " .. e.itemID)) .. " (" .. Logic.money(e.repair) .. ")"
+            done[#done + 1] = itemName(e)
         end
     end
     if #done > 0 then
-        print("|cff66ccffGoing for a Song:|r repaired for auction: " .. table.concat(done, ", "))
+        print("|cff66ccffGoing for a Song:|r repaired for auction (" .. Logic.money(spent) .. "): " .. table.concat(done, ", "))
     end
+    ns.refresh()
+end
+
+StaticPopupDialogs.GOINGFORASONG_REPAIR = {
+    text = "Repair these items queued for auction? Each still makes a profit at auction after its repair.\n\n%s\n\nTotal: %s",
+    button1 = "Repair",
+    button2 = CANCEL,
+    OnAccept = function(self, data) repairNow(data) end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+}
+
+function ns.offerRepairs()
+    if not (CanMerchantRepair and CanMerchantRepair()) or InCombatLockdown() then return end
+    ns.scan()
+    local fresh, stale = Logic.toRepair(ns.entries, db(), db().opts, ns.ahAge)
+    if #stale > 0 then
+        local names = {}
+        for _, e in ipairs(stale) do names[#names + 1] = itemName(e) end
+        print("|cff66ccffGoing for a Song:|r auction prices are over " .. (db().opts.repairFreshMins or 15)
+            .. " minutes old; scan the auction house again to repair " .. table.concat(names, ", "))
+    end
+    if #fresh == 0 then return end
+    local lines, total = {}, 0
+    for _, e in ipairs(fresh) do
+        lines[#lines + 1] = itemName(e) .. ": " .. Logic.money(e.repair) .. ", then " .. Logic.money(Logic.profitEa(e, db().opts) * e.count) .. " profit"
+        total = total + e.repair
+    end
+    local dialog = StaticPopup_Show("GOINGFORASONG_REPAIR", table.concat(lines, "\n"), Logic.money(total))
+    if dialog then dialog.data = fresh end
 end
 
 function ns.addAuto(itemID)
@@ -812,11 +845,12 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         C_Timer.After(0.3, function()
             if not ns.merchantOpen then return end
             ns.autoSell()
-            ns.repairQueued()
+            ns.offerRepairs()
             ns.refresh()
         end)
     elseif event == "MERCHANT_CLOSED" then
         ns.merchantOpen = false
+        if StaticPopup_Hide then StaticPopup_Hide("GOINGFORASONG_REPAIR") end
     elseif event == "MAIL_SHOW" then
         ns.mailOpen = true
         watchMail()
