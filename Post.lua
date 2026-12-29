@@ -1,7 +1,7 @@
 local _, ns = ...
 local Logic, BagLogic, Skin = ns.Logic, ns.BagLogic, ns.Skin
 
-local W, PAD, TIER_H = 300, 14, 18
+local W, PAD, GAP, TIER_H, BOX_H, HEAD_H, FOOT_H, BAIT_W = 300, 14, 14, 18, 28, 24, 24, 34
 local DURATIONS = { 2, 8, 24 }
 local COIN = {
     g = "Interface\\MoneyFrame\\UI-GoldIcon", s = "Interface\\MoneyFrame\\UI-SilverIcon", c = "Interface\\MoneyFrame\\UI-CopperIcon",
@@ -9,6 +9,8 @@ local COIN = {
 
 local panel
 local offset, pool = 0, {}
+-- why the last Post failed, kept only while the same item is up
+local failure, failureFor
 
 local function coins(n)
     if not n then return "-" end
@@ -47,15 +49,15 @@ local function button(parent, label, w, h, size)
     return b
 end
 
-local function editBox(parent, w, letters)
+local function editBox(parent, w, letters, h, rightInset)
     local eb = CreateFrame("EditBox", nil, parent)
-    eb:SetSize(w, 22)
+    eb:SetSize(w, h or 22)
     eb:SetAutoFocus(false)
     eb:SetNumeric(true)
     eb:SetMaxLetters(letters)
     eb:SetJustifyH("RIGHT")
-    eb:SetTextInsets(4, 4, 0, 0)
-    Skin.font(eb, 13)
+    eb:SetTextInsets(6, rightInset or 8, 0, 0)
+    Skin.font(eb, 14)
     eb.bg = Skin.tex(eb, "BACKGROUND", "field")
     eb.bg:SetAllPoints()
     Skin.border(eb)
@@ -124,6 +126,7 @@ local function paintTiers(e)
             row.price:SetText(coins(t.price) .. yours)
             row.qty:SetText(tostring(t.qty))
             row.lit:SetShown(n == at)
+            row.bar:SetShown(n == at)
             row:Show()
         else
             row:Hide()
@@ -132,8 +135,7 @@ local function paintTiers(e)
     local none = (state == "none" or state == "failed") and #tiers == 0
     panel.empty:SetShown(none or (#tiers == 0 and state ~= nil))
     panel.empty:SetText(none and "Nobody is selling this right now." or "Checking the auction house...")
-    panel.more:SetShown(#tiers > max)
-    panel.more:SetText(#tiers > max and ((offset + 1) .. "-" .. math.min(#tiers, offset + max) .. " of " .. #tiers .. ", scroll for more") or "")
+    panel.more:SetText(#tiers > max and ((offset + 1) .. "-" .. math.min(#tiers, offset + max) .. " of " .. #tiers) or "")
     return tiers, at
 end
 
@@ -158,9 +160,7 @@ function ns.postRefresh()
     panel.icon:SetTexture(e.icon)
     local hex = e.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[e.quality] and ITEM_QUALITY_COLORS[e.quality].hex or "|cffffffff"
     panel.name:SetText(hex .. (e.name or "?") .. "|r")
-    local avail = ns.available(e)
     if not panel.qty:HasFocus() then panel.qty:SetText(tostring(ns.saleQty(e))) end
-    panel.of:SetText("of " .. avail)
     local hours = ns.saleHours(e)
     for _, b in ipairs(panel.durations) do
         b.bg:SetColorTexture(unpack(b.hours == hours and Skin.style.tabOn or Skin.style.tabOff))
@@ -177,9 +177,12 @@ function ns.postRefresh()
     local deposit = ns.deposit(e)
     panel.vals.get:SetText(coins(get))
     panel.vals.deposit:SetText(coins(deposit))
-    panel.vals.profit:SetText(get and e.vendorUnit and coins(get - e.vendorUnit * qty) or "-")
+    local profit = get and get - (e.vendorUnit or 0) * qty
+    panel.vals.profit:SetText(profit and ((profit >= 0 and "+" or "-") .. coins(math.abs(profit))) or "-")
+    if profit and profit < 0 then panel.vals.profit:SetTextColor(1, 0.4, 0.4) else panel.vals.profit:SetTextColor(0.4, 0.85, 0.4) end
     local block = ns.postBlock(e)
-    panel.block:SetText(block or "")
+    if failureFor ~= e.itemID then failure = nil end
+    panel.status:SetText(failure or block or "")
     panel.post:SetEnabled(block == nil)
     panel.post.text:SetTextColor(unpack(block and Skin.style.dim or Skin.style.accent))
 end
@@ -195,10 +198,11 @@ function GoingForASong_Post()
         B.done = B.done or {}
         B.done[BagLogic.stackKey(e)] = true
         B.chosenNext = nil
-        panel.failure:SetText("")
+        failure = nil
         B.update()
     else
-        panel.failure:SetText(ns.postFailure or "")
+        failure, failureFor = ns.postFailure, e.itemID
+        ns.postRefresh()
     end
 end
 
@@ -217,19 +221,27 @@ local function build()
     p.bg = Skin.tex(p, "BACKGROUND", "bg")
     p.bg:SetAllPoints()
     Skin.border(p)
+    local topLine = Skin.tex(p, "BORDER", "accent")
+    topLine:SetPoint("TOPLEFT")
+    topLine:SetPoint("TOPRIGHT")
+    topLine:SetHeight(2)
+    topLine:SetAlpha(0.6)
+    local inner = W - PAD * 2
 
     p.icon = p:CreateTexture(nil, "ARTWORK")
-    p.icon:SetSize(32, 32)
+    p.icon:SetSize(46, 46)
     p.icon:SetPoint("TOPLEFT", PAD, -PAD)
-    p.name = Skin.fs(p, 14, "text", "LEFT")
-    p.name:SetPoint("LEFT", p.icon, "RIGHT", 8, 0)
+    p.name = Skin.fs(p, 15, "text", "LEFT")
+    p.name:SetPoint("LEFT", p.icon, "RIGHT", 10, 0)
     p.name:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
     p.name:SetWordWrap(false)
 
-    local qtyL = label(p, "Quantity")
-    qtyL:SetPoint("TOPLEFT", p.icon, "BOTTOMLEFT", 0, -16)
-    p.qty = editBox(p, 56, 5)
-    p.qty:SetPoint("LEFT", qtyL, "LEFT", 70, 0)
+    -- Quantity and Duration side by side, each with its label above it
+    local fieldsY = -(PAD + 46 + GAP)
+    local qtyL = label(p, "Quantity", 12)
+    qtyL:SetPoint("TOPLEFT", PAD, fieldsY)
+    p.qty = editBox(p, 52, 5, BOX_H)
+    p.qty:SetPoint("TOPLEFT", qtyL, "BOTTOMLEFT", 0, -4)
     p.qty:SetScript("OnTextChanged", function(self, byUser)
         local e = current()
         if not (byUser and e) then return end
@@ -237,23 +249,22 @@ local function build()
         ns.sale(e).qty = n and n > 0 and math.min(n, ns.available(e)) or nil
         ns.postRefresh()
     end)
-    p.of = label(p, "")
-    p.of:SetPoint("LEFT", p.qty, "RIGHT", 6, 0)
-    p.max = button(p, "Max", 44, 22)
-    p.max:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
-    p.max:SetPoint("TOP", p.qty, "TOP")
+    p.max = button(p, "Max", 44, BOX_H)
+    p.max:SetPoint("LEFT", p.qty, "RIGHT", 4, 0)
     p.max:SetScript("OnClick", function()
         local e = current()
         if e then ns.sale(e).qty = nil; p.qty:ClearFocus(); ns.postRefresh() end
     end)
-
-    local durL = label(p, "Duration")
-    durL:SetPoint("TOPLEFT", qtyL, "BOTTOMLEFT", 0, -18)
+    tip(p.max, "Max", "Post everything above the amount you keep.")
+    local durX = PAD + 52 + 4 + 44 + 12
+    local durL = label(p, "Duration", 12)
+    durL:SetPoint("TOPLEFT", durX, fieldsY)
     p.durations = {}
+    local segW = (W - PAD - durX) / #DURATIONS
     for i, h in ipairs(DURATIONS) do
-        local b = button(p, h .. "h", 48, 22)
+        local b = button(p, h .. "h", segW + (i < #DURATIONS and 1 or 0), BOX_H)
         b.hours = h
-        b:SetPoint("LEFT", durL, "LEFT", 70 + (i - 1) * 52, 0)
+        b:SetPoint("TOPLEFT", durL, "BOTTOMLEFT", (i - 1) * segW, -4)
         b:SetScript("OnClick", function()
             local e = current()
             if e then ns.sale(e).hours = h; ns.postRefresh() end
@@ -261,16 +272,19 @@ local function build()
         p.durations[i] = b
     end
 
-    local priceL = label(p, "Price each")
-    priceL:SetPoint("TOPLEFT", durL, "BOTTOMLEFT", 0, -20)
-    local last
-    for _, part in ipairs({ { "gold", "g", 6, 56 }, { "silver", "s", 2, 30 }, { "copper", "c", 2, 30 } }) do
-        local eb = editBox(p, part[4], part[3])
-        if last then eb:SetPoint("LEFT", last, "RIGHT", 18, 0) else eb:SetPoint("LEFT", priceL, "LEFT", 70, 0) end
-        local icon = p:CreateTexture(nil, "ARTWORK")
+    -- Price each across the full width, gold wider than silver and copper, each coin inside its box
+    local priceL = label(p, "Price each", 12)
+    priceL:SetPoint("TOPLEFT", qtyL, "BOTTOMLEFT", 0, -(4 + BOX_H + GAP))
+    local share = (inner - 12) / 3.3
+    local x = 0
+    for _, part in ipairs({ { "gold", "g", 6, share * 1.3 }, { "silver", "s", 2, share }, { "copper", "c", 2, share } }) do
+        local eb = editBox(p, part[4], part[3], BOX_H, 22)
+        eb:SetPoint("TOPLEFT", priceL, "BOTTOMLEFT", x, -4)
+        x = x + part[4] + 6
+        local icon = eb:CreateTexture(nil, "OVERLAY")
         icon:SetSize(13, 13)
         icon:SetTexture(COIN[part[2]])
-        icon:SetPoint("LEFT", eb, "RIGHT", 2, 0)
+        icon:SetPoint("RIGHT", -6, 0)
         eb:SetScript("OnTextChanged", function(_, byUser)
             local e = current()
             if not (byUser and e) then return end
@@ -282,95 +296,110 @@ local function build()
             for i, o in ipairs(order) do if o == self then order[i % 3 + 1]:SetFocus() end end
         end)
         p[part[1]] = eb
-        last = eb
     end
     p.how = label(p, "", 11)
-    p.how:SetPoint("TOPLEFT", priceL, "BOTTOMLEFT", 70, -12)
+    p.how:SetPoint("TOPLEFT", p.gold, "BOTTOMLEFT", 0, -4)
     p.how:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
 
-    local lowL = label(p, "Lowest up", 12, "text")
-    lowL:SetPoint("TOPLEFT", priceL, "BOTTOMLEFT", 0, -36)
-    local hPrice = label(p, "Price each", 11)
-    hPrice:SetPoint("TOPLEFT", lowL, "BOTTOMLEFT", 0, -6)
-    local hQty = Skin.fs(p, 11, "dim", "RIGHT")
-    hQty:SetText("Available")
-    hQty:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
-    hQty:SetPoint("TOP", hPrice, "TOP")
-
-    -- the bottom block is anchored from the bottom up so the listings take whatever height is left
-    p.skip = button(p, "Skip", W - PAD * 2, 22)
+    -- bottom up: Skip, Post, the reason Post cannot run, then the profit block
+    p.skip = button(p, "Skip", inner, BOX_H)
     p.skip:SetPoint("BOTTOMLEFT", PAD, PAD)
     p.skip:SetScript("OnClick", GoingForASong_Skip)
-    tip(p.skip, "Skip", "Leave this item queued and move on to the next one.", "GOINGFORASONG_SKIP")
-    p.post = button(p, "Post", W - PAD * 2, 36, 16)
+    tip(p.skip, "Skip", "Leave this item queued and go to the next.", "GOINGFORASONG_SKIP")
+    p.post = button(p, "Post", inner, 42, 16)
     p.post:SetPoint("BOTTOMLEFT", p.skip, "TOPLEFT", 0, 6)
     p.post:SetScript("OnClick", GoingForASong_Post)
     tip(p.post, "Post", "Put this item up at the price and quantity above.", "GOINGFORASONG_POST")
-    p.failure = Skin.fs(p, 11, "text", "LEFT")
-    p.failure:SetTextColor(1, 0.4, 0.4)
-    p.failure:SetPoint("BOTTOMLEFT", p.post, "TOPLEFT", 0, 6)
-    p.failure:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
-    p.block = label(p, "", 11)
-    p.block:SetPoint("BOTTOMLEFT", p.failure, "TOPLEFT", 0, 2)
-    p.block:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
+    p.status = label(p, "", 11)
+    p.status:SetPoint("BOTTOMLEFT", p.post, "TOPLEFT", 0, 6)
+    p.status:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
 
     p.vals = {}
-    local below = p.block
-    for _, v in ipairs({ { "deposit", "Deposit" }, { "get", "You get" }, { "profit", "Profit" } }) do
-        local l = label(p, v[2], 12, v[1] == "profit" and "text" or "dim")
-        l:SetPoint("BOTTOMLEFT", below, "TOPLEFT", 0, 6)
-        local val = Skin.fs(p, 12, "text", "RIGHT")
-        val:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
-        val:SetPoint("BOTTOM", l, "BOTTOM")
-        p.vals[v[1]] = val
-        below = l
+    local function valRow(key, text, size, role, below, gap)
+        local l = label(p, text, size, role)
+        l:SetPoint("BOTTOMLEFT", below, "TOPLEFT", 0, gap)
+        local v = Skin.fs(p, key == "profit" and 20 or 12, "text", "RIGHT")
+        v:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
+        v:SetPoint("BOTTOM", l, "BOTTOM")
+        p.vals[key] = v
+        return l
     end
-    local profitL = label(p, "Profit over vendor", 12, "text")
-    profitL:SetPoint("BOTTOMLEFT", below, "TOPLEFT", 0, 10)
+    local dep = valRow("deposit", "Deposit", 12, "dim", p.status, 8)
+    local get = valRow("get", "You get", 12, "dim", dep, 4)
+    local profitL = valRow("profit", "Profit over vendor", 13, "text", get, 8)
+    profitL:SetTextColor(0.85, 0.72, 0.29)
+    p.profitL = profitL
 
-    p.age = label(p, "", 11)
-    p.age:SetPoint("BOTTOMLEFT", profitL, "TOPLEFT", 0, 14)
-    p.recheck = button(p, "", 22, 18)
+    -- Lowest up fills the height between the price and the profit block
+    local list = CreateFrame("Frame", nil, p)
+    list:SetPoint("TOPLEFT", p.how, "BOTTOMLEFT", -PAD, -GAP)
+    list:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+    list:SetPoint("BOTTOM", profitL, "TOP", 0, GAP + 6)
+    p.list = list
+    for _, side in ipairs({ "TOP", "BOTTOM" }) do
+        local l = Skin.tex(list, "BORDER", "border")
+        l:SetPoint(side .. "LEFT")
+        l:SetPoint(side .. "RIGHT")
+        l:SetHeight(1)
+    end
+    local head = Skin.tex(list, "BACKGROUND", "header")
+    head:SetPoint("TOPLEFT", 1, -1)
+    head:SetPoint("TOPRIGHT", -1, -1)
+    head:SetHeight(HEAD_H)
+    local hLow = label(list, "Lowest up", 12, "text")
+    hLow:SetPoint("TOPLEFT", 10, -6)
+    local hQty = Skin.fs(list, 11, "dim", "RIGHT")
+    hQty:SetText("Available")
+    hQty:SetPoint("TOPRIGHT", -10 - BAIT_W, -7)
+    local foot = Skin.tex(list, "BORDER", "border")
+    foot:SetPoint("BOTTOMLEFT", 0, FOOT_H)
+    foot:SetPoint("BOTTOMRIGHT", 0, FOOT_H)
+    foot:SetHeight(1)
+    p.recheck = button(list, "", 22, 18)
+    p.recheck:SetPoint("BOTTOMRIGHT", -10, 3)
     p.recheck.icon = p.recheck:CreateTexture(nil, "ARTWORK")
     p.recheck.icon:SetSize(14, 14)
     p.recheck.icon:SetPoint("CENTER")
     p.recheck.icon:SetTexture("Interface\\Buttons\\UI-RefreshButton")
-    p.recheck:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
-    p.recheck:SetPoint("BOTTOM", p.age, "BOTTOM", 0, -3)
     p.recheck:SetScript("OnClick", function() ns.recheckNext() end)
     tip(p.recheck, "Check again", "Ask the auction house for this item's listings now.")
-    p.more = label(p, "", 10)
-    p.more:SetPoint("BOTTOMLEFT", p.age, "TOPLEFT", 0, 4)
+    p.age = Skin.fs(list, 11, "dim", "RIGHT")
+    p.age:SetPoint("RIGHT", p.recheck, "LEFT", -6, 0)
+    p.more = label(list, "", 11)
+    p.more:SetPoint("BOTTOMLEFT", 10, 7)
+    p.empty = Skin.fs(list, 13, "dim", "CENTER")
+    p.empty:SetPoint("TOPLEFT", 0, -HEAD_H - 14)
+    p.empty:SetPoint("TOPRIGHT", 0, -HEAD_H - 14)
 
-    p.empty = label(p, "", 12, "text")
-    p.empty:SetPoint("TOPLEFT", hPrice, "BOTTOMLEFT", 0, -8)
-
-    -- as many listing rows as the window's height leaves room for
+    -- as many listing rows as the height leaves room for
     p.tiers = {}
     local function addRow(i)
-        local r = CreateFrame("Button", nil, p)
+        local r = CreateFrame("Button", nil, list)
         r:SetHeight(TIER_H)
-        r:SetPoint("TOPLEFT", hPrice, "BOTTOMLEFT", -4, -4 - (i - 1) * TIER_H)
-        r:SetPoint("RIGHT", p, "RIGHT", -PAD + 4, 0)
+        r:SetPoint("TOPLEFT", 1, -HEAD_H - 2 - (i - 1) * TIER_H)
+        r:SetPoint("RIGHT", list, "RIGHT", -1, 0)
         r.lit = Skin.tex(r, "BACKGROUND", "tabOn")
         r.lit:SetAllPoints()
+        r.bar = Skin.tex(r, "ARTWORK", "accent")
+        r.bar:SetPoint("TOPLEFT")
+        r.bar:SetPoint("BOTTOMLEFT")
+        r.bar:SetWidth(3)
         r.price = Skin.fs(r, 12, "text", "LEFT")
-        r.price:SetPoint("LEFT", 4, 0)
+        r.price:SetPoint("LEFT", 9, 0)
         r.qty = Skin.fs(r, 12, "text", "RIGHT")
-        r.qty:SetPoint("RIGHT", -4, 0)
+        r.qty:SetPoint("RIGHT", -9 - BAIT_W, 0)
         r:SetScript("OnClick", function(self)
             local e = current()
             if not (e and self.tier) then return end
             ns.pickPrice(e, self.tier.price)
             ns.postRefresh()
         end)
-        tip(r, "Follow this listing", "Prices this item from this listing instead.")
+        tip(r, "Follow this listing", "Price this item from this listing instead.")
         pool[i] = r
     end
     p.layoutRows = function()
-        local top = hPrice:GetBottom()
-        local bottom = p.more:GetTop()
-        local n = (top and bottom) and math.floor((top - bottom - 8) / TIER_H) or 8
+        local h = list:GetHeight()
+        local n = h and h > 0 and math.floor((h - HEAD_H - FOOT_H - 4) / TIER_H) or 8
         n = math.max(3, n)
         for i = #pool + 1, n do addRow(i) end
         p.tiers = {}
@@ -379,12 +408,12 @@ local function build()
         end
     end
     p.layoutRows()
-    p:EnableMouseWheel(true)
-    p:SetScript("OnMouseWheel", function(_, delta)
+    list:EnableMouseWheel(true)
+    list:SetScript("OnMouseWheel", function(_, delta)
         offset = offset - delta
         ns.postRefresh()
     end)
-    p:SetScript("OnSizeChanged", function() p.layoutRows(); ns.postRefresh() end)
+    list:SetScript("OnSizeChanged", function() p.layoutRows(); ns.postRefresh() end)
     p:Hide()
 end
 
