@@ -3,6 +3,7 @@
 ## Unreleased
 
 **Added**
+- A Hearthstone button beside Bags in the top bar: a click hearths you home, its tooltip names where, and it shows its cooldown. The Hearthstone itself leaves the list. The button hides while you are in combat, when the game would not let it work.
 - Picking a sub-category in the sidebar keeps its main category's header on top of the list, with only that sub-category under it.
 - Protect holds everywhere in the bag window: a protected item wears a padlock on its icon, and while a vendor, the auction house, a trade, the mail Send tab or the scrapper is open, or Disenchant waits for a target, clicking or dragging it does nothing but say so in chat. FojjiCore's Alt+click disenchant is kept off it, deleting it is called off, and when the game's Sell All Junk would sell a protected grey, chat names it.
 - Holding an item that did not come from your bags (gear off your character, an item from the bank) shows a Drop here window over the bag window: drop or click on it to put the item in your first free bag slot. Right-drag moves it, and it remembers where. With gear from your character, rows that cannot go in that slot dim.
