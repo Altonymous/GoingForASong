@@ -761,5 +761,32 @@ do
     ns.toggleBags()
 end
 
+-- a Shift-click split from a row lands in the first empty slot
+do
+    ns.toggleBags()
+    local B = ns.bags
+    local r
+    for _, x in ipairs(B.rows) do if x:IsShown() and x.slot then r = r or x end end
+    local placed
+    local freeSlots, numFree = C_Container.GetContainerFreeSlots, C_Container.GetContainerNumFreeSlots
+    C_Container.GetContainerFreeSlots = function(bag) return bag == 1 and { 7 } or {} end
+    C_Container.GetContainerNumFreeSlots = function(bag) return bag == 1 and 1 or 0, 0 end
+    local pick = C_Container.PickupContainerItem
+    C_Container.PickupContainerItem = function(bag, slot) placed = bag .. ":" .. slot end
+    CursorHasItem = function() return true end
+    GetCursorInfo = function() return "item", 1 end
+    StackSplitFrame = { owner = r.slot.btn }
+    hooked.SplitContainerItem(0, 1, 2)
+    check(placed == "1:7", "the split goes into the free slot")
+    placed = nil
+    StackSplitFrame.owner = {}
+    hooked.SplitContainerItem(0, 1, 2)
+    check(placed == nil, "a split from another window is left alone")
+    C_Container.GetContainerFreeSlots, C_Container.GetContainerNumFreeSlots = freeSlots, numFree
+    C_Container.PickupContainerItem = pick
+    StackSplitFrame, CursorHasItem, GetCursorInfo = nil, nil, nil
+    ns.toggleBags()
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

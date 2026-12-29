@@ -201,5 +201,15 @@ do
     eq(at.bag .. ":" .. at.slot .. tostring(at.locked), "0:1true", "all locked: first stack, greyed")
     eq(B.freeStack({ bag = 2, slot = 3 }, isLocked).slot, 3, "a single stack is its own")
 end
+do
+    local list = { { bag = 0, family = 0, free = {} }, { bag = 1, family = 32, free = { 3 } },
+        { bag = 2, family = 0, free = { 5 } }, { bag = 3, family = 0, free = { 1 } } }
+    eq(table.concat({ B.splitTarget(0, 0, list) }, ":"), "2:5", "a full bag sends the split to the first plain bag")
+    eq(table.concat({ B.splitTarget(3, 0, list) }, ":"), "3:1", "its own bag first")
+    eq(table.concat({ B.splitTarget(1, 32, list) }, ":"), "1:3", "a herb stays in the herb bag")
+    list[3].free, list[4].free = {}, {}
+    eq(B.splitTarget(0, 0, list), nil, "a plain item never goes in a herb bag")
+    eq(table.concat({ B.splitTarget(0, 32, list) }, ":"), "1:3", "a herb may")
+end
 if fails == 0 then print("ok") else
 print(fails .. " failures") os.exit(1) end

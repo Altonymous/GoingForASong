@@ -128,6 +128,19 @@ function BagLogic.freeStack(e, isLocked)
     return { bag = e.bag, slot = e.slot, locked = true }
 end
 
+-- Where a split stack goes: its own bag first, then plain bags, then a profession bag that takes the item.
+-- bagList: { bag, family, free = { slots } } in bag order; family 0 is a plain bag.
+function BagLogic.splitTarget(srcBag, itemFamily, bagList)
+    local function fits(b) return b.family == 0 or (itemFamily or 0) & b.family ~= 0 end
+    local order = {}
+    for _, b in ipairs(bagList) do if b.bag == srcBag then order[#order + 1] = b end end
+    for _, b in ipairs(bagList) do if b.bag ~= srcBag and b.family == 0 then order[#order + 1] = b end end
+    for _, b in ipairs(bagList) do if b.bag ~= srcBag and b.family ~= 0 then order[#order + 1] = b end end
+    for _, b in ipairs(order) do
+        if b.free[1] and fits(b) then return b.bag, b.free[1] end
+    end
+end
+
 -- One row per item: stacks of the same item add up. Gear with another item level or suffix has another link,
 -- so it keeps its own row. The first stack's bag and slot stand for the row (tooltip, clicks).
 function BagLogic.merge(entries)

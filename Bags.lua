@@ -183,6 +183,28 @@ end
 
 -- The game's own bag-slot button, so clicks, drags and modified clicks behave exactly as in the bags.
 -- One built in combat is tainted (using its item is then blocked), so rows made in a fight get theirs later.
+local slotButtons = setmetatable({}, { __mode = "k" })
+
+-- The window shows no empty slots to drop a split on, so the game's Shift-click split lands in one by itself.
+local function placeSplit(srcBag)
+    if not CursorHasItem() then return end
+    local _, itemID = GetCursorInfo()
+    local family = itemID and C_Item.GetItemFamily and C_Item.GetItemFamily(itemID) or 0
+    local list = {}
+    for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
+        local _, fam = C_Container.GetContainerNumFreeSlots(bag)
+        list[#list + 1] = { bag = bag, family = fam or 0, free = C_Container.GetContainerFreeSlots(bag) or {} }
+    end
+    local bag, slot = BagLogic.splitTarget(srcBag, family, list)
+    if bag then C_Container.PickupContainerItem(bag, slot) end
+end
+
+hooksecurefunc(C_Container, "SplitContainerItem", function(bag)
+    local owner = StackSplitFrame and StackSplitFrame.owner
+    if not (owner and slotButtons[owner]) then return end
+    C_Timer.After(0, function() placeSplit(bag) end)
+end)
+
 local function addSlot(r)
     if r.slot or InCombatLockdown() then return end
     local slot = CreateFrame("Frame", nil, r)
@@ -201,6 +223,7 @@ local function addSlot(r)
     local pushed = btn:GetPushedTexture()
     if pushed then pushed:SetTexture(nil); pushed:SetColorTexture(1, 1, 1, 0.04); pushed:ClearAllPoints(); pushed:SetAllPoints(btn) end
     slot.btn = btn
+    slotButtons[btn] = true
     r.slot = slot
 end
 
