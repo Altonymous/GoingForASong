@@ -47,7 +47,7 @@ function Logic.profileDefaults()
             postRule = "undercut", postUndercutNum = 1, postUndercutUnit = "copper", postHours = 8,
             mailHistForever = true, mailHistNum = 90, mailHistUnit = "days",
             auctionHistForever = true, auctionHistNum = 90, auctionHistUnit = "days", auctionProfit = "received",
-            bagsHideEmpty = true, keepFilter = false, baitGap = 5,
+            bagsHideEmpty = true, keepFilter = false, baitListings = 15, baitJump = 5, baitSlope = 50,
         },
     }
 end
@@ -970,27 +970,26 @@ end
 Logic.COIN_COPPER = { copper = 1, silver = 100, gold = 10000 }
 
 -- Bait: cheap listings placed to drag the price down, often several close together so each looks like a normal step.
--- Among the cheapest half of what is listed, the biggest jump between neighbours splits bait from the market when
--- it is at least gapPct; buyers taking some of the bait leaves the jump, so it is still found.
-function Logic.markBait(tiers, gapPct)
+-- Only the cheapest few listings count, so items posted at absurd prices (gold selling) cannot skew it. Within the
+-- cheapest half of those, the highest jump between neighbours that clears its bar splits bait from the market. The
+-- bar rises with the share of items under the jump: a handful under a wall needs a small jump, hundreds a big one.
+function Logic.markBait(tiers, opts)
+    opts = opts or {}
+    local limit = opts.baitListings or 15
+    local base, slope = (opts.baitJump or 5) / 100, (opts.baitSlope or 50) / 100
     local others, total = {}, 0
     for _, t in ipairs(tiers) do
         t.bait = nil
-        if not t.mine then others[#others + 1] = t; total = total + t.qty end
+        if not t.mine and #others < limit then others[#others + 1] = t; total = total + t.qty end
     end
-    local k, cum = 0, 0
-    while k < #others and cum < total / 2 do
-        k = k + 1
-        cum = cum + others[k].qty
-    end
-    local best, at = 0, nil
-    for i = 1, k - 1 do
+    local cum, at = 0, nil
+    for i = 1, #others - 1 do
+        cum = cum + others[i].qty
+        if cum > total / 2 then break end
         local jump = 1 - others[i].price / others[i + 1].price
-        if jump > best then best, at = jump, i end
+        if jump >= base + slope * cum / total then at = i end
     end
-    if at and best >= (gapPct or 5) / 100 then
-        for i = 1, at do others[i].bait = true end
-    end
+    for i = 1, at or 0 do others[i].bait = true end
     return tiers
 end
 

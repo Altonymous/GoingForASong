@@ -313,7 +313,7 @@ local function onResults(kind, arg)
         end
         return
     end
-    Logic.markBait(tiers, db().opts.baitGap)
+    Logic.markBait(tiers, db().opts)
     local lowest
     for _, t in ipairs(tiers) do
         if not t.mine and not t.bait then lowest = t.price break end
