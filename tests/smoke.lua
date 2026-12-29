@@ -224,7 +224,7 @@ GetCursorInfo = function() return nil end
 lockedGear = {}
 IsInventoryItemLocked = function(slot) return lockedGear[slot] end
 C_Item.GetItemInfoInstant = function(id) return id, nil, nil, id == 1 and "INVTYPE_HEAD" or "" end
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Takeover.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Takeover.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -765,32 +765,50 @@ do
     ns.toggleBags()
 end
 
--- a Shift-click split from a row lands in the first empty slot
+-- Shift-click opens the window's Split box in place of the game's popup; Split and Auto Split use empty slots
 do
     ns.toggleBags()
     local B = ns.bags
     local r
-    for _, x in ipairs(B.rows) do if x:IsShown() and x.slot then r = r or x end end
-    local placed
-    local freeSlots, numFree = C_Container.GetContainerFreeSlots, C_Container.GetContainerNumFreeSlots
-    C_Container.GetContainerFreeSlots = function(bag) return bag == 1 and { 7 } or {} end
-    C_Container.GetContainerNumFreeSlots = function(bag) return bag == 1 and 1 or 0, 0 end
-    local pick = C_Container.PickupContainerItem
-    C_Container.PickupContainerItem = function(bag, slot) placed = bag .. ":" .. slot end
-    CursorHasItem = function() return true end
-    GetCursorInfo = function() return "item", 1 end
-    StackSplitFrame = { owner = r.slot.btn }
-    hooked.SplitContainerItem(0, 1, 2)
-    check(placed == "1:7", "the split goes into the free slot")
-    placed = nil
-    StackSplitFrame.owner = {}
-    hooked.SplitContainerItem(0, 1, 2)
-    check(placed == nil, "a split from another window is left alone")
-    C_Container.GetContainerFreeSlots, C_Container.GetContainerNumFreeSlots = freeSlots, numFree
-    C_Container.PickupContainerItem = pick
-    StackSplitFrame, CursorHasItem = nil, nil
-    GetCursorInfo = function() return nil end
+    for _, x in ipairs(B.rows) do if x:IsShown() and x.slot and x.rec and x.rec.e and x.rec.e.itemID == 1 then r = x end end
+    local inv = { ["0:1"] = 20 }
+    local info, freeSlots, numFree = C_Container.GetContainerItemInfo, C_Container.GetContainerFreeSlots, C_Container.GetContainerNumFreeSlots
+    local split, pick = C_Container.SplitContainerItem, C_Container.PickupContainerItem
+    local held
+    C_Container.GetContainerItemInfo = function(bag, slot)
+        local c = inv[bag .. ":" .. slot]
+        return c and { itemID = 1, stackCount = c, isLocked = false } or nil
+    end
+    C_Container.GetContainerFreeSlots = function(bag)
+        if bag ~= 1 then return {} end
+        local out = {}
+        for s2 = 1, 4 do if not inv["1:" .. s2] then out[#out + 1] = s2 end end
+        return out
+    end
+    C_Container.GetContainerNumFreeSlots = function(bag) return #C_Container.GetContainerFreeSlots(bag), 0 end
+    C_Container.SplitContainerItem = function(bag, slot, n) inv[bag .. ":" .. slot] = inv[bag .. ":" .. slot] - n; held = n end
+    C_Container.PickupContainerItem = function(bag, slot) if held then inv[bag .. ":" .. slot] = held; held = nil end end
+    C_Item.GetItemMaxStackSizeByID = function() return 20 end
+    local ssfShown = true
+    StackSplitFrame = { owner = r.slot.btn, maxStack = 20, IsShown = function() return ssfShown end, Hide = function() ssfShown = false end }
+    r.slot.btn:GetScript("PostClick")(r.slot.btn)
+    check(not ssfShown, "the game's split popup gives way")
+    local d = B.splitBox
+    check(d and d:IsShown() and d.max == 19, "the Split box opens, up to all but one")
+    d.eb:SetText("5")
+    d.split:GetScript("OnClick")(d.split)
+    check(inv["0:1"] == 15 and inv["1:1"] == 5, "Split puts 5 in an empty slot")
+    check(B.apart and B.apart[1001], "and the piece keeps its own row")
+    ssfShown = true
+    r.slot.btn:GetScript("PostClick")(r.slot.btn)
+    d.eb:SetText("4")
+    d.auto:GetScript("OnClick")(d.auto)
+    check(inv["0:1"] == 3 and inv["1:2"] == 4 and inv["1:4"] == 4, "Auto Split repeats until 4 or less is left")
     ns.toggleBags()
+    check(B.apart == nil, "closing the window merges them again")
+    C_Container.GetContainerItemInfo, C_Container.GetContainerFreeSlots, C_Container.GetContainerNumFreeSlots = info, freeSlots, numFree
+    C_Container.SplitContainerItem, C_Container.PickupContainerItem = split, pick
+    StackSplitFrame = nil
 end
 
 -- holding gear from the character panel: a Drop here window, and rows that cannot swap with it dim

@@ -86,7 +86,7 @@ function bags.read()
             if e then out[#out + 1] = e end
         end
     end
-    bags.entries, bags.free = BagLogic.merge(out), free
+    bags.entries, bags.free = BagLogic.merge(out, bags.apart), free
     return bags.entries
 end
 
@@ -186,27 +186,15 @@ end
 
 -- The game's own bag-slot button, so clicks, drags and modified clicks behave exactly as in the bags.
 -- One built in combat is tainted (using its item is then blocked), so rows made in a fight get theirs later.
-local slotButtons = setmetatable({}, { __mode = "k" })
-
--- The window shows no empty slots to drop a split on, so the game's Shift-click split lands in one by itself.
-local function placeSplit(srcBag)
-    if not CursorHasItem() then return end
-    local _, itemID = GetCursorInfo()
-    local family = itemID and C_Item.GetItemFamily and C_Item.GetItemFamily(itemID) or 0
+-- Free slots per bag, for BagLogic.splitTargets.
+function ns.bagSpace()
     local list = {}
     for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
         local _, fam = C_Container.GetContainerNumFreeSlots(bag)
         list[#list + 1] = { bag = bag, family = fam or 0, free = C_Container.GetContainerFreeSlots(bag) or {} }
     end
-    local bag, slot = BagLogic.splitTarget(srcBag, family, list)
-    if bag then C_Container.PickupContainerItem(bag, slot) end
+    return list
 end
-
-hooksecurefunc(C_Container, "SplitContainerItem", function(bag)
-    local owner = StackSplitFrame and StackSplitFrame.owner
-    if not (owner and slotButtons[owner]) then return end
-    C_Timer.After(0, function() placeSplit(bag) end)
-end)
 
 local function addSlot(r)
     if r.slot or InCombatLockdown() then return end
@@ -226,7 +214,8 @@ local function addSlot(r)
     local pushed = btn:GetPushedTexture()
     if pushed then pushed:SetTexture(nil); pushed:SetColorTexture(1, 1, 1, 0.04); pushed:ClearAllPoints(); pushed:SetAllPoints(btn) end
     slot.btn = btn
-    slotButtons[btn] = true
+    -- the game opens its split popup in the click itself; the window's own Split box takes its place after it
+    btn:HookScript("PostClick", function(self) if ns.takeSplit then ns.takeSplit(self, r) end end)
     r.slot = slot
 end
 
@@ -1135,7 +1124,10 @@ function bags.build()
         end)
     end)
     f:SetScript("OnShow", function() ns.updateBags(); if ns.updateDrop then ns.updateDrop() end end)
-    f:SetScript("OnHide", function() if ns.updateDrop then ns.updateDrop() end end)
+    f:SetScript("OnHide", function()
+        if ns.updateDrop then ns.updateDrop() end
+        if ns.endSplits then ns.endSplits() end
+    end)
     f:SetScript("OnMouseWheel", function(_, delta) bags.scroll(-delta) end)
 
     local events = CreateFrame("Frame", nil, f)

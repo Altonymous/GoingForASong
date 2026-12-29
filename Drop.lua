@@ -28,12 +28,7 @@ end
 
 local function freeSlot(itemID)
     local family = C_Item.GetItemFamily and C_Item.GetItemFamily(itemID) or 0
-    local list = {}
-    for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
-        local _, fam = C_Container.GetContainerNumFreeSlots(bag)
-        list[#list + 1] = { bag = bag, family = fam or 0, free = C_Container.GetContainerFreeSlots(bag) or {} }
-    end
-    return BagLogic.splitTarget(nil, family, list)
+    return BagLogic.splitTarget(nil, family, ns.bagSpace())
 end
 
 local function put()

@@ -216,5 +216,24 @@ eq(B.slotTakes(16, "INVTYPE_2HWEAPON"), true, "a two-hander takes the main hand"
 eq(B.slotTakes(17, "INVTYPE_2HWEAPON"), false, "not the off hand")
 eq(B.slotTakes(12, "INVTYPE_FINGER"), true, "either ring slot")
 eq(B.slotTakes(1, ""), false, "a non-gear item never swaps")
+do
+    local a, b, c = { bag = 0, slot = 1, count = 20 }, { bag = 0, slot = 2, count = 5 }, { bag = 1, slot = 1, count = 8 }
+    local p = B.splitPlan({ a, b, c }, 6, false)
+    eq(p.mode, "split", "a stack bigger than the amount is split")
+    eq(p.from, c, "Split takes the smallest stack bigger than it")
+    eq(p.once, true, "once")
+    p = B.splitPlan({ a, b, c }, 6, true)
+    eq(p.from, a, "Auto Split takes the biggest")
+    eq(p.once, false, "again and again")
+    p = B.splitPlan({ a, b, c }, 5, false)
+    eq(p.mode .. tostring(p.piece == b), "aparttrue", "a stack of just that size only comes apart")
+    p = B.splitPlan({ { bag = 0, slot = 1, count = 4 }, { bag = 0, slot = 2, count = 3 } }, 6, false)
+    eq(p.mode .. p.piece.count .. #p.sources, "gather41", "too big for any stack: the biggest is filled from the rest")
+    eq(B.splitPlan({ { bag = 0, slot = 1, count = 4, locked = true } }, 2, false), nil, "locked stacks give nothing")
+    eq(B.splitMax(31, 20), 20, "up to a full stack")
+    eq(B.splitMax(6, 20), 5, "always one left behind")
+    local m = B.merge({ { itemID = 7, bag = 0, slot = 1, count = 3 }, { itemID = 7, bag = 1, slot = 2, count = 4 } }, { [1002] = true })
+    eq(#m, 2, "a stack just split off keeps its own row")
+end
 if fails == 0 then print("ok") else
 print(fails .. " failures") os.exit(1) end

@@ -146,23 +146,59 @@ end
 
 -- Where a split stack goes: its own bag first, then plain bags, then a profession bag that takes the item.
 -- bagList: { bag, family, free = { slots } } in bag order; family 0 is a plain bag.
-function BagLogic.splitTarget(srcBag, itemFamily, bagList)
+function BagLogic.splitTargets(srcBag, itemFamily, bagList)
     local function fits(b) return b.family == 0 or bit.band(itemFamily or 0, b.family) ~= 0 end
     local order = {}
     for _, b in ipairs(bagList) do if b.bag == srcBag then order[#order + 1] = b end end
     for _, b in ipairs(bagList) do if b.bag ~= srcBag and b.family == 0 then order[#order + 1] = b end end
     for _, b in ipairs(bagList) do if b.bag ~= srcBag and b.family ~= 0 then order[#order + 1] = b end end
+    local out = {}
     for _, b in ipairs(order) do
-        if b.free[1] and fits(b) then return b.bag, b.free[1] end
+        if fits(b) then
+            for _, slot in ipairs(b.free) do out[#out + 1] = { bag = b.bag, slot = slot } end
+        end
     end
+    return out
+end
+
+function BagLogic.splitTarget(srcBag, itemFamily, bagList)
+    local t = BagLogic.splitTargets(srcBag, itemFamily, bagList)[1]
+    if t then return t.bag, t.slot end
+end
+
+-- The most a split can take: up to a full stack, always leaving one behind.
+function BagLogic.splitMax(total, maxStack)
+    return math.max(math.min(total - 1, maxStack or total), 1)
+end
+
+-- How a split of n comes out of a row's stacks ({ bag, slot, count, locked }), as EllesmereUI does it:
+-- a stack that already holds n only comes apart, else the smallest bigger one is split (Auto Split splits the
+-- biggest), else the biggest is filled up from the rest.
+function BagLogic.splitPlan(stacks, n, auto)
+    local exact, over, top
+    for _, st in ipairs(stacks) do
+        if not st.locked then
+            if st.count == n then exact = exact or st end
+            if st.count > n and (not over or st.count < over.count) then over = st end
+            if not top or st.count > top.count then top = st end
+        end
+    end
+    if not top then return nil end
+    if over and (auto or not exact) then return { mode = "split", from = auto and top or over, once = not auto } end
+    if exact then return { mode = "apart", piece = exact } end
+    local rest = {}
+    for _, st in ipairs(stacks) do if st ~= top and not st.locked then rest[#rest + 1] = st end end
+    return { mode = "gather", piece = top, sources = rest }
 end
 
 -- One row per item: stacks of the same item add up. Gear with another item level or suffix has another link,
 -- so it keeps its own row. The first stack's bag and slot stand for the row (tooltip, clicks).
-function BagLogic.merge(entries)
+-- apart: bag * 1000 + slot of stacks just split off, which keep their own row so the split can be seen.
+function BagLogic.merge(entries, apart)
     local out, byKey = {}, {}
     for _, e in ipairs(entries) do
         local key = e.link or e.itemID
+        if apart and e.bag and apart[e.bag * 1000 + e.slot] then key = "apart:" .. e.bag * 1000 + e.slot end
         local row = byKey[key]
         if row then
             row.count = row.count + (e.count or 1)
