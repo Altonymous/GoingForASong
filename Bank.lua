@@ -95,44 +95,51 @@ local function bagSlot(bar, i)
     return b
 end
 
--- Buying a bag slot buys the next bank tab, which only the game's own purchase button may do; it is laid over
--- the next slot, and its confirmation does the buying.
-local function placeBuy(bar, slot)
-    if not slot or not nextCost() or InCombatLockdown() then
-        if bar.buy then bar.buy:Hide() end
-        return
+-- Buying a bag slot buys the next bank tab, which only the game's own purchase button may do; one is laid over
+-- every slot not bought yet, and each buys the next one in line through the game's confirmation.
+local function buyButton(bar, i)
+    bar.buys[i] = bar.buys[i] or false
+    if bar.buys[i] then return bar.buys[i] end
+    local buy = CreateFrame("Button", nil, bar, "BankPanelPurchaseButtonScriptTemplate")
+    buy:SetAttribute("overrideBankType", Enum.BankType.Character)
+    buy:SetScript("OnEnter", function(self)
+        local cost, canAfford = nextCost()
+        local money = cost and (GetMoneyString and GetMoneyString(cost, true) or tostring(cost)) or nil
+        if money and canAfford == false then money = "|cffff5555" .. money .. "|r" end
+        tip(self, "Buy the next bag slot", money)
+    end)
+    buy:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    bar.buys[i] = buy
+    return buy
+end
+
+local function placeBuys(bar)
+    local can = nextCost() and not InCombatLockdown()
+    for i, slot in ipairs(bar.slots) do
+        local want = can and slot:IsShown() and not slot.bought
+        if want then
+            local buy = buyButton(bar, i)
+            buy:ClearAllPoints()
+            buy:SetAllPoints(slot)
+            buy:SetFrameLevel(slot:GetFrameLevel() + 5)
+            buy:Show()
+        elseif bar.buys[i] then
+            bar.buys[i]:Hide()
+        end
     end
-    if not bar.buy then
-        local buy = CreateFrame("Button", nil, bar, "BankPanelPurchaseButtonScriptTemplate")
-        buy:SetAttribute("overrideBankType", Enum.BankType.Character)
-        buy:SetScript("OnEnter", function(self)
-            local cost, canAfford = nextCost()
-            local money = cost and (GetMoneyString and GetMoneyString(cost, true) or tostring(cost)) or nil
-            if money and canAfford == false then money = "|cffff5555" .. money .. "|r" end
-            tip(self, "Buy this bag slot", money)
-        end)
-        buy:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        bar.buy = buy
-    end
-    bar.buy:ClearAllPoints()
-    bar.buy:SetAllPoints(slot)
-    bar.buy:SetFrameLevel(slot:GetFrameLevel() + 5)
-    bar.buy:Show()
 end
 
 local function paintBar(bar)
     local maxBags = C_Bank.FetchMaxNumBankTabs(Enum.BankType.Character) or 0
     local bought = C_Bank.FetchPurchasedBankTabData(Enum.BankType.Character) or {}
     local first = Enum.BagIndex.CharacterBankTab_1
-    local n, nextSlot = 0, nil
+    local n = 0
     for slotNo = 2, maxBags do
         n = n + 1
         local b = bar.slots[n] or bagSlot(bar, n)
         bar.slots[n] = b
         b.bagSlot = slotNo
         b.bought = bought[slotNo] ~= nil
-        -- tabs are bought in order, so the first one not bought is the next
-        if not b.bought and not nextSlot then nextSlot = b end
         local info = b.bought and C_Container.GetContainerItemInfo(holder(), slotNo)
         b.hasBag = info and true or false
         b.icon:SetTexture(info and info.iconFileID or "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag")
@@ -142,7 +149,7 @@ local function paintBar(bar)
         b:Show()
     end
     for i = n + 1, #bar.slots do bar.slots[i]:Hide() end
-    placeBuy(bar, nextSlot and nextSlot.bagSlot == #bought + 1 and nextSlot or nil)
+    placeBuys(bar)
     bar:SetWidth(12 + math.max(n, 1) * 34 - 4)
 end
 
@@ -154,7 +161,7 @@ local function buildBagBar(w, anchor)
     bar.bg = Skin.tex(bar, "BACKGROUND", "bg")
     bar.bg:SetAllPoints()
     Skin.border(bar)
-    bar.slots, bar.buy = {}, false
+    bar.slots, bar.buys = {}, {}
     bar:RegisterEvent("BAG_UPDATE_DELAYED")
     bar:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
     bar:RegisterEvent("BANK_TABS_CHANGED")
