@@ -178,7 +178,7 @@ local function signed(n)
     return "|cffe06060-|r" .. Logic.money(-n)
 end
 
--- An item that can stack shows its count even at 1, so there is always a count to click for Keep an amount.
+-- Protect asks how many only of an item that can stack.
 local function stackable(e)
     local most = C_Item.GetItemMaxStackSizeByID and C_Item.GetItemMaxStackSizeByID(e.itemID)
     return (most or 1) > 1
@@ -188,7 +188,7 @@ local function cell(e, key)
     local count = e.count or 1
     if key == "count" then
         local stacks = e.stacks and #e.stacks or 1
-        return (count > 1 or stackable(e)) and tostring(count) or "", stacks > 1 and (stacks .. " stacks") or ""
+        return count > 1 and tostring(count) or "", stacks > 1 and (stacks .. " stacks") or ""
     end
     if key == "vendor" then
         -- the repair is paid before posting, so it sits under the vendor price that profit is measured against
@@ -314,11 +314,15 @@ local function actionContext(e, rec)
     local held = (rec and rec.stack and rec.parent or e).count or 1
     local allKept = (d.keep[e.itemID] or 0) >= held
     return { protected = protected, queued = queued, always = always, part = part,
+        partProtect = not protected and d.keep[e.itemID] or nil,
         rec = not protected and not allKept and ns.recommendation(e) or nil }
 end
 
 -- Protect holds for the whole item, so a stack row leaves it to its item's row.
 local function wholeOnly(key) return key == "protect" end
+
+-- the amount a partly protected item holds, on its Protect button
+local amtOf = setmetatable({}, { __mode = "k" })
 
 local function paintAction(b, e, ctx)
     local enabled, queued, rec, pressed = BagLogic.actionState(e, b.key, ctx)
@@ -340,6 +344,7 @@ local function paintAction(b, e, ctx)
     end
     if pressed then b.edge:SetColorTexture(0.53, 0.6, 0.66, 1)
     else b.edge:SetColorTexture(0.16, 0.18, 0.2, 1) end
+    if amtOf[b] then amtOf[b]:SetText(ctx.partProtect and tostring(ctx.partProtect) or "") end
 end
 
 -- another character's item: the buttons stay, greyed and blank, since none of them can act on it
@@ -351,6 +356,7 @@ local function restAction(b)
     paintRec(b, false)
     b.mark:Hide()
     b.edge:SetColorTexture(0.16, 0.18, 0.2, 1)
+    if amtOf[b] then amtOf[b]:SetText("") end
 end
 
 local function actionTip(b)
@@ -363,8 +369,13 @@ local function actionTip(b)
     GameTooltip:SetOwner(b, "ANCHOR_TOP")
     GameTooltip:SetText(a.label)
     if b.key == "protect" then
-        GameTooltip:AddLine(ctx.protected and "Click: stop protecting"
-            or "Click: protect it (no selling, mailing, trading or deleting)", 0.6, 0.6, 0.6)
+        if ctx.partProtect then GameTooltip:AddLine(ctx.partProtect .. " protected", 0.47, 0.82, 0.53) end
+        if stackable(e) and not row.stack then
+            GameTooltip:AddLine("Click: protect an amount, or All", 0.6, 0.6, 0.6)
+        else
+            GameTooltip:AddLine(ctx.protected and "Click: stop protecting"
+                or "Click: protect it (no selling, mailing, trading or deleting)", 0.6, 0.6, 0.6)
+        end
     elseif ctx.part and ctx.part[b.key] and ctx.queued ~= b.key then
         GameTooltip:AddLine(ctx.part[b.key] .. " of " .. (e.count or 1) .. " queued", 0.47, 0.82, 0.53)
     elseif queued then GameTooltip:AddLine(queued == "always" and "Queued every visit" or "Queued once", 0.47, 0.82, 0.53) end
@@ -392,6 +403,8 @@ local function actionButton(r, a)
         b.back:SetPoint("BOTTOMRIGHT", -1, 1)
         b.back:SetColorTexture(0.08, 0.09, 0.1, 1)
         b.tex:SetTexture(ns.PROTECT_ICON)
+        amtOf[b] = Skin.fs(b, 10, "accent", "RIGHT")
+        amtOf[b]:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 3, -3)
     else
         b.tex:SetTexture(a.icon)
         if type(a.icon) == "number" or a.icon:find("Icons", 1, true) then b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
@@ -405,7 +418,7 @@ local function actionButton(r, a)
     b.mark:Hide()
     b.glow = false
     b:SetScript("OnClick", function(self, button)
-        bags.onAction(self:GetParent(), self.key, button)
+        bags.onAction(self:GetParent(), self.key, button, self)
         if GameTooltip:IsOwned(self) then actionTip(self) end
     end)
     b:SetScript("OnEnter", actionTip)
@@ -698,10 +711,10 @@ local function keepLine(r)
     return extras[r].keepLine
 end
 
-local function keepBox()
-    if bags.keepBox then return bags.keepBox end
+local function protectBox()
+    if bags.protectBox then return bags.protectBox end
     local f = CreateFrame("Frame", nil, bags.frame)
-    f:SetSize(250, 150)
+    f:SetSize(270, 150)
     f:SetFrameStrata("DIALOG")
     f:EnableMouse(true)
     local bg = Skin.tex(f, "BACKGROUND", "bg")
@@ -709,81 +722,63 @@ local function keepBox()
     Skin.border(f)
     f.title = Skin.fs(f, 13, "text", "LEFT")
     f.title:SetPoint("TOPLEFT", 12, -10)
-    f.title:SetText("Keep an amount")
+    f.title:SetText("Protect an amount")
     f.desc = Skin.fs(f, 11, "dim", "LEFT")
     f.desc:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -6)
-    f.desc:SetWidth(226)
+    f.desc:SetWidth(246)
     local lbl = Skin.fs(f, 12, "text", "LEFT")
     lbl:SetPoint("TOPLEFT", f.desc, "BOTTOMLEFT", 0, -10)
-    lbl:SetText("Keep")
+    lbl:SetText("Protect")
     f.eb = Skin.editBox(f, 52, 4, 24)
     f.eb:SetPoint("LEFT", lbl, "RIGHT", 8, 0)
     f.of = Skin.fs(f, 12, "dim", "LEFT")
     f.of:SetPoint("LEFT", f.eb, "RIGHT", 8, 0)
     f.info = Skin.fs(f, 11, "dim", "LEFT")
     f.info:SetPoint("TOPLEFT", lbl, "BOTTOMLEFT", 0, -12)
-    f.info:SetWidth(226)
-    local function save(n)
-        Logic.setKeep(db(), f.itemID, n)
+    f.info:SetWidth(246)
+    -- All is today's whole-item Protect, which also covers what is picked up later; an amount leaves the rest free
+    local function save(n, all)
+        local d = db()
+        Logic.setKeep(d, f.itemID, all and 0 or n)
+        Logic.setIgnored(d, f.itemID, all)
+        if all then Logic.setQueue(d, f.itemID, nil); d.queueAmt[f.itemID] = nil end
         f:Hide()
         bags.update()
     end
+    f.all = Skin.button(f, "All", 44, 22)
+    f.all:SetPoint("LEFT", f.of, "RIGHT", 10, 0)
+    f.all:SetScript("OnClick", function() save(0, true) end)
     f.save = Skin.button(f, "Save", 60, 22)
     f.save:SetPoint("BOTTOMRIGHT", -10, 10)
     f.save:SetScript("OnClick", function() save(f.eb:GetNumber()) end)
-    f.clear = Skin.button(f, "Clear", 60, 22)
+    f.clear = Skin.button(f, "Unprotect", 76, 22)
     f.clear:SetPoint("RIGHT", f.save, "LEFT", -6, 0)
     f.clear:SetScript("OnClick", function() save(0) end)
     f.eb:SetScript("OnEnterPressed", function() save(f.eb:GetNumber()) end)
     f.eb:SetScript("OnEscapePressed", function() f:Hide() end)
     f.eb:SetScript("OnTextChanged", function()
         local left = math.max(0, (f.total or 0) - f.eb:GetNumber())
-        f.info:SetText(left .. " can be sold, mailed or posted. 0 clears it.")
+        f.info:SetText(left .. " can be sold, mailed or posted.")
     end)
     f:Hide()
-    bags.keepBox = f
+    bags.protectBox = f
     return f
 end
 
-function bags.openKeep(r)
+function bags.openProtect(r, anchor)
     local e = r.rec and r.rec.e
     if not e then return end
-    local f = keepBox()
+    local d = db()
+    local f = protectBox()
     f.itemID, f.total = e.itemID, e.count or 1
-    f.desc:SetText((e.name or "This item") .. ": selling, mailing and posting leave this many in your bags.")
+    f.desc:SetText((e.name or "This item") .. ": protected ones are never sold, mailed or posted.")
     f.of:SetText("of " .. f.total)
     f:ClearAllPoints()
-    f:SetPoint("LEFT", extras[r].countHit, "RIGHT", 4, 0)
+    f:SetPoint("RIGHT", anchor or r, anchor and "LEFT" or "RIGHT", -4, 0)
     f:Show()
-    f.eb:SetText(tostring(db().keep[e.itemID] or 0))
+    f.eb:SetText(tostring(d.keep[e.itemID] or f.total))
     f.eb:SetFocus()
     f.eb:HighlightText()
-end
-
-local function countHit(r)
-    extras[r] = extras[r] or {}
-    local h = extras[r].countHit
-    if h then return h end
-    h = CreateFrame("Button", nil, r)
-    h:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    local hl = h:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetColorTexture(1, 1, 1, 0.08)
-    h:SetScript("OnClick", function()
-        local e = r.rec and r.rec.e
-        if not e then return end
-        if IsControlKeyDown() and IsShiftKeyDown() then return ns.sendLink(e.link) end
-        bags.openKeep(r)
-    end)
-    h:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Keep an amount")
-        GameTooltip:AddLine("Click to set how many stay in your bags.", 1, 1, 1)
-        GameTooltip:Show()
-    end)
-    h:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    extras[r].countHit = h
-    return h
 end
 
 local function hideExtras(r)
@@ -864,12 +859,10 @@ local function fillRow(r, rec, width)
     r.name:SetAlpha(fade)
     for _, cl in ipairs(r.cells) do cl.main:SetAlpha(fade); cl.sub:SetAlpha(fade) end
     local x = width
-    local countX, countW
     for c = #COLS, 1, -1 do
         local col = COLS[c]
         local cl = r.cells[c]
         x = x - colW(col)
-        if col[1] == "count" then countX, countW = x, colW(col) end
         cl.main:ClearAllPoints()
         cl.sub:ClearAllPoints()
         cl.main:SetWidth(colW(col) - 8)
@@ -937,8 +930,8 @@ local function fillRow(r, rec, width)
             return info and info.isLocked
         end)
         r.icon.held = at.locked
-        -- what Keep an amount holds back sits under the name, where it fits on one line
-        local keep = hasActs and not rec.stack and db().keep[e.itemID]
+        -- a partly protected item says how many under the name, where it fits on one line
+        local keep = hasActs and not rec.stack and db().ignore[e.itemID] == nil and db().keep[e.itemID]
         r.name:ClearAllPoints()
         r.name:SetPoint(keep and "BOTTOMLEFT" or "LEFT", r.icon, "RIGHT", 8, keep and 1 or 0)
         r.name:SetPoint(keep and "BOTTOMRIGHT" or "RIGHT", r, "LEFT", x - 6, keep and 1 or 0)
@@ -946,15 +939,8 @@ local function fillRow(r, rec, width)
             local k = keepLine(r)
             k:ClearAllPoints()
             k:SetPoint("TOPLEFT", r.icon, "RIGHT", 8, -1)
-            k:SetText("Keeping " .. keep)
+            k:SetText("Protected " .. keep .. (state().area == "gfas:protected" and (" of " .. (e.count or 1)) or ""))
             k:Show()
-        end
-        if hasActs and not bags.offline and not rec.stack and countX and stackable(e) then
-            local h = countHit(r)
-            h:ClearAllPoints()
-            h:SetPoint("TOPLEFT", r, "TOPLEFT", countX, 0)
-            h:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", countX + countW, 0)
-            h:Show()
         end
         local label = e.name or (e.link and e.link:match("%[(.-)%]")) or "Loading..."
         local tag = ""
@@ -1055,11 +1041,12 @@ function bags.onRowClick(row, button)
     if isGuild and not bags.offline and ns.guildRowClick then ns.guildRowClick(row, button) end
 end
 
-function bags.onAction(row, act, button)
+function bags.onAction(row, act, button, from)
     local rec = row.rec
     local e = rec and rec.e
     if not e then return end
     local d = db()
+    if act == "protect" and not rec.stack and stackable(e) then return bags.openProtect(row, from) end
     if act == "protect" then
         local on = d.ignore[e.itemID] == nil
         Logic.setIgnored(d, e.itemID, on)
@@ -1085,7 +1072,7 @@ function bags.onAction(row, act, button)
 end
 
 function bags.scroll(step)
-    if bags.keepBox then bags.keepBox:Hide() end
+    if bags.protectBox then bags.protectBox:Hide() end
     bags.offset = math.max(0, math.min((bags.offset or 0) + step, math.max(0, #(bags.data or {}) - 1)))
     bags.drawList()
 end
@@ -1529,7 +1516,7 @@ local function pinnedViews(entries)
     local d = db()
     local protected = {}
     for _, e in ipairs(entries) do
-        if d.ignore[e.itemID] ~= nil then protected[e.itemID] = true end
+        if d.ignore[e.itemID] ~= nil or d.keep[e.itemID] then protected[e.itemID] = true end
     end
     local protectedView = { key = "gfas:protected", name = "Protected", icon = ns.PROTECT_ICON,
         items = protected }
@@ -2255,7 +2242,7 @@ function bags.build()
     f:SetScript("OnHide", function()
         -- a closed window opens again on the character playing, not the one last looked at
         bags.viewing = nil
-        if bags.keepBox then bags.keepBox:Hide() end
+        if bags.protectBox then bags.protectBox:Hide() end
         if isGuild then
             if ns.guildClosedByWindow then ns.guildClosedByWindow() end
             return

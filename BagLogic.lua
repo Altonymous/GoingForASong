@@ -423,7 +423,7 @@ end
 -- How one action button looks for a row. ctx: protected, queued (action key), always, rec ("vendor" or
 -- "auction"). Returns enabled, queue state ("once", "always" or nil), recommended, pressed.
 function BagLogic.actionState(e, act, ctx)
-    if act == "protect" then return true, nil, false, ctx.protected and true or false end
+    if act == "protect" then return true, nil, false, (ctx.protected or ctx.partProtect) and true or false end
     if ctx.protected then return false, nil, false, false end
     local enabled = true
     if act == "auction" or act == "mail" then enabled = not e.bound
@@ -450,19 +450,18 @@ end
 function BagLogic.footCounts(items, ctxOf, netAH)
     local out = { protected = 0, value = { queued = { vendor = 0, auction = 0 }, rec = { vendor = 0, auction = 0 } } }
     for _, a in ipairs(BagLogic.ACTIONS) do out[a.key] = { queued = 0, rec = 0 } end
-    local function add(how, act, e)
+    local function add(how, act, e, ctx)
         out[act][how] = out[act][how] + 1
-        local count, v = e.count or 1, out.value[how]
+        local count, v = math.max(0, (e.count or 1) - (ctx.partProtect or 0)), out.value[how]
         if act == "vendor" then v.vendor = v.vendor + (e.vendorUnit or 0) * count
         elseif act == "auction" and ns.Logic.unitPrice(e) then v.auction = v.auction + netAH(ns.Logic.unitPrice(e)) * count end
     end
     for _, e in ipairs(items) do
         local ctx = ctxOf(e)
-        if ctx.protected then
-            out.protected = out.protected + 1
-        else
-            if ctx.queued and out[ctx.queued] then add("queued", ctx.queued, e) end
-            if ctx.rec and out[ctx.rec] and recommended(ctx.rec, e, ctx) then add("rec", ctx.rec, e) end
+        if ctx.protected or ctx.partProtect then out.protected = out.protected + 1 end
+        if not ctx.protected then
+            if ctx.queued and out[ctx.queued] then add("queued", ctx.queued, e, ctx) end
+            if ctx.rec and out[ctx.rec] and recommended(ctx.rec, e, ctx) then add("rec", ctx.rec, e, ctx) end
         end
     end
     return out
@@ -470,7 +469,7 @@ end
 
 -- The footer's filter: the items one of its counts covers.
 function BagLogic.footMatch(act, e, ctx)
-    if act == "protect" then return ctx.protected and true or false end
+    if act == "protect" then return (ctx.protected or ctx.partProtect) and true or false end
     if ctx.protected then return false end
     return ctx.queued == act or recommended(act, e, ctx)
 end

@@ -150,7 +150,7 @@ function ns.postRefresh()
     panel.name:ClearAllPoints()
     panel.name:SetPoint(keep > 0 and "BOTTOMLEFT" or "LEFT", panel.icon, "RIGHT", 10, keep > 0 and 2 or 0)
     panel.name:SetPoint("RIGHT", panel, "RIGHT", -PAD, 0)
-    panel.keepLine:SetText(keep > 0 and ("Keeping " .. keep) or "")
+    panel.keepLine:SetText(keep > 0 and ("Protected " .. keep) or "")
     if not panel.qty:HasFocus() then panel.qty:SetText(tostring(ns.saleQty(e))) end
     local hours = ns.saleHours(e)
     for _, b in ipairs(panel.durations) do

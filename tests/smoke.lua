@@ -650,6 +650,8 @@ do
     local d = ns.db()
     ns.toggleBags()
     local B = ns.bags
+    local heldKeep = d.keep[1]
+    d.keep[1] = nil
     ns.Logic.setIgnored(d, 5, true)
     d.bags.area = "gfas:protected"
     ns.updateBags()
@@ -872,6 +874,7 @@ do
     check(rawget(B.sideButtons[2], "key") == "gfas:recent" and B.sideButtons[4].rule:IsShown(), "Recent Items, Protected and History sit under All Items, above a rule")
     check(rawget(B.sideButtons[5], "isHeading") and B.sideButtons[5].label:GetText() == "Categories", "Categories heads the part below the rule")
     ns.toggleBags()
+    d.keep[1] = heldKeep
 end
 
 -- the top bar
@@ -1506,7 +1509,7 @@ do
     fire("MERCHANT_CLOSED")
     ns.updateBags()
     check(d.bags.area == nil, "closing the merchant goes back to the view you had")
-    -- Keep an amount: the count opens the Keep box, Enter saves it
+    -- Protect an amount: Protect on a stackable item opens the Protect box
     local realStack = C_Item.GetItemMaxStackSizeByID
     C_Item.GetItemMaxStackSizeByID = function() return 20 end
     d.bags.area = nil
@@ -1515,14 +1518,31 @@ do
     for _, r in ipairs(B.rows) do
         if not krow and r:IsShown() and r.rec and r.rec.kind == "item" and not r.rec.stack then krow = r end
     end
-    B.openKeep(krow)
-    local box = B.keepBox
+    local id = krow.rec.e.itemID
+    B.onAction(krow, "protect", "LeftButton")
+    local box = B.protectBox
+    check(box and box:IsShown() and d.ignore[id] == nil, "Protect on a stackable item asks how many")
     box.eb:SetText("1")
     box.eb:GetScript("OnEnterPressed")(box.eb)
-    check(d.keep[krow.rec.e.itemID] == 1 and not box:IsShown(), "the Keep box saves how many to keep")
-    B.openKeep(krow)
+    check(d.keep[id] == 1 and d.ignore[id] == nil and not box:IsShown(), "an amount protects only that many")
+    d.bags.area = "gfas:protected"
+    ns.updateBags()
+    local listed = false
+    for _, rec in ipairs(B.data) do if rec.kind == "item" and rec.e.itemID == id then listed = true end end
+    check(listed, "a partly protected item is in the Protected view")
+    d.bags.area = nil
+    ns.updateBags()
+    B.onAction(krow, "protect", "LeftButton")
+    box.all:GetScript("OnClick")(box.all)
+    check(d.ignore[id] ~= nil and d.keep[id] == nil, "All protects the whole item")
+    B.onAction(krow, "protect", "LeftButton")
     box.clear:GetScript("OnClick")(box.clear)
-    check(d.keep[krow.rec.e.itemID] == nil, "Clear takes it off")
+    check(d.ignore[id] == nil and d.keep[id] == nil, "Unprotect takes it off")
+    C_Item.GetItemMaxStackSizeByID = function() return 1 end
+    B.onAction(krow, "protect", "LeftButton")
+    check(d.ignore[id] ~= nil and not box:IsShown(), "an item that cannot stack is protected at once")
+    B.onAction(krow, "protect", "LeftButton")
+    check(d.ignore[id] == nil, "and a second click unprotects it")
     C_Item.GetItemMaxStackSizeByID = realStack
     SlashCmdList.GOINGFORASONG("debug click")
     check(B.clickDebug, "/gfas debug click starts logging bag-slot clicks")
