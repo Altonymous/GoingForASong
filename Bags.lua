@@ -579,7 +579,15 @@ function bags.drawSide()
     local side = bags.side
     local rail = bags.isRail()
     side:SetWidth(rail and RAIL_W or SIDE_W)
-    bags.chevron:SetText(rail and ">" or "<")
+    local chev = bags.chevronButton
+    chev:ClearAllPoints()
+    if chev.arrow then
+        chev.arrow:SetRotation(rail and math.pi or 0)
+        if rail then chev:SetPoint("TOP", side, "TOP", 0, -10) else chev:SetPoint("TOPRIGHT", side, "TOPRIGHT", -8, -8) end
+    else
+        bags.chevron:SetText(rail and ">" or "<")
+        chev:SetPoint("TOPRIGHT", side, "TOPRIGHT", -8, -4)
+    end
     bags.sideTitle:SetShown(not rail)
     local items = { { key = nil, name = "All Items", total = bags.counts and bags.counts.all or 0, depth = 0 } }
     local hideEmpty = db().opts.bagsHideEmpty
@@ -1035,10 +1043,29 @@ function bags.build()
     bags.sideTitle:SetText("Categories")
     local chev = CreateFrame("Button", nil, side)
     bags.chevronButton = chev
-    chev:SetSize(20, 20)
-    chev:SetPoint("TOPRIGHT", side, "TOPRIGHT", -8, -4)
-    bags.chevron = Skin.fs(chev, 13, "dim", "CENTER")
-    bags.chevron:SetAllPoints()
+    chev.arrow = false
+    -- EllesmereUI's own 12 px sidebar arrow, turned round while folded; without it, a plain < or >
+    if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("EllesmereUI") then
+        chev:SetSize(12, 12)
+        chev.arrow = chev:CreateTexture(nil, "OVERLAY")
+        chev.arrow:SetAllPoints()
+        chev.arrow:SetTexture("Interface\\AddOns\\EllesmereUI\\media\\icons\\eui-arrow-left.png")
+        chev.arrow:SetAlpha(0.4)
+    else
+        chev:SetSize(20, 20)
+        bags.chevron = Skin.fs(chev, 13, "dim", "CENTER")
+        bags.chevron:SetAllPoints()
+    end
+    chev:SetScript("OnEnter", function(self)
+        if self.arrow then self.arrow:SetAlpha(0.9) end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(bags.isRail() and "Expand Sidebar" or "Collapse Sidebar")
+        GameTooltip:Show()
+    end)
+    chev:SetScript("OnLeave", function(self)
+        if self.arrow then self.arrow:SetAlpha(0.4) end
+        GameTooltip:Hide()
+    end)
     chev:SetScript("OnClick", function()
         local s = state()
         s.rail = not s.rail or nil
