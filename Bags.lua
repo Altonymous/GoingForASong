@@ -590,18 +590,28 @@ local function moneyTip(owner)
         tip.colQ:SetPoint("TOPRIGHT", tip, "TOPRIGHT", -150, -28)
         tip.colR:SetPoint("TOPRIGHT", tip, "TOPRIGHT", -10, -28)
         tip.rows = {}
-        for i, def in ipairs(TIP_ROWS) do
-            local y = -28 - i * 17
-            local r = { label = Skin.fs(tip, 12, def[3] and "accent" or "text", "LEFT"),
+        local y = -28
+        for _, def in ipairs(TIP_ROWS) do
+            y = y - 17
+            if def[3] then
+                -- a total sits under a rule, as in the mockup
+                y = y - 6
+                local rule = Skin.tex(tip, "BORDER", "border")
+                rule:SetHeight(1)
+                rule:SetPoint("TOPLEFT", tip, "TOPLEFT", 10, y + 4)
+                rule:SetPoint("TOPRIGHT", tip, "TOPRIGHT", -10, y + 4)
+            end
+            local r = { label = Skin.fs(tip, 12, "text", "LEFT"),
                 q = Skin.fs(tip, 12, "text", "RIGHT"), rec = Skin.fs(tip, 12, "text", "RIGHT") }
             r.label:SetPoint("TOPLEFT", tip, "TOPLEFT", 10, y)
-            r.label:SetText(def[2])
+            r.label:SetText(def[3] and ("|cffffffff" .. def[2] .. "|r") or def[2])
             r.q:SetPoint("TOPRIGHT", tip, "TOPRIGHT", -150, y)
             r.rec:SetPoint("TOPRIGHT", tip, "TOPRIGHT", -10, y)
             tip.rows[def[1]] = r
         end
+        tip.bottom = -y + 17 + 6
         tip.note = Skin.fs(tip, 11, "dim", "LEFT")
-        tip.note:SetPoint("TOPLEFT", tip, "TOPLEFT", 10, -28 - (#TIP_ROWS + 1) * 17)
+        tip.note:SetPoint("TOPLEFT", tip, "TOPLEFT", 10, -tip.bottom)
         tip.note:SetWidth(380)
         tip.note:SetText("Queued is what happens at your next visits. Recommended is advised but not queued yet; its New total adds both. Mail and Bank have no value, so they are not listed.")
         bags.moneyTip = tip
@@ -623,7 +633,7 @@ local function moneyTip(owner)
         row.q:SetText(cells[key][1])
         row.rec:SetText(cells[key][2])
     end
-    tip:SetHeight(28 + (#TIP_ROWS + 1) * 17 + tip.note:GetStringHeight() + 10)
+    tip:SetHeight(tip.bottom + tip.note:GetStringHeight() + 10)
     tip:ClearAllPoints()
     tip:SetPoint("BOTTOMRIGHT", owner, "TOPRIGHT", 0, 6)
     tip:Show()
