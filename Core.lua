@@ -266,7 +266,7 @@ function ns.readSlot(bag, slot)
     local C = C_Container
     local info = C.GetContainerItemInfo(bag, slot)
     if not (info and info.itemID) then return nil end
-    local name, link, quality, ilvl, _, _, _, _, _, icon, sellPrice, _, _, bindType =
+    local name, link, quality, ilvl, _, _, _, _, _, icon, sellPrice, classID, _, bindType =
         C_Item.GetItemInfo(info.hyperlink or info.itemID)
     if info.hasNoValue and sellPrice ~= nil then sellPrice = 0 end
     local inSet, setList
@@ -274,7 +274,7 @@ function ns.readSlot(bag, slot)
     local e = {
         bag = bag, slot = slot, itemID = info.itemID,
         link = link or info.hyperlink, name = name, quality = quality or info.quality or 1,
-        icon = info.iconFileID or icon, count = info.stackCount or 1, ilvl = ilvl,
+        icon = info.iconFileID or icon, count = info.stackCount or 1, ilvl = ilvl, classID = classID,
         vendorUnit = sellPrice, ahUnit = ahUnitPrice(info.hyperlink or link, info.itemID),
         bound = isBound(info, bindType, bag, slot),
         boe = (bindType == 2 and not isBound(info, bindType, bag, slot)) and true or false,
@@ -334,6 +334,7 @@ function ns.where()
     if onScreen(ns.ahOpen, "AuctionHouseFrame", "AuctionFrame") then return "auction" end
     if onScreen(ns.mailOpen, "MailFrame", "ForeverMailMainFrame") then return "mail" end
     if onScreen(ns.merchantOpen, "MerchantFrame") then return "vendor" end
+    if onScreen(ns.bankOpen, "BankFrame") then return "bank" end
     return nil
 end
 
@@ -453,6 +454,50 @@ function ns.sellOne(e, how, take)
     return true
 end
 
+-- A bag-window row: every stack of the item, less what Keep an amount holds back.
+function ns.sellItem(row)
+    local stacks = row.stacks or { row }
+    local keep = db().keep[row.itemID]
+    local list = {}
+    if keep then
+        for _, t in ipairs(Logic.sellPlan(stacks, keep)) do
+            list[#list + 1] = { e = t.e, how = "Click", take = t.take < t.e.count and t.take or nil }
+        end
+    else
+        for _, st in ipairs(stacks) do list[#list + 1] = { e = st, how = "Click" } end
+    end
+    ns.sellMany(list)
+end
+
+-- With the bank open, using a bag item moves it into the bank, as a right-click does.
+local function depositStacks(stacks, done)
+    local queue = {}
+    for _, st in ipairs(stacks) do queue[#queue + 1] = st end
+    if #queue == 0 then return end
+    local ticker
+    ticker = C_Timer.NewTicker(0.12, function()
+        local st = table.remove(queue, 1)
+        if st and ns.where() == "bank" and ns.stillThere(st) then C_Container.UseContainerItem(st.bag, st.slot) end
+        if #queue == 0 then
+            ticker:Cancel()
+            if done then done() end
+            ns.refresh()
+        end
+    end)
+end
+
+function ns.bankItem(row)
+    depositStacks(row.stacks or { row }, function() Logic.doneOnce(db(), row.itemID, "bank") end)
+end
+
+function ns.bankQueued()
+    ns.scan()
+    local items = Logic.queuedFor(ns.entries, db(), "bank")
+    depositStacks(items, function()
+        for _, e in ipairs(items) do Logic.doneOnce(db(), e.itemID, "bank") end
+    end)
+end
+
 -- list of { e = entry, how = "Queue" }
 function ns.sellMany(list)
     if #list == 0 then return end
@@ -555,6 +600,8 @@ frame:RegisterEvent("MAIL_SHOW")
 frame:RegisterEvent("MAIL_CLOSED")
 frame:RegisterEvent("AUCTION_HOUSE_SHOW")
 frame:RegisterEvent("AUCTION_HOUSE_CLOSED")
+frame:RegisterEvent("BANKFRAME_OPENED")
+frame:RegisterEvent("BANKFRAME_CLOSED")
 frame:RegisterEvent("BAG_UPDATE_DELAYED")
 frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 frame:RegisterEvent("EQUIPMENT_SETS_CHANGED")
@@ -718,6 +765,11 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         ns.ahShown()
     elseif event == "AUCTION_HOUSE_CLOSED" then
         ns.ahOpen = false
+    elseif event == "BANKFRAME_OPENED" then
+        ns.bankOpen = true
+        C_Timer.After(0.3, function() if ns.bankOpen then ns.bankQueued() end end)
+    elseif event == "BANKFRAME_CLOSED" then
+        ns.bankOpen = false
     elseif event == "MERCHANT_UPDATE" then
         recordOutsideSales(snapshotBuyback())
     elseif event == "GET_ITEM_INFO_RECEIVED" then
