@@ -46,13 +46,14 @@ end
 
 -- The communities padlock where the client has it, else the pet battle one, which every client has.
 local LOCK_ATLAS, LOCK_FILE = "communities-icon-lock", "Interface\\PetBattles\\PetBattle-LockIcon"
-function ns.setLockArt(t)
+-- height: draw it that tall and only as wide as the art is, since the padlock is not square.
+function ns.setLockArt(t, height)
     t:SetTexCoord(0, 1, 0, 1)
-    if not (C_Texture and C_Texture.GetAtlasInfo) or C_Texture.GetAtlasInfo(LOCK_ATLAS) then
-        t:SetAtlas(LOCK_ATLAS)
-    else
-        t:SetTexture(LOCK_FILE)
-    end
+    local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(LOCK_ATLAS)
+    if info or not (C_Texture and C_Texture.GetAtlasInfo) then t:SetAtlas(LOCK_ATLAS) else t:SetTexture(LOCK_FILE) end
+    if not height then return end
+    local ratio = info and info.width and info.height and info.height > 0 and info.width / info.height or 1
+    t:SetSize(math.floor(height * ratio + 0.5), height)
 end
 
 local function paintLock(box, protected)
@@ -151,9 +152,8 @@ local function iconBox(parent, size)
     box.count:SetPoint("BOTTOMRIGHT", -2, 2)
     box.lock = box:CreateTexture(nil, "OVERLAY", nil, 2)
     box.held = false
-    box.lock:SetSize(18, 20)
     box.lock:SetPoint("TOPLEFT", box, "TOPLEFT", -3, 3)
-    ns.setLockArt(box.lock)
+    ns.setLockArt(box.lock, 20)
     box.lock:Hide()
     function box:Set(icon, quality, count)
         self.tex:SetTexture(icon or 134400)
@@ -237,7 +237,10 @@ local function actionButton(r, a)
     b.tex = b:CreateTexture(nil, "ARTWORK")
     b.tex:SetPoint("TOPLEFT", 1, -1)
     b.tex:SetPoint("BOTTOMRIGHT", -1, 1)
-    if a.key == "protect" then ns.setLockArt(b.tex)
+    if a.key == "protect" then
+        b.tex:ClearAllPoints()
+        b.tex:SetPoint("CENTER", b, "CENTER", 0, 0)
+        ns.setLockArt(b.tex, ACT_SIZE - 4)
     else
         b.tex:SetTexture(a.icon)
         if type(a.icon) == "number" or a.icon:find("Icons", 1, true) then b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
@@ -1311,7 +1314,7 @@ function bags.build()
         b.icon = b:CreateTexture(nil, "ARTWORK")
         b.icon:SetSize(16, 16)
         b.icon:SetPoint("LEFT", 3, 0)
-        if a.key == "protect" then ns.setLockArt(b.icon)
+        if a.key == "protect" then ns.setLockArt(b.icon, 16)
         else
             b.icon:SetTexture(a.icon)
             b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
