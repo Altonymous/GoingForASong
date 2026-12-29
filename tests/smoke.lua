@@ -907,5 +907,22 @@ do
     ns.toggleBags()
 end
 
+-- a Hearthstone button in the top bar, shown while the window is open, hidden before combat
+do
+    C_Item.GetItemCount = function(id) return id == 6948 and 1 or 0 end
+    ns.toggleBags()
+    local B = ns.bags
+    ns.syncHearth()
+    check(B.hearthBtn and B.hearthBtn:IsShown(), "the Hearthstone button shows with the window")
+    fire("PLAYER_REGEN_DISABLED")
+    check(not B.hearthBtn:IsShown(), "and hides as combat starts")
+    fire("PLAYER_REGEN_ENABLED")
+    check(B.hearthBtn:IsShown(), "and comes back after")
+    ns.toggleBags()
+    ns.syncHearth()
+    check(not B.hearthBtn:IsShown(), "closing the window hides it")
+    C_Item.GetItemCount = nil
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

@@ -139,6 +139,78 @@ local function buildBagBar(anchor)
     return bar
 end
 
+local HEARTHSTONE = 6948
+
+function ns.hearthID() return HEARTHSTONE end
+
+local function hasHearth()
+    local count = C_Item.GetItemCount and C_Item.GetItemCount(HEARTHSTONE) or (GetItemCount and GetItemCount(HEARTHSTONE))
+    return (count or 0) > 0
+end
+
+-- Using an item takes a secure button, and a secure child would stop the window opening in combat, so this one
+-- hangs off UIParent over a spot in the top bar. It is hidden just before combat (the game will not hearth then
+-- anyway) and comes back after, while the window is open.
+function ns.buildHearth(top, spot)
+    if bags.hearthBtn or InCombatLockdown() then return end
+    local b = CreateFrame("Button", "GoingForASongHearth", UIParent, "SecureActionButtonTemplate")
+    b:SetAllPoints(spot)
+    b:SetFrameStrata(top:GetFrameStrata() or "MEDIUM")
+    b:SetFrameLevel((top:GetFrameLevel() or 1) + 10)
+    b:RegisterForClicks("AnyUp", "AnyDown")
+    b:SetAttribute("type", "item")
+    b:SetAttribute("item", "item:" .. HEARTHSTONE)
+    b.edge = b:CreateTexture(nil, "BORDER")
+    b.edge:SetAllPoints()
+    b.edge:SetColorTexture(0.25, 0.25, 0.25, 1)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("TOPLEFT", 1, -1)
+    b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.icon:SetTexture(C_Item.GetItemIconByID and C_Item.GetItemIconByID(HEARTHSTONE) or 134414)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+    b.cd:SetAllPoints(b.icon)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.15)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetItemByID(HEARTHSTONE)
+        local home = GetBindLocation and GetBindLocation()
+        if home then GameTooltip:AddLine("Click to go home to " .. home, 1, 1, 1, true) end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:Hide()
+    bags.hearthBtn = b
+
+    local function cooldown()
+        local get = C_Container.GetItemCooldown or GetItemCooldown
+        if not get then return end
+        local start, dur = get(HEARTHSTONE)
+        if start and dur and dur > 0 then b.cd:SetCooldown(start, dur) else b.cd:Clear() end
+    end
+    local function sync()
+        if InCombatLockdown() then return end
+        b:SetShown(bags.frame and bags.frame:IsShown() and hasHearth() or false)
+        cooldown()
+    end
+    ns.syncHearth = sync
+    top:HookScript("OnShow", sync)
+    top:HookScript("OnHide", sync)
+    local w = CreateFrame("Frame")
+    for _, ev in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN" }) do
+        w:RegisterEvent(ev)
+    end
+    w:SetScript("OnEvent", function(_, event)
+        -- fires just before the lockdown, the last moment the button may be hidden
+        if event == "PLAYER_REGEN_DISABLED" then b:Hide() return end
+        if event == "BAG_UPDATE_COOLDOWN" then return cooldown() end
+        sync()
+    end)
+    sync()
+end
+
 function ns.buildTopBar(top, search)
     local right = search
     local function place(b)
@@ -170,6 +242,11 @@ function ns.buildTopBar(top, search)
     end)
     bags.bagBtn, bags.bagBar = bagBtn, bar
     place(bagBtn)
+
+    local spot = CreateFrame("Frame", nil, top)
+    spot:SetSize(ICON, ICON)
+    place(spot)
+    ns.buildHearth(top, spot)
 
     local watch = CreateFrame("Frame", nil, top)
     watch:RegisterEvent("PLAYER_REGEN_DISABLED")

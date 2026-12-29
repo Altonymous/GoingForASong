@@ -75,7 +75,8 @@ function bags.read()
     for bag = first, last do
         for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
             local e = ns.readSlot(bag, slot)
-            if e then out[#out + 1] = e end
+            -- the Hearthstone has its own button in the top bar
+            if e and not (bags.hearthBtn and e.itemID == ns.hearthID()) then out[#out + 1] = e end
         end
         free = free + (C_Container.GetContainerNumFreeSlots and C_Container.GetContainerNumFreeSlots(bag) or 0)
     end
