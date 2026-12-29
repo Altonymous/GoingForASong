@@ -105,7 +105,7 @@ end
 local function actionContext(e)
     local d = db()
     local protected = d.ignore[e.itemID] ~= nil
-    local queued, always = Logic.queueOf(d, e.itemID)
+    local queued, always = Logic.queueOf(d, e.itemID, e)
     return { protected = protected, queued = queued, always = always, rec = not protected and ns.recommendation(e) or nil }
 end
 
@@ -353,7 +353,7 @@ function bags.onAction(row, act, button)
         if act == "vendor" and where == "vendor" then return ns.sellItem(e) end
         if act == "bank" and where == "bank" then return ns.bankItem(e) end
     end
-    Logic.cycleQueue(d, e.itemID, act, button)
+    Logic.cycleQueue(d, e.itemID, act, button, e)
     ns.updateBags()
 end
 

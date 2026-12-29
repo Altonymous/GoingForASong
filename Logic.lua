@@ -24,7 +24,7 @@ end
 
 function Logic.profileDefaults()
     return {
-        ignore = {}, auto = {}, queue = {}, keep = {}, sold = {}, bags = {},
+        ignore = {}, auto = {}, queue = {}, keep = {}, sold = {}, bags = {}, noGray = {},
         opts = {
             grayOn = true, autoOnOpen = true,
             keepForever = true, keepNum = 30, keepUnit = "days",
@@ -428,12 +428,8 @@ function Logic.autoTargets(entries, db)
             out[#out + 1] = { e = e, how = "Queue" }
         end
     end
-    if db.opts.grayOn then
-        for _, e in ipairs(entries) do
-            if e.quality == 0 and e.vendorUnit > 0 and not e.inSet and not db.ignore[e.itemID] and not db.auto[e.itemID] then
-                out[#out + 1] = { e = e, how = "Gray" }
-            end
-        end
+    for _, e in ipairs(entries) do
+        if Logic.graySells(db, e) then out[#out + 1] = { e = e, how = "Gray" } end
     end
     return out
 end
@@ -724,10 +720,23 @@ end
 -- Auto-Sell List; auction keeps its older "once" and "always" values, which saved data already holds.
 Logic.QUEUE_ACTIONS = { "auction", "vendor", "mail", "bank", "disenchant" }
 
-function Logic.queueOf(db, itemID)
+function Logic.grayItem(db, e)
+    return db.opts.grayOn and e.quality == 0 and (e.vendorUnit or 0) > 0 and not e.inSet and not db.ignore[e.itemID]
+end
+
+-- A gray sells every visit unless it is queued for something else or was taken off by hand.
+function Logic.graySells(db, e)
+    return Logic.grayItem(db, e) and not db.auto[e.itemID] and db.queue[e.itemID] == nil and not db.noGray[e.itemID]
+end
+
+-- Pass the entry to count a gray that sells on its own as queued for the vendor every visit.
+function Logic.queueOf(db, itemID, e)
     if db.auto[itemID] then return "vendor", true end
     local q = db.queue[itemID]
-    if q == nil then return nil end
+    if q == nil then
+        if e and Logic.graySells(db, e) then return "vendor", true end
+        return nil
+    end
     if q == "vendor" then return "vendor", false end
     if q == "once" or q == true then return "auction", false end
     if q == "always" then return "auction", true end
@@ -748,11 +757,16 @@ function Logic.setQueue(db, itemID, act, always)
 end
 
 -- Left-click turns "once" on or off, right-click "every visit".
-function Logic.cycleQueue(db, itemID, act, button)
-    local cur, always = Logic.queueOf(db, itemID)
+function Logic.cycleQueue(db, itemID, act, button, e)
+    local cur, always = Logic.queueOf(db, itemID, e)
     local want = button == "RightButton"
+    local grayRepeat = e and act == "vendor" and want and Logic.grayItem(db, e)
     if cur == act and always == want then
         Logic.setQueue(db, itemID, nil)
+        if grayRepeat then db.noGray[itemID] = true end
+    elseif grayRepeat then
+        Logic.setQueue(db, itemID, nil)
+        db.noGray[itemID] = nil
     else
         Logic.setQueue(db, itemID, act, want)
     end

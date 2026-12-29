@@ -320,6 +320,23 @@ do
     eq(#L.queuedFor(es, d, "bank"), 1, "queued for the bank"); eq(#L.auctionItems(es, d), 1, "bank items stay out of the auction queue")
 end
 
+-- grays sell every visit on their own, and show it
+do
+    local d = L.fillDefaults({})
+    local gray = { itemID = 20, quality = 0, vendorUnit = 5, count = 1 }
+    local function st() local a, al = L.queueOf(d, 20, gray) return tostring(a) .. (al and "+" or "") end
+    eq(st(), "vendor+", "a gray reads as vendor every visit")
+    eq((L.queueOf(d, 20)), nil, "but only when the entry is passed")
+    L.cycleQueue(d, 20, "vendor", "RightButton", gray)
+    eq(st(), "nil", "right-click takes it off"); eq(d.noGray[20], true, "and remembers that")
+    eq(#L.autoTargets({ gray }, d), 0, "so it no longer sells")
+    L.cycleQueue(d, 20, "vendor", "RightButton", gray)
+    eq(st(), "vendor+", "right-click puts it back"); eq(d.auto[20], nil, "without the Auto-Sell List")
+    L.cycleQueue(d, 20, "mail", "LeftButton", gray)
+    eq(st(), "mail", "queued for mail instead")
+    eq(#L.autoTargets({ gray }, d), 0, "and the vendor leaves it alone")
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 
 do
