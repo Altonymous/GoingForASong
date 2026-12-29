@@ -1321,7 +1321,7 @@ function bags.auctionArea(open)
         s.area = "gfas:auction"
         if not db().opts.keepFilter then s.selected = nil end
     else
-        bags.skipped, bags.posted, bags.chosenNext = {}, 0, nil
+        bags.skipped, bags.posted, bags.chosenNext, bags.done = {}, 0, nil, {}
         if s.area == "gfas:auction" then
             s.area = s.areaBefore or nil
             s.areaBefore = nil
@@ -1375,7 +1375,8 @@ function bags.update()
             { hideEmpty = true, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending }, auctionDefs())
         bags.skipped = bags.skipped or {}
         bags.postQueue = order["gfas:sec:queued"]
-        bags.postNextE = BagLogic.postNext(bags.postQueue, bags.skipped, bags.chosenNext, auctionPool)
+        bags.done = bags.done or {}
+        bags.postNextE = BagLogic.postNext(bags.postQueue, bags.skipped, bags.chosenNext, auctionPool, bags.done)
     else
         bags.postQueue, bags.postNextE = {}, nil
     end
@@ -1422,6 +1423,10 @@ function bags.update()
     paintHeader()
     bags.drawList()
     bags.drawFoot()
+    if hasActs and ns.postPanelInit then
+        ns.postPanelInit()
+        ns.postRefresh()
+    end
 end
 
 local function savePlace(f)

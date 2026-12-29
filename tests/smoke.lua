@@ -224,7 +224,7 @@ GetCursorInfo = function() return nil end
 lockedGear = {}
 IsInventoryItemLocked = function(slot) return lockedGear[slot] end
 C_Item.GetItemInfoInstant = function(id) return id, nil, nil, id == 1 and "INVTYPE_HEAD" or "" end
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "Auction.lua", "Post.lua", "Minimap.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -752,6 +752,28 @@ do
     check(#searched == before + 1 and searched[#searched] == B.postNextE.itemID, "after 15 s waiting it is checked again")
     check(ns.listingFor(B.postNextE) ~= nil, "and the old price stays usable while it is")
     fire("COMMODITY_SEARCH_RESULTS_UPDATED", B.postNextE.itemID)
+    local P = ns.postPanel
+    ns.updateBags()
+    check(P and P:IsShown() and P.name:GetText():find(B.postNextE.name, 1, true), "the post panel shows the item posting next")
+    check(P.gold:GetText() ~= "" or P.silver:GetText() ~= "" or P.copper:GetText() ~= "", "with its price filled in")
+    check(P.tiers[1]:IsShown() and P.tiers[1].tier.price == 5000 and P.tiers[1].price:GetText():find("yours", 1, true), "the lowest listings are listed, yours marked")
+    check(P.tiers[2].lit:IsShown(), "and the cheapest that is not yours is the one followed")
+    P.gold:SetText("2")
+    P.silver:SetText("")
+    P.copper:SetText("")
+    P.gold:GetScript("OnTextChanged")(P.gold, true)
+    check(ns.listingFor(B.postNextE) == 20000 and P.how:GetText() == "Typed by you", "a typed price is used as it is")
+    P.tiers[1]:GetScript("OnClick")(P.tiers[1])
+    check(ns.sale(B.postNextE).price == nil and ns.pickedPrice(B.postNextE) == 5000, "clicking a listing follows it instead")
+    d.keep[1] = nil
+    local wasNext, postedBefore = B.postNextE.itemID, #posted
+    GoingForASong_Post()
+    check(#posted == postedBefore + 1 and B.postNextE and B.postNextE.itemID ~= wasNext, "Post posts it and moves on to the next")
+    check(B.strip.sub:GetText() == "2 of 2", "the strip counts it")
+    B.done = {}
+    B.posted = 0
+    ns.Logic.setQueue(d, wasNext, "auction")
+    ns.updateBags()
     local first = B.data[1]
     check(first and first.kind ~= "item" and not first.section, "the queue's rows start under the strip with their category")
     local lit

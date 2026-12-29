@@ -287,6 +287,8 @@ do
     eq(B.postNext(order.q, {}, 2).name, "Two", "an item picked by hand posts next")
     eq(B.postNext(order.q, {}, 9).name, "One", "a pick no longer in the bags is ignored")
     eq(B.postNext(order.q, {}, 3, { e1, e2, e3 }).name, "Three", "an unqueued item picked by hand posts next")
+    eq(B.postNext(order.q, {}, nil, nil, { [1] = true }).name, "Two", "an item posted this visit is passed over")
+    eq(B.postNext(order.q, {}, nil, nil, { [1] = true, [2] = true }), nil, "once all are posted nothing is next")
 end
 if fails == 0 then print("ok") else
 print(fails .. " failures") os.exit(1) end

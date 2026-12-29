@@ -34,4 +34,5 @@ Chars.lua
 Guild.lua
 Mail.lua
 Auction.lua
+Post.lua
 Minimap.lua

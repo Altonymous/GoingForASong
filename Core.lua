@@ -561,6 +561,8 @@ end
 
 BINDING_HEADER_GOINGFORASONG = "Going for a Song"
 BINDING_NAME_GOINGFORASONG_BAGS = "Show or hide the bag window"
+BINDING_NAME_GOINGFORASONG_POST = "Post the item posting next"
+BINDING_NAME_GOINGFORASONG_SKIP = "Skip the item posting next"
 function GoingForASong_ToggleBags() ns.toggleBags() end
 
 -- An earlier version bound Shift-A to a game key binding; this addon no longer takes any game keys.

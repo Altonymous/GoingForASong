@@ -372,18 +372,24 @@ end
 -- The item posting goes to next: the one picked by hand while it is still queued, else the first in the queue's
 -- order not skipped this visit; once every one has been skipped, the skips are forgotten and it starts over.
 -- chosen is an item right-clicked anywhere in the Auction view, so it is looked for in pool (all of it), not only the queue
-function BagLogic.postNext(queue, skipped, chosen, pool)
+-- done holds what was posted this visit: an item queued every visit can still be in the bags (part of a stack posted)
+function BagLogic.postNext(queue, skipped, chosen, pool, done)
+    done = done or {}
     if chosen then
         for _, e in ipairs(pool or queue) do
             if BagLogic.stackKey(e) == chosen then return e end
         end
     end
+    local left = {}
     for _, e in ipairs(queue) do
+        if not done[BagLogic.stackKey(e)] then left[#left + 1] = e end
+    end
+    for _, e in ipairs(left) do
         if not skipped[BagLogic.stackKey(e)] then return e end
     end
     if next(skipped) then
         for k in pairs(skipped) do skipped[k] = nil end
-        return queue[1]
+        return left[1]
     end
 end
 
