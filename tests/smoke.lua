@@ -1153,11 +1153,18 @@ do
     r.guard:GetScript("OnClick")(r.guard, "RightButton")
     check(not sold and said and said:find("protected: it is not sold", 1, true), "holding no more than its amount, a right-click sells nothing")
     d.keep[id] = held - 1
+    local cursor
+    ShowContainerSellCursor = function(bag, slot) cursor = bag .. ":" .. slot end
+    r.guard:GetScript("OnEnter")(r.guard)
+    check(cursor == nil, "and keeps the hand cursor")
     if held > 1 then
         ns.updateBags()
         r.guard:GetScript("OnClick")(r.guard, "RightButton")
         check(sold and sold.itemID == id, "above its amount, a right-click sells only the rest")
+        r.guard:GetScript("OnEnter")(r.guard)
+        check(cursor ~= nil, "and shows the sell cursor")
     end
+    ShowContainerSellCursor = nil
     print = p
     ns.sellItem = realSell
     d.keep[id] = nil

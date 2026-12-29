@@ -34,21 +34,33 @@ local function guardFor(r)
     g:RegisterForClicks("AnyUp")
     g:RegisterForDrag("LeftButton")
     -- the game sells a whole stack on right-click, so a partly protected item sells only what is above its amount
+    local function sellsSome()
+        local e = r.rec and r.rec.e
+        if not (e and partOf[g] and shown(MerchantFrame)) then return nil end
+        local whole = r.rec.stack and r.rec.parent or e
+        return (whole.count or 1) > partOf[g] and whole or nil
+    end
     g:SetScript("OnClick", function(_, button)
         local e = r.rec and r.rec.e
         if not e then return end
-        local whole = r.rec.stack and r.rec.parent or e
-        if partOf[g] and button == "RightButton" and shown(MerchantFrame) and (whole.count or 1) > partOf[g] then
-            return ns.sellItem(whole)
-        end
+        local whole = sellsSome()
+        if whole and button == "RightButton" then return ns.sellItem(whole) end
         say(e.link, threat() or "sold", partOf[g])
     end)
     g:SetScript("OnDragStart", function()
         local e = r.rec and r.rec.e
         if e then say(e.link, threat() or "sold", partOf[g]) end
     end)
-    g:SetScript("OnEnter", function() r:GetScript("OnEnter")(r) end)
-    g:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- the guard hides the game's sell cursor, so it is shown again where a right-click still sells some
+    g:SetScript("OnEnter", function()
+        r:GetScript("OnEnter")(r)
+        local e = sellsSome() and r.rec.e
+        if e and e.bag and e.slot and ShowContainerSellCursor then ShowContainerSellCursor(e.bag, e.slot) end
+    end)
+    g:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+        if ResetCursor then ResetCursor() end
+    end)
     g:Hide()
     if ns.claimRowFrame then ns.claimRowFrame(g, r) end
     r.guard = g
