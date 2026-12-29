@@ -814,6 +814,18 @@ do
     B.posted = 0
     ns.Logic.setQueue(d, wasNext, "auction")
     ns.updateBags()
+    do
+        local id = B.postNextE.itemID
+        P.vendor:GetScript("OnClick")(P.vendor)
+        check(ns.Logic.queueOf(d, id) == "vendor" and B.postNextE.itemID ~= id, "Vendor moves the item to the vendor queue and on to the next")
+        ns.Logic.setQueue(d, id, "auction")
+        ns.updateBags()
+        id = B.postNextE.itemID
+        P.mail:GetScript("OnClick")(P.mail)
+        check(ns.Logic.queueOf(d, id) == "mail", "Mail moves it to the mail queue")
+        ns.Logic.setQueue(d, id, "auction")
+        ns.updateBags()
+    end
     local first = B.data[1]
     check(first and first.kind ~= "item" and not first.section, "the queue's rows start under the strip with their category")
     local lit

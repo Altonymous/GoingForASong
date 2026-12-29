@@ -238,6 +238,17 @@ function GoingForASong_Post()
     postNow()
 end
 
+-- Vendor and Mail take the item off the auction queue and queue it once for that instead.
+local function sendTo(act)
+    local e = current()
+    if not e then return end
+    local d = ns.db()
+    Logic.doneOnce(d, e.itemID, "auction")
+    Logic.setQueue(d, e.itemID, act)
+    ns.bags.chosenNext = nil
+    ns.bags.update()
+end
+
 function GoingForASong_Skip()
     if current() and ns.bags.skipNext then ns.bags.skipNext() end
 end
@@ -334,10 +345,19 @@ local function build()
     p.how:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
 
     -- bottom up: Skip, Post, the reason Post cannot run, then the profit block
-    p.skip = button(p, "Skip", inner, BOX_H)
+    local third = (inner - 12) / 3
+    p.skip = button(p, "Skip", third, BOX_H)
     p.skip:SetPoint("BOTTOMLEFT", PAD, PAD)
     p.skip:SetScript("OnClick", GoingForASong_Skip)
     tip(p.skip, "Skip", "Leave this item queued and go to the next.", "GOINGFORASONG_SKIP")
+    p.vendor = button(p, "Vendor", third, BOX_H)
+    p.vendor:SetPoint("LEFT", p.skip, "RIGHT", 6, 0)
+    p.vendor:SetScript("OnClick", function() sendTo("vendor") end)
+    tip(p.vendor, "Vendor", "Take this item off the auction queue and queue it to sell at the next vendor.")
+    p.mail = button(p, "Mail", third, BOX_H)
+    p.mail:SetPoint("LEFT", p.vendor, "RIGHT", 6, 0)
+    p.mail:SetScript("OnClick", function() sendTo("mail") end)
+    tip(p.mail, "Mail", "Take this item off the auction queue and queue it to mail at the next mailbox.")
     p.post = button(p, "Post", inner, 42, 16)
     p.post:SetPoint("BOTTOMLEFT", p.skip, "TOPLEFT", 0, 6)
     p.post:SetScript("OnClick", GoingForASong_Post)
