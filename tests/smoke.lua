@@ -923,14 +923,14 @@ do
     C_Item.GetItemCount = nil
 end
 
--- each recommended-mark candidate draws without errors
+-- each padlock candidate draws without errors
 do
     ns.toggleBags()
     local p = print
     print = function() end
-    for _ = 1, 4 do ns.nextRecBadge() end
+    for _ = 1, 3 do ns.nextLockMark() end
     print = p
-    check(true, "every recommended mark draws")
+    check(true, "every padlock draws")
     ns.toggleBags()
 end
 

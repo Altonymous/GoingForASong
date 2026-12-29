@@ -13,21 +13,13 @@ local SIDE_ROW_H = 30
 local ACT_SIZE, ACT_GAP = 30, 3
 local QUEUE_ONCE = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local QUEUE_ALWAYS = "Interface\\Buttons\\UI-RefreshButton"
--- Candidates for marking the recommended action, tried in the game with /gfas rec.
-local REC_MARKS = {
-    { kind = "disc", atlas = "auctionhouse-icon-favorite", name = "auction house star on a dark disc" },
-    { kind = "disc", path = "Interface\\COMMON\\ReputationStar", coords = { 0, 0.5, 0, 0.5 }, name = "reputation star on a dark disc" },
-    { kind = "glow", name = "pulsing glow" },
-    { kind = "dim", name = "the other buttons dimmed" },
+-- Candidates for marking a protected item's icon, tried in the game with /gfas lock.
+local LOCK_MARKS = {
+    { kind = "disc", name = "padlock on a dark disc, top-left" },
+    { kind = "grey", name = "grey icon with a bigger padlock" },
+    { kind = "big", name = "big padlock in the middle" },
 }
-local recMark = 1
-
-local function paintStar(t, c)
-    if c.atlas then return t:SetAtlas(c.atlas) ~= false end
-    t:SetTexture(c.path)
-    t:SetTexCoord(unpack(c.coords or { 0, 1, 0, 1 }))
-    return true
-end
+local lockMark = 1
 
 local function pulse(b)
     if b.glow then return b.glow end
@@ -53,26 +45,60 @@ local function pulse(b)
     return g
 end
 
--- What the recommended action gets, and how much the row's other buttons dim.
-local function paintRec(b, rec, queued, rowRec)
-    local c = REC_MARKS[recMark]
-    local on = rec and not queued
-    local disc = on and c.kind == "disc" and paintStar(b.badge, c)
-    b.badge:SetShown(disc and true or false)
-    b.disc:SetShown(disc and true or false)
-    b.discEdge:SetShown(disc and true or false)
-    if c.kind == "glow" or b.glow then
-        local g = pulse(b)
-        local show = on and c.kind == "glow"
-        g:SetShown(show and true or false)
-        if g.anim then if show then g.anim:Play() else g.anim:Stop() end end
-    end
-    return c.kind == "dim" and rowRec and not rec and not queued
+local function paintRec(b, on)
+    if not (on or b.glow) then return end
+    local g = pulse(b)
+    g:SetShown(on and true or false)
+    if g.anim then if on then g.anim:Play() else g.anim:Stop() end end
 end
 
-function ns.nextRecBadge()
-    recMark = recMark % #REC_MARKS + 1
-    print(("|cff66ccffGoing for a Song:|r recommended mark %d of %d, %s"):format(recMark, #REC_MARKS, REC_MARKS[recMark].name))
+-- A dark round backing with a gold edge, so a small mark reads on any icon art.
+local function disc(parent, size)
+    local edge = parent:CreateTexture(nil, "OVERLAY", nil, 0)
+    edge:SetSize(size + 2, size + 2)
+    edge:SetColorTexture(0.55, 0.47, 0.2, 1)
+    local back = parent:CreateTexture(nil, "OVERLAY", nil, 1)
+    back:SetSize(size, size)
+    back:SetPoint("CENTER", edge, "CENTER", 0, 0)
+    back:SetColorTexture(0.04, 0.04, 0.05, 1)
+    for _, t in ipairs({ edge, back }) do
+        local mask = parent.CreateMaskTexture and parent:CreateMaskTexture()
+        if mask then
+            mask:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            mask:SetAllPoints(t)
+            t:AddMaskTexture(mask)
+        end
+        t:Hide()
+    end
+    return edge, back
+end
+
+local function paintLock(box, protected)
+    local c = LOCK_MARKS[lockMark]
+    local l = box.lock
+    l:ClearAllPoints()
+    l:SetAlpha(1)
+    local on = protected and true or false
+    box.lockEdge:SetShown(on and c.kind == "disc")
+    box.lockBack:SetShown(on and c.kind == "disc")
+    box.tex:SetDesaturated(box.held or (on and c.kind == "grey") or false)
+    if c.kind == "disc" then
+        l:SetSize(16, 18)
+        l:SetPoint("CENTER", box.lockEdge, "CENTER", 0, 0)
+    elseif c.kind == "grey" then
+        l:SetSize(18, 20)
+        l:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 3, -3)
+    else
+        l:SetSize(22, 24)
+        l:SetPoint("CENTER", box, "CENTER", 0, 0)
+        l:SetAlpha(0.8)
+    end
+    l:SetShown(on)
+end
+
+function ns.nextLockMark()
+    lockMark = lockMark % #LOCK_MARKS + 1
+    print(("|cff66ccffGoing for a Song:|r padlock %d of %d, %s"):format(lockMark, #LOCK_MARKS, LOCK_MARKS[lockMark].name))
     ns.updateBags()
 end
 local ACT_W = #BagLogic.ACTIONS * (ACT_SIZE + ACT_GAP) + 10
@@ -174,8 +200,9 @@ local function iconBox(parent, size)
     box.count:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
     box.count:SetPoint("BOTTOMRIGHT", -2, 2)
     box.lock = box:CreateTexture(nil, "OVERLAY", nil, 2)
-    box.lock:SetSize(math.floor(size * 0.45), math.floor(size * 0.5))
-    box.lock:SetPoint("BOTTOMRIGHT", 3, -3)
+    box.lockEdge, box.lockBack = disc(box, 18)
+    box.lockEdge:SetPoint("CENTER", box, "TOPLEFT", 3, -3)
+    box.held = false
     ns.lockArt(box.lock)
     box.lock:Hide()
     function box:Set(icon, quality, count)
@@ -216,7 +243,7 @@ local function paintAction(b, e, ctx)
     b.tex:SetDesaturated(not enabled)
     -- a queued action dims its icon under a mark, so the mark reads at a glance
     local shade = queued and 0.35 or (rec or pressed) and 1 or 0.75
-    if paintRec(b, rec, queued, ctx.rec and enabled) then shade = 0.3 end
+    paintRec(b, rec and not queued)
     b.tex:SetVertexColor(shade, shade, shade)
     b.mark:SetShown(queued ~= nil)
     if queued then
@@ -269,31 +296,6 @@ local function actionButton(r, a)
     b.mark:SetPoint("TOPLEFT", 2, -2)
     b.mark:SetPoint("BOTTOMRIGHT", -2, 2)
     b.mark:Hide()
-    -- a dark disc under the star, since gold on the gold action icons hardly shows
-    b.discEdge = b:CreateTexture(nil, "OVERLAY", nil, 0)
-    b.discEdge:SetSize(19, 19)
-    b.discEdge:SetPoint("CENTER", b, "TOPRIGHT", -3, -3)
-    b.discEdge:SetColorTexture(0.55, 0.47, 0.2, 1)
-    b.disc = b:CreateTexture(nil, "OVERLAY", nil, 1)
-    b.disc:SetSize(17, 17)
-    b.disc:SetPoint("CENTER", b.discEdge, "CENTER", 0, 0)
-    b.disc:SetColorTexture(0.04, 0.04, 0.05, 1)
-    local mask = b.CreateMaskTexture and b:CreateMaskTexture()
-    if mask then
-        mask:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-        mask:SetAllPoints(b.discEdge)
-        b.discEdge:AddMaskTexture(mask)
-        local inner = b:CreateMaskTexture()
-        inner:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-        inner:SetAllPoints(b.disc)
-        b.disc:AddMaskTexture(inner)
-    end
-    b.badge = b:CreateTexture(nil, "OVERLAY", nil, 2)
-    b.badge:SetSize(14, 14)
-    b.badge:SetPoint("CENTER", b.discEdge, "CENTER", 0, 0)
-    b.discEdge:Hide()
-    b.disc:Hide()
-    b.badge:Hide()
     b.glow = false
     b:SetScript("OnClick", function(self, button)
         bags.onAction(self:GetParent(), self.key, button)
@@ -494,7 +496,7 @@ local function fillLog(r, rec, width)
     r.fail:Hide()
     if r.slot then r.slot:Hide() end
     for _, b in ipairs(r.acts) do b:Hide() end
-    r.icon.lock:Hide()
+    paintLock(r.icon, false)
     if r.guard then r.guard:Hide() end
     if r.fold then r.fold:Hide() end
     r.icon:SetAlpha(1)
@@ -607,13 +609,13 @@ local function fillRow(r, rec, width)
             local info = C_Container.GetContainerItemInfo(bag, slot)
             return info and info.isLocked
         end)
-        r.icon.tex:SetDesaturated(at.locked)
+        r.icon.held = at.locked
         r.name:ClearAllPoints()
         r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
         r.name:SetPoint("RIGHT", r, "LEFT", x - 6, 0)
         local label = e.name or (e.link and e.link:match("%[(.-)%]")) or "Loading..."
         r.name:SetText(qualityHex(e.quality) .. label .. "|r")
-        r.icon.lock:SetShown(ctx.protected and true or false)
+        paintLock(r.icon, ctx.protected)
         if ns.placeGuard then ns.placeGuard(r, x, ctx.protected) end
         if r.slot then
             r.slot:ClearAllPoints()
