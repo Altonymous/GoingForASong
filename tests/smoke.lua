@@ -991,6 +991,8 @@ do
     Enum, C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots = savedEnum, slots, free
 
     check(ns.bags.bankBtn, "the bags window has a Bank icon")
+    -- the Hearthstone is protected and anchored along the divider's chain; a bare texture there breaks the build
+    check(rawget(ns.bags.topDivider, "line"), "the top bar divider is a frame, not a texture")
     ns.setBagsShown(true)
     ns.bags.bankBtn:GetScript("OnClick")(ns.bags.bankBtn)
     check(K.frame:IsShown() and K.offline, "away from the banker it opens the saved copy")

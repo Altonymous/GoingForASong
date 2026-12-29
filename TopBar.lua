@@ -252,9 +252,13 @@ function ns.buildTopBar(top, search)
     place(bagBtn)
 
     -- the icons right of this act on the bags; those left of it go somewhere else
-    local divider = top:CreateTexture(nil, "ARTWORK")
+    -- a frame, not a bare texture: the Hearthstone is a protected button anchored along this chain, and
+    -- protected frames cannot hang off a region
+    local divider = CreateFrame("Frame", nil, top)
     divider:SetSize(1, ICON)
-    divider:SetColorTexture(1, 1, 1, 0.2)
+    divider.line = divider:CreateTexture(nil, "ARTWORK")
+    divider.line:SetAllPoints()
+    divider.line:SetColorTexture(1, 1, 1, 0.2)
     place(divider)
     bags.topDivider = divider
 
