@@ -337,6 +337,17 @@ local function paintAction(b, e, ctx)
     else b.edge:SetColorTexture(0.16, 0.18, 0.2, 1) end
 end
 
+-- another character's item: the buttons stay, greyed and blank, since none of them can act on it
+local function restAction(b)
+    b.enabled = false
+    b:SetAlpha(0.25)
+    b.tex:SetDesaturated(true)
+    b.tex:SetVertexColor(0.75, 0.75, 0.75)
+    paintRec(b, false)
+    b.mark:Hide()
+    b.edge:SetColorTexture(0.16, 0.18, 0.2, 1)
+end
+
 local function actionTip(b)
     local row = b:GetParent().rec
     local e = row and row.e
@@ -599,9 +610,11 @@ local function fillRow(r, rec, width)
             for n, b in ipairs(r.acts) do
                 b:ClearAllPoints()
                 b:SetPoint("LEFT", r, "LEFT", x + 4 + (n - 1) * (ACT_SIZE + ACT_GAP), 0)
-                local shown = isItem and not bags.offline and not (rec.stack and wholeOnly(b.key))
+                local shown = isItem and not (rec.stack and wholeOnly(b.key))
                 b:SetShown(shown)
-                if shown then paintAction(b, rec.e, ctx) end
+                b:EnableMouse(not bags.offline)
+                if shown and bags.offline then restAction(b)
+                elseif shown then paintAction(b, rec.e, ctx) end
             end
         elseif isItem then
             local main, sub = cell(rec.e, col[1])
@@ -1186,7 +1199,7 @@ function bags.update()
         elseif bags.savedAt then bags.freeText:SetText(slots .. "  |cff8898a8saved " .. ago(bags.savedAt) .. "|r")
         else bags.freeText:SetText("|cff8898a8visit a banker to see it here|r") end
         for _, b in ipairs({ bags.sortBtn or false, bags.bagBtn or false, bags.depositBtn or false }) do
-            if b then b:SetShown(not bags.offline) end
+            if b then ns.restButton(b, bags.offline) end
         end
         if bags.offline and bags.bagBar then bags.bagBar:Hide() end
     else
@@ -1194,7 +1207,7 @@ function bags.update()
         bags.freeText:SetText(bags.free .. " Slots free")
         -- these work on your own bags, not the ones being looked at
         for _, b in ipairs({ bags.sortBtn or false, bags.bagBtn or false, bags.keyBtn or false }) do
-            if b then b:SetShown(not bags.offline) end
+            if b then ns.restButton(b, bags.offline) end
         end
         if bags.offline and bags.bagBar then bags.bagBar:Hide() end
     end

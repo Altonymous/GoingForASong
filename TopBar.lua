@@ -50,6 +50,13 @@ end
 
 ns.iconButton = iconButton
 
+-- Buttons that cannot act on what the window shows stay in place, greyed, so the bar does not jump about.
+function ns.restButton(b, off)
+    b:EnableMouse(not off)
+    b:SetAlpha(off and 0.35 or 1)
+    if type(b.icon) == "table" then b.icon:SetDesaturated(off) end
+end
+
 function ns.keyringShown()
     return KEYRING and state().keyring and true or false
 end
@@ -300,7 +307,7 @@ function ns.buildTopBar(top, search)
     watch:RegisterEvent("PLAYER_REGEN_ENABLED")
     watch:SetScript("OnEvent", function(_, event)
         local fight = event == "PLAYER_REGEN_DISABLED"
-        sort:EnableMouse(not fight)
+        sort:EnableMouse(not fight and not bags.offline)
         sort.icon:SetAlpha(fight and 0.2 or 0.9)
     end)
 

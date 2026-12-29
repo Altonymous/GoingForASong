@@ -1004,7 +1004,7 @@ do
     for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
     check(items == 2, "listing what the bank held")
     check(K.freeText:GetText():find("saved", 1, true), "and when it was saved")
-    check(not K.sortBtn:IsShown(), "with nothing to sort")
+    check(rawget(K.sortBtn, "alpha") == 0.35, "with Sort greyed")
     local slotShown = false
     for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.slot and r.slot:IsShown() then slotShown = true end end
     check(not slotShown, "and no slots to click")
@@ -1043,12 +1043,12 @@ do
             if r.slot and r.slot:IsShown() then slots = slots + 1 end
         end
     end
-    check(items == 1 and acts == 0 and slots == 0, "an alt's bags list its items with nothing to click")
+    check(items == 1 and acts > 0 and slots == 0, "an alt's bags list its items with their buttons greyed")
     check(B.titleText:GetText():find("Altie", 1, true) and B.freeText:GetText() == "2 Slots free", "titled with the alt's name and free slots")
-    check(not B.sortBtn:IsShown(), "Sort hides while looking at an alt")
+    check(rawget(B.sortBtn, "alpha") == 0.35, "Sort greys while looking at an alt")
     B.viewing = nil
     B.update()
-    check(B.sortBtn:IsShown() and not B.offline, "switching back shows your own bags")
+    check(rawget(B.sortBtn, "alpha") == 1 and not B.offline, "switching back shows your own bags")
     ns.closeSwitchMenu()
     ns.setBagsShown(false)
     _G.Syndicator = nil
