@@ -1091,12 +1091,12 @@ do
     check(items == 2 and #row.acts == 0, "listing the guild's items with no action buttons")
     row:GetScript("OnClick")(row, "RightButton")
     check(stored and stored:match("^1:"), "a right-click takes the item to the bags")
-    check(G.allowText:GetText():find("12 of 20 items left", 1, true), "the footer says what can still be withdrawn today")
+    check(G.allowText:GetText():find("Daily Withdraw Allowance: 12 of 20 items left", 1, true), "the footer says what can still be withdrawn today")
     check(G.money:GetText():find("Guild:", 1, true), "and shows the guild's gold")
     local realCash = GetGuildBankWithdrawMoney
     GetGuildBankWithdrawMoney = function() return 18446744073709551615 end
     G.drawFoot()
-    check(G.allowText:GetText():find("no money limit", 1, true), "the guild master's unlimited withdraw reads as no limit")
+    check(G.allowText:GetText():find("No Limit on money", 1, true), "the guild master's unlimited withdraw reads as no limit")
     GetGuildBankWithdrawMoney = realCash
     G.depositMoneyBtn:GetScript("OnClick")(G.depositMoneyBtn)
     check(popped == "GUILDBANK_DEPOSIT", "Deposit money opens the game's deposit box")

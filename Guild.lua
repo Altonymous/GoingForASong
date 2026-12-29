@@ -326,7 +326,7 @@ function ns.drawGuildFoot(w)
     local t = w.tab or (numTabs() == 1 and 1) or nil
     if t then
         local inf = tabInfo(t)
-        if inf.left == -1 then parts[#parts + 1] = "no item limit"
+        if inf.left == -1 then parts[#parts + 1] = "No Limit on items"
         elseif inf.left then parts[#parts + 1] = inf.left .. " of " .. (inf.limit or 0) .. " items left" end
     end
     local cash = GetGuildBankWithdrawMoney and GetGuildBankWithdrawMoney()
@@ -335,10 +335,12 @@ function ns.drawGuildFoot(w)
     if cash and canCash then
         -- no limit (the guild master's) comes back as -1 or as the largest 64-bit number
         local unlimited = cash < 0 or cash >= 2 ^ 53
-        if unlimited then parts[#parts + 1] = "no money limit"
+        if unlimited then parts[#parts + 1] = "No Limit"
         else parts[#parts + 1] = coin(math.min(cash, held)) .. " of money" end
     end
-    w.allowText:SetText(#parts > 0 and ("Withdraw today: " .. table.concat(parts, ", ")) or "")
+    if #parts == 2 and parts[1] == "No Limit on items" and parts[2] == "No Limit" then parts = { "No Limit" }
+    elseif #parts == 2 and parts[2] == "No Limit" then parts[2] = "No Limit on money" end
+    w.allowText:SetText(#parts > 0 and ("Daily Withdraw Allowance: " .. table.concat(parts, ", ")) or "")
     ns.restButton(w.withdrawBtn, not canCash or held == 0)
 end
 
