@@ -1620,6 +1620,8 @@ function bags.build()
         if not isBank and ns.updateDrop then ns.updateDrop() end
     end)
     f:SetScript("OnHide", function()
+        -- a closed window opens again on the character playing, not the one last looked at
+        bags.viewing = nil
         if isBank then
             if ns.bankClosedByWindow then ns.bankClosedByWindow() end
             return
