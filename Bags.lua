@@ -1014,7 +1014,9 @@ end
 
 function bags.drawFoot()
     local money = GetMoney and GetMoney() or 0
-    bags.money:SetText(GetCoinTextureString and GetCoinTextureString(money) or Logic.money(money))
+    if bags.viewing then money = ns.characterMoney(bags.viewing) end
+    if money then bags.money:SetText(GetCoinTextureString and GetCoinTextureString(money) or Logic.money(money))
+    else bags.money:SetText("") end
     if isBank then return end
     bags.currency:SetText(currencyText())
     local fc = bags.footCounts

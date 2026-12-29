@@ -106,6 +106,12 @@ function ns.characterItems(key, kind)
     return out, free, total
 end
 
+function ns.characterMoney(key)
+    local api = synd()
+    local c = api and not key:match("^gfas:") and api.GetByCharacterFullName(key)
+    return c and c.money or nil
+end
+
 -- A small list of characters under the icon; the game's dropdown menus taint secure frames when opened from here.
 local menu
 local function row(i)

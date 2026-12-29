@@ -1020,7 +1020,7 @@ end
 
 -- Switch character shows another character's bags from Syndicator, with nothing to click
 do
-    local alt = { details = { character = "Altie", className = "MAGE" }, money = 0,
+    local alt = { details = { character = "Altie", className = "MAGE" }, money = 123456,
         bags = { { { itemID = 11, itemCount = 5, itemLink = "item:11", quality = 1 }, {}, {} } }, bankTabs = {}, bank = {} }
     _G.Syndicator = { API = {
         GetAllCharacters = function() return { "Me-Realm", "Altie-Realm" } end,
@@ -1046,6 +1046,7 @@ do
     check(items == 1 and acts > 0 and slots == 0, "an alt's bags list its items with their buttons greyed")
     check(B.titleText:GetText():find("Altie", 1, true) and B.freeText:GetText() == "2 Slots free", "titled with the alt's name and free slots")
     check(rawget(B.sortBtn, "alpha") == 0.35, "Sort greys while looking at an alt")
+    check(B.money:GetText() == ns.Logic.money(123456), "the footer shows the alt's gold")
     B.viewing = nil
     B.update()
     check(rawget(B.sortBtn, "alpha") == 1 and not B.offline, "switching back shows your own bags")
