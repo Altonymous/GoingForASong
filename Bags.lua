@@ -13,6 +13,31 @@ local SIDE_ROW_H = 30
 local ACT_SIZE, ACT_GAP = 22, 3
 local QUEUE_ONCE = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local QUEUE_ALWAYS = "Interface\\Buttons\\UI-RefreshButton"
+-- Candidates for the recommended action's corner badge, tried in the game with /gfas rec.
+local REC_BADGES = {
+    { atlas = "auctionhouse-icon-favorite", name = "auction house star" },
+    { path = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1", name = "raid star" },
+    { path = "Interface\\COMMON\\ReputationStar", coords = { 0, 0.5, 0, 0.5 }, name = "reputation star" },
+    { path = "Interface\\MoneyFrame\\UI-GoldIcon", name = "gold coin" },
+    { path = "Interface\\BUTTONS\\UI-MicroStream-Yellow", name = "yellow arrow" },
+    { path = "Interface\\COMMON\\Indicator-Yellow", name = "yellow dot" },
+}
+local recBadge = 1
+
+local function paintBadge(t)
+    local c = REC_BADGES[recBadge]
+    local ok = true
+    if c.atlas then ok = t:SetAtlas(c.atlas) ~= false
+    else t:SetTexture(c.path); t:SetTexCoord(unpack(c.coords or { 0, 1, 0, 1 })) end
+    return ok
+end
+
+function ns.nextRecBadge()
+    recBadge = recBadge % #REC_BADGES + 1
+    local c = REC_BADGES[recBadge]
+    print(("|cff66ccffGoing for a Song:|r badge %d of %d, %s"):format(recBadge, #REC_BADGES, c.name))
+    ns.updateBags()
+end
 local ACT_W = #BagLogic.ACTIONS * (ACT_SIZE + ACT_GAP) + 10
 local COLS = { { "count", "#", 50 }, { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 },
     { "actions", "Actions", ACT_W } }
@@ -149,8 +174,8 @@ local function paintAction(b, e, ctx)
         b.mark:SetDesaturated(always)
         if always then b.mark:SetVertexColor(0.35, 1, 0.45) else b.mark:SetVertexColor(1, 1, 1) end
     end
-    if rec and not queued then b.edge:SetColorTexture(1, 0.82, 0, 1)
-    elseif pressed then b.edge:SetColorTexture(0.53, 0.6, 0.66, 1)
+    b.badge:SetShown(rec and not queued and paintBadge(b.badge) and true or false)
+    if pressed then b.edge:SetColorTexture(0.53, 0.6, 0.66, 1)
     else b.edge:SetColorTexture(0.16, 0.18, 0.2, 1) end
 end
 
@@ -189,6 +214,10 @@ local function actionButton(r, a)
     b.mark:SetPoint("TOPLEFT", 2, -2)
     b.mark:SetPoint("BOTTOMRIGHT", -2, 2)
     b.mark:Hide()
+    b.badge = b:CreateTexture(nil, "OVERLAY", nil, 2)
+    b.badge:SetSize(11, 11)
+    b.badge:SetPoint("TOPRIGHT", 2, 2)
+    b.badge:Hide()
     b:SetScript("OnClick", function(self, button)
         bags.onAction(self:GetParent(), self.key, button)
         if GameTooltip:IsOwned(self) then actionTip(self) end

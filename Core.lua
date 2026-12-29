@@ -822,6 +822,7 @@ SlashCmdList.GOINGFORASONG = function(input)
     if (input or ""):match("^%s*icons") then ns.previewIcons()
     elseif (input or ""):match("^%s*bags") then ns.toggleBags()
     elseif (input or ""):match("^%s*takeover") then ns.offerTakeover()
-    elseif (input or ""):match("^%s*mouse") then printMouseFrame() end
+    elseif (input or ""):match("^%s*mouse") then printMouseFrame()
+    elseif (input or ""):match("^%s*rec") then ns.nextRecBadge() end
 end
 
