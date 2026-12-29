@@ -2,8 +2,7 @@ local _, ns = ...
 local Logic, BagLogic, Skin = ns.Logic, ns.BagLogic, ns.Skin
 
 local W, PAD, GAP, TIER_H, BOX_H, HEAD_H, FOOT_H = 300, 14, 14, 18, 28, 24, 24
--- the fishing skill's icon is a hook, the mark Chris picked for bait (Q114)
-local BAIT_ICON = "Interface\\Icons\\Trade_Fishing"
+local BAIT_ICON = "Interface\\AddOns\\GoingForASong\\media\\Bait.png"
 local DURATIONS = { 2, 8, 24 }
 local COIN = {
     g = "Interface\\MoneyFrame\\UI-GoldIcon", s = "Interface\\MoneyFrame\\UI-SilverIcon", c = "Interface\\MoneyFrame\\UI-CopperIcon",
