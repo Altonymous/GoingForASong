@@ -238,6 +238,8 @@ local function ours() return not _G.EUI_BankFrame end
 local closing
 function ns.bankClosedByWindow()
     if closing or not ns.bankOpen then return end
+    -- closing just this window leaves the bags as they are
+    bank.openedBags = nil
     if C_Bank and C_Bank.CloseBankFrame then C_Bank.CloseBankFrame()
     elseif _G.CloseBankFrame then _G.CloseBankFrame() end
 end

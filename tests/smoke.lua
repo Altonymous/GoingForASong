@@ -1125,7 +1125,8 @@ do
     GetCursorInfo = function() return nil end
     ns.updateDrop()
     G.frame:Hide()
-    check(not ns.guildOpen, "closing the window with its X ends the visit")
+    check(not ns.guildOpen and ns.bags.frame:IsShown(), "closing the window with its X ends the visit and leaves the bags open")
+    ns.setBagsShown(false)
     fire("GUILDBANKFRAME_OPENED")
     fire("GUILDBANKFRAME_CLOSED")
     check(not ns.guildOpen and not G.frame:IsShown() and not ns.bags.frame:IsShown(), "leaving the guild bank closes it, and the bags it opened")

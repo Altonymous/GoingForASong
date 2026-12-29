@@ -423,6 +423,8 @@ function ns.guildClosedByWindow()
         C_PlayerInteractionManager.ClearInteraction(kind)
     end
     if _G.CloseGuildBankFrame then _G.CloseGuildBankFrame() end
+    -- closing just this window leaves the bags as they are
+    guild.openedBags = nil
     -- the window is gone either way; waiting for the game's event left the visit counted as open
     closed()
 end
