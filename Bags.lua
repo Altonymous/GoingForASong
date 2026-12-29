@@ -14,7 +14,7 @@ local ACT_SIZE, ACT_GAP = 22, 3
 local QUEUE_ONCE = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local QUEUE_ALWAYS = "Interface\\Buttons\\UI-RefreshButton"
 local ACT_W = #BagLogic.ACTIONS * (ACT_SIZE + ACT_GAP) + 10
-local COLS = { { "count", "#", 36 }, { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 },
+local COLS = { { "count", "#", 50 }, { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 },
     { "actions", "Actions", ACT_W } }
 
 local function db() return ns.db() end
@@ -41,7 +41,10 @@ end
 
 local function cell(e, key)
     local count = e.count or 1
-    if key == "count" then return count > 1 and tostring(count) or "", "" end
+    if key == "count" then
+        local stacks = e.stacks and #e.stacks or 1
+        return count > 1 and tostring(count) or "", stacks > 1 and (stacks .. " stacks") or ""
+    end
     if key == "vendor" then
         if not e.vendorUnit or e.vendorUnit == 0 then return "|cff8898a8-|r", "" end
         return Logic.money(e.vendorUnit * count), count > 1 and (Logic.money(e.vendorUnit) .. " ea") or ""
