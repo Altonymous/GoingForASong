@@ -357,6 +357,8 @@ local function fillRow(r, rec, width)
     end
     local indent = 10 + (rec.depth or 0) * 16
     if isItem then
+        -- every item sits one step in, so a top group's own items line up with its sub-groups' items
+        indent = 10 + math.max(rec.depth or 0, 1) * 16
         local e = rec.e
         r.icon:ClearAllPoints()
         r.icon:SetPoint("LEFT", r, "LEFT", indent, 0)

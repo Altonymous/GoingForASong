@@ -785,6 +785,8 @@ end)
 local ICON_CANDIDATES = {
     { "Sort Items", { atlas = "bags-button-autosort-up" }, { file = "INV_Pet_Broom" }, { file = "INV_Misc_EngGizmos_30" },
         { file = "Trade_Engineering" }, { path = "Interface\\AddOns\\EllesmereUIBags\\Media\\clean-up.png" } },
+    { "Keyring", { file = "INV_Misc_Key_03" }, { file = "INV_Misc_Key_04" }, { file = "INV_Misc_Key_10" },
+        { file = "INV_Misc_Key_13" }, { file = "INV_Misc_Key_14" } },
 }
 
 local function iconMarkup(c)
