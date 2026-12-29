@@ -24,22 +24,25 @@ end
 
 function Logic.profileDefaults()
     return {
-        ignore = {}, auto = {}, queue = {}, keep = {}, collapsed = {}, lastTab = "sell", sold = {}, bags = {},
+        ignore = {}, auto = {}, queue = {}, keep = {}, sold = {}, bags = {},
         opts = {
             grayOn = true, autoOnOpen = true,
             keepForever = true, keepNum = 30, keepUnit = "days",
             limitMode = "percent", limitPercent = 20, limitCopper = 200,
             basis = "item", cutOn = true, safety = false, staleOn = true, staleNum = 3, staleUnit = "days",
-            openOn = "sell", groupBy = "category", hideEmpty = true, soldGroupBy = "category", soldHideEmpty = true, mailGroupBy = "category", mailHideEmpty = true, auctionGroupBy = "category", auctionHideEmpty = true,
-            mailOffer = true, postOffer = true, mailTo = "", mailAsk = true,
-            postSource = "auctionator", postRule = "undercut", postUndercutNum = 1, postUndercutUnit = "copper", postHours = 8,
+            mailTo = "",
+            postRule = "undercut", postUndercutNum = 1, postUndercutUnit = "copper", postHours = 8,
             mailHistForever = true, mailHistNum = 90, mailHistUnit = "days",
             auctionHistForever = true, auctionHistNum = 90, auctionHistUnit = "days", auctionProfit = "received",
-            windowScale = 1, bagsHideEmpty = true,
-            colTags = true, colVendor = true, colAH = true, colProfit = true, colRec = true,
+            bagsHideEmpty = true,
         },
     }
 end
+
+-- Settings of the Advisor window, which the bag window replaced.
+local ADVISOR_OPTS = { "openOn", "groupBy", "hideEmpty", "soldGroupBy", "soldHideEmpty", "mailGroupBy", "mailHideEmpty",
+    "auctionGroupBy", "auctionHideEmpty", "mailOffer", "postOffer", "mailAsk", "postSource", "windowScale", "keys",
+    "colTags", "colVendor", "colAH", "colProfit", "colRec" }
 
 local function fillMissing(into, from)
     for k, v in pairs(from) do
@@ -58,8 +61,6 @@ function Logic.fillProfile(p)
         p.opts.clickLeft, p.opts.clickRight, p.opts.clickMiddle = nil, nil, nil
     end
     p.opts = p.opts or {}
-    p.opts.keys = p.opts.keys or { ignore = "BUTTON3" }
-    if p.opts.openOn == "sold" or p.opts.openOn == "mail" or p.opts.openOn == "auction" then p.opts.openOn = "history" end
     if p.opts.staleDays and not p.opts.staleNum then
         p.opts.staleNum, p.opts.staleUnit = p.opts.staleDays, "days"
     end
@@ -81,9 +82,8 @@ function Logic.fillProfile(p)
         end
         o2.histForever, o2.histNum, o2.histUnit = nil, nil, nil
     end
-    for _, k in ipairs({ "groupBy", "soldGroupBy", "mailGroupBy", "auctionGroupBy" }) do
-        if o2[k] == "eui" then o2[k] = "category" end
-    end
+    for _, k in ipairs(ADVISOR_OPTS) do o2[k] = nil end
+    p.collapsed, p.lastTab = nil, nil
     local o = d.opts
     d.opts = nil
     fillMissing(p, d)
@@ -153,60 +153,6 @@ function Logic.agoColor(seconds)
     if seconds < 12 * 3600 then return 0.5, 0.84, 0.54 end
     if seconds < 3 * 86400 then return 1, 0.75, 0.3 end
     return 1, 0.45, 0.45
-end
-
-Logic.CLICK_ACTIONS = {
-    { value = "menu", label = "Open the menu", tip = "open the menu" },
-    { value = "queue", label = "Queue", tip = "queue it for your next vendor, mailbox or auction house visit" },
-    { value = "main", label = "Game Default", tip = "act right away at a vendor, mailbox or auction house, or queue it anywhere else" },
-    { value = "sell", label = "Sell to vendor, Once", tip = "sell to the vendor once" },
-    { value = "auto", label = "Sell to vendor, Always", tip = "sell to the vendor every visit" },
-    { value = "auction", label = "Auction, Once", tip = "queue it for the auction house once" },
-    { value = "auctionalways", label = "Auction, Always", tip = "queue it for the auction house every visit" },
-    { value = "ignore", label = "Ignore Item", tip = "ignore the item" },
-    { value = "none", label = "Do nothing", tip = nil },
-}
-
--- The keys and extra mouse buttons the gamer can give to an action. They work over an item in this window only, so
--- no game key binding is touched.
-Logic.KEY_ACTIONS = {
-    { id = "ignore", label = "Ignore Item", action = "ignore" },
-    { id = "sellonce", label = "Sell to vendor, Once", action = "sell", rule = "once" },
-    { id = "sellalways", label = "Sell to vendor, Always", action = "sell", rule = "always" },
-    { id = "auctiononce", label = "Auction, Once", action = "auction", rule = "once" },
-    { id = "auctionalways", label = "Auction, Always", action = "auction", rule = "always" },
-}
-
-local MOUSE_KEYS = { MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5" }
-
-function Logic.keyAction(opts, key)
-    if not key or key == "" then return nil end
-    for _, a in ipairs(Logic.KEY_ACTIONS) do
-        if opts.keys and opts.keys[a.id] == key then return a.action, a.rule end
-    end
-end
-
-function Logic.clickAction(opts, button)
-    if button == "RightButton" then return "menu" end
-    if button == "LeftButton" then return "main" end
-    local action, rule = Logic.keyAction(opts, MOUSE_KEYS[button])
-    return action or "none", rule
-end
-
-local MOUSE_NAMES = { BUTTON3 = "Middle Mouse", BUTTON4 = "Mouse Button 4", BUTTON5 = "Mouse Button 5" }
-
-function Logic.keyName(key)
-    if not key or key == "" then return "Not bound" end
-    local mods, rest = {}, key
-    while true do
-        local m, tail = rest:match("^(%u+)%-(.+)$")
-        if not (m == "SHIFT" or m == "CTRL" or m == "ALT") then break end
-        mods[#mods + 1] = m:sub(1, 1) .. m:sub(2):lower()
-        rest = tail
-    end
-    local name = MOUSE_NAMES[rest] or (#rest == 1 and rest or rest:sub(1, 1) .. rest:sub(2):lower())
-    mods[#mods + 1] = name
-    return table.concat(mods, "-")
 end
 
 local function ownIgnore(db) return db.ignoreOwn or db.ignore end
@@ -434,105 +380,6 @@ function Logic.recommend(e, db, ageSecs, ignoreRecord)
     return "auction"
 end
 
--- Rows keep the places they had, so a sale never moves the rows below it. Sold stacks stay as gone rows; a new stack joins the other stacks of its item, or goes last.
-function Logic.keepLayout(old, fresh)
-    if not old then return fresh end
-    local function key(e) return ("%s:%s:%s"):format(e.bag or "", e.slot or "", e.itemID) end
-    local byKey = {}
-    for _, e in ipairs(fresh) do byKey[key(e)] = e end
-    local out, unmatched = {}, {}
-    for i, o in ipairs(old) do
-        local cur = byKey[key(o)]
-        if cur then
-            out[i] = cur
-            byKey[key(o)] = nil
-        else
-            unmatched[#unmatched + 1] = i
-        end
-    end
-    local left = {}
-    for _, e in ipairs(fresh) do
-        if byKey[key(e)] then left[#left + 1] = e end
-    end
-    -- a stack moved to another slot takes over its old row instead of leaving a gone row behind
-    for _, wantCount in ipairs({ true, false }) do
-        for _, i in ipairs(unmatched) do
-            if not out[i] then
-                for j, e in ipairs(left) do
-                    if e.itemID == old[i].itemID and (not wantCount or e.count == old[i].count) then
-                        out[i] = e
-                        table.remove(left, j)
-                        break
-                    end
-                end
-            end
-        end
-    end
-    local merged = {}
-    for i, o in ipairs(old) do
-        if not out[i] then o.gone = true end
-        merged[#merged + 1] = out[i] or o
-    end
-    for _, e in ipairs(left) do
-        local at
-        for i = #merged, 1, -1 do
-            if merged[i].itemID == e.itemID then at = i + 1 break end
-        end
-        table.insert(merged, at or (#merged + 1), e)
-    end
-    return merged
-end
-
--- Best recommendation first when a column sorts by it.
-local REC_RANK = { auction = 1, vendor = 2, scan = 3 }
-
--- What a column sorts by for one entry; nil when the entry has no value there (it sorts last either way).
-function Logic.sortValue(key, e, opts, rec)
-    if key == "name" then return (e.name or ""):lower() end
-    if key == "vendor" then return (e.vendorUnit or 0) * (e.count or 1) end
-    if key == "ah" then return e.ahUnit and e.ahUnit * (e.count or 1) or nil end
-    if key == "profit" then
-        local p = Logic.profitEa(e, opts)
-        return p and p * (e.count or 1) or nil
-    end
-    if key == "rec" then return REC_RANK[rec] or 4 end
-    if key == "flags" then return e.inSet and 1 or e.bound and 2 or e.boe and 3 or 4 end
-end
-
--- A sorted copy of the list. Equal values keep their order, and entries with no value come last.
-function Logic.sortEntries(list, desc, valueOf)
-    local ranked = {}
-    for i, e in ipairs(list) do ranked[i] = { e = e, v = valueOf(e), i = i } end
-    table.sort(ranked, function(a, b)
-        if (a.v == nil) ~= (b.v == nil) then return b.v == nil end
-        if a.v ~= b.v then
-            if desc then return a.v > b.v end
-            return a.v < b.v
-        end
-        return a.i < b.i
-    end)
-    local out = {}
-    for i, r in ipairs(ranked) do out[i] = r.e end
-    return out
-end
-
--- Clicking a column: the first click sorts it (money columns biggest first), the second reverses it,
--- the third goes back to the usual order.
-local DESCENDING = { vendor = true, ah = true, profit = true }
-function Logic.nextSort(current, key)
-    if not current or current.key ~= key then return { key = key, desc = DESCENDING[key] or false } end
-    if current.desc == (DESCENDING[key] or false) then return { key = key, desc = not current.desc } end
-    return nil
-end
-
-function Logic.sellList(entries, db, withGone)
-    local out = {}
-    for _, e in ipairs(entries) do
-        if not db.ignore[e.itemID] and (withGone or not e.gone) then out[#out + 1] = e end
-    end
-    return out
-end
-
 -- Stacks to sell so that `keep` items stay: the biggest stacks go first and the last one may be a part of a stack.
 -- Returns { { e = stack, take = n }, ... }; an empty list when nothing is above the keep amount.
 function Logic.sellPlan(stacks, keep)
@@ -562,7 +409,7 @@ end
 
 function Logic.autoTargets(entries, db)
     local out, planned = {}, {}
-    local function sellable(e) return not e.inSet and not e.gone and e.vendorUnit > 0 end
+    local function sellable(e) return not e.inSet and e.vendorUnit > 0 end
     for _, e in ipairs(entries) do
         if db.auto[e.itemID] and sellable(e) then
             local keep = db.keep and db.keep[e.itemID]
@@ -577,13 +424,13 @@ function Logic.autoTargets(entries, db)
         end
     end
     for _, e in ipairs(entries) do
-        if db.queue[e.itemID] == "vendor" and not e.inSet and not e.gone and e.vendorUnit > 0 and not db.auto[e.itemID] then
+        if db.queue[e.itemID] == "vendor" and not e.inSet and e.vendorUnit > 0 and not db.auto[e.itemID] then
             out[#out + 1] = { e = e, how = "Queue" }
         end
     end
     if db.opts.grayOn then
         for _, e in ipairs(entries) do
-            if e.quality == 0 and e.vendorUnit > 0 and not e.gone and not e.inSet and not db.ignore[e.itemID] and not db.auto[e.itemID] then
+            if e.quality == 0 and e.vendorUnit > 0 and not e.inSet and not db.ignore[e.itemID] and not db.auto[e.itemID] then
                 out[#out + 1] = { e = e, how = "Gray" }
             end
         end
@@ -619,8 +466,6 @@ function Logic.sum(list)
     return total
 end
 
-Logic.LOADING = { key = "gfas:loading", name = "Loading" }
-
 -- Categories that only hold other categories take no items themselves, so they get no header.
 function Logic.leafCategories(categories)
     local isParent = {}
@@ -632,34 +477,6 @@ function Logic.leafCategories(categories)
         if not isParent[c.key] then out[#out + 1] = c end
     end
     return out
-end
-
--- items to show under a category header, in the order of categories ({ key, name } each). An item whose key is
--- not listed (still loading, or its category was deleted) goes under Loading until it is asked about again.
-function Logic.groupByCategory(entries, categories, hideEmpty)
-    local byKey, order = {}, {}
-    local function group(key, name)
-        local g = byKey[key]
-        if not g then
-            g = { key = key, name = name, items = {} }
-            byKey[key] = g
-            order[#order + 1] = g
-        end
-        return g
-    end
-    for _, c in ipairs(categories or {}) do group(c.key, c.name) end
-    for _, e in ipairs(entries) do
-        local g = (e.category and byKey[e.category]) or group(Logic.LOADING.key, Logic.LOADING.name)
-        g.items[#g.items + 1] = e
-    end
-    if hideEmpty then
-        local kept = {}
-        for _, g in ipairs(order) do
-            if #g.items > 0 then kept[#kept + 1] = g end
-        end
-        order = kept
-    end
-    return order
 end
 
 -- History saved a category name from EllesmereUI; it now keeps a Categorizor key. A name that matches a category
@@ -907,13 +724,13 @@ end
 function Logic.auctionItems(entries, db)
     local out, totals = {}, {}
     for _, e in ipairs(entries) do
-        if not e.gone then totals[e.itemID] = (totals[e.itemID] or 0) + e.count end
+        totals[e.itemID] = (totals[e.itemID] or 0) + e.count
     end
     for _, e in ipairs(entries) do
         local q = db.queue and db.queue[e.itemID]
         local keep = q == "always" and db.keep and db.keep[e.itemID]
         local held = keep and totals[e.itemID] <= keep
-        if not e.gone and not e.bound and q and q ~= "vendor" and not held then out[#out + 1] = e end
+        if not e.bound and q and q ~= "vendor" and not held then out[#out + 1] = e end
     end
     return out
 end

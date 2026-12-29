@@ -4,12 +4,9 @@ local BagLogic = {}
 ns.BagLogic = BagLogic
 
 -- The sidebar's own order for Categorizor's top-level categories; Categorizor's order says where items land, not
--- where they are drawn. Reagent Bag comes from this addon, since it depends on where an item sits.
-BagLogic.TOP_ORDER = { "field_kit", "fishing", "professions", "equipment", "gfas:sets", "gfas:reagentbag", "quests",
+-- where they are drawn.
+BagLogic.TOP_ORDER = { "field_kit", "fishing", "professions", "equipment", "gfas:sets", "quests",
     "containers", "keys", "junk", "miscellaneous" }
-BagLogic.PLACES = {
-    { key = "gfas:reagentbag", name = "Reagent Bag" },
-}
 
 -- categories: Categorizor's list ({ key, name, icon, parent }). sets: the character's equipment sets
 -- ({ id, name, icon, items = { [itemID] = true } }). Returns the top-level nodes in sidebar order, each
@@ -25,15 +22,12 @@ function BagLogic.tree(categories, sets)
         return n
     end
     for _, c in ipairs(categories) do node(c) end
-    for _, c in ipairs(BagLogic.PLACES) do
-        if not byKey[c.key] then node(c) end
-    end
     for _, n in ipairs(nodes) do
         local p = n.parent and byKey[n.parent]
         if p then p.children[#p.children + 1] = n else top[#top + 1] = n end
     end
     if sets and #sets > 0 then
-        local view = { key = "gfas:sets", name = "Gear Sets", view = true, children = {}, items = {} }
+        local view = { key = "gfas:sets", name = "Gear Sets", icon = "Interface\\Icons\\INV_Helmet_01", view = true, children = {}, items = {} }
         for _, set in ipairs(sets) do
             view.children[#view.children + 1] = { key = "gfas:set:" .. tostring(set.id), name = set.name, icon = set.icon,
                 view = true, items = set.items or {}, children = {} }
@@ -97,11 +91,29 @@ function BagLogic.counts(entries, tree)
     return out
 end
 
+-- One row per item: stacks of the same item add up. Gear with another item level or suffix has another link,
+-- so it keeps its own row. The first stack's bag and slot stand for the row (tooltip, clicks).
+function BagLogic.merge(entries)
+    local out, byKey = {}, {}
+    for _, e in ipairs(entries) do
+        local key = e.link or e.itemID
+        local row = byKey[key]
+        if row then
+            row.count = row.count + (e.count or 1)
+            row.stacks[#row.stacks + 1] = e
+        else
+            row = setmetatable({ count = e.count or 1, stacks = { e } }, { __index = e })
+            byKey[key] = row
+            out[#out + 1] = row
+        end
+    end
+    return out
+end
+
 local function sortItems(list, sortKey, descending)
     table.sort(list, function(a, b)
         local av, bv
-        if sortKey == "ilvl" then av, bv = a.ilvl or 0, b.ilvl or 0
-        elseif sortKey == "count" then av, bv = a.count or 1, b.count or 1
+        if sortKey == "count" then av, bv = a.count or 1, b.count or 1
         elseif sortKey == "vendor" then av, bv = (a.vendorUnit or 0) * (a.count or 1), (b.vendorUnit or 0) * (b.count or 1)
         elseif sortKey == "ah" then av, bv = (a.ahUnit or 0) * (a.count or 1), (b.ahUnit or 0) * (b.count or 1)
         end

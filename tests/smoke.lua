@@ -1,4 +1,4 @@
--- Loads every addon file against stubbed WoW globals and walks the UI.
+-- Loads every addon file against stubbed WoW globals and walks the bag window and the selling, mail and auction code.
 local fails = 0
 local function check(cond, msg) if not cond then fails = fails + 1; print("FAIL " .. msg) end end
 
@@ -204,7 +204,7 @@ GetBuybackItemLink = function(i) return "|Hitem:" .. buybackList[i].id .. "|h[x]
 GetBuybackItemInfo = function(i) return "x", 1, 0, buybackList[i].qty end
 
 local ns = {}
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "UI.lua", "Bags.lua", "Options.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "Mail.lua", "Auction.lua", "Minimap.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -311,12 +311,11 @@ do
     check(not B.frame:IsShown(), "/gfas bags closes it again")
 end
 
--- open a vendor: gray auto-sell runs (Ruined Pelt) and the window builds
+-- open a vendor: gray auto-sell runs (Ruined Pelt)
 fire("MERCHANT_SHOW")
 check(ns.merchantOpen, "merchant open")
 check(used[3] == true, "gray item sold on open")
 check(#ns.db().sold >= 1 and ns.db().sold[1].how == "Gray", "gray sale recorded in history")
-check(ns.ui.frame and ns.ui.frame:IsShown(), "window shown")
 do
     local by = {}
     for _, e in ipairs(ns.entries) do by[e.itemID] = e end
@@ -336,90 +335,27 @@ do
     table.remove(sold); table.remove(sold)
 end
 
-local ui = ns.ui
--- each primary tab and option sub-tab renders without error
-for _, tab in ipairs({ "sell", "sold", "mail", "auction", "auto", "ignored", "options" }) do
-    ui.setTab(tab); ns.updateUI()
-end
-check(ui.top == "options", "Options is a primary tab")
-for _, sub in ipairs({ "selling", "queueopt", "auctionopt", "history", "display", "keys" }) do
-    ui.setTab("options", true); ui.setSub(sub)
-end
-ui.setTab("auto"); ui.setTab("options"); ui.setTop("rules"); ns.updateUI()
-check(ui.top == "rules" and ui.listMode() == "auto", "the Rules tab reopens on the list you were last on")
-ui.setTab("ignored"); ns.updateUI()
-check(ui.listMode() == "ignored", "the Ignored list sits under Rules")
-ui.setTab("sell")
-
 -- recommendation: Silk Robe and Linen Cloth say vendor at 20%, Smoldering Rune says auction
 local says = {}
 for _, e in ipairs(ns.entries) do says[e.name] = ns.recommendation(e) end
 check(says["Silk Robe"] == "vendor", "robe says vendor"); check(says["Linen Cloth"] == "vendor", "linen says vendor"); check(says["Smoldering Rune"] == "auction", "rune says auction")
 
-local nCols = #ui.advisorCols()
-ns.db().opts.colProfit = false
-check(#ui.advisorCols() == nCols - 1, "a column can be hidden")
-ns.db().opts.colProfit = true
-
--- clicks: the defaults are Left menu, Right main action, Middle ignore
-local function rowFor(name)
-    for _, r in ipairs(ui.rows) do
-        local rec = rawget(r, "rec")
-        if type(rec) == "table" and rec.e and rec.e.name == name then return r end
-    end
+local function entry(name)
+    for _, e in ipairs(ns.entries) do if e.name == name then return e end end
 end
-ui.setTab("sell"); ns.updateUI()
-local rune = rowFor("Smoldering Rune")
-ui.filter = "vendor"; ui.setTab("sell"); ns.updateUI()
-check(rowFor("Smoldering Rune") == nil, "the Vendor filter hides items recommended for auction")
-ui.filter = "all"; ns.updateUI()
-check(rune ~= nil, "rune row exists")
-ui.onRowClick(rune, "RightButton")
-check(ui.rowMenu and ui.rowMenu:IsShown(), "right-click opens the menu by default")
-check(rawget(ui.rowMenu.items[1], "reason") == nil, "sell to vendor works at a vendor")
-check(rawget(ui.rowMenu.items[2], "reason") == nil, "Auction can be queued at a vendor")
-ui.runAction(rune.rec.e, "auction")
-check(ns.db().queue[5] == "once", "Auction at a vendor queues the item")
-ui.runAction(rune.rec.e, "auction")
-check(ns.db().queue[5] == nil, "Auction again takes it out of the queue")
-ui.rowMenu:Hide()
-ui.runAction(rune.rec.e, "queue")
-check(ns.db().queue[5] ~= nil, "the Queue action queues the item even at a vendor")
-ns.db().queue[5] = nil
-ns.db().queue[5] = "vendor"
-ui.runAction(rune.rec.e, "auction", "once")
-check(ns.db().queue[5] == "once", "a vendor queue can be changed straight to Auction once")
-ui.runAction(rune.rec.e, "auction", "always")
-check(ns.db().queue[5] == "always", "Auction once can be changed to always")
-ui.runAction(rune.rec.e, "auction", "once")
-check(ns.db().queue[5] == "once", "Auction always can be changed back to once")
-ns.db().queue[5] = nil
-Logic = ns.Logic
-ns.Logic.setAuto(ns.db(), 5, true)
-ui.runAction(rune.rec.e, "auction", "once")
-check(not ns.db().auto[5] and ns.db().queue[5] == "once", "queuing for Auction takes the item off the Auto-Sell List")
-ns.db().queue[5] = nil
-ui.onRowClick(rune, "MiddleButton")
-check(ns.db().ignore[5] == true, "middle-click ignores")
-local flax = rowFor("Linen Cloth")
-if flax then
-    ui.runAction(flax.rec.e, "sell", "remove")
-    check(not ns.db().auto[flax.rec.e.itemID], "Stop selling it clears the Auto-Sell List")
+
+-- the Auto-Sell List never takes a gear set item
+check(ns.addAuto(2) == false and ns.db().auto[2] == nil, "gear set not added to auto-sell")
+check(ns.addAuto(1) and ns.db().auto[1] == true, "Linen Cloth added to auto-sell")
+
+-- selling never asks for confirmation, even for a gear set item
+do
+    local before = #ns.db().sold
+    check(ns.sellOne(entry("Light Leather Bracers"), "Click") and #ns.db().sold == before + 1, "the item sold at once")
+    flush()
 end
-local bracers = rowFor("Light Leather Bracers")
-ui.runAction(bracers.rec.e, "auto")
-check(ns.db().auto[2] == nil, "gear set not added to auto-sell")
-local linen = rowFor("Linen Cloth")
-ui.runAction(linen.rec.e, "auto")
-check(ns.db().auto[1] == true, "menu entry adds to auto-sell")
 
--- selling never opens a confirmation window, even for a gear set item
-local before = #ns.db().sold
-ui.onRowClick(bracers, "LeftButton"); flush()
-check(not (ui.modal and ui.modal:IsShown()), "no confirmation window opens")
-check(#ns.db().sold == before + 1, "the item sold at once")
-
--- auto-sell on the next visit sells Linen Cloth, never the gear set item
+-- Linen Cloth sells on the next visit
 fire("MERCHANT_CLOSED"); used[1] = nil
 fire("MERCHANT_SHOW")
 check(used[1] == true, "auto-sell list sold on open")
@@ -437,56 +373,25 @@ SlashCmdList.GOINGFORASONG("icons")
 print = realPrint
 check(#printed > 15 and printed[1]:find("candidate icons", 1, true), "/gfas icons lists the candidates")
 
--- sold tab groups this session
-ns.db().opts.soldGroupBy = "day"
-ui.setTab("sold"); ns.updateUI()
-check(ui.rows[1].rec and ui.rows[1].rec.kind == "header" and ui.rows[1].rec.title == "This session", "sold tab starts with this session")
-ns.db().opts.soldGroupBy = "category"
-ns.updateUI()
-check(ui.rows[1].rec and ui.rows[1].rec.kind == "header" and ui.rows[1].rec.key:find("^soldcat:"), "sold tab can group by category")
-
--- the mouse buttons are fixed: left acts, right opens the menu, middle ignores
-check(ns.Logic.clickAction(ns.db().opts, "LeftButton") == "main" and ns.Logic.clickAction(ns.db().opts, "RightButton") == "menu" and ns.Logic.clickAction(ns.db().opts, "MiddleButton") == "ignore", "the mouse buttons are fixed")
-ui.setTab("sell"); ns.updateUI()
-local robe = rowFor("Silk Robe")
-if robe then
-    ui.onRowClick(robe, "MiddleButton")
-    check(ns.db().ignore[4] == true, "middle-click ignores the item")
-end
-
--- the mailbox: the panel follows it, Auction items are mailed in one mail, and the history records them
+-- the mailbox: Auction items are mailed in one mail, and the history records them
 fire("MERCHANT_CLOSED")
 ns.db().ignore = {}
 used = {}
 ns.db().opts.mailTo = "Kyun"
 ns.db().queue[5] = "once"
-ns.db().opts.mailAsk = true
 fire("MAIL_SHOW")
 check(ns.mailOpen and ns.where() == "mail", "mailbox open")
 AuctionHouseFrame = Frame.new(); AuctionHouseFrame:Hide()
 ns.ahOpen = true
 check(ns.where() == "mail", "a stale auction house flag is ignored once its frame is gone")
 ns.ahOpen = false
-check(ns.ui.frame:IsShown(), "panel shown at the mailbox")
-check(ui.tab == "sell" and ui.filter == "auction" and ui.queuedOnly.auction, "the Advisor opens on Auction, queued only, with the mailbox")
-ns.updateUI()
-local queuedRow = rowFor("Smoldering Rune")
-check(queuedRow ~= nil, "queued item listed in the Advisor")
-check(ui.actionBtn:IsShown(), "Send all shows at the mailbox on the queue filter")
-ns.db().opts.clickLeft = "main"
-queuedRow.scripts.OnClick(queuedRow, "LeftButton")
-check(ui.mailPanel and ui.mailPanel:IsShown(), "clicking a queued row at the mailbox opens the Mail panel instead of sending")
-check(#sentMails == 0, "opening the panel sends nothing")
-ui.mailPanel:Hide()
 -- the game raises a mail event from inside ClearSendMail, before the run has sent anything
 ClearSendMail = function() fire("MAIL_SEND_SUCCESS") end
-ui.actionBtn.scripts.OnClick(); fire("MAIL_SEND_SUCCESS")
+ns.refresh()
+check(#ns.mailCandidates() == 1 and ns.mailCandidates()[1].itemID == 5, "the queued item is ready to mail")
+ns.mailItems(ns.mailCandidates()); fire("MAIL_SEND_SUCCESS")
 check(#sentMails == 1 and sentMails[1].to == "Kyun", "one mail sent to the chosen character")
 check(#ns.db().mailLog >= 1, "mail history recorded")
-ui.setTab("mail"); ns.updateUI()
-check(ui.top == "history", "the Mailed list sits under History")
-check(ui.rows[1].rec and ui.rows[1].rec.kind == "header" and ui.rows[2].rec.kind == "mail", "mail history groups by day")
-ui.setTab("sell"); ns.updateUI()
 for _, e in ipairs(ns.entries) do if e.bound then check(ns.mailBlock(e) ~= nil, "bound items cannot be mailed") end end
 
 -- auction mails fill the Auction tab once, however often the mailbox opens
@@ -495,19 +400,13 @@ inbox = { { subject = "Auction successful: Silk Robe (1)", money = 5400, price =
 fire("MAIL_INBOX_UPDATE"); fire("MAIL_INBOX_UPDATE")
 check(#ns.db().auctionLog == 2, "each auction mail counted once")
 check(ns.db().auctionLog[1].received == 5225, "gold received is the sale minus the cut")
-ui.setTab("auction"); ns.updateUI()
-check(ui.rows[1].rec and ui.rows[1].rec.kind == "header" and ui.rows[2].rec.kind == "auction", "the Auctioned list groups by category with one row per item")
-ns.db().opts.auctionGroupBy = "day"; ns.updateUI()
-check(ui.rows[1].rec and ui.rows[1].rec.kind == "auction", "the Auctioned list can be a flat list")
-ns.db().opts.auctionGroupBy = "category"
 fire("MAIL_CLOSED")
 check(not ns.mailOpen, "mailbox closed")
 fire("MAIL_SHOW")
 check(ns.mailOpen and ns.where() == "mail", "mailbox reopened")
 MailFrame:Hide()
 flush()
-check(not ns.mailOpen and ns.where() == nil, "the panel follows the mail window closing even when MAIL_CLOSED never arrives")
-check(not (_G.GoingForASongFrame and _G.GoingForASongFrame:IsShown()), "the panel is hidden when the mail window hides alone")
+check(not ns.mailOpen and ns.where() == nil, "the mail window closing counts even when MAIL_CLOSED never arrives")
 
 ns.db().chars = { Other = { full = "Other Person", rule = ns.ruleKey() }, Far = { full = "Far Away", rule = "Other realm Alliance" }, Old = {} }
 local mailable = ns.mailCharacters()
@@ -517,57 +416,6 @@ do
     local row = { itemID = 99, count = 31, stacks = { { itemID = 99, count = 11, bag = 0, slot = 1 }, { itemID = 99, count = 20, bag = 0, slot = 2 } } }
     local plan = ns.mailPlan(row, 25)
     check(#plan == 2 and plan[1].take == 20 and plan[2].take == 5, "a mail quantity takes whole stacks first, then part of the last")
-end
-
-do
-    local d = ns.db()
-    d.queue = {}
-    ui.filter, ui.search.sell = "all", ""
-    ui.queuedOnly.auction, ui.queuedOnly.vendor = false, false
-    ui.setTab("sell"); ns.updateUI()
-    local list = ui.shownEntries()
-    check(#list > 0, "the bulk actions have rows to act on")
-    ui.bulkQueue(list)
-    local queuedAuction, queuedVendor = 0, 0
-    for _, q in pairs(d.queue) do
-        if q == "vendor" then queuedVendor = queuedVendor + 1 elseif q == "once" then queuedAuction = queuedAuction + 1 end
-    end
-    check(queuedAuction + queuedVendor > 0, "queue everything by recommendation queues items")
-    ui.filter = "all"; ui.queuedOnly.all = true; ns.updateUI()
-    local nAll = #ui.shownEntries()
-    local expected = 0
-    for _, e in ipairs(Logic and Logic.sellList(ns.entries, d) or ns.Logic.sellList(ns.entries, d)) do
-        if d.queue[e.itemID] ~= nil or d.auto[e.itemID] ~= nil then expected = expected + 1 end
-    end
-    check(nAll == expected and nAll > 0, "Queued only on All Items shows the queued items")
-    ui.queuedOnly.all = false
-    ui.filter = "vendor"; ui.queuedOnly.vendor = true; ns.updateUI()
-    for _, e in ipairs(ui.shownEntries()) do check(d.queue[e.itemID] == "vendor" or d.auto[e.itemID], "queued only shows just what is queued for the vendor") end
-    ui.bulkRemove(ui.shownEntries())
-    for _, q in pairs(d.queue) do check(q ~= "vendor", "remove all clears the vendor queue") end
-    d.queue = {}
-    ui.filter = "all"; ui.queuedOnly.vendor = false
-end
-
-do
-    local frame = ns.ui.frame
-    frame:Show()
-    GoingForASong_Toggle()
-    check(not frame:IsShown(), "the toggle key hides the window")
-    GoingForASong_Toggle()
-    check(frame:IsShown(), "the toggle key shows the window again")
-end
-
-do
-    local d = ns.db()
-    d.queue = {}
-    fire("MERCHANT_CLOSED")
-    ui.setTab("sell"); ns.updateUI()
-    local row = rowFor("Smoldering Rune")
-    ui.openMenu(row.rec.e)
-    ui.rowMenu.fly3.rows[1].scripts.OnClick()
-    check(d.queue[row.rec.e.itemID] == "vendor", "Sell to vendor, Once from the menu queues the item away from a vendor")
-    d.queue = {}
 end
 
 -- the auction house: modern posting, one listing per click
@@ -589,26 +437,22 @@ C_AuctionHouse = {
 ns.db().queue[5] = "always"
 fire("AUCTION_HOUSE_SHOW")
 check(ns.where() == "auction", "auction house open")
-check(ui.tab == "sell" and ui.filter == "auction" and ui.queuedOnly.auction, "the Advisor opens on Auction, queued only, with the auction house")
-ns.updateUI()
-local function E() return rowFor("Smoldering Rune").rec.e end
-check(rowFor("Smoldering Rune") ~= nil, "queued item listed in the Advisor")
+ns.refresh()
+local function E() return entry("Smoldering Rune") end
+check(E() ~= nil, "the queued item is in the bags")
 check(#searched == 0, "opening the auction house searches nothing until the gamer asks")
 check(#posted == 0 and ns.postBlock(E()) ~= nil, "no posting before the live price is in")
 do
-    local r = rowFor("Smoldering Rune"); r.scripts.OnClick(r, "LeftButton")
-    check(#searched == 1 and searched[1] == 5, "clicking the row searches the live price of that item")
+    ns.checkPrice(E(), true)
+    check(#searched == 1 and searched[1] == 5, "a price check searches the live price of that item")
     local realCount = C_AuctionHouse.GetNumCommoditySearchResults
     C_AuctionHouse.GetNumCommoditySearchResults = function() return 0 end
     for _ = 1, 3 do fire("COMMODITY_SEARCH_RESULTS_UPDATED", 5) end
     C_AuctionHouse.GetNumCommoditySearchResults = realCount
-    ns.updateUI()
-    check(ns.priceState(E()) == "none" and ui.priceFrame and ui.priceFrame:IsShown(), "a clicked item with no listings still opens the Prices panel")
-    ui.priceFrame:Hide()
+    check(ns.priceState(E()) == "none", "three empty answers mean nobody is selling it")
     ns.checkPrice(E(), true)
 end
 fire("COMMODITY_SEARCH_RESULTS_UPDATED", 5)
-ns.updateUI()
 check(ns.listingFor(E()) == 5999, "price follows the cheapest listing that is not mine, less the undercut")
 do
     local e = E()
@@ -627,10 +471,6 @@ do
     check(ns.priceState(e) == "ready", "a later check finds the listings again")
 end
 check(ns.priceTiers(E()) and #ns.priceTiers(E()) == 2, "the listings found are kept as price choices")
-ui.showPrices(E())
-check(ui.priceFrame:IsShown(), "the price list opens")
-ui.priceFrame.rows[2].scripts.OnClick(ui.priceFrame.rows[2])
-check(ns.listingFor(E()) == 5999, "choosing the only other listing keeps its price less the undercut")
 ns.pickPrice(E(), 8000)
 check(ns.listingFor(E()) == 7999, "a chosen price replaces the lowest")
 ns.pickPrice(E(), nil)
@@ -638,15 +478,9 @@ ns.sale(E()).qty = 3
 ns.sale(E()).hours = 24
 ns.sale(E()).price = 12345
 check(ns.saleQty(E()) == 3 and ns.listingFor(E()) == 12345, "quantity and a typed price are kept")
-ns.updateUI()
-check(ui.priceFrame.copper.text == "45" or tostring(rawget(ui.priceFrame.copper, "text")) ~= nil, "price boxes follow the typed price")
 ns.sale(E()).qty, ns.sale(E()).hours, ns.sale(E()).price = nil, nil, nil
-ui.priceFrame:Hide()
-ns.db().opts.clickLeft = "main"
-do local r = rowFor("Smoldering Rune"); r.scripts.OnClick(r, "LeftButton") end
-check(#posted == 0 and ui.priceFrame:IsShown(), "clicking a queued row at the AH opens the Prices panel and posts nothing")
-ui.priceFrame.post.scripts.OnClick()
-check(#posted == 1, "the Post button in the panel posts the item")
+ns.postOne(E())
+check(#posted == 1, "one post per call")
 check(posted[1].qty == 7, "a commodity posts with every stack at once")
 check(posted[1].unit ~= nil and posted[1].hours == 2, "listing has a price and the 8 hour code")
 if hooked.PostCommodity then hooked.PostCommodity({ bag = 0, slot = 5 }, 2, 1, 100) end
@@ -693,12 +527,6 @@ __hook_BuybackItem(1)
 check(sale.back ~= nil, "buyback marks the sale")
 
 fire("MERCHANT_SHOW")
--- window size option rescales the window
-ns.db().opts.windowScale = 0.75
-ns.updateUI()
-check(ui.appliedScale == 0.75, "window scale applied live")
-ns.db().opts.windowScale = 1
-ns.updateUI()
 
 check(ns.skinName == "blizzard", "plain look without a skin addon")
 

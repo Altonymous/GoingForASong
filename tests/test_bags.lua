@@ -21,7 +21,7 @@ local cats = {
 local tree = B.tree(cats)
 local keys = {}
 for i, n in ipairs(tree) do keys[i] = n.key end
-eq(table.concat(keys, ","), "field_kit,professions,gfas:reagentbag,quests,custom:1,junk,miscellaneous",
+eq(table.concat(keys, ","), "field_kit,professions,quests,custom:1,junk,miscellaneous",
     "top level in sidebar order, the player's own before Junk")
 eq(tree[1].children[1].key, "camp", "children keep Categorizor's order")
 eq(#tree[1].children, 2, "both children under Field Kit")
@@ -67,7 +67,7 @@ local stree = B.tree(cats, { { id = 1, name = "Feral", icon = 5, items = { [10] 
     { id = 2, name = "Fishing", items = { [11] = true } } })
 local skeys = {}
 for i, n in ipairs(stree) do skeys[i] = n.key end
-eq(table.concat(skeys, ","), "field_kit,professions,gfas:sets,gfas:reagentbag,quests,custom:1,junk,miscellaneous", "Gear Sets after the categories it borrows from")
+eq(table.concat(skeys, ","), "field_kit,professions,gfas:sets,quests,custom:1,junk,miscellaneous", "Gear Sets after the categories it borrows from")
 local gear = { it("Claws", "armor", { itemID = 10 }), it("Pole", "weapons", { itemID = 11 }), it("Tent", "camp", { itemID = 12 }) }
 local sc = B.counts(gear, stree)
 eq(sc["gfas:set:1"], 2, "a set counts its items"); eq(sc["gfas:set:2"], 1, "an item in two sets counts in each")
@@ -82,5 +82,13 @@ eq(rows[3].e.name, "Claws", "with its items"); eq(rows[5].node.name, "Fishing", 
 eq(rows[6].e.name, "Pole", "the pole shows in both sets"); eq(#rows, 6, "and nothing else")
 rows = B.rows(gear, stree, "gfas:set:2", nil, { hideEmpty = true })
 eq(#rows, 2, "one set selected"); eq(rows[2].e.name, "Pole", "its item")
+
+-- stacks of one item share a row; gear with another link keeps its own
+local merged = B.merge({ { itemID = 1, link = "a", name = "Potion", count = 3, bag = 0, slot = 2 },
+    { itemID = 1, link = "a", name = "Potion", count = 5, bag = 1, slot = 4 },
+    { itemID = 2, link = "b1", name = "Sword", count = 1 }, { itemID = 2, link = "b2", name = "Sword", count = 1 } })
+eq(#merged, 3, "two potion stacks become one row, two swords stay apart")
+eq(merged[1].count, 8, "the counts add up"); eq(merged[1].bag .. ":" .. merged[1].slot, "0:2", "the first stack stands for the row")
+eq(#merged[1].stacks, 2, "the row knows its stacks")
 
 if fails == 0 then print("ok") else print(fails .. " failures") os.exit(1) end

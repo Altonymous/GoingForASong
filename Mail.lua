@@ -163,7 +163,7 @@ function ns.mailItems(list, over)
     local idx = 0
     local have, sentBy = {}, {}
     for _, o in ipairs(ns.entries) do
-        if not o.gone then have[o.itemID] = (have[o.itemID] or 0) + o.count end
+        have[o.itemID] = (have[o.itemID] or 0) + o.count
     end
     local run = {}
     sending = run

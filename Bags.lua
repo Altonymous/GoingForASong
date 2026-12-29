@@ -10,7 +10,7 @@ local TOP_H, FOOT_H, HEAD_H = 38, 30, 26
 local SIDE_W, RAIL_W = 156, 40
 local ITEM_H, GROUP_H = 44, 28
 local SIDE_ROW_H = 26
-local COLS = { { "ilvl", "iLvl", 44 }, { "count", "#", 36 }, { "vendor", "Vendor", 96 }, { "ah", "AH", 96 }, { "profit", "Profit", 90 } }
+local COLS = { { "count", "#", 36 }, { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 } }
 
 local function db() return ns.db() end
 
@@ -36,10 +36,6 @@ end
 
 local function cell(e, key)
     local count = e.count or 1
-    if key == "ilvl" then
-        local isGear = e.ilvl and e.ilvl > 1 and (e.category == "weapons" or e.category == "armor" or e.category == "trinkets")
-        return isGear and tostring(e.ilvl) or "", ""
-    end
     if key == "count" then return count > 1 and tostring(count) or "", "" end
     if key == "vendor" then
         if not e.vendorUnit or e.vendorUnit == 0 then return "|cff8898a8-|r", "" end
@@ -62,12 +58,12 @@ function bags.read()
     local first, last = ns.bagRange()
     for bag = first, last do
         for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
-            local e = ns.readSlot(bag, slot, true)
+            local e = ns.readSlot(bag, slot)
             if e then out[#out + 1] = e end
         end
         free = free + (C_Container.GetContainerNumFreeSlots and C_Container.GetContainerNumFreeSlots(bag) or 0)
     end
-    bags.entries, bags.free = out, free
+    bags.entries, bags.free = BagLogic.merge(out), free
     return out
 end
 

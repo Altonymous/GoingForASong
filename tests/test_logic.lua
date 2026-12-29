@@ -69,15 +69,9 @@ eq(L.ago(30), "just now", "ago now")
 eq(L.ago(8040), "2h 14m ago", "ago hours")
 eq(L.ago(90061), "1d 1h ago", "ago days")
 
--- grouping
+-- categories
 local cats = { { key = "weapons", name = "Weapons" }, { key = "armor", name = "Armor" }, { key = "supplies", name = "Supplies" },
     { key = "miscellaneous", name = "Miscellaneous" } }
-local es = { item({ category = "armor" }), item({ category = "supplies" }), item({ category = "armor" }) }
-local g = L.groupByCategory(es, cats, true)
-eq(#g, 2, "empty hidden"); eq(g[1].name, "Armor", "order"); eq(g[1].key, "armor", "group key"); eq(#g[1].items, 2, "items grouped")
-eq(#L.groupByCategory(es, cats, false), 4, "empty shown")
-g = L.groupByCategory({ item({ category = nil }), item({ category = "custom:9" }) }, cats, true)
-eq(#g, 1, "loading and unknown keys share one group"); eq(g[1].key, "gfas:loading", "under Loading"); eq(#g[1].items, 2, "both there")
 local leaves = L.leafCategories({ { key = "field_kit", name = "Field Kit" }, { key = "camp", name = "Camp", parent = "field_kit" }, { key = "junk", name = "Junk" } })
 eq(#leaves, 2, "a parent gets no header"); eq(leaves[1].key, "camp", "its children do")
 
@@ -131,9 +125,9 @@ eq(lost[1], "Odd", "and named"); eq(byName.Housing, nil, "a built-in with no Cat
 eq(byName["Quest Items"], nil, "quest items are never moved, even from Miscellaneous")
 eq(#list, 3, "Camp, Herbs, Odd"); eq(#left, 5, "five left to the defaults (279950 is still loading)")
 
-local pf = L.fillProfile({ opts = { groupBy = "eui", soldGroupBy = "eui", mailGroupBy = "day" } })
-eq(pf.opts.groupBy, "category", "EllesmereUI grouping becomes Categories"); eq(pf.opts.soldGroupBy, "category", "for history too")
-eq(pf.opts.mailGroupBy, "day", "other choices stay")
+local pf = L.fillProfile({ lastTab = "sell", collapsed = {}, opts = { groupBy = "category", keys = {}, colRec = true, grayOn = false } })
+eq(pf.opts.groupBy, nil, "Advisor settings are dropped"); eq(pf.opts.keys, nil, "its keys too"); eq(pf.lastTab, nil, "and its tab")
+eq(pf.opts.grayOn, false, "other settings stay")
 
 -- sold history grouping and pruning
 local sdb = L.fillDefaults({})
@@ -192,23 +186,7 @@ do
     eq(g.Fish.median, 3, "gain is received minus vendor price"); eq(g.Kit.median, nil, "no vendor price, no gain")
 end
 
--- a sale never moves the rows below it
-do
-    local a = { bag = 0, slot = 1, itemID = 9, count = 5 }
-    local b = { bag = 0, slot = 2, itemID = 9, count = 4 }
-    local c = { bag = 0, slot = 3, itemID = 9, count = 3 }
-    local first = L.keepLayout(nil, { a, b, c })
-    local after = L.keepLayout(first, { { bag = 0, slot = 3, itemID = 9, count = 3 }, { bag = 0, slot = 1, itemID = 9, count = 5 }, { bag = 0, slot = 4, itemID = 8, count = 1 } })
-    eq(#after, 4, "sold row stays, new row added")
-    eq(after[1].slot, 1, "first stays first"); eq(after[2].gone, true, "sold stack stays as a gone row"); eq(after[3].slot, 3, "third stays third"); eq(after[4].slot, 4, "new stack last")
-    eq(#L.sellList(after, { ignore = {} }), 3, "gone rows are not counted")
-end
 
-do
-    local first = L.keepLayout(nil, { { bag = 0, slot = 1, itemID = 9, count = 5 }, { bag = 0, slot = 2, itemID = 8, count = 1 } })
-    local moved = L.keepLayout(first, { { bag = 0, slot = 7, itemID = 9, count = 5 }, { bag = 0, slot = 2, itemID = 8, count = 1 } })
-    eq(#moved, 2, "a moved stack does not duplicate"); eq(moved[1].slot, 7, "moved stack keeps its row"); eq(moved[1].gone, nil, "moved stack is not gone")
-end
 
 do
     local d = L.fillDefaults({})
@@ -254,7 +232,7 @@ do
     eq(L.matches("ARMOR", "Medium Armor Kit"), true, "case does not matter")
 end
 
--- what the Advisor offers to mail or post
+-- what is ready to mail or post
 do
     local d = L.fillDefaults({})
     local auction = item({ itemID = 1, vendorUnit = 100, ahUnit = 400 })
@@ -319,40 +297,6 @@ do
     eq(text:find("safer choice", 1, true) ~= nil, true, "explain says why vendor won")
 end
 
-do
-    local opts = L.fillDefaults({}).opts
-    local function e(name, vendor, ah, count, extra)
-        local t = item({ name = name, vendorUnit = vendor, ahUnit = ah, count = count or 1 })
-        for k, v in pairs(extra or {}) do t[k] = v end
-        return t
-    end
-    local a, b, c, d = e("Bolt", 10, 100), e("Axe", 50, 80, 2), e("Cloth", 5, false), e("Dust", 5, 5000, 1, { bound = true })
-    local list = { a, b, c, d }
-    local function names(l) local out = {} for i, x in ipairs(l) do out[i] = x.name end return table.concat(out, ",") end
-    local function by(key, desc, rec)
-        return names(L.sortEntries(list, desc, function(x) return L.sortValue(key, x, opts, rec and rec[x.name]) end))
-    end
-    eq(by("name", false), "Axe,Bolt,Cloth,Dust", "name sorts A to Z")
-    eq(by("name", true), "Dust,Cloth,Bolt,Axe", "name sorts Z to A")
-    eq(by("vendor", true), "Axe,Bolt,Cloth,Dust", "vendor biggest stack total first, ties keep their order")
-    eq(by("ah", true), "Dust,Axe,Bolt,Cloth", "AH biggest first, no price last")
-    eq(by("ah", false), "Bolt,Axe,Dust,Cloth", "AH smallest first still puts no price last")
-    eq(by("flags", false), "Dust,Bolt,Axe,Cloth", "soulbound items come before untagged ones")
-    eq(by("rec", false, { Bolt = "vendor", Axe = "auction", Cloth = "scan", Dust = "" }), "Axe,Bolt,Cloth,Dust", "recommendation: auction, vendor, scan, then none")
-    eq(names(list), "Bolt,Axe,Cloth,Dust", "the original list is not changed")
-
-    local s = L.nextSort(nil, "name")
-    eq(s.key .. tostring(s.desc), "namefalse", "first click on a text column sorts A to Z")
-    s = L.nextSort(s, "name")
-    eq(tostring(s.desc), "true", "second click reverses it")
-    eq(L.nextSort(s, "name"), nil, "third click clears the sort")
-    s = L.nextSort(nil, "profit")
-    eq(tostring(s.desc), "true", "money columns sort biggest first")
-    s = L.nextSort(s, "profit")
-    eq(tostring(s.desc), "false", "second click on a money column reverses it")
-    eq(L.nextSort(s, "profit"), nil, "third click clears it")
-    eq(L.nextSort({ key = "name", desc = false }, "vendor").key, "vendor", "another column starts over")
-end
 
 print(fails == 0 and "ok" or (fails .. " failures"))
 
@@ -420,14 +364,6 @@ do
 end
 
 do
-    local function e(id, bag, slot, count) return { itemID = id, bag = bag, slot = slot, count = count, vendorUnit = 1 } end
-    local old = { e(1, 0, 1, 5), e(2, 0, 2, 5), e(3, 0, 3, 5) }
-    local fresh = { e(1, 0, 1, 5), e(2, 0, 2, 5), e(3, 0, 3, 5), e(1, 0, 9, 5) }
-    local merged = L.keepLayout(old, fresh)
-    eq(merged[2].itemID, 1, "a new stack joins the other stacks of its item")
-    eq(merged[4].itemID, 3, "the rows after it keep their order")
-end
-do
     local d = L.fillDefaults({})
     d.queue[1] = "vendor"; d.queue[2] = "once"
     local entries = { { itemID = 1, vendorUnit = 5, count = 1 }, { itemID = 2, vendorUnit = 5, count = 1 } }
@@ -439,16 +375,3 @@ do
     eq(a[1].itemID, 2, "the Auction queue holds the auction item")
 end
 
-do
-    local opts = { keys = { ignore = "BUTTON3", sellalways = "SHIFT-A" } }
-    eq(L.clickAction(opts, "LeftButton"), "main", "left-click acts")
-    eq(L.clickAction(opts, "RightButton"), "menu", "right-click opens the menu")
-    eq(L.clickAction(opts, "MiddleButton"), "ignore", "middle mouse ignores by default")
-    local action, rule = L.keyAction(opts, "SHIFT-A")
-    eq(action .. rule, "sellalways", "a key gives its action and rule")
-    eq(L.keyAction(opts, "CTRL-B"), nil, "an unbound key gives nothing")
-    eq(L.keyName("SHIFT-A"), "Shift-A", "keys read plainly")
-    eq(L.keyName("BUTTON3"), "Middle Mouse", "the middle button reads plainly")
-    eq(L.keyName(nil), "Not bound", "no key reads as not bound")
-    eq(L.fillProfile({}).opts.keys.ignore, "BUTTON3", "middle mouse ignores out of the box")
-end

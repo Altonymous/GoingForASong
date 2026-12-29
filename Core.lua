@@ -9,7 +9,7 @@ ns.session = tostring(time()) .. "-" .. tostring(math.random(1000, 9999))
 ns.stat = { scans = 0, sold = 0 }
 
 -- Settings, the ignore, auto-sell and warning lists belong to the character. History and prices are shared.
-local PROFILE_KEYS = { opts = true, auto = true, queue = true, keep = true, collapsed = true, lastTab = true, sold = true, bags = true }
+local PROFILE_KEYS = { opts = true, auto = true, queue = true, keep = true, sold = true, bags = true }
 local RULE_KEYS = { mailLog = true, auctionLog = true, auctionSeen = true, known = true, lastScan = true, priceHist = true }
 
 -- WoW Forever has no realms and GetRealmName is empty there; the game says which ruleset is active.
@@ -160,14 +160,8 @@ end
 local function categorizor() return _G.Categorizor and _G.Categorizor.API end
 ns.hasCategories = function() return categorizor() ~= nil end
 
--- Kept here, not in Categorizor, since it depends on where an item sits rather than what it is.
-local REAGENT_BAG = { key = "gfas:reagentbag", name = "Reagent Bag" }
-local REAGENT_BAG_INDEX = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
-
--- The categories in draw order; withBagPlaces adds Reagent Bag, which only the bags have.
-function ns.categoryList(withBagPlaces)
+function ns.categoryList()
     local out = {}
-    if withBagPlaces then out[1] = REAGENT_BAG end
     local api = categorizor()
     local ok, cats = false, nil
     if api then ok, cats = pcall(api.GetCategories) end
@@ -209,29 +203,12 @@ function ns.categoryOf(item, bag, slot)
     if ok then return key, name end
 end
 
-local function bagCategory(e, bag, slot)
-    if REAGENT_BAG_INDEX and bag == REAGENT_BAG_INDEX then return REAGENT_BAG.key, REAGENT_BAG.name end
-    return ns.categoryOf(e.link or e.itemID, bag, slot)
-end
-
-function ns.groupModeFor(list)
-    if db().opts[list .. "GroupBy"] == "category" and categorizor() then return "category" end
-    return "day"
-end
-
-function ns.soldGroupMode() return ns.groupModeFor("sold") end
 
 function ns.classifyRecord(r)
     return (ns.categoryOf(r.link or r.itemID))
 end
 
 ns.classifyForSold = ns.classifyRecord
-
-function ns.groupMode()
-    local mode = db().opts.groupBy
-    if mode == "category" and not categorizor() then return "none" end
-    return mode
-end
 
 -- Enum.ItemBind: 1 bind on pickup, 4 quest, 7 and 8 account or Battle.net bound. None of these can go on the auction house.
 local NEVER_AUCTIONED = { [1] = true, [4] = true, [7] = true, [8] = true }
@@ -273,9 +250,6 @@ local function cannotUse(bag, slot)
     return false
 end
 
--- A new visit starts a fresh order; until then sold items stay in their place as gone rows.
-function ns.resetLayout() ns.layout = nil end
-
 local HEARTHSTONE = 6948
 local QUEST_CLASS = Enum and Enum.ItemClass and Enum.ItemClass.Questitem or 12
 
@@ -288,7 +262,7 @@ local function isQuestItem(bag, slot, itemID)
 end
 
 -- One bag slot as an entry, for any item: vendorUnit is nil while the item's data has not arrived.
-function ns.readSlot(bag, slot, withCategory)
+function ns.readSlot(bag, slot)
     local C = C_Container
     local info = C.GetContainerItemInfo(bag, slot)
     if not (info and info.itemID) then return nil end
@@ -308,7 +282,7 @@ function ns.readSlot(bag, slot, withCategory)
         setNames = type(setList) == "string" and setList or nil,
     }
     if e.bound and not e.inSet then e.unusable = cannotUse(bag, slot) end
-    if withCategory then e.category, e.categoryName = bagCategory(e, bag, slot) end
+    e.category, e.categoryName = ns.categoryOf(e.link or e.itemID, bag, slot)
     return e
 end
 
@@ -320,11 +294,10 @@ function ns.scan()
     local C = C_Container
     Logic.expireIgnores(db(), time(), UnitLevel and UnitLevel("player") or 1)
     local out, missing = {}, false
-    local grouped = ns.groupMode() == "category"
     local first, last = ns.bagRange()
     for bag = first, last do
         for slot = 1, C.GetContainerNumSlots(bag) or 0 do
-            local e = ns.readSlot(bag, slot, grouped)
+            local e = ns.readSlot(bag, slot)
             if not e or e.itemID == HEARTHSTONE then
             elseif e.vendorUnit == nil then
                 missing = true
@@ -335,8 +308,6 @@ function ns.scan()
         end
     end
     Logic.sortByValue(out)
-    out = Logic.keepLayout(ns.layout, out)
-    ns.layout = out
     ns.entries = out
     ns.missingInfo = missing
     ns.stat.scans = ns.stat.scans + 1
@@ -390,7 +361,6 @@ end
 local function recordOutsideSales(old)
     if not old then return end
     local now = time()
-    local changed = false
     for _, n in ipairs(Logic.newBuybacks(old, ns.buyback)) do
         if n.itemID then
             local own = Logic.findOwnSale(db(), n.itemID, n.qty, now)
@@ -402,11 +372,9 @@ local function recordOutsideSales(old)
                 Logic.addSold(db(), { t = now, session = ns.session, itemID = n.itemID, link = n.link,
                     name = n.name, quality = quality or 1, icon = n.icon, count = n.qty or 1,
                     total = n.price or 0, how = "Other", claimed = true, category = category })
-                changed = true
             end
         end
     end
-    if changed and ns.updateUI then ns.updateUI() end
 end
 
 local function hookBuyback()
@@ -414,9 +382,7 @@ local function hookBuyback()
     ns.buybackHooked = true
     hooksecurefunc("BuybackItem", function(index)
         local rec = ns.buyback and ns.buyback[index]
-        if rec and rec.itemID and Logic.markBuyback(db(), rec.itemID, rec.qty, time()) then
-            if ns.updateUI then ns.updateUI() end
-        end
+        if rec and rec.itemID then Logic.markBuyback(db(), rec.itemID, rec.qty, time()) end
     end)
 end
 
@@ -522,14 +488,13 @@ function ns.addAuto(itemID)
         if e.itemID == itemID and e.inSet then return false end
     end
     Logic.setAuto(db(), itemID, true)
-    if ns.updateUI then ns.updateUI() end
     return true
 end
 
 function ns.stackedRow(e)
     local row = setmetatable({ count = 0, stacks = {} }, { __index = e })
     for _, o in ipairs(ns.entries) do
-        if o.itemID == e.itemID and not o.gone then
+        if o.itemID == e.itemID then
             row.count = row.count + o.count
             row.stacks[#row.stacks + 1] = o
         end
@@ -539,24 +504,10 @@ end
 
 function ns.refresh()
     ns.scan()
-    if ns.updateUI then ns.updateUI() end
-    if ns.updateBags then ns.updateBags() end
-end
-
-function ns.toggleWindow()
-    local f = _G.GoingForASongFrame
-    if f and f:IsShown() then
-        f:Hide()
-    elseif ns.showUI then
-        ns.scan()
-        ns.showUI()
-    end
+    ns.updateBags()
 end
 
 BINDING_HEADER_GOINGFORASONG = "Going for a Song"
-BINDING_NAME_GOINGFORASONG_TOGGLE = "Show or hide the window"
-
-function GoingForASong_Toggle() ns.toggleWindow() end
 BINDING_NAME_GOINGFORASONG_BAGS = "Show or hide the bag window"
 function GoingForASong_ToggleBags() ns.toggleBags() end
 
@@ -608,26 +559,6 @@ frame:RegisterEvent("BAG_UPDATE_DELAYED")
 frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 frame:RegisterEvent("EQUIPMENT_SETS_CHANGED")
 
-local function closeIfIdle()
-    if ns.where() then
-        if ns.updateUI then ns.updateUI() end
-    elseif ns.hideUI then
-        ns.hideUI()
-    end
-end
-ns.closeIfIdle = closeIfIdle
-
--- the panel follows the mailbox and the auction house as it does the vendor; the Auction items are handled once the bags are read
-function ns.openedAt(where)
-    if ns.resetFilter then ns.resetFilter() end
-    if ns.showUI then ns.showUI() end
-    C_Timer.After(0.4, function()
-        if ns.where() ~= where then return end
-        ns.refresh()
-        if ns.autoAuction then ns.autoAuction(where) end
-    end)
-end
-
 -- The game may close the mailbox without MAIL_CLOSED reaching this addon, so the mail window hiding also counts.
 local MAIL_FRAMES = { "MailFrame", "ForeverMailMainFrame" }
 local mailHooked = {}
@@ -644,7 +575,6 @@ end
 local function mailGone()
     ns.mailOpen = false
     if ns.mailClosed then ns.mailClosed() end
-    ns.closeIfIdle()
 end
 
 local function watchMail()
@@ -678,7 +608,7 @@ end
 
 local refreshPending = false
 local function refreshSoon()
-    local open = _G.GoingForASongFrame and _G.GoingForASongFrame:IsShown()
+    local open = _G.GoingForASongBags and _G.GoingForASongBags:IsShown()
     if refreshPending or not (ns.where() or open) then return end
     refreshPending = true
     C_Timer.After(0.2, function()
@@ -688,7 +618,7 @@ local function refreshSoon()
 end
 
 local function convertHistory()
-    local cats = ns.categoryList(false)
+    local cats = ns.categoryList()
     if #cats == 0 then return end
     for _, p in pairs(SaibaSelloutDB.profiles) do Logic.convertCategoryKeys(p.sold, cats) end
     for _, r in pairs(SaibaSelloutDB.rulesets) do Logic.convertCategoryKeys(r.mailLog, cats) end
@@ -756,10 +686,7 @@ end
 
 frame:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" then
-        if arg1 ~= "GoingForASong" then
-            if ns.hookCraftFrames then ns.hookCraftFrames() end
-            return
-        end
+        if arg1 ~= "GoingForASong" then return end
         ns.me = UnitName("player") or "Unknown"
         migrate()
     elseif event == "PLAYER_LOGIN" then
@@ -774,7 +701,6 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     elseif event == "MERCHANT_SHOW" then
         ns.merchantOpen = true
         snapshotBuyback()
-        if ns.showUI then ns.showUI() end
         C_Timer.After(0.3, function()
             if not ns.merchantOpen then return end
             ns.autoSell()
@@ -782,20 +708,16 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         end)
     elseif event == "MERCHANT_CLOSED" then
         ns.merchantOpen = false
-        ns.closeIfIdle()
     elseif event == "MAIL_SHOW" then
         ns.mailOpen = true
         watchMail()
-        ns.openedAt("mail")
     elseif event == "MAIL_CLOSED" then
         mailGone()
     elseif event == "AUCTION_HOUSE_SHOW" then
         ns.ahOpen = true
-        if ns.ahShown then ns.ahShown() end
-        ns.openedAt("auction")
+        ns.ahShown()
     elseif event == "AUCTION_HOUSE_CLOSED" then
         ns.ahOpen = false
-        ns.closeIfIdle()
     elseif event == "MERCHANT_UPDATE" then
         recordOutsideSales(snapshotBuyback())
     elseif event == "GET_ITEM_INFO_RECEIVED" then

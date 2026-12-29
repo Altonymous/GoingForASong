@@ -190,7 +190,6 @@ local function finishCheck(mine, state)
     if current ~= mine then return end
     fresh[mine.key] = { state = state, t = time() }
     current = nil
-    if ns.updateUI then ns.updateUI() end
     C_Timer.After(0.3, startNext)
 end
 
@@ -215,7 +214,6 @@ runAttempt = function(mine)
     local a = ah()
     local old = fresh[mine.key]
     fresh[mine.key] = { state = "checking", attempt = id, t = time(), tiers = old and old.tiers, price = old and old.price }
-    if ns.updateUI then ns.updateUI() end
     local function send()
         if current ~= mine or mine.attempt ~= id then return end
         local ready = not a.IsThrottledMessageSystemReady or a.IsThrottledMessageSystemReady()
@@ -305,7 +303,6 @@ local function onResults(kind, arg)
     Logic.recordPrice(db().priceHist, mine.key, lowest, time())
     fresh[mine.key] = { state = "ready", price = lowest, tiers = tiers, t = time(), typical = typical }
     current = nil
-    if ns.updateUI then ns.updateUI() end
     C_Timer.After(0.3, startNext)
 end
 
@@ -417,18 +414,12 @@ function ns.postOne(e)
     return true
 end
 
-function ns.autoAuction(where)
-    local o = db().opts
-    local wanted = (where == "mail" and o.mailOffer) or (where == "auction" and o.postOffer)
-    if wanted and #Logic.auctionItems(ns.entries, db()) > 0 and ns.showQueue then ns.showQueue(where) end
-end
-
 function ns.dequeue(e)
     if ns.lastPartial then ns.lastPartial = false return end
     if db().queue[e.itemID] ~= "once" and db().queue[e.itemID] ~= true then return end
     if e.stacks then db().queue[e.itemID] = nil return end
     for _, o in ipairs(ns.entries) do
-        if o.itemID == e.itemID and not o.gone and (o.bag ~= e.bag or o.slot ~= e.slot) then return end
+        if o.itemID == e.itemID and (o.bag ~= e.bag or o.slot ~= e.slot) then return end
     end
     db().queue[e.itemID] = nil
 end
@@ -471,8 +462,7 @@ function ns.scanInbox()
     end
     if added then
         d.auctionLog = Logic.pruneLog(d.auctionLog, now, d.opts, "auction")
-        if ns.updateUI then ns.updateUI() end
-    end
+        end
 end
 
 function ns.vendorPriceFor(name, itemID)

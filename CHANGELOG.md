@@ -3,27 +3,18 @@
 ## Unreleased
 
 **Added**
-- Drag the corner at the bottom right to resize the window; double-click it to go back to the usual size.
-- Click a column header in the Advisor (Item, Tags, Vendor, AH, Profit, Recommendation) to sort inside each category; click again to reverse, a third time to reset.
-- Items that keep expiring unsold are no longer recommended for the auction house, and their row is tinted yellow with "Auction record: sold 1, failed 3" in the tooltip.
-- Right-click an item, then Keep an amount, to sell, post or mail only what is above that amount.
-- A Reagent Bag group in the Advisor, for items in the reagent bag.
+- A bag window (/gfas bags, a key binding or the minimap icon): every item under its Categorizor category, with a sidebar of categories and a Gear Sets section (one entry per equipment set), search, sorting by column, foldable headers, and the vendor, auction and profit values. It also opens and closes with your existing bags.
 - Your EllesmereUI Bags choices are brought into Categorizor once, for the items its defaults would leave in Miscellaneous.
-- A bag window (/gfas bags, or a key binding): every item under its category, with a sidebar of categories and a Gear Sets section (one entry per equipment set), search, sorting by column, foldable headers, and the vendor, AH and profit values. It also opens and closes with your existing bags.
 
 **Changed**
-- Keep an amount now holds wherever you post or mail from, whether the item is queued once, always or not at all.
+- Categories come from Categorizor, now a required addon, instead of EllesmereUI Bags; history keeps each sale's category through renames.
 - An item nobody is selling is priced from history (the last Auctionator scan, else the last price seen) instead of being blocked.
 - Selling never asks for confirmation; the vendor's buyback tab covers a mistake.
-- Bind-on-pickup, quest and account-bound items always count as bound, so they are never recommended for the auction house.
-- Categories come from Categorizor, now a required addon, instead of EllesmereUI Bags; history keeps each sale's category through renames.
-
-**Fixed**
-- The window now closes with the mailbox, even when the game never says the mailbox closed.
+- Bind-on-pickup, quest and account-bound items always count as bound, so they are never sent to the auction house.
 
 **Removed**
-- Post All: click an item to post it from its own window, as before.
-- The Actions button (Queue All, Remove All) in the Advisor, which did nothing.
+- The Advisor window, with its History, Rules and Options tabs and its key binding. The bag window takes its place; selling, mailing and posting by hand come back in its Actions column.
+- The Reagent Bag group: items in the reagent bag show under their own category.
 - The Ask before selling options, the "do not ask again" lists and the Warnings Off tab, since selling no longer asks.
 
 ## 2.0 (2026-12-07)
