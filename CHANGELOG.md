@@ -3,7 +3,7 @@
 ## Unreleased
 
 **Added**
-- At the auction house, Auction lists what can be posted in three parts: Queued for Auction in a strip above the column headers (with how far posting has got, such as 2 of 5), then Recommended for Auction and Other Auctionable Items. Each folds from its header and keeps the categories inside it; the item posting goes to next is lit, and an item skipped this visit says so. In Auction, left-click or drag a row to pick the item up and right-click it (in any part) to post it next.
+- At the auction house, Auction lists what can be posted in three parts: Queued for Auction in a strip above the column headers (with how far posting has got, such as 2 of 5), then Recommended for Auction and Other Auctionable Items. Each folds from its header and keeps the categories inside it; the item posting goes to next is lit, and an item skipped this visit says so. In Auction, left-click or drag a row to pick the item up and right-click it (in any part) to post it next. Its rows keep only the Auction and Protect buttons.
 - Only the item posting next has its auction house price checked, when it gets there, and again every 15 seconds while it waits; the last price stays usable during a re-check.
 - Drag the left edge of a value column's header (#, Vendor, Auction, Profit) to resize it, 30 to 240 px; each window remembers its own widths, and a double-click on the edge puts a column back.
 - A cooldown swirl with the time left on the row icon of an item on cooldown, in the bag and bank windows (not for alts, saved banks or the guild bank, which have no live slots).

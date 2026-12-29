@@ -115,6 +115,8 @@ local function paintCooldown(r, e)
     if start and dur and dur > 1.5 and on ~= 0 and on ~= false then cd:SetCooldown(start, dur) else cd:Clear() end
 end
 local ACT_W = #BagLogic.ACTIONS * (ACT_SIZE + ACT_GAP) + 10
+-- the Auction view is only about posting: queue it, or protect it out of the list
+local AUCTION_ACTS = { auction = true, protect = true }
 local COLS = { { "count", "#", 50 }, { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 } }
 -- nothing can be done to an item while it is in the bank, so the bank has no Actions column
 if hasActs then COLS[#COLS + 1] = { "actions", "Actions", ACT_W } end
@@ -651,10 +653,14 @@ local function fillRow(r, rec, width)
         cl.main:SetWidth(colW(col) - 8)
         cl.sub:SetWidth(colW(col) - 8)
         if col[1] == "actions" then
-            for n, b in ipairs(r.acts) do
+            local auctionView = state().area == "gfas:auction"
+            local n = 0
+            for _, b in ipairs(r.acts) do
+                local shown = isItem and not (rec.stack and wholeOnly(b.key))
+                    and not (auctionView and AUCTION_ACTS[b.key] == nil)
+                if shown then n = n + 1 end
                 b:ClearAllPoints()
                 b:SetPoint("LEFT", r, "LEFT", x + 4 + (n - 1) * (ACT_SIZE + ACT_GAP), 0)
-                local shown = isItem and not (rec.stack and wholeOnly(b.key))
                 b:SetShown(shown)
                 b:EnableMouse(not bags.offline)
                 if shown and bags.offline then restAction(b)

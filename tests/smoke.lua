@@ -760,6 +760,9 @@ do
     local other
     for _, r in ipairs(B.rows) do if r:IsShown() and r.rec.kind == "item" and r.rec.e.itemID ~= B.postNextE.itemID and r.rec.inSection == "gfas:sec:queued" then other = other or r end end
     check(other and other.rec.pick and not other.slot:IsShown(), "an Auction row takes its clicks from its bag slot")
+    local shownActs = {}
+    for _, b in ipairs(other.acts) do if b:IsShown() then shownActs[#shownActs + 1] = b.key end end
+    check(table.concat(shownActs, ",") == "auction,protect", "an Auction row shows only Auction and Protect")
     local pickedID = other.rec.e.itemID
     local lifted
     local realPickup = C_Container.PickupContainerItem
