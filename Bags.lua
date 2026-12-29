@@ -369,8 +369,16 @@ local function fillRow(r, rec, width)
     end
     local indent = 10 + (rec.depth or 0) * 16
     if isItem then
-        -- every item sits one step in, so a top group's own items line up with its sub-groups' items
-        indent = 10 + math.max(rec.depth or 0, 1) * 16
+        -- the icon lines up with the name in its group's header, past the fold mark
+        if not bags.markW then
+            bags.markProbe = bags.markProbe or Skin.fs(r, 14, "text", "LEFT")
+            bags.markProbe:SetText("- ")
+            bags.markProbe:Hide()
+            local w = math.floor((bags.markProbe:GetStringWidth() or 0) + 0.5)
+            -- the font can still be loading on the first draw, which measures 0
+            if w > 0 then bags.markW = w end
+        end
+        indent = indent + (bags.markW or 8)
         local e = rec.e
         r.icon:ClearAllPoints()
         r.icon:SetPoint("LEFT", r, "LEFT", indent, 0)
