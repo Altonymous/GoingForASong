@@ -240,9 +240,7 @@ local function isBound(info, bindType, bag, slot)
 end
 
 -- the game paints requirements the character fails (class, armor type, level) in red
-local function cannotUse(bag, slot)
-    if not (C_TooltipInfo and C_TooltipInfo.GetBagItem) then return false end
-    local data = C_TooltipInfo.GetBagItem(bag, slot)
+local function hasRedLine(data)
     if not data or not data.lines then return false end
     for i = 2, #data.lines do
         local line = data.lines[i]
@@ -251,6 +249,18 @@ local function cannotUse(bag, slot)
         end
     end
     return false
+end
+
+local function cannotUse(bag, slot)
+    if not (C_TooltipInfo and C_TooltipInfo.GetBagItem) then return false end
+    return hasRedLine(C_TooltipInfo.GetBagItem(bag, slot))
+end
+
+-- saved copies have no live slot, so their tooltip comes from the link
+function ns.cannotUseLink(link)
+    if not (link and C_TooltipInfo and C_TooltipInfo.GetHyperlink) then return false end
+    local ok, data = pcall(C_TooltipInfo.GetHyperlink, link)
+    return ok and hasRedLine(data) or false
 end
 
 local HEARTHSTONE = 6948

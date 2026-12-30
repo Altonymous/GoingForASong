@@ -46,6 +46,7 @@ function ns.readGuild(w)
                         bound = false, boe = bindType == 2, inSet = false, locked = locked,
                     }
                     e.category, e.categoryName = ns.categoryOf(link)
+                    e.unusable = ns.cannotUseLink(link)
                     out[#out + 1] = e
                 else
                     free = free + 1

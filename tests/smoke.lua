@@ -1164,6 +1164,11 @@ do
     local ov = other and rawget(other.icon.tex, "vc")
     check(ov and ov[2] == 1, "a usable item's icon is not tinted")
     ns.toggleBags()
+    C_TooltipInfo = { GetHyperlink = function(link)
+        return { lines = { { leftText = link }, { leftText = link == "locked" and "Requires Level 40" or "Use: x",
+            leftColor = link == "locked" and { r = 1, g = 0.13, b = 0.13 } or { r = 0, g = 1, b = 0 } } } }
+    end }
+    check(ns.cannotUseLink("locked") and not ns.cannotUseLink("fine"), "a saved copy's item is checked from its link")
     C_TooltipInfo = nil
     ns.refresh()
 end

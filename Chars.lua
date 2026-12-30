@@ -103,6 +103,7 @@ local function entryOf(s, bag, slot)
     }
     e.ahUnit = ns.ahUnitPrice and ns.ahUnitPrice(e.link, e.itemID) or nil
     e.category, e.categoryName = ns.categoryOf(e.link or e.itemID)
+    e.unusable = ns.cannotUseLink(e.link)
     return e
 end
 
