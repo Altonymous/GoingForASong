@@ -204,6 +204,36 @@ local function makeHearth(top, spot)
     b:Hide()
     bags.hearthBtn = b
 
+    -- a plain stand-in on the window's own spot, so the button does not vanish in combat; not secure, so it
+    -- cannot lock the window
+    local ghost = CreateFrame("Frame", nil, spot)
+    ghost:SetAllPoints(spot)
+    ghost:SetFrameLevel((spot:GetFrameLevel() or 1) + 5)
+    local gEdge = ghost:CreateTexture(nil, "BORDER")
+    gEdge:SetAllPoints()
+    gEdge:SetColorTexture(0.25, 0.25, 0.25, 1)
+    local gIcon = ghost:CreateTexture(nil, "ARTWORK")
+    gIcon:SetPoint("TOPLEFT", 1, -1)
+    gIcon:SetPoint("BOTTOMRIGHT", -1, 1)
+    gIcon:SetTexture(b.icon:GetTexture())
+    gIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    gIcon:SetDesaturated(true)
+    gIcon:SetAlpha(0.4)
+    local swords = ghost:CreateTexture(nil, "OVERLAY")
+    swords:SetSize(20, 20)
+    swords:SetPoint("CENTER")
+    swords:SetTexture("Interface\\CharacterFrame\\UI-StateIcon")
+    swords:SetTexCoord(0.5, 1, 0, 0.5)
+    ghost:EnableMouse(true)
+    ghost:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText("Hearthstone: not in combat", 1, 0.82, 0)
+        GameTooltip:Show()
+    end)
+    ghost:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    ghost:Hide()
+    bags.hearthGhost = ghost
+
     local function cooldown()
         local get = C_Container.GetItemCooldown or GetItemCooldown
         if not get then return end
@@ -227,10 +257,14 @@ local function makeHearth(top, spot)
         if event == "PLAYER_REGEN_DISABLED" then
             b:Hide()
             b:ClearAllPoints()
+            ghost:SetShown(hasHearth())
             return
         end
         if event == "BAG_UPDATE_COOLDOWN" then return cooldown() end
-        if event == "PLAYER_REGEN_ENABLED" then b:SetAllPoints(spot) end
+        if event == "PLAYER_REGEN_ENABLED" then
+            b:SetAllPoints(spot)
+            ghost:Hide()
+        end
         sync()
     end)
     sync()
