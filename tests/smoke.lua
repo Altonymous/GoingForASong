@@ -525,6 +525,7 @@ do
         if hooked.PostItem then hooked.PostItem(loc, hours, qty, bid, buyout) end
     end
     local L = entry("Linen Cloth")
+    L.commodity = nil
     ns.checkPrice(L, true)
     fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = 1 })
     local tiers = ns.priceTiers(L)
@@ -534,6 +535,8 @@ do
     fire("AUCTION_HOUSE_AUCTION_CREATED")
     check(itemPosts[1] and itemPosts[1].buyout == unit and itemPosts[1].qty > 1, "an item posts its price each, not times the quantity")
     a.GetItemCommodityStatus, a.PostItem = realStatus, realPost
+    -- entries read while the stub said "item" keep that answer
+    for _, x in ipairs(ns.entries) do x.commodity = nil end
     a.GetNumItemSearchResults, a.GetItemSearchResultInfo = nil, nil
 end
 

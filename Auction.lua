@@ -108,10 +108,15 @@ local waiting, current = {}, nil
 
 local function locOf(e) return ItemLocation:CreateFromBagAndSlot(e.bag, e.slot) end
 
+-- kept on the entry once the game knows; an item whose data is still loading is asked again next time
 local function isCommodity(e)
+    if e.commodity ~= nil then return e.commodity end
     local a = ah()
     local ok, v = pcall(a.GetItemCommodityStatus, locOf(e))
-    return ok and v == Enum.ItemCommodityStatus.Commodity
+    local S = Enum.ItemCommodityStatus
+    if not ok or v == nil or v == S.Unknown then return false end
+    e.commodity = v == S.Commodity
+    return e.commodity
 end
 
 -- gear differs by item level and suffix, so only commodities share one price across stacks
