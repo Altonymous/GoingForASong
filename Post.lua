@@ -140,7 +140,7 @@ function ns.postRefresh()
     if not panel then return end
     local B = ns.bags
     local e = current()
-    local on = ns.ahOpen and e and B and B.frame and B.frame:IsShown() and not B.offline
+    local on = ns.where() == "auction" and e and B and B.frame and B.frame:IsShown() and not B.offline
     panel:SetShown(on and true or false)
     if not on then return end
     panel:SetHeight(B.frame:GetHeight())
@@ -189,7 +189,7 @@ local NOT_POSTED = "Not posted: the auction house did not take it (a scan may be
 
 local function postNow()
     local e = current()
-    if not (e and ns.ahOpen) or ns.postWaiting() then return end
+    if not (e and ns.where() == "auction") or ns.postWaiting() then return end
     local function done(ok)
         if not ok then
             failure, failureFor = NOT_POSTED, e.itemID
@@ -228,7 +228,7 @@ StaticPopupDialogs.GOINGFORASONG_POST_LOSS = {
 
 function GoingForASong_Post()
     local e = current()
-    if not (e and ns.ahOpen) then return end
+    if not (e and ns.where() == "auction") then return end
     if belowVendor(e) then
         StaticPopup_Show("GOINGFORASONG_POST_LOSS", (e.name or "This item") .. ": " .. coins(ns.listingFor(e)) .. " each, a vendor pays " .. coins(e.vendorUnit))
         return

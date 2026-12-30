@@ -143,7 +143,7 @@ local function colW(col)
 end
 
 function bags.readBank()
-    bags.offline = not ns.bankOpen
+    bags.offline = ns.where() ~= "bank"
     -- away from the banker, the bank as Syndicator last saw it
     if bags.offline then
         local items, free, total = ns.characterItems(nil, "bank")
@@ -1654,7 +1654,7 @@ local function buybackRow(p, i)
 end
 
 function bags.paintBuyback()
-    local on = hasActs and not bags.offline and ns.merchantOpen and bags.frame and bags.frame:IsShown()
+    local on = hasActs and not bags.offline and ns.where() == "vendor" and bags.frame and bags.frame:IsShown()
     if not on then
         if bags.buybackPanel then bags.buybackPanel:Hide() end
         return

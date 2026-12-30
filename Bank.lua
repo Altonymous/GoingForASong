@@ -254,7 +254,7 @@ f:SetScript("OnEvent", function(_, event)
         if BankFrame then BankFrame:SetParent(parked) end
     elseif event == "BANKFRAME_OPENED" then
         -- Core sets this too, but the window must not read the bank as away if this handler runs first
-        ns.bankOpen = true
+        ns.bankOpen, ns.openedAt.bank = true, GetTime()
         bank.viewing = nil
         if BankFrame then BankFrame:SetParent(parked) end
         -- a parked bank frame never runs its OnShow, which is what opened the bags with it

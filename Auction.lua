@@ -5,6 +5,7 @@ local db = ns.db
 local function ah() return _G.C_AuctionHouse end
 local function modern() local a = ah(); return a and a.PostItem and a.PostCommodity and a.GetItemCommodityStatus end
 local function legacy() return _G.StartAuction and _G.ClickAuctionSellItemButton end
+local function atAH() return ns.where() == "auction" end
 
 local function known(name, itemID, icon, quality)
     if not name then return end
@@ -289,7 +290,7 @@ runAttempt = function(mine)
 end
 
 startNext = function()
-    if current or #waiting == 0 or not (ns.ahOpen and modern()) then return end
+    if current or #waiting == 0 or not (atAH() and modern()) then return end
     local e = table.remove(waiting, 1)
     local a = ah()
     local k = keyOf(e)
@@ -396,7 +397,7 @@ end)
 -- Prices are read from the live auction house, never from the last Auctionator scan.
 -- A forced check is one the gamer is waiting on, so it goes ahead of the checks already lined up.
 function ns.checkPrice(e, force)
-    if not (ns.ahOpen and modern()) then return end
+    if not (atAH() and modern()) then return end
     local k = keyOf(e)
     local state = ns.priceState(e)
     if state == "checking" or (state and not force and state ~= "failed" and state ~= "none") then return end
@@ -431,7 +432,7 @@ end
 -- While it waits to be posted, an answer older than RECHECK_SECS is asked again so the price is never stale.
 function ns.priceTick()
     local e = ns.watchedE
-    if not (e and ns.ahOpen) then return end
+    if not (e and atAH()) then return end
     local age = ns.priceAge(e)
     local state = ns.priceState(e)
     if state ~= "checking" and age and age >= RECHECK_SECS then ns.checkPrice(e, true) end
@@ -446,7 +447,7 @@ end
 
 -- why an item cannot be posted right now, or nil
 function ns.postBlock(e)
-    if not ns.ahOpen then return "Open the auction house to post this item." end
+    if not atAH() then return "Open the auction house to post this item." end
     if e.bound then return "This item is soulbound, so it cannot be posted." end
     if e.damaged then
         return "Repair first" .. (e.repair and (" (" .. Logic.plainMoney(e.repair) .. ")") or "") .. ": damaged gear can't be posted."

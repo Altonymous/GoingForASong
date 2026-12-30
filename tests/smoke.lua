@@ -1224,7 +1224,7 @@ do
     d.ignore[id] = { by = "test" }
     ns.updateBags()
     check(not (r.guard and r.guard:IsShown()), "away from a vendor its clicks are its own")
-    MerchantFrame:Show()
+    MerchantFrame:Show(); ns.merchantOpen = true
     ns.updateBags()
     check(r.guard and r.guard:IsShown(), "at a vendor a guard takes its clicks")
     local said
@@ -1261,7 +1261,7 @@ do
     print = p
     ns.sellItem = realSell
     d.keep[id] = nil
-    MerchantFrame:Hide()
+    MerchantFrame:Hide(); ns.merchantOpen = false
     ns.updateBags()
     check(not r.guard:IsShown(), "unprotected: no guard")
     ns.toggleBags()

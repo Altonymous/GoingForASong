@@ -377,9 +377,13 @@ function ns.scan()
 end
 
 -- the window the gamer is working at: "auction", "mail", "vendor" or nil
--- A close event can be missed, so a window counts as open only while its frame is still on screen.
-local function onScreen(flag, ...)
+-- A close event can be missed, so a window counts as open only while its frame is still on screen. The frame
+-- can show a moment after its open event, so it counts as open just after that event either way.
+local OPEN_GRACE = 1
+ns.openedAt = {}
+local function onScreen(place, flag, ...)
     if not flag then return false end
+    if GetTime() - (ns.openedAt[place] or -OPEN_GRACE) < OPEN_GRACE then return true end
     local seen = false
     for _, name in ipairs({ ... }) do
         local fr = _G[name]
@@ -392,10 +396,10 @@ local function onScreen(flag, ...)
 end
 
 function ns.where()
-    if onScreen(ns.ahOpen, "AuctionHouseFrame", "AuctionFrame") then return "auction" end
-    if onScreen(ns.mailOpen, "MailFrame", "ForeverMailMainFrame") then return "mail" end
-    if onScreen(ns.merchantOpen, "MerchantFrame") then return "vendor" end
-    if onScreen(ns.bankOpen, "BankFrame") then return "bank" end
+    if onScreen("auction", ns.ahOpen, "AuctionHouseFrame", "AuctionFrame") then return "auction" end
+    if onScreen("mail", ns.mailOpen, "MailFrame", "ForeverMailMainFrame") then return "mail" end
+    if onScreen("vendor", ns.merchantOpen, "MerchantFrame") then return "vendor" end
+    if onScreen("bank", ns.bankOpen, "BankFrame") then return "bank" end
     return nil
 end
 
@@ -858,7 +862,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
         startCategories()
         if ns.followBags then ns.followBags() end
     elseif event == "MERCHANT_SHOW" then
-        ns.merchantOpen = true
+        ns.merchantOpen, ns.openedAt.vendor = true, GetTime()
         snapshotBuyback()
         ns.bags.vendorArea(true)
         C_Timer.After(0.3, function()
@@ -872,12 +876,12 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
         ns.bags.vendorArea(false)
         refreshSoon()
     elseif event == "MAIL_SHOW" then
-        ns.mailOpen = true
+        ns.mailOpen, ns.openedAt.mail = true, GetTime()
         watchMail()
     elseif event == "MAIL_CLOSED" then
         mailGone()
     elseif event == "AUCTION_HOUSE_SHOW" then
-        ns.ahOpen = true
+        ns.ahOpen, ns.openedAt.auction = true, GetTime()
         ns.ahShown()
         ns.bags.auctionArea(true)
         refreshSoon()
@@ -886,7 +890,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
         ns.bags.auctionArea(false)
         refreshSoon()
     elseif event == "BANKFRAME_OPENED" then
-        ns.bankOpen = true
+        ns.bankOpen, ns.openedAt.bank = true, GetTime()
         C_Timer.After(0.3, function() if ns.bankOpen then ns.bankQueued() end end)
     elseif event == "BANKFRAME_CLOSED" then
         ns.bankOpen = false

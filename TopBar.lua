@@ -303,16 +303,16 @@ function ns.buildTopBar(top, search)
 
     -- achievement_guildperk_mobilebanking, by file ID like the Bank action
     -- At the banker the bank window is the visit itself: closing it would end it, so the icon rests.
-    local bankBtn = iconButton(top, 413587, "Bank", function() if not ns.bankOpen then ns.bank.toggle() end end,
+    local bankBtn = iconButton(top, 413587, "Bank", function() if not (ns.where() == "bank") then ns.bank.toggle() end end,
         function()
-            return ns.bankOpen and "Your bank is open." or "Shows what your bank held at your last visit."
+            return (ns.where() == "bank") and "Your bank is open." or "Shows what your bank held at your last visit."
         end)
     local function paintBank(open)
         bankBtn.icon:SetDesaturated(open)
         if open then bankBtn.icon:SetAlpha(0.35) end
     end
-    bankBtn:HookScript("OnEnter", function() paintBank(ns.bankOpen and true or false) end)
-    bankBtn:HookScript("OnLeave", function() paintBank(ns.bankOpen and true or false) end)
+    bankBtn:HookScript("OnEnter", function() paintBank((ns.where() == "bank") and true or false) end)
+    bankBtn:HookScript("OnLeave", function() paintBank((ns.where() == "bank") and true or false) end)
     bankBtn:RegisterEvent("BANKFRAME_OPENED")
     bankBtn:RegisterEvent("BANKFRAME_CLOSED")
     bankBtn:SetScript("OnEvent", function(self, event)
@@ -320,7 +320,7 @@ function ns.buildTopBar(top, search)
         paintBank(open)
         if not open then self.icon:SetAlpha(0.9) end
     end)
-    paintBank(ns.bankOpen and true or false)
+    paintBank((ns.where() == "bank") and true or false)
     bags.bankBtn = bankBtn
     place(bankBtn)
     bags.hearthDivider = divider()

@@ -61,7 +61,7 @@ end
 
 -- why this item itself cannot be mailed right now, whoever gets it, or nil
 function ns.mailItemBlock(e)
-    if not ns.mailOpen then return "Open the mailbox to mail this item." end
+    if ns.where() ~= "mail" then return "Open the mailbox to mail this item." end
     if not (mailApi("SendMail") and mailApi("ClickSendMailItemButton")) then
         return "This game version gives this addon no way to mail items."
     end

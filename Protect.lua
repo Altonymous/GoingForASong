@@ -9,7 +9,8 @@ local function isProtected(itemID) return itemID and ns.db().ignore[itemID] ~= n
 
 -- What a plain click on a protected item would do to it here, or nil.
 local function threat()
-    if shown(MerchantFrame) or shown(AuctionHouseFrame) or shown(AuctionFrame) then return "sold" end
+    local where = ns.where()
+    if where == "vendor" or where == "auction" then return "sold" end
     if shown(ScrappingMachineFrame) then return "scrapped" end
     if shown(TradeFrame) then return "traded" end
     if shown(SendMailFrame) then return "mailed" end
@@ -36,7 +37,7 @@ local function guardFor(r)
     -- the game sells a whole stack on right-click, so a partly protected item sells only what is above its amount
     local function sellsSome()
         local e = r.rec and r.rec.e
-        if not (e and partOf[g] and shown(MerchantFrame)) then return nil end
+        if not (e and partOf[g] and ns.where() == "vendor") then return nil end
         local whole = r.rec.stack and r.rec.parent or e
         return (whole.count or 1) > partOf[g] and whole or nil
     end
