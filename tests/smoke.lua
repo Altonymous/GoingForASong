@@ -499,6 +499,31 @@ if hooked.PostCommodity then hooked.PostCommodity({ bag = 0, slot = 5 }, 2, 1, 1
 fire("AUCTION_HOUSE_AUCTION_CREATED")
 check(#ns.db().auctionLog >= 3, "a listing is counted as posted")
 
+-- an item (not a commodity) listing's buyout is a price each, both read and posted
+do
+    local a = C_AuctionHouse
+    local realStatus, realPost = a.GetItemCommodityStatus, a.PostItem
+    local itemPosts = {}
+    a.GetItemCommodityStatus = function() return 1 end
+    a.GetNumItemSearchResults = function() return 1 end
+    a.GetItemSearchResultInfo = function() return { buyoutAmount = 500, quantity = 20 } end
+    a.PostItem = function(loc, hours, qty, bid, buyout)
+        itemPosts[#itemPosts + 1] = { qty = qty, buyout = buyout }
+        if hooked.PostItem then hooked.PostItem(loc, hours, qty, bid, buyout) end
+    end
+    local L = entry("Linen Cloth")
+    ns.checkPrice(L, true)
+    fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = 1 })
+    local tiers = ns.priceTiers(L)
+    check(tiers and tiers[1] and tiers[1].price == 500, "an item listing's buyout is read as a price each")
+    local unit = ns.listingFor(L)
+    ns.postOne(L)
+    fire("AUCTION_HOUSE_AUCTION_CREATED")
+    check(itemPosts[1] and itemPosts[1].buyout == unit and itemPosts[1].qty > 1, "an item posts its price each, not times the quantity")
+    a.GetItemCommodityStatus, a.PostItem = realStatus, realPost
+    a.GetNumItemSearchResults, a.GetItemSearchResultInfo = nil, nil
+end
+
 -- nobody selling: the last price seen is the price to post at
 do
     local e = E()

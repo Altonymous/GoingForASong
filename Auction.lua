@@ -306,7 +306,7 @@ local MAX_TIERS = 60
 
 -- the listings found, cheapest first, with equal prices added together: { price, qty, mine }
 -- The game's price sort is not to be trusted (item results came back out of order), so they are sorted here.
--- An item listing's buyout is for the whole stack; it is divided down to a price each.
+-- An item listing's buyout is already a price each on Forever, as Auctionator reads it.
 local function tiersOf(kind, arg)
     local a = ah()
     local all = {}
@@ -323,7 +323,7 @@ local function tiersOf(kind, arg)
         for i = 1, a.GetNumItemSearchResults(arg) or 0 do
             local r = a.GetItemSearchResultInfo(arg, i)
             local qty = r and math.max(1, r.quantity or 1)
-            if r and r.buyoutAmount then add(math.floor(r.buyoutAmount / qty), qty, r.containsOwnerItem and true or false) end
+            if r and r.buyoutAmount then add(r.buyoutAmount, qty, r.containsOwnerItem and true or false) end
         end
     end
     table.sort(all, function(x, y)
@@ -506,7 +506,7 @@ function ns.postOne(e)
             if isCommodity(first) then
                 a.PostCommodity(loc, hours, posted, unit)
             else
-                a.PostItem(loc, hours, posted, nil, unit * posted)
+                a.PostItem(loc, hours, posted, nil, unit)
             end
         end)
         if not ok then ns.postFailure = tostring(err) return false end
