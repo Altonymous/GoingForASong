@@ -120,6 +120,13 @@ local function migrate()
             old[k] = nil
         end
     end
+    -- item listings were once divided by their stack size, so the prices recorded for them are far too low
+    for _, r in pairs(SaibaSelloutDB.rulesets or {}) do
+        if r.priceHist and not r.priceEach then
+            for k in pairs(r.priceHist) do if type(k) == "string" then r.priceHist[k] = nil end end
+            r.priceEach = true
+        end
+    end
 end
 
 local CALLER = "GoingForASong"
@@ -143,21 +150,33 @@ local function ahLookup(byLink, byID, link, itemID)
     end
 end
 
--- Gear is priced per item level and suffix; the item ID lookup returns a different, lower row.
-local function ahUnitPrice(link, itemID)
-    local price = ahLookup("GetAuctionPriceByItemLink", "GetAuctionPriceByItemID", link, itemID)
-    if price and price > 0 then return price end
-end
-
-ns.ahUnitPrice = ahUnitPrice
-
 -- Auctionator keeps the age of a price in whole days; the time of its last scan fills in the hours and minutes.
-function ns.ahAge(e)
-    local days = ahLookup("GetAuctionAgeByItemLink", "GetAuctionAgeByItemID", e.link, e.itemID)
+local function scanAge(link, itemID)
+    local days = ahLookup("GetAuctionAgeByItemLink", "GetAuctionAgeByItemID", link, itemID)
     if days == nil then return nil end
     if days >= 1 then return days * 86400 end
     local scanned = db().lastScan
     return scanned and math.max(0, time() - scanned) or 0
+end
+
+-- The one auction price of an item away from a live check: Auctionator's scan or this addon's own last check,
+-- whichever is newer. Returns price, "scan" or "own", and when it was seen.
+-- Gear is priced per item level and suffix; the item ID lookup returns a different, lower row.
+function ns.marketPrice(link, itemID)
+    local scan = ahLookup("GetAuctionPriceByItemLink", "GetAuctionPriceByItemID", link, itemID)
+    if not (scan and scan > 0) then scan = nil end
+    local age = scan and scanAge(link, itemID)
+    local hist = db().priceHist or {}
+    local own = (link and hist[link]) or hist[itemID]
+    return Logic.newerPrice(scan, age and (time() - age), own and own[#own])
+end
+
+local function ahUnitPrice(link, itemID) return (ns.marketPrice(link, itemID)) end
+ns.ahUnitPrice = ahUnitPrice
+
+function ns.ahAge(e)
+    local _, _, t = ns.marketPrice(e.link, e.itemID)
+    return t and math.max(0, time() - t) or nil
 end
 
 local function songbook() return _G.Songbook and _G.Songbook.API end

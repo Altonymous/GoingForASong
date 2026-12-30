@@ -905,6 +905,13 @@ function Logic.typicalPrice(own, others)
     return Logic.median(v)
 end
 
+-- scan: Auctionator's price and the time it was seen; own: this addon's last { t, p }
+function Logic.newerPrice(scan, scanT, own)
+    if own and own.p and own.p > 0 and (not scan or not scanT or own.t > scanT) then return own.p, "own", own.t end
+    if scan then return scan, "scan", scanT end
+    return nil
+end
+
 -- What to list at when nobody on the auction house sells the item: the last scan, else the last price this addon saw.
 function Logic.historyPrice(ahUnit, own)
     if ahUnit and ahUnit > 0 then return ahUnit end

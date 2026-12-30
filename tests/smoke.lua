@@ -499,6 +499,19 @@ if hooked.PostCommodity then hooked.PostCommodity({ bag = 0, slot = 5 }, 2, 1, 1
 fire("AUCTION_HOUSE_AUCTION_CREATED")
 check(#ns.db().auctionLog >= 3, "a listing is counted as posted")
 
+-- away from the auction house the newer of Auctionator's scan and this addon's own check is the price
+do
+    local L = entry("Linen Cloth")
+    local key = L.link or L.itemID
+    local d0 = ns.db()
+    local saved = d0.priceHist[key]
+    d0.priceHist[key] = { { t = time(), p = 77 } }
+    check(ns.ahUnitPrice(L.link, L.itemID) == 77, "a check newer than the scan is the price")
+    d0.priceHist[key] = { { t = time() - 3 * 86400, p = 77 } }
+    check(ns.ahUnitPrice(L.link, L.itemID) == 15, "an older check gives way to the scan")
+    d0.priceHist[key] = saved
+end
+
 -- an item (not a commodity) listing's buyout is a price each, both read and posted
 do
     local a = C_AuctionHouse
@@ -735,6 +748,8 @@ do
     check(#d.sold > 0 and B.data[1] and B.data[1].kind == "log" and B.data[1].how == "Sold", "History lists what was sold")
     check(B.headButtons[#B.headButtons].label:GetText() == "Item", "and its header reads Item")
     d.bags.area = "gfas:protected"
+    -- the prices below are Auctionator's; the live checks made earlier would be newer and win
+    for k in pairs(d.priceHist) do d.priceHist[k] = nil end
     fire("AUCTION_HOUSE_SHOW")
     ns.updateBags()
     local keys = {}

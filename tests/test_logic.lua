@@ -499,5 +499,14 @@ do
     eq(d.keep[5], nil, "0 clears it")
 end
 
+do
+    local N = L.newerPrice
+    eq(N(500, 100, { t = 200, p = 60 }), 60, "this addon's newer check wins over an older scan")
+    eq(N(500, 300, { t = 200, p = 60 }), 500, "a newer scan wins over an older check")
+    eq(N(nil, nil, { t = 200, p = 60 }), 60, "no scan: the check")
+    eq(N(500, 100, nil), 500, "no check: the scan")
+    local _, from = N(500, 300, { t = 200, p = 60 }); eq(from, "scan", "and says where it came from")
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)
