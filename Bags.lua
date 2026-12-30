@@ -701,7 +701,7 @@ local function protectBox()
         local d = db()
         Logic.setKeep(d, f.itemID, all and 0 or n)
         Logic.setIgnored(d, f.itemID, all)
-        if all then Logic.setQueue(d, f.itemID, nil); d.queueAmt[f.itemID] = nil end
+        if all then Logic.unqueueRisky(d, f.itemID) end
         f:Hide()
         bags.update()
     end
@@ -1001,7 +1001,7 @@ function bags.onAction(row, act, button, from)
     if act == "protect" then
         local on = d.ignore[e.itemID] == nil
         Logic.setIgnored(d, e.itemID, on)
-        if on then Logic.setQueue(d, e.itemID, nil); d.queueAmt[e.itemID] = nil end
+        if on then Logic.unqueueRisky(d, e.itemID) end
         bags.update()
         return
     end

@@ -271,6 +271,13 @@ do
     L.setQueue(d, 11, "bank", true); L.doneOnce(d, 11, "bank"); eq(st(11), "bank+", "an every-visit entry stays")
     local es = { { itemID = 11, count = 1 }, { itemID = 8, count = 1 } }
     eq(#L.queuedFor(es, d, "bank"), 1, "queued for the bank"); eq(#L.auctionItems(es, d), 1, "bank items stay out of the auction queue")
+    d.ignore[11] = true
+    eq(#L.queuedFor(es, d, "bank"), 1, "a protected item still goes to the bank")
+    L.unqueueRisky(d, 11); eq(st(11), "bank+", "protecting keeps the bank queue")
+    L.unqueueRisky(d, 8); eq(st(8), "nil", "and drops the others")
+    d.queueAmt[12] = { bank = { n = 2 }, mail = { n = 1 } }
+    L.unqueueRisky(d, 12); eq(d.queueAmt[12].mail, nil, "an amount for mail goes"); eq(d.queueAmt[12].bank.n, 2, "an amount for the bank stays")
+    d.ignore[11] = nil
 end
 
 -- lines with no character are dropped once

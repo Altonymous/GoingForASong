@@ -597,8 +597,12 @@ do
     press(r, "mail"); check(d.queue[5] == "mail", "Mail away from a mailbox queues the item once")
     press(row("Smoldering Rune"), "mail"); check(d.queue[5] == nil, "a second click takes it off")
     press(row("Smoldering Rune"), "bank", "RightButton"); check(d.queue[5] == "bank:always", "right-click queues every visit")
-    press(row("Smoldering Rune"), "protect"); check(d.ignore[5] ~= nil and d.queue[5] == nil, "Protect clears the queue")
+    press(row("Smoldering Rune"), "protect"); check(d.ignore[5] ~= nil and d.queue[5] == "bank:always", "Protect keeps a bank queue")
+    press(row("Smoldering Rune"), "protect"); press(row("Smoldering Rune"), "mail")
+    press(row("Smoldering Rune"), "protect"); check(d.ignore[5] ~= nil and d.queue[5] == nil, "Protect clears any other queue")
     press(row("Smoldering Rune"), "vendor"); check(d.queue[5] == nil, "a protected item's buttons do nothing")
+    press(row("Smoldering Rune"), "bank"); check(d.queue[5] == "bank", "except Bank")
+    press(row("Smoldering Rune"), "bank")
     press(row("Smoldering Rune"), "protect"); check(d.ignore[5] == nil, "Protect again unprotects")
     local before = #d.sold
     fire("MERCHANT_SHOW"); flush()

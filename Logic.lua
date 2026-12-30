@@ -683,6 +683,16 @@ function Logic.queueOf(db, itemID, e)
     return act, rest == ":always"
 end
 
+-- Protecting an item takes it off every queue but the bank's, which cannot lose it.
+function Logic.unqueueRisky(db, itemID)
+    if Logic.queueOf(db, itemID) ~= "bank" then Logic.setQueue(db, itemID, nil) end
+    local amt = db.queueAmt[itemID]
+    if amt then
+        local bank = amt.bank
+        db.queueAmt[itemID] = bank and { bank = bank } or nil
+    end
+end
+
 function Logic.setQueue(db, itemID, act, always)
     db.queue[itemID], db.auto[itemID] = nil, nil
     if not act then return end
@@ -835,7 +845,7 @@ function Logic.queuedFor(entries, db, act)
     local out = {}
     local map = Logic.stackActMap(entries, db)
     for _, e in ipairs(entries) do
-        if map[e].act == act and not db.ignore[e.itemID] then out[#out + 1] = e end
+        if map[e].act == act and (act == "bank" or not db.ignore[e.itemID]) then out[#out + 1] = e end
     end
     return out
 end

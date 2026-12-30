@@ -424,7 +424,8 @@ end
 -- "auction"). Returns enabled, queue state ("once", "always" or nil), recommended, pressed.
 function BagLogic.actionState(e, act, ctx)
     if act == "protect" then return true, nil, false, (ctx.protected or ctx.partProtect) and true or false end
-    if ctx.protected then return false, nil, false, false end
+    -- the bank cannot lose an item, so protection leaves it alone
+    if ctx.protected and act ~= "bank" then return false, nil, false, false end
     local enabled = true
     if act == "auction" or act == "mail" then enabled = not e.bound
     elseif act == "vendor" then enabled = (e.vendorUnit or 0) > 0 end
@@ -459,10 +460,8 @@ function BagLogic.footCounts(items, ctxOf, netAH)
     for _, e in ipairs(items) do
         local ctx = ctxOf(e)
         if ctx.protected or ctx.partProtect then out.protected = out.protected + 1 end
-        if not ctx.protected then
-            if ctx.queued and out[ctx.queued] then add("queued", ctx.queued, e, ctx) end
-            if ctx.rec and out[ctx.rec] and recommended(ctx.rec, e, ctx) then add("rec", ctx.rec, e, ctx) end
-        end
+        if ctx.queued and out[ctx.queued] and (not ctx.protected or ctx.queued == "bank") then add("queued", ctx.queued, e, ctx) end
+        if not ctx.protected and ctx.rec and out[ctx.rec] and recommended(ctx.rec, e, ctx) then add("rec", ctx.rec, e, ctx) end
     end
     return out
 end
@@ -470,7 +469,7 @@ end
 -- The footer's filter: the items one of its counts covers.
 function BagLogic.footMatch(act, e, ctx)
     if act == "protect" then return (ctx.protected or ctx.partProtect) and true or false end
-    if ctx.protected then return false end
+    if ctx.protected then return act == "bank" and ctx.queued == "bank" end
     return ctx.queued == act or recommended(act, e, ctx)
 end
 
