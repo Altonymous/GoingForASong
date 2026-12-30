@@ -537,12 +537,15 @@ function ns.dequeue(e)
         for _, st in ipairs(e.stacks or { e }) do Logic.spendAmt(db(), st, "auction") end
         return
     end
-    if db().queue[e.itemID] ~= "once" and db().queue[e.itemID] ~= true then return end
-    if e.stacks then db().queue[e.itemID] = nil return end
-    for _, o in ipairs(ns.entries) do
-        if o.itemID == e.itemID and (o.bag ~= e.bag or o.slot ~= e.slot) then return end
+    local cur, always = Logic.queueOf(db(), e.itemID)
+    if cur ~= "auction" or always then return end
+    -- a single stack posted leaves the item queued while other stacks of it wait
+    if not e.stacks then
+        for _, o in ipairs(ns.entries) do
+            if o.itemID == e.itemID and (o.bag ~= e.bag or o.slot ~= e.slot) then return end
+        end
     end
-    db().queue[e.itemID] = nil
+    Logic.clearOnce(db(), e.itemID, "auction")
 end
 
 -- Auction mails: "Auction successful: Name (3)" carries the gold, "Auction expired: Name (3)" returns the item.

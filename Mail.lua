@@ -221,7 +221,7 @@ function ns.mailItems(list, over)
         for id in pairs(sentBy) do mailQty[id] = nil end
         for id, n in pairs(sentBy) do
             -- a Once item leaves the queue when everything of it has gone; a part of it keeps it there
-            if n >= (have[id] or 0) and (db().queue[id] == "once" or db().queue[id] == true) then db().queue[id] = nil end
+            if n >= (have[id] or 0) then Logic.clearOnce(db(), id, "auction") end
         end
         C_Timer.After(0.4, nextBatch)
     end

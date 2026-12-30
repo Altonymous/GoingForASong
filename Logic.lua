@@ -743,9 +743,14 @@ function Logic.dropLosers(db, entries, opts)
 end
 
 -- Mail and bank entries that are done once leave the queue; every-visit entries stay.
-function Logic.doneOnce(db, itemID, act)
+-- An item queued once for act leaves the queue; every visit stays.
+function Logic.clearOnce(db, itemID, act)
     local cur, always = Logic.queueOf(db, itemID)
     if cur == act and not always then Logic.setQueue(db, itemID, nil) end
+end
+
+function Logic.doneOnce(db, itemID, act)
+    Logic.clearOnce(db, itemID, act)
     local amt = db.queueAmt and db.queueAmt[itemID]
     if amt then
         amt[act] = nil

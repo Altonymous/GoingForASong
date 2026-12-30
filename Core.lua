@@ -530,7 +530,7 @@ function ns.sellOne(e, how, take)
     if take and take < e.count then return sellPart(e, take, how) end
     C_Container.UseContainerItem(e.bag, e.slot)
     if how == "Queue" then Logic.spendAmt(db(), e, "vendor") end
-    if db().queue[e.itemID] == "vendor" then db().queue[e.itemID] = nil end
+    Logic.clearOnce(db(), e.itemID, "vendor")
     recordSale(e, how, e.count)
     return true
 end
