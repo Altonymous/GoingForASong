@@ -236,10 +236,24 @@ ns.classifyForSold = ns.classifyRecord
 local NEVER_AUCTIONED = { [1] = true, [4] = true, [7] = true, [8] = true }
 local BOUND_LINES = { "ITEM_SOULBOUND", "ITEM_ACCOUNTBOUND", "ITEM_BNETACCOUNTBOUND", "ITEM_BIND_TO_ACCOUNT", "ITEM_BIND_TO_BNETACCOUNT" }
 
+-- A slot's tooltip, read at most once however many questions are asked of it.
+local function slotTip(bag, slot)
+    local data
+    return function()
+        if data == nil then
+            data = false
+            if C_TooltipInfo and C_TooltipInfo.GetBagItem then
+                local ok, d = pcall(C_TooltipInfo.GetBagItem, bag, slot)
+                if ok and type(d) == "table" then data = d end
+            end
+        end
+        return data or nil
+    end
+end
+
 -- The container info can say not bound for an item whose tooltip says Soulbound or Warbound.
-local function tooltipSaysBound(bag, slot)
-    if not (C_TooltipInfo and C_TooltipInfo.GetBagItem) then return false end
-    local data = C_TooltipInfo.GetBagItem(bag, slot)
+local function tooltipSaysBound(tip)
+    local data = tip()
     if not data or not data.lines then return false end
     for i = 2, math.min(#data.lines, 8) do
         local text = data.lines[i].leftText
@@ -253,9 +267,9 @@ local function tooltipSaysBound(bag, slot)
     return false
 end
 
-local function isBound(info, bindType, bag, slot)
+local function isBound(info, bindType, tip)
     if info.isBound or NEVER_AUCTIONED[bindType] then return true end
-    return bindType ~= nil and bindType ~= 0 and tooltipSaysBound(bag, slot)
+    return bindType ~= nil and bindType ~= 0 and tooltipSaysBound(tip)
 end
 
 -- the game paints requirements the character fails (class, armor type, level) in red
@@ -270,10 +284,6 @@ local function hasRedLine(data)
     return false
 end
 
-local function cannotUse(bag, slot)
-    if not (C_TooltipInfo and C_TooltipInfo.GetBagItem) then return false end
-    return hasRedLine(C_TooltipInfo.GetBagItem(bag, slot))
-end
 
 -- saved copies have no live slot, so their tooltip comes from the link
 function ns.cannotUseLink(link)
@@ -296,16 +306,14 @@ end
 -- Damaged gear cannot be posted until repaired. The cost comes from the tooltip's data where the client puts it
 -- there, else from the old SetBagItem return; nil when neither gives it (the item still counts as damaged).
 local repairTip
-local function repairOf(bag, slot)
+local function repairOf(bag, slot, tip)
     local get = C_Container.GetContainerItemDurability
     if not get then return false end
     local cur, max = get(bag, slot)
     if not (cur and max and max > 0 and cur < max) then return false end
     local cost
-    if C_TooltipInfo and C_TooltipInfo.GetBagItem then
-        local ok, data = pcall(C_TooltipInfo.GetBagItem, bag, slot)
-        if ok and type(data) == "table" and type(data.repairCost) == "number" and data.repairCost > 0 then cost = data.repairCost end
-    end
+    local data = (tip or slotTip(bag, slot))()
+    if data and type(data.repairCost) == "number" and data.repairCost > 0 then cost = data.repairCost end
     if not cost then
         repairTip = repairTip or CreateFrame("GameTooltip", "GoingForASongRepairTip", nil, "GameTooltipTemplate")
         repairTip:SetOwner(UIParent, "ANCHOR_NONE")
@@ -327,20 +335,22 @@ function ns.readSlot(bag, slot)
     if info.hasNoValue and sellPrice ~= nil then sellPrice = 0 end
     local inSet, setList
     if C.GetContainerItemEquipmentSetInfo then inSet, setList = C.GetContainerItemEquipmentSetInfo(bag, slot) end
+    local tip = slotTip(bag, slot)
+    local bound = isBound(info, bindType, tip)
     local e = {
         bag = bag, slot = slot, itemID = info.itemID,
         link = link or info.hyperlink, name = name, quality = quality or info.quality or 1,
         icon = info.iconFileID or icon, count = info.stackCount or 1, ilvl = ilvl, classID = classID,
         vendorUnit = sellPrice, ahUnit = ahUnitPrice(info.hyperlink or link, info.itemID),
-        bound = isBound(info, bindType, bag, slot),
-        boe = (bindType == 2 and not isBound(info, bindType, bag, slot)) and true or false,
+        bound = bound,
+        boe = (bindType == 2 and not bound) and true or false,
         inSet = inSet and true or false,
         setNames = type(setList) == "string" and setList or nil,
     }
-    e.unusable = cannotUse(bag, slot)
-    if (classID == 2 or classID == 4) and not e.bound then e.damaged, e.repair = repairOf(bag, slot) end
+    e.unusable = hasRedLine(tip())
+    if (classID == 2 or classID == 4) and not e.bound then e.damaged, e.repair = repairOf(bag, slot, tip) end
     e.category, e.categoryName = ns.categoryOf(e.link or e.itemID, bag, slot)
-    if ns.ahOpen and ns.listingFor and not e.bound then
+    if ns.where() == "auction" and ns.listingFor and not e.bound then
         e.liveUnit = ns.listingFor(e)
         e.handPriced = ns.handPriced(e) or nil
     end
