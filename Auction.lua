@@ -27,6 +27,46 @@ local function pc(fn, ...)
     if ok then return v end
 end
 
+-- The server can drop a post with no error (during a full scan), so a post counts only once the auction is
+-- created or the item leaves the bag.
+local CONFIRM_SECS = 5
+local pending
+
+local function leftBag(p)
+    local info = p.bag and C_Container.GetContainerItemInfo(p.bag, p.slot)
+    return not info or info.itemID ~= p.itemID or (info.stackCount or 1) < p.count
+end
+
+local function settle(ok)
+    local p = pending
+    if not p then return end
+    pending = nil
+    if ok then
+        known(p.name, p.itemID, p.icon, p.quality)
+        logAuction("posted", p.name, p.itemID, p.qty)
+        if p.clear then p.clear() end
+    end
+    if p.onDone then p.onDone(ok) end
+end
+
+function ns.postWaiting() return pending ~= nil end
+function ns.onPosted(fn) if pending then pending.onDone = fn end end
+
+local confirmEvents = CreateFrame("Frame")
+for _, ev in ipairs({ "AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED",
+    "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", "BAG_UPDATE_DELAYED", "AUCTION_HOUSE_CLOSED" }) do
+    pcall(confirmEvents.RegisterEvent, confirmEvents, ev)
+end
+confirmEvents:SetScript("OnEvent", function(_, event)
+    if event == "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" then
+        if ns.priceChanged then ns.priceChanged() end
+    elseif not pending then return
+    elseif event == "AUCTION_HOUSE_AUCTION_CREATED" then settle(true)
+    elseif event == "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" then settle(false)
+    elseif event == "BAG_UPDATE_DELAYED" then if leftBag(pending) then settle(true) end
+    else settle(leftBag(pending)) end
+end)
+
 -- Any listing made on the auction house is counted as posted, whether this addon or the gamer made it.
 local hooked
 local function hookPosting()
@@ -38,8 +78,13 @@ local function hookPosting()
             local itemID = pc(C_Item.GetItemID, loc)
             local name = pc(C_Item.GetItemName, loc) or (itemID and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID))
             if not name then return end
-            known(name, itemID, pc(C_Item.GetItemIcon, loc), pc(C_Item.GetItemQuality, loc))
-            logAuction("posted", name, itemID, qty)
+            if pending then settle(leftBag(pending)) end
+            local bag, slot = loc.bagID or loc.bag, loc.slotIndex or loc.slot
+            local info = bag and C_Container.GetContainerItemInfo(bag, slot)
+            local p = { name = name, itemID = itemID, icon = pc(C_Item.GetItemIcon, loc), quality = pc(C_Item.GetItemQuality, loc),
+                qty = qty, bag = bag, slot = slot, count = info and info.stackCount or 1 }
+            pending = p
+            C_Timer.After(CONFIRM_SECS, function() if pending == p then settle(leftBag(p)) end end)
         end
         hooksecurefunc(a, "PostItem", posted)
         hooksecurefunc(a, "PostCommodity", posted)
@@ -408,6 +453,10 @@ function ns.postBlock(e)
     end
     if ns.available(e) <= 0 then return "You asked to keep all of this item, so nothing is above the keep amount." end
     if not (modern() or legacy()) then return "This game version gives this addon no way to post items." end
+    if pending then return "Posting... waiting for the auction house to confirm it." end
+    if modern() and ah().IsThrottledMessageSystemReady and not ah().IsThrottledMessageSystemReady() then
+        return "The auction house is busy (a scan may be running). Try again in a moment."
+    end
     if modern() then
         local state, price = ns.priceState(e)
         price = picked[keyOf(e)] or price
@@ -461,9 +510,10 @@ function ns.postOne(e)
             end
         end)
         if not ok then ns.postFailure = tostring(err) return false end
-        fresh[keyOf(first)] = nil
-        picked[keyOf(first)] = nil
-        sale[keyOf(first)] = nil
+        local k = keyOf(first)
+        local function clear() fresh[k], picked[k], sale[k] = nil, nil, nil end
+        if pending then pending.clear = clear return "pending" end
+        clear()
     else
         ClearCursor()
         C_Container.PickupContainerItem(first.bag, first.slot)

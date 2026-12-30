@@ -178,16 +178,22 @@ function ns.postRefresh()
     local block = ns.postBlock(e)
     if failureFor ~= e.itemID then failure = nil end
     local warn = not (failure or block) and belowVendor(e) and ("|cffffcc00Below vendor price (" .. coins(e.vendorUnit) .. " each): vendoring pays more.|r") or nil
-    panel.status:SetText(failure or block or warn or "")
+    panel.status:SetText(block or failure or warn or "")
     panel.post:SetEnabled(block == nil)
     panel.post.text:SetTextColor(unpack(block and Skin.style.dim or Skin.style.accent))
 end
 
 -- Post and Skip are also key bindings; a key press is a hardware event, which the auction house asks for.
+local NOT_POSTED = "Not posted: the auction house did not take it (a scan may be running). It is still queued; try again in a moment."
+
 local function postNow()
     local e = current()
-    if not (e and ns.ahOpen) then return end
-    if ns.postOne(e) then
+    if not (e and ns.ahOpen) or ns.postWaiting() then return end
+    local function done(ok)
+        if not ok then
+            failure, failureFor = NOT_POSTED, e.itemID
+            return ns.postRefresh()
+        end
         ns.dequeue(e)
         local B = ns.bags
         B.posted = (B.posted or 0) + 1
@@ -196,6 +202,13 @@ local function postNow()
         B.chosenNext = nil
         failure = nil
         B.update()
+    end
+    local res = ns.postOne(e)
+    if res == "pending" then
+        ns.onPosted(done)
+        ns.postRefresh()
+    elseif res then
+        done(true)
     else
         failure, failureFor = ns.postFailure, e.itemID
         ns.postRefresh()

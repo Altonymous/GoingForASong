@@ -433,7 +433,10 @@ C_Item.GetItemID = function(loc) return bagItems[loc.bag][loc.slot].itemID end
 C_Item.GetItemName = function(loc) return bagItems[loc.bag][loc.slot].name end
 C_AuctionHouse = {
     GetItemCommodityStatus = function() return 2 end,
-    PostCommodity = function(loc, hours, qty, unit) posted[#posted + 1] = { qty = qty, unit = unit, hours = hours } end,
+    PostCommodity = function(loc, hours, qty, unit)
+        posted[#posted + 1] = { qty = qty, unit = unit, hours = hours }
+        if hooked.PostCommodity then hooked.PostCommodity(loc, hours, qty, unit) end
+    end,
     PostItem = function() end,
     GetItemKeyFromItem = function(loc) return { itemID = bagItems[loc.bag][loc.slot].itemID } end,
     GetAvailablePostCount = function() return 7 end,
@@ -486,11 +489,14 @@ ns.sale(E()).hours = 24
 ns.sale(E()).price = 12345
 check(ns.saleQty(E()) == 3 and ns.listingFor(E()) == 12345, "quantity and a typed price are kept")
 ns.sale(E()).qty, ns.sale(E()).hours, ns.sale(E()).price = nil, nil, nil
-ns.postOne(E())
+check(ns.postOne(E()) == "pending" and ns.postWaiting(), "a post waits for the auction house to confirm it")
+fire("AUCTION_HOUSE_AUCTION_CREATED")
+check(not ns.postWaiting(), "the auction created confirms it")
 check(#posted == 1, "one post per call")
 check(posted[1].qty == 7, "a commodity posts with every stack at once")
 check(posted[1].unit ~= nil and posted[1].hours == 2, "listing has a price and the 8 hour code")
 if hooked.PostCommodity then hooked.PostCommodity({ bag = 0, slot = 5 }, 2, 1, 100) end
+fire("AUCTION_HOUSE_AUCTION_CREATED")
 check(#ns.db().auctionLog >= 3, "a listing is counted as posted")
 
 -- nobody selling: the last price seen is the price to post at
@@ -814,7 +820,20 @@ do
         e.vendorUnit = vendor
     end
     GoingForASong_Post()
-    check(#posted == postedBefore + 1 and B.postNextE and B.postNextE.itemID ~= wasNext, "Post posts it and moves on to the next")
+    check(#posted == postedBefore + 1 and B.postNextE and B.postNextE.itemID == wasNext, "Post waits on the auction house before moving on")
+    local logged = #d.auctionLog
+    fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED")
+    check(B.postNextE.itemID == wasNext and #d.auctionLog == logged, "a dropped post stays queued and is not logged")
+    check(P.status:GetText():find("Not posted", 1, true), "and says it was not posted")
+    C_AuctionHouse.IsThrottledMessageSystemReady = function() return false end
+    ns.postRefresh()
+    check(P.status:GetText():find("busy", 1, true), "a busy auction house holds Post back")
+    GoingForASong_Post()
+    check(#posted == postedBefore + 1, "and nothing is posted while it is busy")
+    C_AuctionHouse.IsThrottledMessageSystemReady = nil
+    GoingForASong_Post()
+    fire("AUCTION_HOUSE_AUCTION_CREATED")
+    check(#posted == postedBefore + 2 and B.postNextE and B.postNextE.itemID ~= wasNext, "Post posts it and moves on to the next")
     check(B.strip.sub:GetText() == "2 of 2", "the strip counts it")
     B.done = {}
     B.posted = 0
