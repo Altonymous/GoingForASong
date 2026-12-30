@@ -950,6 +950,47 @@ SlashCmdList.GOINGFORASONG = function(input)
     elseif (input or ""):match("^%s*debug%s+gameguild") then ns.guildGameOnly()
     elseif (input or ""):match("^%s*debug%s+guild") then ns.debugGuild()
     elseif (input or ""):match("^%s*debug%s+repair") then ns.debugRepair()
-    elseif (input or ""):match("^%s*debug%s+click") then ns.bags.debugClicks() end
+    elseif (input or ""):match("^%s*debug%s+click") then ns.bags.debugClicks()
+    elseif (input or ""):match("^%s*debug%s+combat") then ns.debugCombat() end
+end
+
+-- why the bag window will not open in combat: any secure frame inside it, or pinned to it, locks it
+function ns.debugCombat()
+    local say = function(s) print("|cff66ccffGoing for a Song:|r " .. s) end
+    local f = _G.GoingForASongBags
+    if not f then return say("bag window not built yet; open it once first.") end
+    local locked = f:IsProtected()
+    say("in combat: " .. tostring(InCombatLockdown() and true or false) .. ", bag window locked: " .. tostring(locked and true or false))
+    local found = 0
+    local function scan(frame)
+        for _, c in ipairs({ frame:GetChildren() }) do
+            local _, explicit = c:IsProtected()
+            if explicit then
+                found = found + 1
+                say("secure inside: " .. (c:GetDebugName() or "?"))
+            end
+            scan(c)
+        end
+    end
+    scan(f)
+    local function inWindow(r)
+        while r do
+            if r == f then return true end
+            r = r.GetParent and r:GetParent()
+        end
+    end
+    for _, name in ipairs({ "GoingForASongHearth", "FojjiCoreQuickDisenchant" }) do
+        local b = _G[name]
+        if b and b.GetNumPoints then
+            for i = 1, b:GetNumPoints() do
+                local _, to = b:GetPoint(i)
+                if inWindow(to) then
+                    found = found + 1
+                    say(name .. " is pinned to " .. (to.GetDebugName and to:GetDebugName() or "?"))
+                end
+            end
+        end
+    end
+    if found == 0 then say(locked and "locked, but no cause found." or "nothing locking it.") end
 end
 
