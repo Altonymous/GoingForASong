@@ -538,7 +538,7 @@ end
 -- A bag-window row: every stack of the item, less what Keep an amount holds back.
 function ns.sellItem(row)
     local stacks = row.stacks or { row }
-    local keep = db().keep[row.itemID]
+    local keep = Logic.partProtect(db(), row.itemID)
     local list = {}
     if keep then
         for _, t in ipairs(Logic.sellPlan(stacks, keep)) do

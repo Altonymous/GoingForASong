@@ -313,9 +313,10 @@ local function actionContext(e, rec)
         for k, a in pairs(d.queueAmt[e.itemID]) do if k ~= "keep" then part[k] = a.n end end
     end
     local held = (rec and rec.stack and rec.parent or e).count or 1
-    local allKept = (d.keep[e.itemID] or 0) >= held
+    local kept = Logic.partProtect(d, e.itemID)
+    local allKept = (kept or 0) >= held
     return { protected = protected, queued = queued, always = always, part = part,
-        partProtect = not protected and d.keep[e.itemID] or nil,
+        partProtect = kept,
         rec = not protected and not allKept and ns.recommendation(e) or nil }
 end
 
@@ -883,7 +884,7 @@ local function fillRow(r, rec, width)
         end)
         r.icon.held = at.locked
         -- a partly protected item says how many under the name, where it fits on one line
-        local keep = hasActs and not rec.stack and db().ignore[e.itemID] == nil and db().keep[e.itemID]
+        local keep = hasActs and not rec.stack and Logic.partProtect(db(), e.itemID)
         r.name:ClearAllPoints()
         r.name:SetPoint(keep and "BOTTOMLEFT" or "LEFT", r.icon, "RIGHT", 8, keep and 1 or 0)
         r.name:SetPoint(keep and "BOTTOMRIGHT" or "RIGHT", r, "LEFT", x - 6, keep and 1 or 0)

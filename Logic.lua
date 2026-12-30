@@ -449,7 +449,7 @@ function Logic.autoTargets(entries, db)
     end
     for _, e in ipairs(entries) do
         if db.auto[e.itemID] and sellable(e) then
-            local keep = db.keep and db.keep[e.itemID]
+            local keep = Logic.partProtect(db, e.itemID)
             if not keep then
                 out[#out + 1] = { e = e, how = "Auto" }
             elseif not planned[e.itemID] then
@@ -643,6 +643,12 @@ end
 function Logic.setKeep(db, itemID, n)
     n = tonumber(n)
     db.keep[itemID] = n and n >= 1 and math.floor(n) or nil
+end
+
+-- How many of an item are held back by Protect an amount; nil when none are, or when all of it is protected.
+function Logic.partProtect(db, itemID)
+    if db.ignore and db.ignore[itemID] ~= nil then return nil end
+    return db.keep and db.keep[itemID] or nil
 end
 
 function Logic.markBuyback(db, itemID, qty, now)
@@ -864,7 +870,7 @@ function Logic.auctionItems(entries, db)
     local map = Logic.stackActMap(entries, db)
     for _, e in ipairs(entries) do
         local info = map[e]
-        local keep = info.always and db.keep and db.keep[e.itemID]
+        local keep = info.always and Logic.partProtect(db, e.itemID)
         local held = keep and totals[e.itemID] <= keep
         if not e.bound and info.act == "auction" and (info.amount or not held) then out[#out + 1] = e end
     end

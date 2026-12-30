@@ -506,5 +506,13 @@ do
     local _, from = N(500, 300, { t = 200, p = 60 }); eq(from, "scan", "and says where it came from")
 end
 
+do
+    local d = { ignore = {}, keep = { [3] = 2, [4] = 5 } }
+    d.ignore[4] = true
+    eq(L.partProtect(d, 3), 2, "the amount protected")
+    eq(L.partProtect(d, 4), nil, "an item protected in full has no amount")
+    eq(L.partProtect(d, 9), nil, "nor one with none protected")
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)
