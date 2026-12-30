@@ -182,9 +182,9 @@ function ns.typicalPrice(e)
     return Logic.typicalPrice(db().priceHist[keyOf(e)], auctionatorLows(e))
 end
 
--- What to list at when nobody is selling the item now: the last scan, else the last price this addon saw.
+-- What to list at when nobody is selling the item now: the same price the list shows away from the auction house.
 function ns.historyPrice(e)
-    return Logic.historyPrice(e.ahUnit, db().priceHist[keyOf(e)])
+    return (ns.marketPrice(e.link, e.itemID))
 end
 
 -- nobody is selling it, or the auction house never answered: either way there is no live price to follow

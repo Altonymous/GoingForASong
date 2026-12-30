@@ -360,9 +360,7 @@ do
     eq(#hist[5], L.HIST_KEEP, "history is capped")
     eq(L.typicalPrice({ { p = 100 } }, nil), nil, "one price is not a usual price")
     eq(L.typicalPrice({ { p = 100 }, { p = 200 } }, { 300 }), 200, "median of own and Auctionator prices")
-    eq(L.historyPrice(500, { { p = 400 } }), 500, "the last scan comes first")
-    eq(L.historyPrice(nil, { { p = 300 }, { p = 400 } }), 400, "the last price seen is the fallback")
-    eq(L.historyPrice(nil, nil), nil, "no history gives no price")
+    eq(L.newerPrice(nil, nil, nil), nil, "no history gives no price")
 end
 do
     local list = { { itemID = 1, name = "A", vendorUnit = 0, count = 1, bag = 0, slot = 1 }, { itemID = 2, name = "B", vendorUnit = 5, count = 1, bag = 0, slot = 2 } }

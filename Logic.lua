@@ -912,13 +912,6 @@ function Logic.newerPrice(scan, scanT, own)
     return nil
 end
 
--- What to list at when nobody on the auction house sells the item: the last scan, else the last price this addon saw.
-function Logic.historyPrice(ahUnit, own)
-    if ahUnit and ahUnit > 0 then return ahUnit end
-    local last = own and own[#own]
-    return last and last.p or nil
-end
-
 function Logic.batches(list, size)
     local out = {}
     for i, v in ipairs(list) do
