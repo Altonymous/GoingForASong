@@ -1347,15 +1347,23 @@ end
 
 -- a Hearthstone button in the top bar, shown while the window is open, hidden before combat
 do
-    C_Item.GetItemCount = function(id) return id == 6948 and 1 or 0 end
-    ns.toggleBags()
     local B = ns.bags
+    check(B.hearthBtn == nil, "no Hearthstone button is built for a character without one")
+    C_Item.GetItemCount = function(id) return id == 6948 and 1 or 0 end
+    fire("BAG_UPDATE_DELAYED")
+    check(B.hearthBtn ~= nil, "it is built once a Hearthstone is in the bags")
+    local pinned = true
+    B.hearthBtn.SetAllPoints = function() pinned = true end
+    B.hearthBtn.ClearAllPoints = function() pinned = false end
+    ns.toggleBags()
     ns.syncHearth()
     check(B.hearthBtn and B.hearthBtn:IsShown(), "the Hearthstone button shows with the window")
     fire("PLAYER_REGEN_DISABLED")
     check(not B.hearthBtn:IsShown(), "and hides as combat starts")
+    check(not pinned, "and lets go of the top bar, so the window can open in combat")
     fire("PLAYER_REGEN_ENABLED")
     check(B.hearthBtn:IsShown(), "and comes back after")
+    check(pinned, "pinned back to its spot")
     ns.toggleBags()
     ns.syncHearth()
     check(not B.hearthBtn:IsShown(), "closing the window hides it")

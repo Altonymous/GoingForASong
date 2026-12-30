@@ -167,10 +167,9 @@ local function hasHearth()
 end
 
 -- Using an item takes a secure button, and a secure child would stop the window opening in combat, so this one
--- hangs off UIParent over a spot in the top bar. It is hidden just before combat (the game will not hearth then
--- anyway) and comes back after, while the window is open.
-function ns.buildHearth(top, spot)
-    if bags.hearthBtn or InCombatLockdown() then return end
+-- hangs off UIParent over a spot in the top bar. Being pinned to the spot locks the window in combat too, so it
+-- is unpinned as well as hidden just before combat (the game will not hearth then anyway) and pinned back after.
+local function makeHearth(top, spot)
     local b = CreateFrame("Button", "GoingForASongHearth", UIParent, "SecureActionButtonTemplate")
     b:SetAllPoints(spot)
     -- the window is top-level and rises over anything in its own strata when clicked, so this sits one above
@@ -224,12 +223,34 @@ function ns.buildHearth(top, spot)
         w:RegisterEvent(ev)
     end
     w:SetScript("OnEvent", function(_, event)
-        -- fires just before the lockdown, the last moment the button may be hidden
-        if event == "PLAYER_REGEN_DISABLED" then b:Hide() return end
+        -- fires just before the lockdown, the last moment the button may be hidden or moved
+        if event == "PLAYER_REGEN_DISABLED" then
+            b:Hide()
+            b:ClearAllPoints()
+            return
+        end
         if event == "BAG_UPDATE_COOLDOWN" then return cooldown() end
+        if event == "PLAYER_REGEN_ENABLED" then b:SetAllPoints(spot) end
         sync()
     end)
     sync()
+end
+
+-- built only once the character carries a Hearthstone, so one without never has a secure button by the window
+function ns.buildHearth(top, spot)
+    local function try()
+        if bags.hearthBtn or InCombatLockdown() or not hasHearth() then return end
+        makeHearth(top, spot)
+    end
+    local w = CreateFrame("Frame")
+    w:RegisterEvent("BAG_UPDATE_DELAYED")
+    w:RegisterEvent("PLAYER_REGEN_ENABLED")
+    w:SetScript("OnEvent", function(self)
+        try()
+        if bags.hearthBtn then self:UnregisterAllEvents() end
+    end)
+    try()
+    if bags.hearthBtn then w:UnregisterAllEvents() end
 end
 
 function ns.buildTopBar(top, search)
