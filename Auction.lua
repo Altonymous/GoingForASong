@@ -150,7 +150,7 @@ end
 
 -- An item the gamer wants to hold some of: only the amount above this is posted or mailed, however it was queued.
 function ns.keepOf(e)
-    return Logic.partProtect(db(), e.itemID) or 0
+    return Logic.partProtect(db(), e.itemID, "auction") or 0
 end
 
 function ns.available(e)

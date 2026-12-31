@@ -512,6 +512,12 @@ do
     eq(L.partProtect(d, 3), 2, "the amount protected")
     eq(L.partProtect(d, 4), nil, "an item protected in full has no amount")
     eq(L.partProtect(d, 9), nil, "nor one with none protected")
+    L.setOverride(d, 3, "vendor")
+    eq(L.partProtect(d, 3, "vendor"), nil, "passed through for selling, nothing is held back from it")
+    eq(L.partProtect(d, 3, "auction"), 2, "but still from posting")
+    d.queue, d.auto = {}, {}
+    L.clearOnce(d, 3, "vendor")
+    eq(d.override[3], nil, "the pass ends with that action")
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))

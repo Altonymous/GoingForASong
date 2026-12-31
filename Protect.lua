@@ -46,6 +46,9 @@ local function guardFor(r)
         if not e then return end
         local whole = sellsSome()
         if whole and button == "RightButton" then return ns.sellItem(whole) end
+        -- a right-click that would sell or post asks first, the same as the row's Vendor or Auction button
+        local act = ({ vendor = "vendor", auction = "auction" })[ns.where()]
+        if act and button == "RightButton" and ns.onProtectedClick then return ns.onProtectedClick(r, act) end
         say(e.link, threat() or "sold", partOf[g])
     end)
     g:SetScript("OnDragStart", function()
@@ -123,3 +126,57 @@ end
 if MailFrameTab_OnClick then hooksecurefunc("MailFrameTab_OnClick", function() C_Timer.After(0, redraw) end) end
 
 ns.protectThreat = threat
+
+local VERB = { auction = "Auction", vendor = "Sell", mail = "Mail" }
+
+local function confirmBox()
+    if ns.protectConfirm then return ns.protectConfirm end
+    local Skin = ns.Skin
+    local f = CreateFrame("Frame", "GoingForASongProtectConfirm", UIParent)
+    f:SetSize(320, 140)
+    f:SetFrameStrata("DIALOG")
+    f:SetPoint("CENTER", 0, 120)
+    f:EnableMouse(true)
+    local bg = Skin.tex(f, "BACKGROUND", "bg")
+    bg:SetAllPoints()
+    Skin.border(f)
+    f.text = Skin.fs(f, 13, "text", "LEFT")
+    f.text:SetPoint("TOPLEFT", 14, -14)
+    f.text:SetWidth(292)
+    f.check = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    f.check:SetSize(24, 24)
+    f.check:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", -4, -10)
+    Skin.widget("check", f.check)
+    local lbl = Skin.fs(f, 12, "text", "LEFT")
+    lbl:SetPoint("LEFT", f.check, "RIGHT", 4, 0)
+    lbl:SetText("Remove Protection")
+    f.no = Skin.button(f, "No", 70, 22)
+    f.no:SetPoint("BOTTOMRIGHT", -12, 12)
+    f.no:SetScript("OnClick", function() f:Hide() end)
+    f.yes = Skin.button(f, "Yes", 70, 22)
+    f.yes:SetPoint("RIGHT", f.no, "LEFT", -6, 0)
+    f.yes:SetScript("OnClick", function()
+        f:Hide()
+        if f.onYes then f.onYes(f.check:GetChecked() and true or false) end
+    end)
+    f:SetScript("OnKeyDown", function(self, key)
+        if key == "ESCAPE" then self:SetPropagateKeyboardInput(false); self:Hide()
+        else self:SetPropagateKeyboardInput(true) end
+    end)
+    f:Hide()
+    ns.protectConfirm = f
+    return f
+end
+
+-- Asks before an action reaches protected ones; onYes(removeProtection) runs on Yes.
+function ns.confirmProtected(e, act, ctx, onYes)
+    local f = confirmBox()
+    local held = ctx.held or e.count or 1
+    local how = ctx.protected and "all of these items" or (math.min(ctx.partProtect or held, held) .. " of these items")
+    f.text:SetText(("%s\n\nYou have protected %s.\nAre you sure you would like to %s the protected ones?")
+        :format(e.link or e.name or "This item", how, VERB[act] or act))
+    f.check:SetChecked(false)
+    f.onYes = onYes
+    f:SetHeight(f.text:GetStringHeight() + 90)
+    f:Show()
+end

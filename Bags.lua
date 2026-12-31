@@ -55,6 +55,7 @@ local isBank = kind == "bank"
 local isGuild = kind == "guild"
 -- only your own bags act on items; the bank and the guild bank just hold them
 local hasActs = kind == "bags"
+if hasActs then ns.onProtectedClick = function(r, act) bags.onAction(r, act, "LeftButton") end end
 
 
 local W, H = 1020, 600
@@ -316,7 +317,7 @@ local function actionContext(e, rec)
     local kept = Logic.partProtect(d, e.itemID)
     local allKept = (kept or 0) >= held
     return { protected = protected, queued = queued, always = always, part = part,
-        partProtect = kept,
+        partProtect = kept, held = held, override = d.override and d.override[e.itemID] or nil,
         rec = not protected and not allKept and ns.recommendation(e) or nil }
 end
 
@@ -806,7 +807,9 @@ local function fillRow(r, rec, width)
     local moved = isItem and bags.footFilter and BagLogic.footMoved(bags.footFilter, rec.e, ctx)
     local noFit = isItem and ns.dropSlot and ns.dropSlot()
         and not BagLogic.slotTakes(ns.dropSlot(), select(4, C_Item.GetItemInfoInstant(rec.e.itemID)))
-    local fade = (moved or noFit) and 0.35 or 1
+    -- an item with nothing spare above its protected amount is dimmed a little; its buttons still work, after a confirm
+    local allKept = isItem and hasActs and (ctx.protected or (ctx.partProtect or 0) >= (ctx.held or 1))
+    local fade = (moved or noFit) and 0.35 or allKept and 0.8 or 1
     r.icon:SetAlpha(fade)
     r.name:SetAlpha(fade)
     for _, cl in ipairs(r.cells) do cl.main:SetAlpha(fade); cl.sub:SetAlpha(fade) end
@@ -1009,7 +1012,20 @@ function bags.onAction(row, act, button, from)
         bags.update()
         return
     end
-    if not BagLogic.actionState(e, act, actionContext(e, rec)) then return end
+    local ctx = actionContext(e, rec)
+    if not BagLogic.actionState(e, act, ctx) then return end
+    if BagLogic.needsConfirm(act, ctx) then
+        return ns.confirmProtected(e, act, ctx, function(remove)
+            if remove then
+                Logic.setKeep(d, e.itemID, 0)
+                Logic.setIgnored(d, e.itemID, false)
+            else
+                Logic.setOverride(d, e.itemID, act)
+            end
+            -- a pass through protection is for one go, so it queues once whichever button asked
+            bags.onAction(row, act, remove and button or "LeftButton", from)
+        end)
+    end
     if button == "LeftButton" then
         local where = ns.where()
         if act == "vendor" and where == "vendor" then return ns.sellItem(e) end

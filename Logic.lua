@@ -38,6 +38,7 @@ end
 function Logic.profileDefaults()
     return {
         ignore = {}, auto = {}, queue = {}, queueAmt = {}, keep = {}, sold = {}, bags = {}, bank = {}, guild = {}, noGray = {},
+        override = {},
         opts = {
             grayOn = true, autoOnOpen = true,
             keepForever = true, keepNum = 30, keepUnit = "days",
@@ -646,7 +647,20 @@ function Logic.setKeep(db, itemID, n)
 end
 
 -- How many of an item are held back by Protect an amount; nil when none are, or when all of it is protected.
-function Logic.partProtect(db, itemID)
+-- A one-time pass through protection for one action, said yes to in the confirm box; it ends with that action.
+function Logic.overridden(db, itemID, act)
+    local o = db.override
+    return act ~= nil and o ~= nil and o[itemID] == act
+end
+
+function Logic.setOverride(db, itemID, act)
+    if not db.override then db.override = {} end
+    db.override[itemID] = act
+end
+
+-- act: the action asking; one passed through protection holds nothing back
+function Logic.partProtect(db, itemID, act)
+    if Logic.overridden(db, itemID, act) then return nil end
     if db.ignore and db.ignore[itemID] ~= nil then return nil end
     return db.keep and db.keep[itemID] or nil
 end
@@ -691,6 +705,7 @@ end
 
 -- Protecting an item takes it off every queue but the bank's, which cannot lose it.
 function Logic.unqueueRisky(db, itemID)
+    if db.override then db.override[itemID] = nil end
     if Logic.queueOf(db, itemID) ~= "bank" then Logic.setQueue(db, itemID, nil) end
     local amt = db.queueAmt[itemID]
     if amt then
@@ -753,6 +768,7 @@ end
 function Logic.clearOnce(db, itemID, act)
     local cur, always = Logic.queueOf(db, itemID)
     if cur == act and not always then Logic.setQueue(db, itemID, nil) end
+    if db.override and db.override[itemID] == act then db.override[itemID] = nil end
 end
 
 function Logic.doneOnce(db, itemID, act)
@@ -856,7 +872,9 @@ function Logic.queuedFor(entries, db, act)
     local out = {}
     local map = Logic.stackActMap(entries, db)
     for _, e in ipairs(entries) do
-        if map[e].act == act and (act == "bank" or not db.ignore[e.itemID]) then out[#out + 1] = e end
+        if map[e].act == act and (act == "bank" or not db.ignore[e.itemID] or Logic.overridden(db, e.itemID, act)) then
+            out[#out + 1] = e
+        end
     end
     return out
 end
@@ -870,7 +888,7 @@ function Logic.auctionItems(entries, db)
     local map = Logic.stackActMap(entries, db)
     for _, e in ipairs(entries) do
         local info = map[e]
-        local keep = info.always and Logic.partProtect(db, e.itemID)
+        local keep = info.always and Logic.partProtect(db, e.itemID, "auction")
         local held = keep and totals[e.itemID] <= keep
         if not e.bound and info.act == "auction" and (info.amount or not held) then out[#out + 1] = e end
     end

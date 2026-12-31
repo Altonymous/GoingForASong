@@ -424,13 +424,22 @@ end
 -- "auction"). Returns enabled, queue state ("once", "always" or nil), recommended, pressed.
 function BagLogic.actionState(e, act, ctx)
     if act == "protect" then return true, nil, false, (ctx.protected or ctx.partProtect) and true or false end
-    -- the bank cannot lose an item, so protection leaves it alone
-    if ctx.protected and act ~= "bank" then return false, nil, false, false end
+    -- the bank cannot lose an item, so protection leaves it alone; the others ask first (BagLogic.needsConfirm)
+    if ctx.protected and act ~= "bank" and not BagLogic.CONFIRMS[act] then return false, nil, false, false end
     local enabled = true
     if act == "auction" or act == "mail" then enabled = not e.bound
     elseif act == "vendor" then enabled = (e.vendorUnit or 0) > 0 end
     local queued = ctx.queued == act and (ctx.always and "always" or "once") or nil
     return enabled, queued, enabled and ctx.rec == act, false
+end
+
+BagLogic.CONFIRMS = { auction = true, vendor = true, mail = true }
+
+-- An action that would reach protected ones asks first; spare ones above the protected amount go without asking,
+-- and a click that takes the item off the queue never asks.
+function BagLogic.needsConfirm(act, ctx)
+    if not BagLogic.CONFIRMS[act] or ctx.override == act or ctx.queued == act then return false end
+    return ctx.protected or (ctx.partProtect or 0) >= (ctx.held or 1)
 end
 
 -- The items a view shows, folds ignored, each once.
@@ -460,7 +469,8 @@ function BagLogic.footCounts(items, ctxOf, netAH)
     for _, e in ipairs(items) do
         local ctx = ctxOf(e)
         if ctx.protected or ctx.partProtect then out.protected = out.protected + 1 end
-        if ctx.queued and out[ctx.queued] and (not ctx.protected or ctx.queued == "bank") then add("queued", ctx.queued, e, ctx) end
+        local passed = ctx.queued == "bank" or ctx.override == ctx.queued
+        if ctx.queued and out[ctx.queued] and (not ctx.protected or passed) then add("queued", ctx.queued, e, ctx) end
         if not ctx.protected and ctx.rec and out[ctx.rec] and recommended(ctx.rec, e, ctx) then add("rec", ctx.rec, e, ctx) end
     end
     return out
@@ -469,7 +479,7 @@ end
 -- The footer's filter: the items one of its counts covers.
 function BagLogic.footMatch(act, e, ctx)
     if act == "protect" then return (ctx.protected or ctx.partProtect) and true or false end
-    if ctx.protected then return act == "bank" and ctx.queued == "bank" end
+    if ctx.protected then return (act == "bank" or ctx.override == act) and ctx.queued == act end
     return ctx.queued == act or recommended(act, e, ctx)
 end
 

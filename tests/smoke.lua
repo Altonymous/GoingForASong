@@ -959,7 +959,11 @@ do
     B.bagBtn:GetScript("OnClick")(B.bagBtn)
     check(not B.bagBar:IsShown(), "and hides it")
     local row
-    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.quality > 0 and (r.rec.e.vendorUnit or 0) > 0 then row = row or r end end
+    for _, r in ipairs(B.rows) do
+        local e = r.rec and r.rec.e
+        if r:IsShown() and e and e.quality > 0 and (e.vendorUnit or 0) > 0 and not d.ignore[e.itemID]
+            and (d.keep[e.itemID] or 0) < (e.count or 1) then row = row or r end
+    end
     local vendor
     for _, b in ipairs(row.acts) do if b.key == "vendor" then vendor = b end end
     vendor:GetScript("OnClick")(vendor, "RightButton")
@@ -1079,7 +1083,7 @@ do
             if r.rec.e.itemID == 1 then headRow = r else other = other or r end
         end
     end
-    check(headRow and rawget(headRow.icon, "alpha") == 1, "a helm stays lit")
+    check(headRow and rawget(headRow.icon, "alpha") > 0.5, "a helm stays lit")
     check(other and (rawget(other.icon, "alpha") or 1) < 1, "the rest dim")
     check(B.dropWin and B.dropWin:IsShown(), "a Drop here window shows")
     local placed
@@ -1233,9 +1237,19 @@ do
     local said
     local p = print
     print = function(m) said = m end
+    r.guard:GetScript("OnClick")(r.guard, "LeftButton")
+    check(said and said:find("not sold", 1, true), "and a left-click says it is not sold")
     r.guard:GetScript("OnClick")(r.guard, "RightButton")
     print = p
-    check(said and said:find("not sold", 1, true), "and says it is not sold")
+    check(ns.protectConfirm and ns.protectConfirm:IsShown(), "a right-click asks before selling it")
+    local realSell0 = ns.sellItem
+    local sold0
+    ns.sellItem = function(e) sold0 = e end
+    ns.protectConfirm.yes:GetScript("OnClick")(ns.protectConfirm.yes)
+    check(sold0 and sold0.itemID == id, "Yes sells it")
+    check(d.ignore[id] ~= nil and d.override[id] == "vendor", "keeping its protection, passed through this once")
+    ns.sellItem = realSell0
+    d.override[id] = nil
     d.ignore[id] = nil
     local held = r.rec.e.count or 1
     d.keep[id] = held
@@ -1247,7 +1261,8 @@ do
     said = nil
     print = function(m) said = m end
     r.guard:GetScript("OnClick")(r.guard, "RightButton")
-    check(not sold and said and said:find("protected: it is not sold", 1, true), "holding no more than its amount, a right-click sells nothing")
+    check(not sold and ns.protectConfirm:IsShown(), "holding no more than its amount, a right-click asks first")
+    ns.protectConfirm:Hide()
     d.keep[id] = held - 1
     local cursor
     ShowContainerSellCursor = function(bag, slot) cursor = bag .. ":" .. slot end
