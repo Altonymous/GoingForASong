@@ -925,15 +925,6 @@ function Logic.recordPrice(hist, key, price, now)
     while #list > Logic.HIST_KEEP do table.remove(list, 1) end
 end
 
--- The usual price: the middle of every earlier price known. Needs at least two, so one odd scan is never "usual".
-function Logic.typicalPrice(own, others)
-    local v = {}
-    for _, r in ipairs(own or {}) do v[#v + 1] = r.p end
-    for _, p in ipairs(others or {}) do if p and p > 0 then v[#v + 1] = p end end
-    if #v < 2 then return nil end
-    return Logic.median(v)
-end
-
 -- scan: Auctionator's price and the time it was seen; own: this addon's last { t, p }
 function Logic.newerPrice(scan, scanT, own)
     if own and own.p and own.p > 0 and (not scan or not scanT or own.t > scanT) then return own.p, "own", own.t end

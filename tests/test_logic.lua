@@ -358,8 +358,6 @@ do
     eq(#hist[5], 2, "a check six hours later is a new record")
     for i = 1, 30 do L.recordPrice(hist, 5, 100 + i, 100000 + i * 7 * 3600) end
     eq(#hist[5], L.HIST_KEEP, "history is capped")
-    eq(L.typicalPrice({ { p = 100 } }, nil), nil, "one price is not a usual price")
-    eq(L.typicalPrice({ { p = 100 }, { p = 200 } }, { 300 }), 200, "median of own and Auctionator prices")
     eq(L.newerPrice(nil, nil, nil), nil, "no history gives no price")
 end
 do

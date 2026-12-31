@@ -168,26 +168,6 @@ function ns.saleQty(e)
     return math.max(1, math.min(q, ns.available(e)))
 end
 
--- Prices of earlier visits: this addon's own record of the lowest price it saw, and Auctionator's daily lows.
-local function auctionatorLows(e)
-    local first = (e.stacks and e.stacks[1]) or e
-    if not (modern() and isCommodity(first)) then return {} end
-    local out = {}
-    local store = _G.Auctionator and _G.Auctionator.Database
-    if not (store and store.GetPriceHistory) then return out end
-    local ok, days = pcall(store.GetPriceHistory, store, tostring(e.itemID))
-    if not (ok and type(days) == "table") then return out end
-    for i = 1, math.min(#days, 30) do
-        local low = days[i].minSeen
-        if type(low) == "number" and low > 0 then out[#out + 1] = low end
-    end
-    return out
-end
-
-function ns.typicalPrice(e)
-    return Logic.typicalPrice(db().priceHist[keyOf(e)], auctionatorLows(e))
-end
-
 -- What to list at when nobody is selling the item now: the same price the list shows away from the auction house.
 function ns.historyPrice(e)
     return (ns.marketPrice(e.link, e.itemID))
@@ -377,10 +357,8 @@ local function onResults(kind, arg)
     end
     mine.answered = true
     if not lowest then return finishCheck(mine, "none") end
-    -- the usual price is read before this check joins the record, so a price is never compared with itself
-    local typical = ns.typicalPrice(mine.e)
     Logic.recordPrice(db().priceHist, mine.key, lowest, time())
-    fresh[mine.key] = { state = "ready", price = lowest, tiers = tiers, t = time(), done = time(), typical = typical }
+    fresh[mine.key] = { state = "ready", price = lowest, tiers = tiers, t = time(), done = time() }
     current = nil
     C_Timer.After(0.3, startNext)
     changed()
