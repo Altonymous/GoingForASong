@@ -252,24 +252,25 @@ local function slotTip(bag, slot)
 end
 
 -- The container info can say not bound for an item whose tooltip says Soulbound or Warbound.
-local function tooltipSaysBound(tip)
+-- the tooltip's binding line ("Soulbound", "Account Bound"...), or nil
+local function boundLine(tip)
     local data = tip()
-    if not data or not data.lines then return false end
+    if not data or not data.lines then return nil end
     for i = 2, math.min(#data.lines, 8) do
         local text = data.lines[i].leftText
         if type(text) == "string" and not (issecretvalue and issecretvalue(text)) then
             for _, name in ipairs(BOUND_LINES) do
                 local line = _G[name]
-                if line and text == line then return true end
+                if line and text == line then return text end
             end
         end
     end
-    return false
+    return nil
 end
 
 local function isBound(info, bindType, tip)
     if info.isBound or NEVER_AUCTIONED[bindType] then return true end
-    return bindType ~= nil and bindType ~= 0 and tooltipSaysBound(tip)
+    return bindType ~= nil and bindType ~= 0 and boundLine(tip) ~= nil
 end
 
 -- the game paints requirements the character fails (class, armor type, level) in red
@@ -344,6 +345,7 @@ function ns.readSlot(bag, slot)
         vendorUnit = sellPrice, ahUnit = ahUnitPrice(info.hyperlink or link, info.itemID),
         bound = bound,
         boe = (bindType == 2 and not bound) and true or false,
+        bindText = bound and boundLine(tip) or nil,
         inSet = inSet and true or false,
         setNames = type(setList) == "string" and setList or nil,
     }

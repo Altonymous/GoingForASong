@@ -3,6 +3,7 @@
 ## Unreleased
 
 **Added**
+- Under an item's name, how it binds: "Binds when equipped" in green for gear not yet bound, or the tooltip's own word (Soulbound, Account Bound) in grey; beside any "Protected N".
 - Drop an item on a category in the sidebar to file it there in Songbook (a main category such as Field Kit takes it too); the item goes back to its slot and chat says where it went. While an item is held, the sidebar shows every category, empty ones too, and a Reset Category entry at the top of Categories that hands the item back to Songbook's own rules (as a drop on Miscellaneous does).
 - Protect an amount: Protect on an item that stacks asks how many to protect, or All (the whole item, as before); an item that does not stack is protected at once. The protected ones are never sold, mailed or posted and the rest act as usual: "Protected N" shows in gold under the name and in the post panel, the Protect button shows pressed with the amount, the Protected view lists the item ("Protected N of M"), footer values count only the rest, and an item you protect all of gets no Auction or Vendor recommendation. Unprotect or 0 takes it off.
 - Ctrl+Shift+click on any row sends the item's link to chat at once: to your raid, else your party (or dungeon-finder group), else whoever you last whispered with in the past minute, else Trade where you have it, else Say. /gfas preview switches to opening the chat box there with the link in it, to check before sending. Shift+click (split) and Ctrl+click (preview) are unchanged.

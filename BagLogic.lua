@@ -519,4 +519,13 @@ function BagLogic.sortHistory(list, key, descending)
     return list
 end
 
+-- The small line under an item's name: how it binds, then any protected amount (left in the line's own color).
+function BagLogic.underLine(e, protectedText)
+    local bind
+    if e.boe then bind = "|cff4cff6aBinds when equipped|r"
+    elseif e.bound then bind = "|cffa8a8a8" .. (e.bindText or "Soulbound") .. "|r" end
+    if bind and protectedText then return bind .. "  " .. protectedText end
+    return bind or protectedText
+end
+
 return BagLogic

@@ -320,5 +320,13 @@ do
     eq(B.postNext(order.q, {}, 1).name, "One", "unless picked by hand")
     e1.damaged = nil
 end
+do
+    eq(B.underLine({ boe = true }, nil), "|cff4cff6aBinds when equipped|r", "an unbound BoE item says so under its name")
+    eq(B.underLine({ bound = true }, nil), "|cffa8a8a8Soulbound|r", "a bound item says Soulbound")
+    eq(B.underLine({ bound = true, bindText = "Account Bound" }, nil), "|cffa8a8a8Account Bound|r",
+        "in the tooltip's own words")
+    eq(B.underLine({ bound = true }, "Protected 2"), "|cffa8a8a8Soulbound|r  Protected 2", "beside a protected amount")
+    eq(B.underLine({}, nil), nil, "nothing for an item that does not bind")
+end
 if fails == 0 then print("ok") else
 print(fails .. " failures") os.exit(1) end

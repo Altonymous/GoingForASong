@@ -883,16 +883,19 @@ local function fillRow(r, rec, width)
             return info and info.isLocked
         end)
         r.icon.held = at.locked
-        -- a partly protected item says how many under the name, where it fits on one line
+        -- how it binds and how many are protected go under the name, on one line
         local keep = hasActs and not rec.stack and Logic.partProtect(db(), e.itemID)
+        local under = BagLogic.underLine(e, keep and ("Protected " .. keep
+            .. (state().area == "gfas:protected" and (" of " .. (e.count or 1)) or "")))
         r.name:ClearAllPoints()
-        r.name:SetPoint(keep and "BOTTOMLEFT" or "LEFT", r.icon, "RIGHT", 8, keep and 1 or 0)
-        r.name:SetPoint(keep and "BOTTOMRIGHT" or "RIGHT", r, "LEFT", x - 6, keep and 1 or 0)
-        if keep then
+        r.name:SetPoint(under and "BOTTOMLEFT" or "LEFT", r.icon, "RIGHT", 8, under and 1 or 0)
+        r.name:SetPoint(under and "BOTTOMRIGHT" or "RIGHT", r, "LEFT", x - 6, under and 1 or 0)
+        if under then
             local k = keepLine(r)
             k:ClearAllPoints()
             k:SetPoint("TOPLEFT", r.icon, "RIGHT", 8, -1)
-            k:SetText("Protected " .. keep .. (state().area == "gfas:protected" and (" of " .. (e.count or 1)) or ""))
+            k:SetPoint("RIGHT", r, "LEFT", x - 6, 0)
+            k:SetText(under)
             k:Show()
         end
         local label = e.name or (e.link and e.link:match("%[(.-)%]")) or "Loading..."
