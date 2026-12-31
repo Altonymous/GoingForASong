@@ -2,10 +2,10 @@
     <Binding name="GOINGFORASONG_BAGS" header="GOINGFORASONG" category="ADDONS">
         GoingForASong_ToggleBags()
     </Binding>
-    <Binding name="GOINGFORASONG_POST" header="GOINGFORASONG" category="ADDONS">
+    <Binding name="GOINGFORASONG_POST" category="ADDONS">
         GoingForASong_Post()
     </Binding>
-    <Binding name="GOINGFORASONG_SKIP" header="GOINGFORASONG" category="ADDONS">
+    <Binding name="GOINGFORASONG_SKIP" category="ADDONS">
         GoingForASong_Skip()
     </Binding>
 </Bindings>
