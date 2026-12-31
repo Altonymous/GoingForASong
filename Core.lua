@@ -724,6 +724,7 @@ function ns.stackedRow(e)
 end
 
 function ns.refresh()
+    ns.lastRescan = time()
     ns.scan()
     local dropped = Logic.dropLosers(db(), ns.entries or {}, db().opts)
     if #dropped > 0 then
@@ -953,7 +954,8 @@ SlashCmdList.GOINGFORASONG = function(input)
     elseif (input or ""):match("^%s*debug%s+guild") then ns.debugGuild()
     elseif (input or ""):match("^%s*debug%s+repair") then ns.debugRepair()
     elseif (input or ""):match("^%s*debug%s+click") then ns.bags.debugClicks()
-    elseif (input or ""):match("^%s*debug%s+combat") then ns.debugCombat() end
+    elseif (input or ""):match("^%s*debug%s+combat") then ns.debugCombat()
+    elseif (input or ""):match("^%s*debug%s+view") then ns.debugView((input or ""):match("^%s*debug%s+view%s*(.-)%s*$")) end
 end
 
 -- why the bag window will not open in combat: any secure frame inside it, or pinned to it, locks it

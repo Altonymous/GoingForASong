@@ -155,6 +155,23 @@ local function splitStacks(list, done)
     step()
 end
 
+-- Puts qty of the item into the open Send Mail window, splitting a part off first, without sending it.
+function ns.attachToMail(row, qty)
+    if not (mailApi("ClickSendMailItemButton") and ns.where() == "mail") then return end
+    splitStacks(ns.mailPlan(row, qty), function(prepared)
+        for _, e in ipairs(prepared) do
+            local slot = freeSlot()
+            if not slot then return end
+            if ns.stillThere(e) then
+                ClearCursor()
+                C_Container.PickupContainerItem(e.bag, e.slot)
+                clickAttach(slot)
+                if CursorHasItem and CursorHasItem() then ClearCursor() end
+            end
+        end
+    end)
+end
+
 function ns.mailItems(list, over)
     if sending then return end
     local to = ns.mailTarget(over)

@@ -530,6 +530,12 @@ function BagLogic.sortHistory(list, key, descending)
 end
 
 -- The small line under an item's name: how it binds, then any protected amount (left in the line's own color).
+-- full: the whole item is protected; keep: how many of it are; inView: the Protected view, which shows the total
+function BagLogic.protectedText(full, keep, count, inView)
+    if full then return "Protected" end
+    if keep then return "Protected " .. keep .. (inView and (" of " .. (count or 1)) or "") end
+end
+
 function BagLogic.underLine(e, protectedText)
     local bind
     if e.boe then bind = "|cff4cff6aBinds when equipped|r"

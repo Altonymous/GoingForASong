@@ -22,6 +22,9 @@ eq(rec({ ahUnit = 127 }), "auction", "just over percent limit says auction")
 eq(rec({ ahUnit = false }), "scan", "can be listed but no AH price says scan")
 local noAH = item(); noAH.ahUnit = nil
 eq(L.recommend(noAH, db), "scan", "nil AH price says scan")
+local unloaded = item()
+unloaded.vendorUnit = nil
+eq(L.recommend(unloaded, db), "scan", "an unloaded sell price says scan")
 eq(rec({ bound = true }), "", "soulbound has no recommendation")
 eq(rec({ bound = true, ahUnit = nil }), "", "soulbound with no price has no recommendation")
 eq(rec({ inSet = true }), "vendor", "gear set items still get a recommendation")

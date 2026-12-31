@@ -120,6 +120,10 @@ C_Container = {
         return { itemID = it.itemID, stackCount = it.count, iconFileID = 100 + it.itemID, isBound = it.bound,
             hyperlink = "item:" .. it.itemID, quality = it.quality, isLocked = false }
     end,
+    GetContainerItemID = function(bag, slot)
+        local it = bagItems[bag] and bagItems[bag][slot]
+        return it and not used[it.itemID] and it.itemID or nil
+    end,
     GetContainerItemEquipmentSetInfo = function(bag, slot)
         local it = bagItems[bag][slot]
         return it.set and true or false, it.set
@@ -756,8 +760,8 @@ do
     fire("AUCTION_HOUSE_SHOW")
     ns.updateBags()
     local keys = {}
-    for i = 1, 5 do keys[i] = rawget(B.sideButtons[i], "key") or "all" end
-    check(d.bags.area == "gfas:auction" and table.concat(keys, ",") == "all,gfas:recent,gfas:protected,gfas:auction,gfas:history",
+    for i = 1, 6 do keys[i] = rawget(B.sideButtons[i], "key") or "all" end
+    check(d.bags.area == "gfas:auction" and table.concat(keys, ",") == "all,gfas:recent,gfas:protected,gfas:auction,gfas:vendor,gfas:history",
         "the auction house opens Auction, listed above History")
     local bound = false
     for _, rec in ipairs(B.data) do if rec.kind == "item" and rec.e.bound then bound = true end end
@@ -765,7 +769,7 @@ do
     local sellable = {}
     for _, rec in ipairs(B.data) do if rec.kind == "item" and not rec.stack then sellable[#sellable + 1] = rec.e end end
     check(#sellable >= 2, "something to queue")
-    check(B.strip:IsShown() and B.strip.sub:GetText():find("nothing queued", 1, true), "the Queued strip sits above the headers, saying how to add")
+    check(B.strip:IsShown() and B.strip.sub:GetText():find("nothing queued", 1, true), "the Queued strip sits under the headers, saying how to add")
     local secs = {}
     for _, rec in ipairs(B.data) do if rec.section then secs[#secs + 1] = rec.node.name end end
     check(secs[#secs] == "Other Auctionable Items" or secs[#secs] == "Recommended for Auction", "unqueued items sit in their own sections, with headers")
@@ -936,10 +940,10 @@ do
     fire("AUCTION_HOUSE_CLOSED")
     ns.updateBags()
     check(not B.strip:IsShown(), "the strip goes with the auction house")
-    check(d.bags.area == "gfas:protected" and rawget(B.sideButtons[4], "key") == "gfas:history", "closing it goes back, and Auction leaves the sidebar")
+    check(d.bags.area == "gfas:protected" and rawget(B.sideButtons[4], "key") == "gfas:auction", "closing it goes back, and Auction stays in the sidebar")
     d.bags.area = nil
-    check(rawget(B.sideButtons[2], "key") == "gfas:recent" and B.sideButtons[4].rule:IsShown(), "Recent Items, Protected and History sit under All Items, above a rule")
-    check(rawget(B.sideButtons[5], "isHeading") and B.sideButtons[5].label:GetText() == "Categories", "Categories heads the part below the rule")
+    check(rawget(B.sideButtons[2], "key") == "gfas:recent" and B.sideButtons[6].rule:IsShown(), "Recent Items, Protected and History sit under All Items, above a rule")
+    check(rawget(B.sideButtons[7], "isHeading") and B.sideButtons[7].label:GetText() == "Categories", "Categories heads the part below the rule")
     ns.toggleBags()
     d.keep[1] = heldKeep
 end
@@ -1282,6 +1286,46 @@ do
     MerchantFrame:Hide(); ns.merchantOpen = false
     ns.updateBags()
     check(not r.guard:IsShown(), "unprotected: no guard")
+    ns.toggleBags()
+end
+
+-- at Send Mail a protected item asks first, and a partly protected one sends only what is above its amount
+do
+    ns.toggleBags()
+    local B = ns.bags
+    local d = ns.db()
+    SendMailFrame = SendMailFrame or Frame.new()
+    SendMailFrame:Hide()
+    fire("MAIL_SHOW")
+    local r
+    for _, x in ipairs(B.rows) do if x:IsShown() and x.slot and x.rec and x.rec.e then r = r or x end end
+    local id = r.rec.e.itemID
+    d.ignore[id] = { by = "test" }
+    ns.updateBags()
+    check(not (r.guard and r.guard:IsShown()), "on the Inbox tab nothing is guarded")
+    SendMailFrame:Show()
+    check(r.guard and r.guard:IsShown(), "opening the Send tab puts the guards on at once")
+    local realAttach, put = ns.attachToMail, nil
+    ns.attachToMail = function(row, n) put = { id = row.itemID, n = n } end
+    r.guard:GetScript("OnClick")(r.guard, "RightButton")
+    check(not put and ns.protectConfirm:IsShown() and ns.protectConfirm.text:GetText():find("Mail the protected", 1, true),
+        "a right-click asks before mailing it")
+    ns.protectConfirm.yes:GetScript("OnClick")(ns.protectConfirm.yes)
+    local held = r.rec.e.count or 1
+    check(put and put.id == id and put.n == held and d.ignore[id] ~= nil, "Yes attaches it and it stays protected")
+    d.ignore[id] = nil
+    if held > 1 then
+        d.keep[id] = held - 1
+        ns.updateBags()
+        put = nil
+        r.guard:GetScript("OnClick")(r.guard, "RightButton")
+        check(put and put.n == 1 and not ns.protectConfirm:IsShown(), "above its amount only the rest goes in, with no box")
+        d.keep[id] = nil
+    end
+    ns.attachToMail = realAttach
+    SendMailFrame:Hide()
+    check(not r.guard:IsShown(), "closing the Send tab takes the guards off")
+    fire("MAIL_CLOSED")
     ns.toggleBags()
 end
 
@@ -1656,8 +1700,8 @@ do
     fire("MERCHANT_SHOW")
     ns.updateBags()
     local keys = {}
-    for i = 1, 5 do keys[i] = rawget(B.sideButtons[i], "key") or "all" end
-    check(d.bags.area == "gfas:vendor" and table.concat(keys, ",") == "all,gfas:recent,gfas:protected,gfas:vendor,gfas:history",
+    for i = 1, 6 do keys[i] = rawget(B.sideButtons[i], "key") or "all" end
+    check(d.bags.area == "gfas:vendor" and table.concat(keys, ",") == "all,gfas:recent,gfas:protected,gfas:auction,gfas:vendor,gfas:history",
         "a merchant opens the Vendor view, listed with the views above History")
     local secs = {}
     for _, rec in ipairs(B.data) do if rec.section then secs[#secs + 1] = rec.node.name end end
@@ -1772,6 +1816,20 @@ do
     check(B.clickDebug, "/gfas debug click starts logging bag-slot clicks")
     B.clickDebug = nil
     ns.setBagsShown(false)
+end
+
+do
+    local B = ns.bags
+    if not B.frame:IsShown() then ns.toggleBags() end
+    ns.Logic.setIgnored(ns.db(), 5, true)
+    ns.db().bags.area, ns.db().bags.selected = "gfas:protected", nil
+    fire("BAG_UPDATE_DELAYED")
+    local v = GoingForASong_ViewState(5)
+    SlashCmdList.GOINGFORASONG("debug view 5")
+    check(v.area == "gfas:protected" and v.inBags and v.inScan and v.inList and v.categoryInSidebar and v.protected,
+        "the view state says where a protected item shows")
+    check(v.lastUpdate and v.lastRescan, "and when the window was last rebuilt")
+    ns.Logic.setIgnored(ns.db(), 5, false)
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))

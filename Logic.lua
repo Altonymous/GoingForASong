@@ -397,6 +397,8 @@ function Logic.recommend(e, db, ageSecs, ignoreRecord)
     if e.bound then return "" end
     local unit = Logic.unitPrice(e)
     if not (unit and unit > 0) then return "scan" end
+    -- another character's item has no sell price until the client has loaded it
+    if e.vendorUnit == nil then return "scan" end
     if not e.liveUnit and o.staleOn and ageSecs and ageSecs > Logic.staleSeconds(o) then return "scan" end
     if e.vendorUnit == 0 then return "auction" end
     local profit = Logic.profitEa(e, o)

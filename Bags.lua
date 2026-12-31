@@ -887,9 +887,9 @@ local function fillRow(r, rec, width)
         end)
         r.icon.held = at.locked
         -- how it binds and how many are protected go under the name, on one line
-        local keep = hasActs and not rec.stack and Logic.partProtect(db(), e.itemID)
-        local under = BagLogic.underLine(e, keep and ("Protected " .. keep
-            .. (state().area == "gfas:protected" and (" of " .. (e.count or 1)) or "")))
+        local shown = hasActs and not rec.stack
+        local under = BagLogic.underLine(e, shown and BagLogic.protectedText(db().ignore[e.itemID] ~= nil,
+            Logic.partProtect(db(), e.itemID), e.count, state().area == "gfas:protected") or nil)
         r.name:ClearAllPoints()
         r.name:SetPoint(under and "BOTTOMLEFT" or "LEFT", r.icon, "RIGHT", 8, under and 1 or 0)
         r.name:SetPoint(under and "BOTTOMRIGHT" or "RIGHT", r, "LEFT", x - 6, under and 1 or 0)
@@ -1327,9 +1327,10 @@ function bags.paintStrip()
     if not strip then return end
     local on = state().area == "gfas:auction"
     strip:SetShown(on)
-    head:ClearAllPoints()
-    head:SetPoint("TOPLEFT", on and strip or head:GetParent(), on and "BOTTOMLEFT" or "TOPLEFT")
-    head:SetPoint("TOPRIGHT", on and strip or head:GetParent(), on and "BOTTOMRIGHT" or "TOPRIGHT")
+    local list = bags.list
+    list:ClearAllPoints()
+    list:SetPoint("TOPLEFT", on and strip or head, "BOTTOMLEFT")
+    list:SetPoint("BOTTOMRIGHT", list:GetParent(), "BOTTOMRIGHT")
     if not on then return end
     local open = not state().collapsed["gfas:sec:queued"]
     if strip.arrow then turnArrow(strip.arrow, open) end
@@ -1337,7 +1338,9 @@ function bags.paintStrip()
     local queue, posted = bags.postQueue or {}, bags.posted or 0
     local at
     for i, e in ipairs(queue) do if e == bags.postNextE then at = i end end
-    if bags.postNextE and not at then
+    if ns.where() ~= "auction" then
+        strip.sub:SetText(#queue > 0 and (#queue .. " queued: open the auction house to post") or "nothing queued: click Auction on an item to add it")
+    elseif bags.postNextE and not at then
         strip.sub:SetText("posting an unqueued item, then " .. (posted + 1) .. " of " .. (posted + #queue))
     elseif #queue == 0 then
         strip.sub:SetText(posted > 0 and ("all " .. posted .. " posted") or "nothing queued: click Auction on an item to add it")
@@ -1539,15 +1542,15 @@ local function pinnedViews(entries)
         protectedView,
         { key = "gfas:history", name = "History", icon = "Interface\\Icons\\INV_Scroll_03", items = {}, noCount = true },
     }
-    -- away from the auction house there is nothing for it to show yet
-    if ns.where() == "auction" and not bags.offline then
+    -- both stay in the sidebar away from the auction house and the vendor, so the recommendations can be read anywhere
+    if not bags.offline then
         local sellable = {}
         for _, e in ipairs(entries) do
             if not e.bound and d.ignore[e.itemID] == nil then sellable[e.itemID] = true end
         end
         views[#views + 1] = { key = "gfas:auction", name = "Auction", icon = 463874, items = sellable }
     end
-    if ns.where() == "vendor" and not bags.offline then
+    if not bags.offline then
         local sellable = {}
         for _, e in ipairs(entries) do
             if (e.vendorUnit or 0) > 0 and d.ignore[e.itemID] == nil then sellable[e.itemID] = true end
@@ -1706,6 +1709,7 @@ end
 function bags.update()
     local f = bags.frame
     if not (f and f:IsShown()) then return end
+    bags.lastUpdate = time()
     if hasActs then bags.trackRecent() end
     local entries = bags.read()
     local cats = ns.allCategories and ns.allCategories() or {}
@@ -1752,7 +1756,7 @@ function bags.update()
     else
         bags.postQueue, bags.postNextE = {}, nil
     end
-    if hasActs and ns.watchNext then ns.watchNext(bags.postNextE) end
+    if hasActs and ns.watchNext then ns.watchNext(ns.where() == "auction" and bags.postNextE or nil) end
     if LOG_VIEWS[s.area] then
         local d = db()
         bags.data = {}
@@ -2049,10 +2053,8 @@ function bags.build()
     local main = CreateFrame("Frame", nil, f)
     main:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0)
     main:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, FOOT_H + 1)
-    -- Queued for Auction stays above the column headers while the list scrolls under it
+    -- Queued for Auction stays under the column headers while the list scrolls under it
     local strip = CreateFrame("Button", nil, main)
-    strip:SetPoint("TOPLEFT")
-    strip:SetPoint("TOPRIGHT")
     strip:SetHeight(GROUP_H)
     strip.bg = Skin.tex(strip, "BACKGROUND", "header")
     strip.bg:SetAllPoints()
@@ -2087,6 +2089,8 @@ function bags.build()
     head:SetPoint("TOPRIGHT")
     head:SetHeight(HEAD_H)
     bags.head = head
+    strip:SetPoint("TOPLEFT", head, "BOTTOMLEFT")
+    strip:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT")
     local headBg = Skin.tex(head, "BACKGROUND", "header")
     headBg:SetAllPoints()
     bags.headButtons = {}
@@ -2415,3 +2419,46 @@ local recentWatch = CreateFrame("Frame")
 recentWatch:RegisterEvent("PLAYER_ENTERING_WORLD")
 recentWatch:RegisterEvent("BAG_UPDATE_DELAYED")
 recentWatch:SetScript("OnEvent", function() bags.trackRecent() end)
+
+-- What the bag window was showing and why, for a check that cannot see the screen. itemID is optional.
+function ns.viewState(itemID)
+    local d = ns.db()
+    local s = d.bags or {}
+    local out = { now = time(), lastRescan = ns.lastRescan, lastUpdate = bags.lastUpdate,
+        shown = bags.frame and bags.frame:IsShown() or false, area = s.area or "all", selected = s.selected,
+        query = bags.query or "", footFilter = bags.footFilter, viewing = bags.viewing }
+    if not itemID then return out end
+    out.itemID = itemID
+    out.protected = d.ignore[itemID] ~= nil or (d.keep[itemID] or 0) > 0
+    local first, last = ns.bagRange()
+    for bag = first, last do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            if C_Container.GetContainerItemID(bag, slot) == itemID then out.inBags = true end
+        end
+    end
+    for _, e in ipairs(bags.entries or {}) do
+        if e.itemID == itemID then out.inScan, out.category = true, e.category end
+    end
+    for _, rec in ipairs(bags.data or {}) do
+        if rec.kind == "item" and rec.e and rec.e.itemID == itemID then out.inList = true end
+    end
+    for _, b in ipairs(bags.sideButtons or {}) do
+        if out.category and b:IsShown() and b.key == out.category then out.categoryInSidebar = true end
+    end
+    out.inList, out.inBags, out.inScan = out.inList or false, out.inBags or false, out.inScan or false
+    out.categoryInSidebar = out.categoryInSidebar or false
+    return out
+end
+GoingForASong_ViewState = ns.viewState
+
+function ns.debugView(arg)
+    local id = tonumber(arg) or (arg and tonumber(arg:match("item:(%d+)")))
+    local v = ns.viewState(id)
+    local keys = { "now", "lastRescan", "lastUpdate", "shown", "area", "selected", "query", "footFilter", "viewing",
+        "itemID", "protected", "inBags", "inScan", "inList", "category", "categoryInSidebar" }
+    local parts = {}
+    for _, k in ipairs(keys) do
+        if v[k] ~= nil then parts[#parts + 1] = k .. "=" .. tostring(v[k]) end
+    end
+    print("|cff66ccffGoing for a Song:|r " .. table.concat(parts, ", "))
+end

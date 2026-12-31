@@ -1,5 +1,6 @@
 local _, ns = ...
 local bags = ns.bags
+local Logic = ns.Logic
 
 local DISENCHANT = 13262
 
@@ -26,6 +27,21 @@ end
 -- how many of a partly protected row's item are held back, by guard
 local partOf = setmetatable({}, { __mode = "k" })
 
+-- A right-click at Send Mail attaches what is above the protected amount at once, and asks before it takes protected ones.
+local function mailProtected(r, g)
+    local e = r.rec.e
+    local whole = r.rec.stack and r.rec.parent or e
+    local held, keep = whole.count or 1, partOf[g]
+    if keep and held > keep then return ns.attachToMail(whole, held - keep) end
+    ns.confirmProtected(e, "mail", { protected = not keep, partProtect = keep, held = held }, function(remove)
+        if remove then
+            Logic.setKeep(ns.db(), e.itemID, 0)
+            Logic.setIgnored(ns.db(), e.itemID, false)
+        end
+        ns.attachToMail(whole, held)
+    end)
+end
+
 -- A plain button of our own over the row's item button takes its clicks and drags while a click would lose the
 -- item, so the game's secure button is never touched.
 local function guardFor(r)
@@ -46,6 +62,7 @@ local function guardFor(r)
         if not e then return end
         local whole = sellsSome()
         if whole and button == "RightButton" then return ns.sellItem(whole) end
+        if button == "RightButton" and threat() == "mailed" and ns.attachToMail then return mailProtected(r, g) end
         -- a right-click that would sell or post asks first, the same as the row's Vendor or Auction button
         local act = ({ vendor = "vendor", auction = "auction" })[ns.where()]
         if act and button == "RightButton" and ns.onProtectedClick then return ns.onProtectedClick(r, act) end
@@ -115,8 +132,18 @@ for _, ev in ipairs({ "MERCHANT_SHOW", "MERCHANT_CLOSED", "AUCTION_HOUSE_SHOW", 
     "TRADE_CLOSED", "MAIL_SHOW", "MAIL_CLOSED", "CURRENT_SPELL_CAST_CHANGED", "DELETE_ITEM_CONFIRM" }) do
     pcall(watch.RegisterEvent, watch, ev)
 end
+-- the Send tab can open without any event, so the guards follow its window
+local sendHooked = false
+local function hookSend()
+    if sendHooked or not (SendMailFrame and SendMailFrame.HookScript) then return end
+    sendHooked = true
+    SendMailFrame:HookScript("OnShow", function() C_Timer.After(0, redraw) end)
+    SendMailFrame:HookScript("OnHide", function() C_Timer.After(0, redraw) end)
+end
+
 watch:SetScript("OnEvent", function(_, event)
     if event == "DELETE_ITEM_CONFIRM" then return onDelete() end
+    if event == "MAIL_SHOW" then hookSend() end
     -- the windows show a moment after their events
     C_Timer.After(0, redraw)
 end)
