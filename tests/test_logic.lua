@@ -621,6 +621,16 @@ do
     local back = L.decodeProfessions(text)
     eq(back[197] and back[185] and L.professionNames(back), "Cooking, Tailoring", "and read back by name")
     eq(L.decodeProfessions("hello"), nil, "anything else is ignored")
+    local db2 = { profiles = { Me = {}, Kaz = { professions = { [S.enchanting] = 100 } }, Alt = { professions = {} } } }
+    eq(L.disenchanter(db2, "", "Me"), "Kaz", "the one Enchanter is the Disenchanter")
+    eq(select(2, L.disenchanter(db2, "", "Me")), true, "as a guess")
+    eq(L.disenchanter(db2, "Alt", "Me"), "Alt", "unless one is set")
+    eq(L.disenchanter(db2, "", "Kaz"), nil, "and never the one playing")
+    eq(L.disenchantable(4, 2) and L.disenchantable(2, 4) and not L.disenchantable(4, 1) and not L.disenchantable(7, 3), true,
+        "green to epic weapons and armour can be disenchanted")
+    local d3 = { mailFor = {} }
+    L.addMailRecipient(d3, 9, "Kaz", nil, true, nil, true)
+    eq(L.mailLine(L.mailRecipients(d3, 9), 1), "Disenchant: mail to Kaz (Enchanter)", "the line says it goes to be disenchanted")
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))

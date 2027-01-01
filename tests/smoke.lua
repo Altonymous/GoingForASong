@@ -2783,5 +2783,24 @@ do
     SaibaSelloutDB.friendProfessions = {}
 end
 
+-- gear that can be disenchanted offers your Enchanter first in Mail to
+do
+    local d = ns.db()
+    SaibaSelloutDB.profiles.Kaz = ns.Logic.fillProfile({ professions = { [333] = 90 } })
+    local realInstant, realInfo = C_Item.GetItemInfoInstant, C_Item.GetItemInfo
+    C_Item.GetItemInfoInstant = function(id) if id == 2 then return 2, "Armor", "Cloth", "INVTYPE_CHEST", 0, 4, 1 end return realInstant(id) end
+    C_Item.GetItemInfo = function(id) if id == 2 then return "Robe", "|Hitem:2|h[Robe]|h", 2 end return realInfo(id) end
+    ns.openMailPick({ itemID = 2, name = "Robe", count = 1 }, nil, false)
+    local first = ns.mailPick.rows[1]
+    check(first.name == "Kaz" and first.why:GetText() == "to disenchant, your Enchanter", "Mail to offers your Enchanter first for gear")
+    local forWas, qWas = d.mailFor[2], d.queue[2]
+    first:GetScript("OnClick")(first)
+    check(ns.Logic.mailLine(ns.Logic.mailRecipients(d, 2), 1) == "Disenchant: mail to Kaz (Enchanter)", "picking it queues it to be disenchanted")
+    d.mailFor[2], d.queue[2] = forWas, qWas
+    if ns.mailPick:IsShown() then ns.mailPick:Hide() end
+    C_Item.GetItemInfoInstant, C_Item.GetItemInfo = realInstant, realInfo
+    SaibaSelloutDB.profiles.Kaz = nil
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

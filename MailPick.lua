@@ -9,12 +9,18 @@ local W, ROW_H, MOST = 290, 20, 5
 -- Everyone else is typed in.
 local function suggestions(itemID)
     local out, seen = {}, {}
-    local function add(name, why)
+    local function add(name, why, disenchant)
         if not name or name == "" or SSD.IsSelf(name) then return end
         local key = (name:gsub("%-.*$", "")):lower()
         if seen[key] then return end
         seen[key] = true
-        out[#out + 1] = { name = name, why = why }
+        out[#out + 1] = { name = name, why = why, disenchant = disenchant }
+    end
+    local classID = select(6, C_Item.GetItemInfoInstant(itemID))
+    local quality = select(3, C_Item.GetItemInfo(itemID))
+    if Logic.disenchantable(classID, quality) then
+        local who, guessed = ns.disenchanterFor()
+        if who then add(who, guessed and "to disenchant, your Enchanter" or "to disenchant, your Disenchanter", true) end
     end
     if ns.postCharacter then add(ns.postCharacter(), "your auction character") end
     for _, name in ipairs(SSD.GetOwnRecipients() or {}) do add(name, "your character") end
@@ -46,6 +52,10 @@ function ns.recordProfessions()
         end
     end
     db().professions = got
+end
+
+function ns.disenchanterFor()
+    return Logic.disenchanter(SaibaSelloutDB, SaibaSelloutDB.disenchanter, ns.me, function(name) return (SSD.CanMailTo(name)) end)
 end
 
 function ns.mailGuess(e)
@@ -175,7 +185,7 @@ local function row(f, i)
     b.text:SetPoint("LEFT", 8, 0)
     b.why = Skin.fs(b, 11, "dim", "RIGHT")
     b.why:SetPoint("RIGHT", -8, 0)
-    b:SetScript("OnClick", function(self) f.pick(self.name) end)
+    b:SetScript("OnClick", function(self) f.pick(self.name, self.disenchant) end)
     f.rows[i] = b
     return b
 end
@@ -190,7 +200,7 @@ local function layout(f)
     local people = suggestions(e.itemID)
     for i, p in ipairs(people) do
         local b = row(f, i)
-        b.name = p.name
+        b.name, b.disenchant = p.name, p.disenchant or false
         b.text:SetText(p.name)
         b.why:SetText(p.why)
         b:ClearAllPoints()
@@ -229,12 +239,12 @@ function ns.openMailPick(e, anchor, always, free)
     f.remember:SetChecked(true)
     f.search:SetText("")
     f.how:SetText(tostring(f.free))
-    f.pick = function(name)
+    f.pick = function(name, disenchant)
         local d = db()
         local stack = (e.count or 1) > 1
         local n = stack and f.how:GetNumber() or nil
         if n and (n <= 0 or n >= f.free) and #Logic.mailRecipients(d, e.itemID) == 0 then n = nil end
-        Logic.addMailRecipient(d, e.itemID, name, n, f.remember:GetChecked())
+        Logic.addMailRecipient(d, e.itemID, name, n, f.remember:GetChecked(), nil, disenchant)
         if Logic.queueOf(d, e.itemID) ~= "mail" then Logic.setQueue(d, e.itemID, "mail", f.always) end
         if not stack then f:Hide() else f.search:SetText(""); layout(f) end
         ns.bags.update()

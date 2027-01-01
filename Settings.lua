@@ -48,6 +48,8 @@ local SECTIONS = {
         { label = "Auction character", name = "mailTo",
             tip = "The character who posts your auctions. At a mailbox on any other character, what you queued for Auction is ready to mail there. Leave empty for none." },
         { check = "mailOffer", label = "Open the Mail view when a mailbox opens" },
+        { label = "Disenchanter", name = "disenchanter", account = true,
+            tip = "Who you mail gear to for disenchanting, for every character. Left empty, it is your one other character who is an Enchanter, if there is exactly one." },
     } },
     { title = "History", rows = {
         { check = "keepForever", label = "Keep Vendored history forever" },

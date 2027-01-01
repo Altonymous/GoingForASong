@@ -441,6 +441,25 @@ function Logic.professionGuess(db, classID, subclassID, me, canMail)
     return found
 end
 
+-- Green to epic weapons and armour can be disenchanted
+function Logic.disenchantable(classID, quality)
+    return (classID == 2 or classID == 4) and (quality or 0) >= 2 and (quality or 0) <= 4
+end
+
+-- The account's Disenchanter: the one set in Settings, else the one other character of yours who is an Enchanter
+function Logic.disenchanter(db, set, me, canMail)
+    if set and set ~= "" and not Logic.sameName(set, me) then return set, false end
+    local found
+    for name, p in pairs(db.profiles or {}) do
+        if p.professions and p.professions[SKILL.enchanting] and not Logic.sameName(name, me)
+            and (not canMail or canMail(name)) then
+            if found then return nil end
+            found = name
+        end
+    end
+    return found, found ~= nil
+end
+
 function Logic.characterNames(db, me)
     local names, seen = {}, {}
     for name in pairs(db.profiles or {}) do names[#names + 1] = name; seen[name] = true end
@@ -993,12 +1012,13 @@ function Logic.mailRecipients(db, itemID)
     return db.mailFor and db.mailFor[itemID] or {}
 end
 
--- guessed: picked from professions, not by the gamer; any pick of theirs replaces it
-function Logic.addMailRecipient(db, itemID, name, amount, remember, guessed)
+-- guessed: picked from professions, not by the gamer; any pick of theirs replaces it. disenchant: sent to be disenchanted
+function Logic.addMailRecipient(db, itemID, name, amount, remember, guessed, disenchant)
     db.mailFor = db.mailFor or {}
     local list = db.mailFor[itemID] or {}
     for i = #list, 1, -1 do if sameName(list[i].name, name) or list[i].guessed then table.remove(list, i) end end
-    list[#list + 1] = { name = name, amount = amount, once = not remember or nil, guessed = guessed or nil }
+    list[#list + 1] = { name = name, amount = amount, once = not remember or nil, guessed = guessed or nil,
+        disenchant = disenchant or nil }
     db.mailFor[itemID] = list
 end
 
@@ -1027,6 +1047,7 @@ function Logic.mailLine(list, free, guessed)
     guessed = guessed or (#list == 1 and list[1].guessed)
     local shares = Logic.mailShares(list, free)
     if #shares == 1 and not shares[1].want then
+        if list[1].disenchant then return "Disenchant: mail to " .. shares[1].name .. " (Enchanter)" end
         return "Mail to " .. shares[1].name .. (guessed and ", guessed" or "")
     end
     local parts, short = {}, 0
