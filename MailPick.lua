@@ -91,16 +91,38 @@ function ns.bnetWhy(name)
     return known ~= "" and ("Battle.net friend, " .. known) or "Battle.net friend"
 end
 
--- each friend's game account hears this character's professions once a session, and answers once in turn
+-- Each friend's game account hears this character's professions once a session, and answers once in turn. It is a
+-- sync, so nothing goes out until the gamer says yes (shareProfessions nil is not asked yet).
 local told = {}
 local function tell(gameAccountID)
+    if SaibaSelloutDB.shareProfessions ~= true then return end
     if told[gameAccountID] or not BNSendGameData then return end
     told[gameAccountID] = true
     BNSendGameData(gameAccountID, PREFIX, Logic.encodeProfessions(db().professions))
 end
 
+if StaticPopupDialogs then
+    StaticPopupDialogs["GOINGFORASONG_SHARE_PROFESSIONS"] = {
+        text = "Share your characters' professions with Battle.net friends who use Going for a Song?",
+        button1 = YES, button2 = NO, timeout = 0, whileDead = 1, hideOnEscape = 1,
+        OnAccept = function()
+            SaibaSelloutDB.shareProfessions = true
+            ns.tellFriends()
+        end,
+        OnCancel = function() SaibaSelloutDB.shareProfessions = false end,
+    }
+end
+
 function ns.tellFriends()
-    for _, c in ipairs(ns.bnetCharacters()) do if c.gameAccountID then tell(c.gameAccountID) end end
+    local friends = ns.bnetCharacters()
+    if #friends == 0 then return end
+    if SaibaSelloutDB.shareProfessions == nil then
+        -- once a session: an unanswered prompt closed with Escape should not come back on every friend update
+        if not ns.shareAsked and StaticPopup_Show then StaticPopup_Show("GOINGFORASONG_SHARE_PROFESSIONS") end
+        ns.shareAsked = true
+        return
+    end
+    for _, c in ipairs(friends) do if c.gameAccountID then tell(c.gameAccountID) end end
 end
 
 function ns.heardFriend(prefix, text, senderID)

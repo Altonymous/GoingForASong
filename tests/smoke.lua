@@ -2857,7 +2857,21 @@ do
     C_BattleNet.GetFriendNumGameAccounts = function() return 1 end
     C_BattleNet.GetFriendGameAccountInfo = function() return { isOnline = true, clientProgram = "WoW", characterName = "Mira", realmName = "", gameAccountID = 42 } end
     BNSendGameData = function(id, prefix, text) sent[#sent + 1] = { id, prefix, text } end
+    SaibaSelloutDB.shareProfessions, ns.shareAsked = nil, nil
+    local asked = 0
+    local realShow = StaticPopup_Show
+    StaticPopup_Show = function(which) if which == "GOINGFORASONG_SHARE_PROFESSIONS" then asked = asked + 1 end end
     ns.tellFriends()
+    ns.tellFriends()
+    check(asked == 1 and #sent == 0, "sharing professions asks first, once, and sends nothing until a yes")
+    ns.heardFriend("GFAS", "P1:197", 42)
+    check(#sent == 0 and ns.bnetWhy("Mira") == "Battle.net friend, Tailoring", "a friend's share still shows, with no answer sent")
+    StaticPopupDialogs.GOINGFORASONG_SHARE_PROFESSIONS.OnCancel()
+    ns.tellFriends()
+    check(SaibaSelloutDB.shareProfessions == false and #sent == 0 and asked == 1, "after a no, nothing goes and it does not ask again")
+    StaticPopup_Show = realShow
+    StaticPopupDialogs.GOINGFORASONG_SHARE_PROFESSIONS.OnAccept()
+    check(SaibaSelloutDB.shareProfessions == true, "a yes turns on Share professions")
     check(sent[1] and sent[1][1] == 42 and sent[1][2] == "GFAS" and sent[1][3]:match("^P1:"), "your professions go to online Battle.net friends")
     ns.heardFriend("GFAS", "P1:197", 42)
     check(#sent == 1, "once a session")
@@ -2871,7 +2885,7 @@ do
     for _, c in ipairs(ns.nameCandidates()) do names[c.name] = c.why end
     check(names.Mira == "Battle.net friend, Tailoring", "and so do the names suggested as you type")
     BNGetNumFriends, BNSendGameData = nil, nil
-    SaibaSelloutDB.friendProfessions = {}
+    SaibaSelloutDB.friendProfessions, SaibaSelloutDB.shareProfessions = {}, nil
 end
 
 -- gear that can be disenchanted offers your Enchanter first in Mail to
