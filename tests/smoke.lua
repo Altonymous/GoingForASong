@@ -547,6 +547,7 @@ do
     b.enabled = true
     function b:Enable() self.enabled = true; if hooked.Enable then hooked.Enable(self) end end
     function b:Disable() self.enabled = false end
+    function b:SetMotionScriptsWhileDisabled(on) self.motion = on end
     MerchantSellAllJunkButton = b
     ns.Logic.setIgnored(ns.db(), 3, true)
     fire("MERCHANT_CLOSED")
@@ -557,6 +558,7 @@ do
     tipLines = {}
     b.scripts.OnEnter(b)
     check(tipLines[2] == "item:3", "its tooltip names the protected grey")
+    check(b.motion == true, "the greyed button still shows its tooltip on hover")
     ns.Logic.setIgnored(ns.db(), 3, false)
     ns.bags.update()
     check(b.enabled == true, "unprotecting the grey turns the button back on")

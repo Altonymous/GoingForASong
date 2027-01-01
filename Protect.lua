@@ -151,6 +151,8 @@ local function hookJunkButton()
     local b = junkButton()
     if junkHooked or not (b and b.HookScript) then return end
     junkHooked = true
+    -- a disabled button sends no OnEnter unless asked, and the tooltip is there to say why it is disabled
+    if b.SetMotionScriptsWhileDisabled then b:SetMotionScriptsWhileDisabled(true) end
     hooksecurefunc(b, "Enable", function(self) if #junkHeld > 0 then self:Disable() end end)
     hooksecurefunc(b, "SetEnabled", function(self, on) if on and #junkHeld > 0 then self:Disable() end end)
     b:HookScript("OnEnter", function(self)
