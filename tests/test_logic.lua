@@ -175,6 +175,13 @@ do
     eq(#L.ignoreList(d), 0, 'it leaves this character list')
     L.setIgnored(d, 6, true)
     eq(d.ignoreExcept[6], nil, 'protecting it again here takes this character off the exceptions')
+    eq(d.ignoreOwn[6], nil, 'and saves no protection of its own')
+    L.setIgnored(d, 6, true, { days = 1 }, 0, 1)
+    eq(tostring(d.ignoreOwn[6]) .. tostring(d.ignoreExcept[6]), 'nilnil', 'protecting an item already protected here does nothing')
+    d.ignoreExcept[6] = { Alt = true, Me = true }
+    L.setIgnored(d, 6, true)
+    eq(tostring(d.ignoreExcept[6].Me) .. tostring(d.ignoreExcept[6].Alt), 'niltrue', 'other characters stay excepted')
+    d.ignoreExcept[6] = nil
     L.setIgnored(d, 6, false)
     L.setIgnoreScope(d, 6, 'none', 'Me')
     eq(tostring(everywhere(6, 'Alt')) .. tostring(d.ignoreExcept[6]), 'falsenil', 'unprotecting for all characters clears both')

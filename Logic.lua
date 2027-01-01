@@ -224,9 +224,12 @@ function Logic.setIgnored(db, itemID, on, rule, now, level)
         end
         return
     end
-    if ex and db.charName then
+    -- protection for every character already covers this one unless it was lifted here, and then only that comes off
+    if db.ignoreAll and db.ignoreAll[itemID] ~= nil then
+        if not excepted(db, itemID, db.charName) then return end
         ex[db.charName] = nil
         if next(ex) == nil then db.ignoreExcept[itemID] = nil end
+        return Logic.unqueueRisky(db, itemID)
     end
     ownIgnore(db)[itemID] = ignoreValue(rule, now, level)
     Logic.unqueueRisky(db, itemID)
