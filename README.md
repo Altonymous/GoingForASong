@@ -83,6 +83,7 @@ The bag window opens beside them: pick a category on the left, or search.
 | Auction character | none | The character who posts your auctions: at a mailbox on any other character, what you queued for Auction is ready to mail there |
 | Disenchanter | your one Enchanter | Who gear goes to for disenchanting, for every character; first in Mail to for green to epic gear |
 | Open the Mail view when a mailbox opens | on | The window moves to Mail at a mailbox |
+| Hide the game's mail window | on | At a mailbox only this window shows; off, the game's own mail window shows beside it |
 | Keep Vendored and Auctioned history | forever | Or for a number of hours, days, weeks or months |
 | Auction sales show | After the cut | In History, a sale at auction shows what it paid you, or that less the vendor price |
 | Show the minimap icon | on | Shared by all your characters |

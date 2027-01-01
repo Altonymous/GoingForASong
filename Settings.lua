@@ -48,6 +48,10 @@ local SECTIONS = {
         { label = "Auction character", name = "mailTo",
             tip = "The character who posts your auctions. At a mailbox on any other character, what you queued for Auction is ready to mail there. Leave empty for none." },
         { check = "mailOffer", label = "Open the Mail view when a mailbox opens" },
+        { box = function(o) return o.mailOffer ~= false end, rows = {
+            { check = "hideGameMail", label = "Hide the game's mail window",
+                tip = "The mailbox is used from this window's Mail and Inbox views. Turn off to see the game's own window too." },
+        } },
         { label = "Disenchanter", name = "disenchanter", account = true,
             tip = "Who you mail gear to for disenchanting, for every character. Left empty, it is your one other character who is an Enchanter, if there is exactly one." },
     } },
@@ -82,6 +86,7 @@ local function store(row) return row.account and ns.db() or opts() end
 local function changed()
     if ns.applyMinimap then ns.applyMinimap() end
     if ns.applyScale then ns.applyScale() end
+    if ns.applyGameMail then ns.applyGameMail() end
     if ns.bags.frame and ns.bags.frame:IsShown() then ns.updateBags() end
     if ns.settingsPanel then ns.settingsPanel.paint() end
 end

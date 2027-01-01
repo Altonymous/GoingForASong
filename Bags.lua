@@ -1001,7 +1001,7 @@ local function fillLog(r, rec, width)
     end
     r.icon:Show()
     r.icon:ClearAllPoints()
-    r.icon:SetPoint("LEFT", r, "LEFT", 10, 0)
+    r.icon:SetPoint("LEFT", r, "LEFT", 10 + (rec.indent or 0), 0)
     r.icon:Set(rec.icon, rec.quality, 1)
     r.icon.tex:SetDesaturated(false)
     r.name:Show()

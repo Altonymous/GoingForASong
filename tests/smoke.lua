@@ -755,8 +755,60 @@ do
     local asked
     local realShow = StaticPopup_Show
     StaticPopup_Show = function(which, text) asked = which .. ":" .. text end
+    local readText = {}
+    GetInboxText = function(i) readText[#readText + 1] = ssd.inbox[i].receivedMailId; return "pay up  please" end
     ns.inboxClick(codRow, "LeftButton", B.frame)
+    check(asked == nil and #took == 0 and ns.inboxOpen[3], "clicking a mail opens it, taking nothing")
+    ns.updateBags()
+    local letter, att
+    for _, rec in ipairs(B.data) do
+        if rec.mail and rec.mail.receivedMailId == 3 and rec.letter then letter = rec end
+        if rec.mail and rec.mail.receivedMailId == 3 and rec.attachment then att = rec end
+    end
+    check(letter and letter.name:find("pay up please", 1, true) and letter.indent and table.concat(readText, ",") == "3",
+        "an opened mail shows its text under its row, read only on opening")
+    check(att and att.count == 1 and att.link == "|Hitem:5|h[x]|h", "and each attachment as a row of its own")
+    ns.inboxClick(att, "LeftButton", B.frame)
     check(asked and asked:match("^GOINGFORASONG_COD:Pay 1g 0s 0c to Tidepods") and #took == 0, "a COD asks first, with its price")
+    codRow.mail.attachments[2] = { slotIndex = 2, itemLink = "|Hitem:5|h[x]|h", quantity = 1 }
+    StaticPopupDialogs.GOINGFORASONG_COD.OnAccept(nil, { mail = codRow.mail, attachment = att.attachment })
+    check(table.concat(took, ",") == "item3" and not codRow.mail.attachments[2].takenAt, "after a yes, just that attachment is taken")
+    codRow.mail.attachments[2] = nil
+    took = {}
+    ns.inboxClick(codRow, "LeftButton", B.frame)
+    check(not ns.inboxOpen[3], "clicking it again closes it")
+    ns.inboxClick(codRow, "RightButton", B.frame)
+    local menu = ns.inboxMenu
+    check(menu and menu:IsShown() and menu.reply.enabled ~= false and menu.take and menu.ret and menu.del,
+        "right-click offers Take, Reply, Return and Delete")
+    menu:Hide()
+    local auctionRow
+    for _, rec in ipairs(B.data) do if rec.mail and rec.mail.receivedMailId == 1 and not rec.letter then auctionRow = rec end end
+    local replyOn
+    local realEnabled = menu.reply.SetEnabled
+    menu.reply.SetEnabled = function(self, on) replyOn = on end
+    ns.inboxClick(auctionRow, "RightButton", B.frame)
+    check(replyOn == false, "auction house mail cannot be replied to")
+    menu.reply.SetEnabled = realEnabled
+    menu:Hide()
+    menu.mail = ssd.inbox[4]
+    menu.reply:GetScript("OnClick")(menu.reply)
+    check(B.state().area == "gfas:mail" and ns.mailReply == "Bob", "Reply opens the Mail view for the sender")
+    ns.updateBags()
+    local mp = ns.mailPanel
+    check(mp and mp.to:GetText() == "Bob" and mp.why:GetText():match("^Reply to Bob"), "with their name filled in")
+    ns.mailReply = nil
+    B.state().area = "gfas:inbox"
+    local d = ns.db()
+    ns.applyGameMail()
+    check(MailFrame:IsShown() and rawget(MailFrame, "alpha") == 0, "the game's mail window is made invisible, still open for the library")
+    d.opts.hideGameMail = false
+    ns.applyGameMail()
+    check(rawget(MailFrame, "alpha") == 1, "and shows again with its setting off")
+    d.opts.hideGameMail, d.opts.mailOffer = true, false
+    ns.applyGameMail()
+    check(rawget(MailFrame, "alpha") == 1, "and stays shown while the Mail view does not open at the mailbox")
+    d.opts.mailOffer = true
     StaticPopup_Show = realShow
     C_Container.GetContainerNumFreeSlots = realFree
     ssd.inbox = nil

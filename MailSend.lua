@@ -126,6 +126,8 @@ end
 -- the groups that can be sent now, in order, after the ones skipped this visit
 local function sendable()
     local out = {}
+    -- a reply starts empty: what goes in is right-clicked in from the bags
+    if ns.mailReply then out[1] = { name = ns.mailReply, reply = true, items = {}, count = 0 } end
     for _, g in ipairs(ns.bags.mailGroups or {}) do
         if g.name and g.count > 0 then out[#out + 1] = g end
     end
@@ -134,7 +136,9 @@ end
 
 -- For this visit only: items taken out of a person's mail, and items right-clicked into it, by the group's key
 ns.mailOut, ns.mailExtra = {}, {}
-local function groupKey(g) return (g.forPost and "post:" or "") .. (g.name or ""):gsub("%-.*$", ""):lower() end
+local function groupKey(g)
+    return (g.forPost and "post:" or g.reply and "reply:" or "") .. (g.name or ""):gsub("%-.*$", ""):lower()
+end
 
 -- the group as it will be sent: without what was taken out, with what was right-clicked in
 local function asSent(g)
@@ -154,7 +158,7 @@ local function asSent(g)
             count = count + it.give
         end
     end
-    return { name = g.name, forPost = g.forPost, items = items, count = count, key = key }
+    return { name = g.name, forPost = g.forPost, reply = g.reply, items = items, count = count, key = key }
 end
 ns.mailAsSent = asSent
 
@@ -187,7 +191,8 @@ function ns.attachToCurrentMail(e)
     ns.paintMailPanel()
 end
 
-local function whyFor(name, forPost)
+local function whyFor(name, forPost, reply)
+    if reply then return "Reply to " .. name .. ". Right-click items in your bags to put them in." end
     if forPost then return "Your auction character, to post what you queued for Auction." end
     for _, own in ipairs(SSD.GetOwnRecipients() or {}) do
         if Logic.sameName(own, name) then return name .. ", your character." end
@@ -240,7 +245,7 @@ function ns.paintMailPanel()
     p.more:SetText(stacks > SLOTS and ("and " .. (stacks - SLOTS) .. " more in the next mail" .. (stacks > 2 * SLOTS and "s" or "")) or "")
     local mails = math.max(1, math.ceil(stacks / 12))
     p.title:SetText("Send mail" .. (#list > 1 and ("  |cff8898a8" .. i .. " of " .. #list .. "|r") or ""))
-    p.why:SetText(whyFor(g.name, g.forPost))
+    p.why:SetText(whyFor(g.name, g.forPost, g.reply))
     p.what:SetText(g.count .. (g.count == 1 and " item" or " items") .. " in " .. stacks .. (stacks == 1 and " stack, " or " stacks, ")
         .. mails .. (mails == 1 and " mail" or " mails") .. "\n|cff8898a8" .. ns.mailSubject(g) .. "|r")
     p.postage:SetText("Postage  " .. Logic.money(POSTAGE * stacks))
@@ -255,7 +260,7 @@ function ns.paintMailPanel()
         or "Sent with the mail. COD is off for your own characters."))
     local cant = ns.cannotGetMail(to)
     local busy = ns.mailSending ~= nil
-    local ok = not busy and not cant
+    local ok = not busy and not cant and g.count > 0
     p.send:SetEnabled(ok)
     p.send:SetAlpha(ok and 1 or 0.4)
     p.status:SetText(cant and ("|cffff6060" .. cant .. "|r") or busy and "Sending..." or (p.lastWhy or ""))
@@ -280,6 +285,7 @@ SSD.RegisterCallback("RunFinished", function(sendRunId, how, reason)
     ns.mailSending = nil
     local sentKey = ns.mailPanel and ns.mailPanel.sentKey
     if sentKey then ns.mailOut[sentKey], ns.mailExtra[sentKey] = nil, nil end
+    if how == "done" and sentKey and sentKey:find("^reply:") then ns.mailReply = nil end
     if ns.mailPanel then
         ns.mailPanel.lastWhy = how == "done" and "Sent." or (reason or "Stopped.")
         ns.mailPanel.group = nil
@@ -288,10 +294,18 @@ SSD.RegisterCallback("RunFinished", function(sendRunId, how, reason)
 end)
 
 SSD.RegisterCallback("MailboxClosed", function()
-    ns.mailSkip, ns.mailSending = nil, nil
+    ns.mailSkip, ns.mailSending, ns.mailReply = nil, nil, nil
     ns.mailOut, ns.mailExtra = {}, {}
     if ns.mailPanel then ns.mailPanel.lastWhy, ns.mailPanel.group = nil, nil end
 end)
+
+function ns.replyTo(name)
+    if not name or name == "" then return end
+    ns.mailReply, ns.mailSkip = name, 0
+    if ns.mailPanel then ns.mailPanel.group = nil end
+    ns.bags.state().area = "gfas:mail"
+    ns.refresh()
+end
 
 function ns.mailCoins(p)
     local g, sv, c = p.coins[1]:GetNumber(), p.coins[2]:GetNumber(), p.coins[3]:GetNumber()

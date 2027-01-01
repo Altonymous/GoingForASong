@@ -3,6 +3,8 @@
 ## Unreleased
 
 **Added**
+- Inbox rows open: click a mail to show its text and each attachment under it, and click an attachment to take just that one (a COD still asks first). Right-click offers Take, Reply, Return and Delete; Reply opens the Send panel to the sender, filled by right-clicking items in. Mail from the auction house or the game cannot be replied to or returned.
+- The game's own mail window is kept out of sight at a mailbox while the Mail view opens there (Settings, Mail, "Hide the game's mail window").
 - The Auction character is back, in Settings under Mail: at a mailbox on any other character, what you queued for Auction shows under "To <name> (to post)" and Send mails it there; a Once item leaves the queue once all of it has gone. It is also first in Mail to. Open the Mail view when a mailbox opens is back beside it.
 - Auction sales show (Settings, History) is back: History shows a sale at auction as what it paid you after the cut, or as that less the vendor price.
 - History groups by day (Today, Yesterday, then dates); Group over the Actions header switches to Category or None (the flat list), and each header folds. Clear history clears what you sold to vendors on this character after a second click. The search also matches how an item left, so a name finds what was mailed to them.
