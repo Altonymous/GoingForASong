@@ -2794,13 +2794,24 @@ function ns.viewState(itemID)
         query = bags.query or "", footFilter = bags.footFilter, viewing = bags.viewing }
     if not itemID then return out end
     out.itemID = itemID
-    out.protected = d.ignore[itemID] ~= nil or (d.keep[itemID] or 0) > 0
+    -- an amount kept back leaves the rest to sell and post, so only a whole-item protection counts as protected
+    out.protected = d.ignore[itemID] ~= nil
+    local keep = not out.protected and (d.keep[itemID] or 0) > 0 and d.keep[itemID] or nil
+    out.keep = keep
+    local held = 0
     local first, last = ns.bagRange()
     for bag = first, last do
         for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
-            if C_Container.GetContainerItemID(bag, slot) == itemID then out.inBags = true end
+            if C_Container.GetContainerItemID(bag, slot) == itemID then
+                out.inBags = true
+                local info = C_Container.GetContainerItemInfo(bag, slot)
+                held = held + (info and info.stackCount or 1)
+            end
         end
     end
+    out.held = held
+    out.spare = out.protected and 0 or math.max(0, held - (keep or 0))
+    out.sellable = out.spare > 0
     for _, e in ipairs(bags.entries or {}) do
         if e.itemID == itemID then out.inScan, out.category = true, e.category end
     end
@@ -2820,7 +2831,7 @@ function ns.debugView(arg)
     local id = tonumber(arg) or (arg and tonumber(arg:match("item:(%d+)")))
     local v = ns.viewState(id)
     local keys = { "now", "lastRescan", "lastUpdate", "shown", "area", "selected", "query", "footFilter", "viewing",
-        "itemID", "protected", "inBags", "inScan", "inList", "category", "categoryInSidebar" }
+        "itemID", "protected", "keep", "held", "spare", "sellable", "inBags", "inScan", "inList", "category", "categoryInSidebar" }
     local parts = {}
     for _, k in ipairs(keys) do
         if v[k] ~= nil then parts[#parts + 1] = k .. "=" .. tostring(v[k]) end

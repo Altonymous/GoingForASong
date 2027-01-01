@@ -2451,7 +2451,14 @@ do
     check(v.area == "gfas:protected" and v.inBags and v.inScan and v.inList and v.categoryInSidebar and v.protected,
         "the view state says where a protected item shows")
     check(v.lastUpdate and v.lastRescan, "and when the window was last rebuilt")
+    check(v.spare == 0 and v.sellable == false, "a protected item has nothing spare to sell")
     ns.Logic.setIgnored(ns.db(), 5, false)
+    local keepWas = ns.db().keep[1]
+    ns.Logic.setKeep(ns.db(), 1, 5)
+    v = GoingForASong_ViewState(1)
+    check(v.protected == false and v.keep == 5 and v.held > 5 and v.spare == v.held - 5 and v.sellable,
+        "a kept amount is not protected: the rest is spare to sell")
+    ns.db().keep[1] = keepWas
 end
 
 -- the Protected and Auto-Sell lists show what you are not carrying too
