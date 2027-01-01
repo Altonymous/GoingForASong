@@ -1164,6 +1164,8 @@ do
     check(#B.data > 2, "clicking again shows everything")
     B.moneyHit:GetScript("OnEnter")(B.moneyHit)
     check(B.moneyTip and B.moneyTip:IsShown() and B.moneyTip.rows.total.q:GetText() ~= nil, "hovering the money shows what is waiting")
+    check(B.moneyTip.session:GetText():find("This session:", 1, true) and B.sessionTotals.sold.items > 0,
+        "and at its foot what was sold this session")
     B.moneyHit:GetScript("OnLeave")(B.moneyHit)
     d.queue = {}
     ns.toggleBags()

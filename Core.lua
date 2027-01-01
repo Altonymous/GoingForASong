@@ -4,6 +4,7 @@ local Logic = ns.Logic
 ns.entries = {}
 ns.merchantOpen = false
 ns.ahOpen = false
+ns.sessionStart = time()
 ns.session = tostring(time()) .. "-" .. tostring(math.random(1000, 9999))
 ns.stat = { scans = 0, sold = 0 }
 

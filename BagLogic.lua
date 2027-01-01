@@ -555,6 +555,22 @@ function BagLogic.historyGroups(list, mode, collapsed, groupOf)
     return out
 end
 
+-- What left since `since`, from History's rows: items and gold for each way it went
+function BagLogic.sessionTotals(rows, since)
+    local out = { sold = { items = 0, gold = 0 }, auctioned = { items = 0, gold = 0 }, mailed = { items = 0, gold = 0 } }
+    for _, r in ipairs(rows) do
+        if (r.t or 0) >= since then
+            local k = r.how == "Sold" and "sold" or r.how == "Sold at auction" and "auctioned"
+                or (r.how or ""):find("^Mailed") and "mailed" or nil
+            if k then
+                out[k].items = out[k].items + (r.count or 1)
+                out[k].gold = out[k].gold + (r.gold or 0)
+            end
+        end
+    end
+    return out
+end
+
 function BagLogic.sortHistory(list, key, descending)
     local field = HIST_FIELD[key]
     if not field then return list end

@@ -247,6 +247,10 @@ do
     rows = B.historyGroups(list, "category", {}, function(r) return r.cat, r.cat end)
     eq(rows[1].node.name, "Cloth", "categories by name"); eq(rows[2].name, "A", "keeping the sort inside")
     eq(B.historyGroups(list, "none", {}, byDay), list, "None keeps the flat list")
+    local tot = B.sessionTotals({ { t = 50, how = "Sold", count = 2, gold = 8 }, { t = 60, how = "Sold at auction", count = 1, gold = 500 },
+        { t = 70, how = "Mailed to Alt", count = 5 }, { t = 10, how = "Sold", count = 9, gold = 90 }, { t = 80, how = "Posted", count = 1 } }, 40)
+    eq(tot.sold.items, 2, "this session's vendor sales, not older ones"); eq(tot.sold.gold, 8, "with their gold")
+    eq(tot.auctioned.gold, 500, "auction sales"); eq(tot.mailed.items, 5, "and mail, not postings")
 end
 
 do

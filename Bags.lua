@@ -1854,6 +1854,9 @@ local function moneyTip(owner)
         tip.note:SetPoint("TOPLEFT", tip, "TOPLEFT", 10, -tip.bottom)
         tip.note:SetWidth(380)
         tip.note:SetText("Queued is what happens at your next visits. Recommended is what following every recommendation would bring, whatever is queued. Mail and Bank have no value, so they are not listed.")
+        tip.session = Skin.fs(tip, 12, "text", "LEFT")
+        tip.session:SetPoint("TOPLEFT", tip.note, "BOTTOMLEFT", 0, -8)
+        tip.session:SetWidth(380)
         bags.moneyTip = tip
     end
     local fc = bags.footCounts
@@ -1872,7 +1875,16 @@ local function moneyTip(owner)
         row.q:SetText(cells[key][1])
         row.rec:SetText(cells[key][2])
     end
-    tip:SetHeight(tip.bottom + tip.note:GetStringHeight() + 10)
+    local d = db()
+    local t = BagLogic.sessionTotals(BagLogic.history(d.sold, ns.mailHistory(), ns.auctionLog(), ns.me, d.known),
+        ns.sessionStart or 0)
+    local function part(label, x, withGold)
+        return label .. " " .. x.items .. (x.items == 1 and " item" or " items") .. (withGold and x.gold > 0 and (" " .. coin(x.gold)) or "")
+    end
+    tip.session:SetText("|cffffd100This session:|r " .. part("Sold", t.sold, true) .. ", " .. part("Auctioned", t.auctioned, true)
+        .. ", " .. part("Mailed", t.mailed))
+    bags.sessionTotals = t
+    tip:SetHeight(tip.bottom + tip.note:GetStringHeight() + 18 + tip.session:GetStringHeight() + 10)
     tip:ClearAllPoints()
     tip:SetPoint("BOTTOMRIGHT", owner, "TOPRIGHT", 0, 6)
     tip:Show()
