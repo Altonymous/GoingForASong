@@ -269,6 +269,70 @@ SignedSealedDelivered = { API = {
     OfferImport = function(name, rows, onDone) ssd.offered = rows; ssd.imported = true; onDone(#rows); return true end,
 } }
 
+-- Going Rate stands in as a fake driven by the C_AuctionHouse stubs below: its own tests cover its queue and bait rule
+gr = { looks = {}, listeners = {} }
+local function grID(item) return tonumber(item) or tonumber(tostring(item):match("item:(%d+)")) end
+local function grNotify() for _, fn in ipairs(gr.listeners) do fn() end end
+gr.notify = grNotify
+local function grSearch(l)
+    l.state, l.attempt = "checking", (l.attempt or 0) + 1
+    C_AuctionHouse.SendSearchQuery({ itemID = l.itemID })
+end
+local function grResults(itemID, commodity)
+    local l
+    for _, x in pairs(gr.looks) do if x.itemID == itemID and x.state == "checking" then l = x end end
+    if not l then return end
+    local A = C_AuctionHouse
+    local n = (commodity and A.GetNumCommoditySearchResults or A.GetNumItemSearchResults or function() return 0 end)(itemID) or 0
+    if n == 0 then
+        if l.attempt < 3 then grSearch(l) else l.state = "none" end
+        return grNotify()
+    end
+    local tiers = {}
+    for i = 1, n do
+        local r = commodity and A.GetCommoditySearchResultInfo(itemID, i) or A.GetItemSearchResultInfo({ itemID = itemID }, i)
+        tiers[#tiers + 1] = { unitPrice = r.unitPrice or r.buyoutAmount, quantity = r.quantity or 1, isMine = r.containsOwnerItem or false }
+    end
+    table.sort(tiers, function(a, b) return a.unitPrice < b.unitPrice end)
+    l.state, l.tiers, l.observedAt = "ready", tiers, time()
+    grNotify()
+end
+local grFrame = CreateFrame("Frame")
+grFrame:RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED")
+grFrame:RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED")
+grFrame:SetScript("OnEvent", function(_, event, arg)
+    if event == "COMMODITY_SEARCH_RESULTS_UPDATED" then grResults(arg, true) else grResults(arg and arg.itemID, false) end
+end)
+GoingRate = { API = {
+    IsOpen = function() return gr.open end,
+    CheckItems = function(item, options)
+        gr.checks = gr.checks or {}
+        gr.checks[#gr.checks + 1] = { item = item, options = options }
+        local k = tostring(item)
+        local l = gr.looks[k] or { itemID = grID(item) }
+        gr.looks[k] = l
+        l.attempt = 0
+        grSearch(l)
+        grNotify()
+        return 1
+    end,
+    -- stand-in bait rule: a single listing under half the next price that is not yours
+    GetLatestListings = function(item, options)
+        local l = gr.looks[tostring(item)]
+        if not l then return { state = "unchecked" } end
+        local tiers = {}
+        for i, t in ipairs(l.tiers or {}) do
+            local nextOther
+            for j = i + 1, #l.tiers do if not l.tiers[j].isMine then nextOther = l.tiers[j] break end end
+            tiers[i] = { unitPrice = t.unitPrice, quantity = t.quantity, isMine = t.isMine,
+                isBait = not t.isMine and t.quantity <= 1 and nextOther ~= nil and t.unitPrice * 2 < nextOther.unitPrice }
+        end
+        gr.lastBait = options and options.bait
+        return { state = l.state, attempt = l.attempt, maxAttempts = 3, tiers = l.tiers and tiers, observedAt = l.observedAt }
+    end,
+    AddListener = function(fn) gr.listeners[#gr.listeners + 1] = fn end,
+} }
+
 local ns = {}
 GetCursorInfo = function() return nil end
 lockedGear = {}
@@ -290,6 +354,8 @@ local function fire(event, arg)
     if hides[event] and _G[hides[event]] then _G[hides[event]]:Hide() end
     if event == "MAIL_SHOW" then ssd.open = true; ssd.fire("MailboxOpened") end
     if event == "MAIL_CLOSED" then ssd.open = false; ssd.fire("MailboxClosed", "event") end
+    if event == "AUCTION_HOUSE_SHOW" then gr.open = true end
+    if event == "AUCTION_HOUSE_CLOSED" then gr.open = false end
     for _, fr in ipairs(events[event] or {}) do
         if fr.scripts.OnEvent then fr.scripts.OnEvent(fr, event, arg) end
     end
@@ -546,6 +612,18 @@ check(#posted == 0 and ns.postBlock(E()) ~= nil, "no posting before the live pri
 do
     ns.checkPrice(E(), true)
     check(#searched == 1 and searched[1] == 5, "a price check searches the live price of that item")
+    check(gr.checks[1].item == 5 and gr.checks[1].options.urgent and gr.checks[1].options.force, "a commodity is asked for by item ID, first in line")
+    local b = gr.lastBait
+    check(b and b.maxListings == 15 and b.outlierMultiple == 3 and b.minJumpPercent == 5 and b.slopePercent == 50,
+        "the bait settings go to Going Rate")
+    gr.looks["5"].state = "waiting"
+    gr.notify()
+    local n = #gr.checks
+    ns.checkPrice(E(), true)
+    check(#gr.checks == n + 1 and gr.checks[n + 1].options.urgent and not gr.checks[n + 1].options.force,
+        "an item still queued is moved to the front, not asked again")
+    gr.looks["5"].state = "checking"
+    gr.notify()
     local realCount = C_AuctionHouse.GetNumCommoditySearchResults
     C_AuctionHouse.GetNumCommoditySearchResults = function() return 0 end
     for _ = 1, 3 do fire("COMMODITY_SEARCH_RESULTS_UPDATED", 5) end
@@ -868,6 +946,8 @@ do
     d.bags.area = "gfas:protected"
     -- the prices below are Auctionator's; the live checks made earlier would be newer and win
     for k in pairs(d.priceHist) do d.priceHist[k] = nil end
+    gr.looks = {}
+    gr.notify()
     fire("AUCTION_HOUSE_SHOW")
     ns.updateBags()
     local keys = {}
@@ -1056,6 +1136,9 @@ do
     C_Container.PickupContainerItem = function(bag, slot) lifted = true end
     B.onRowClick(other, "LeftButton")
     check(lifted and B.postNextE.itemID ~= pickedID, "left-click picks it up")
+    -- the check asked when it was last up next has given up, so the right-click asks again
+    for _, l in pairs(gr.looks) do if l.itemID == pickedID then l.state = "failed" end end
+    gr.notify()
     B.onRowClick(other, "RightButton")
     check(B.postNextE.itemID == pickedID and B.strip.sub:GetText() == "2 of 2", "right-click on a queued row makes it post next")
     check(searched[#searched] == pickedID, "and checks its price")

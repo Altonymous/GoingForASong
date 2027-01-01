@@ -102,9 +102,7 @@ end
 
 function ns.ahShown() hookPosting() end
 
-local FRESH_SECS = 120
-local fresh = {}
-local waiting, current = {}, nil
+local GR = GoingRate.API
 
 local function locOf(e) return ItemLocation:CreateFromBagAndSlot(e.bag, e.slot) end
 
@@ -199,202 +197,101 @@ function ns.deposit(e)
     return ok and v or nil
 end
 
-function ns.priceAttempt(e)
-    local f = fresh[keyOf(e)]
-    return f and f.attempt
+local FRESH_SECS = 120
+
+-- Going Rate keys gear by item id, level and suffix from the link, and commodities by item id
+local function grItem(e) return isCommodity(e) and e.itemID or (e.link or e.itemID) end
+
+local function baitOptions()
+    local o = db().opts
+    return { maxListings = o.baitListings or 15, outlierMultiple = o.baitOutlier or 3,
+        minJumpPercent = o.baitJump or 5, slopePercent = o.baitSlope or 50 }
 end
 
-function ns.priceChecked(e) return fresh[keyOf(e)] ~= nil end
+-- the answer is read several times per redraw, so it is kept until Going Rate reports a change
+local looks = {}
+
+local function look(e)
+    local k = keyOf(e)
+    local l = looks[k]
+    if l then return l end
+    local got = GR.GetLatestListings(grItem(e), { bait = baitOptions() }) or { state = "unchecked" }
+    local tiers, lowest = {}, nil
+    for _, t in ipairs(got.tiers or {}) do
+        tiers[#tiers + 1] = { price = t.unitPrice, qty = t.quantity or 1, mine = t.isMine and true or false, bait = t.isBait or nil }
+        if not lowest and not t.isMine and not t.isBait then lowest = t.unitPrice end
+    end
+    l = { state = got.state, attempt = got.attempt, tiers = #tiers > 0 and tiers or nil, lowest = lowest, at = got.observedAt }
+    looks[k] = l
+    return l
+end
+
+local function changed() if ns.priceChanged then ns.priceChanged() end end
+
+-- one redraw for a burst of answers, as a scan changes many items at once
+local redrawSoon
+-- Going Rate's item keys are its own, so any change drops every kept answer
+GR.AddListener(function()
+    looks = {}
+    if redrawSoon then return end
+    redrawSoon = true
+    C_Timer.After(0.1, function() redrawSoon = false; changed() end)
+end)
+
+function ns.priceAttempt(e) return look(e).attempt end
+
+function ns.priceChecked(e) return look(e).state ~= "unchecked" end
 
 function ns.priceTiers(e)
-    local f = fresh[keyOf(e)]
-    return f and (f.state == "ready" or f.state == "checking") and f.tiers or nil
+    local l = look(e)
+    local state = ns.priceState(e)
+    return (state == "ready" or state == "checking") and l.tiers or nil
 end
 
 -- state is "ready", "checking", "none" (nobody is selling it) or "failed"; nil when never checked
 function ns.priceState(e)
-    local f = fresh[keyOf(e)]
-    if not f then return nil end
-    if f.state == "ready" and time() - f.t > FRESH_SECS then return nil end
-    return f.state, f.price
+    local l = look(e)
+    local s = l.state
+    if s == "waiting" or s == "checking" then return "checking", l.lowest end
+    if s == "ready" then
+        if not l.at or time() - l.at > FRESH_SECS then return nil end
+        -- every listing is yours or bait: nothing to follow
+        if not l.lowest then return "none" end
+        return "ready", l.lowest
+    end
+    if s == "none" or s == "failed" then return s end
+    return nil
 end
-
-local ATTEMPTS, ATTEMPT_SECONDS, EMPTY_PAUSE = 3, 6, 1
-local RECHECK_SECS = 15
-
-local function changed() if ns.priceChanged then ns.priceChanged() end end
 
 -- seconds since the last answer for this item, or nil while it has none
 function ns.priceAge(e)
-    local f = fresh[keyOf(e)]
-    if f and f.done then return math.max(0, time() - f.done) end
+    local at = look(e).at
+    if at then return math.max(0, time() - at) end
 end
 
-local startNext
+local RECHECK_SECS = 15
 
-local function finishCheck(mine, state)
-    if current ~= mine then return end
-    fresh[mine.key] = { state = state, t = time(), done = time() }
-    current = nil
-    C_Timer.After(0.3, startNext)
-    changed()
-end
-
-local runAttempt
-
--- An empty answer or no answer is tried again, up to ATTEMPTS times; only then is the item called unlisted or unanswered.
-local function retryOrFinish(mine, reason)
-    if current ~= mine then return end
-    local count = reason .. "s"
-    mine[count] = (mine[count] or 0) + 1
-    if mine.attempt >= ATTEMPTS then
-        return finishCheck(mine, (mine.empties or 0) >= (mine.timeouts or 0) and "none" or "failed")
-    end
-    C_Timer.After(reason == "empty" and EMPTY_PAUSE or 0.3, function() runAttempt(mine) end)
-end
-
-runAttempt = function(mine)
-    if current ~= mine then return end
-    mine.attempt = (mine.attempt or 0) + 1
-    mine.answered = false
-    local id = mine.attempt
-    local a = ah()
-    local old = fresh[mine.key]
-    fresh[mine.key] = { state = "checking", attempt = id, t = time(), tiers = old and old.tiers, price = old and old.price, done = old and old.done }
-    local function send()
-        if current ~= mine or mine.attempt ~= id then return end
-        local ready = not a.IsThrottledMessageSystemReady or a.IsThrottledMessageSystemReady()
-        local known = not a.GetItemKeyInfo or a.GetItemKeyInfo(mine.itemKey) ~= nil
-        if not (ready and known) then return C_Timer.After(0.5, send) end
-        pcall(a.SendSearchQuery, mine.itemKey, { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }, false)
-    end
-    send()
-    C_Timer.After(ATTEMPT_SECONDS, function()
-        if current == mine and mine.attempt == id and not mine.answered then retryOrFinish(mine, "timeout") end
-    end)
-end
-
-startNext = function()
-    if current or #waiting == 0 or not (atAH() and modern()) then return end
-    local e = table.remove(waiting, 1)
-    local a = ah()
-    local k = keyOf(e)
-    local okKey, itemKey = pcall(a.GetItemKeyFromItem, locOf(e))
-    if not (okKey and itemKey) then
-        fresh[k] = { state = "failed", t = time() }
-        return startNext()
-    end
-    current = { e = e, key = k, itemKey = itemKey, commodity = isCommodity(e), attempt = 0 }
-    runAttempt(current)
-end
-
-local MAX_TIERS = 60
-
--- the listings found, cheapest first, with equal prices added together: { price, qty, mine }
--- The game's price sort is not to be trusted (item results came back out of order), so they are sorted here.
--- An item listing's buyout is already a price each on Forever, as Auctionator reads it.
-local function tiersOf(kind, arg)
-    local a = ah()
-    local all = {}
-    local function add(price, qty, mine)
-        if not price or price <= 0 then return end
-        all[#all + 1] = { price = price, qty = qty, mine = mine }
-    end
-    if kind == "commodity" then
-        for i = 1, a.GetNumCommoditySearchResults(arg) or 0 do
-            local r = a.GetCommoditySearchResultInfo(arg, i)
-            if r then add(r.unitPrice, r.quantity or 1, r.containsOwnerItem and true or false) end
-        end
-    else
-        for i = 1, a.GetNumItemSearchResults(arg) or 0 do
-            local r = a.GetItemSearchResultInfo(arg, i)
-            local qty = r and math.max(1, r.quantity or 1)
-            if r and r.buyoutAmount then add(r.buyoutAmount, qty, r.containsOwnerItem and true or false) end
-        end
-    end
-    table.sort(all, function(x, y)
-        if x.price ~= y.price then return x.price < y.price end
-        return (x.mine and 1 or 0) < (y.mine and 1 or 0)
-    end)
-    local tiers = {}
-    for _, t in ipairs(all) do
-        local last = tiers[#tiers]
-        if last and last.price == t.price and last.mine == t.mine then last.qty = last.qty + t.qty
-        elseif #tiers < MAX_TIERS then tiers[#tiers + 1] = t end
-    end
-    return tiers
-end
-
-local function matches(kind, arg, mine)
-    if kind == "commodity" then return arg == mine.e.itemID end
-    return type(arg) == "table" and arg.itemID == mine.e.itemID
-end
-
-local function resultsComplete(kind, arg)
-    local a = ah()
-    if kind == "commodity" then
-        return not a.HasFullCommoditySearchResults or a.HasFullCommoditySearchResults(arg)
-    end
-    return not a.HasFullItemSearchResults or a.HasFullItemSearchResults(arg)
-end
-
-local function onResults(kind, arg)
-    local mine = current
-    if not mine or (kind == "commodity") ~= mine.commodity or not matches(kind, arg, mine) then return end
-    local tiers = tiersOf(kind, arg)
-    if #tiers == 0 then
-        -- an empty answer only counts once the game says it has every result
-        if resultsComplete(kind, arg) and not mine.answered then
-            mine.answered = true
-            retryOrFinish(mine, "empty")
-        end
-        return
-    end
-    Logic.markBait(tiers, db().opts)
-    local lowest
-    for _, t in ipairs(tiers) do
-        if not t.mine and not t.bait then lowest = t.price break end
-    end
-    mine.answered = true
-    if not lowest then return finishCheck(mine, "none") end
-    Logic.recordPrice(db().priceHist, mine.key, lowest, time())
-    fresh[mine.key] = { state = "ready", price = lowest, tiers = tiers, t = time(), done = time() }
-    current = nil
-    C_Timer.After(0.3, startNext)
-    changed()
-end
-
-local searchEvents = CreateFrame("Frame")
-for _, ev in ipairs({ "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED", "AUCTION_HOUSE_CLOSED" }) do
-    pcall(searchEvents.RegisterEvent, searchEvents, ev)
-end
-searchEvents:SetScript("OnEvent", function(_, event, arg)
-    if event == "AUCTION_HOUSE_CLOSED" then
-        waiting, current, fresh, picked, sale = {}, nil, {}, {}, {}
-        ns.watchedKey, ns.watchedE = nil, nil
-    else
-        onResults(event == "COMMODITY_SEARCH_RESULTS_UPDATED" and "commodity" or "item", arg)
-    end
+local closed = CreateFrame("Frame")
+closed:RegisterEvent("AUCTION_HOUSE_CLOSED")
+closed:SetScript("OnEvent", function()
+    picked, sale = {}, {}
+    ns.watchedKey, ns.watchedE = nil, nil
 end)
 
--- Prices are read from the live auction house, never from the last Auctionator scan.
--- A forced check is one the gamer is waiting on, so it goes ahead of the checks already lined up.
+-- Prices are read from the live auction house. A forced check is one the gamer is waiting on, so it goes first.
 function ns.checkPrice(e, force)
     if not (atAH() and modern()) then return end
-    local k = keyOf(e)
-    local state = ns.priceState(e)
-    if state == "checking" or (state and not force and state ~= "failed" and state ~= "none") then return end
-    if current and current.key == k then return end
-    for i, w in ipairs(waiting) do
-        if keyOf(w) == k then
-            if force then table.insert(waiting, 1, table.remove(waiting, i)) end
-            return
-        end
+    local raw = look(e).state
+    -- a search already out will answer; one still queued is only moved to the front
+    if raw == "checking" then return end
+    if raw == "waiting" then
+        if force then GR.CheckItems(grItem(e), { urgent = true }) end
+        return
     end
-    local old = fresh[k]
-    fresh[k] = { state = "checking", t = time(), tiers = old and old.tiers, price = old and old.price, done = old and old.done }
-    table.insert(waiting, force and 1 or #waiting + 1, e)
-    startNext()
+    local state = ns.priceState(e)
+    if state and not force and state ~= "failed" and state ~= "none" then return end
+    GR.CheckItems(grItem(e), { urgent = force or nil, force = true })
+    looks[keyOf(e)] = nil
     changed()
 end
 
@@ -523,7 +420,7 @@ function ns.postOne(e)
         end)
         if not ok then ns.postFailure = tostring(err) return false end
         local k = keyOf(first)
-        local function clear() fresh[k], picked[k], sale[k] = nil, nil, nil end
+        local function clear() picked[k], sale[k] = nil, nil end
         if pending then pending.clear = clear return "pending" end
         clear()
     else
