@@ -461,7 +461,12 @@ do
     check(B.data[1] and B.data[1].kind ~= "item", "the list starts with a header")
     check(not table.concat(names, ","):find("gfas:set", 1, true), "Gear Sets is not part of All Items")
     local setButton
-    for _, b in ipairs(B.sideButtons) do if b:IsShown() and b.key == "gfas:set:7" then setButton = b end end
+    -- the sidebar scrolls, so the set's entry may sit below the fold
+    for _ = 1, 10 do
+        for _, b in ipairs(B.sideButtons) do if b:IsShown() and b.key == "gfas:set:7" then setButton = b end end
+        if setButton then break end
+        B.scrollSide(1)
+    end
     check(setButton and setButton.name == "Feral", "each equipment set has its own sidebar entry")
     if setButton then
         setButton:GetScript("OnClick")(setButton)
@@ -1302,8 +1307,8 @@ do
     fire("AUCTION_HOUSE_SHOW")
     ns.updateBags()
     local keys = {}
-    for i = 1, 7 do keys[i] = rawget(B.sideButtons[i], "key") or "all" end
-    check(d.bags.area == "gfas:auction" and table.concat(keys, ",") == "all,gfas:recent,gfas:protected,gfas:autosell,gfas:auction,gfas:vendor,gfas:history",
+    for i = 1, 8 do keys[i] = rawget(B.sideButtons[i], "key") or "all" end
+    check(d.bags.area == "gfas:auction" and table.concat(keys, ",") == "all,gfas:recent,gfas:protected,gfas:autosell,gfas:scan,gfas:auction,gfas:vendor,gfas:history",
         "the auction house opens Auction, listed above History")
     local bound = false
     for _, rec in ipairs(B.data) do if rec.kind == "item" and rec.e.bound then bound = true end end
@@ -1515,10 +1520,10 @@ do
     fire("AUCTION_HOUSE_CLOSED")
     ns.updateBags()
     check(not B.strip:IsShown(), "the strip goes with the auction house")
-    check(d.bags.area == "gfas:protected" and rawget(B.sideButtons[5], "key") == "gfas:auction", "closing it goes back, and Auction stays in the sidebar")
+    check(d.bags.area == "gfas:protected" and rawget(B.sideButtons[6], "key") == "gfas:auction", "closing it goes back, and Auction stays in the sidebar")
     d.bags.area = nil
-    check(rawget(B.sideButtons[2], "key") == "gfas:recent" and B.sideButtons[7].rule:IsShown(), "Recent Items, Protected and History sit under All Items, above a rule")
-    check(rawget(B.sideButtons[8], "isHeading") and B.sideButtons[8].label:GetText() == "Categories", "Categories heads the part below the rule")
+    check(rawget(B.sideButtons[2], "key") == "gfas:recent" and B.sideButtons[8].rule:IsShown(), "Recent Items, Protected and History sit under All Items, above a rule")
+    check(rawget(B.sideButtons[9], "isHeading") and B.sideButtons[9].label:GetText() == "Categories", "Categories heads the part below the rule")
     ns.toggleBags()
     d.keep[1] = heldKeep
 end
@@ -2303,8 +2308,8 @@ do
     fire("MERCHANT_SHOW")
     ns.updateBags()
     local keys = {}
-    for i = 1, 7 do keys[i] = rawget(B.sideButtons[i], "key") or "all" end
-    check(d.bags.area == "gfas:vendor" and table.concat(keys, ",") == "all,gfas:recent,gfas:protected,gfas:autosell,gfas:auction,gfas:vendor,gfas:history",
+    for i = 1, 8 do keys[i] = rawget(B.sideButtons[i], "key") or "all" end
+    check(d.bags.area == "gfas:vendor" and table.concat(keys, ",") == "all,gfas:recent,gfas:protected,gfas:autosell,gfas:scan,gfas:auction,gfas:vendor,gfas:history",
         "a merchant opens the Vendor view, listed with the views above History")
     local secs = {}
     for _, rec in ipairs(B.data) do if rec.section then secs[#secs + 1] = rec.node.name end end
@@ -2681,6 +2686,22 @@ do
     altDown = false
     check(ns.Logic.queueOf(d, e.itemID) == act, "Alt+click queues the recommended action")
     d.queue[e.itemID], d.queueAmt[e.itemID] = qWas, amtWas
+    local realRec = ns.recommendation
+    ns.recommendation = function(x) if x.itemID == 1 then return "scan" end return realRec(x) end
+    d.bags.area = "gfas:scan"
+    ns.updateBags()
+    local items, allScan = 0, true
+    for _, rec in ipairs(B.data) do
+        if rec.kind == "item" and not rec.stack then
+            items = items + 1
+            if ns.recommendation(rec.e) ~= "scan" then allScan = false end
+        end
+    end
+    local want = 0
+    for _, x in ipairs(ns.entries) do if not x.bound and ns.recommendation(x) == "scan" then want = want + 1 end end
+    check(want > 0 and items > 0 and allScan, "Needs a Scan lists the items whose price needs a scan, and only those")
+    ns.recommendation = realRec
+    d.bags.area = nil
     ns.setBagsShown(false)
 end
 

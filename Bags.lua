@@ -127,7 +127,7 @@ if hasActs then COLS[#COLS + 1] = { "actions", "Actions", ACT_W } end
 
 local function db() return ns.db() end
 
-local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:autosell"] = true, ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:history"] = true, ["gfas:mail"] = true, ["gfas:inbox"] = true,
+local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:autosell"] = true, ["gfas:scan"] = true, ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:history"] = true, ["gfas:mail"] = true, ["gfas:inbox"] = true,
     ["gfas:guildlog"] = true, ["gfas:moneylog"] = true, ["gfas:guildinfo"] = true }
 
 local function state()
@@ -2012,6 +2012,13 @@ local function pinnedViews(entries)
     for _, e in ipairs(entries) do
         if d.auto[e.itemID] then autoSold[e.itemID] = true end
     end
+    -- a price missing or too old to trust: what to look up at the auction house
+    local needScan = {}
+    if hasActs then
+        for _, e in ipairs(entries) do
+            if not e.bound and d.ignore[e.itemID] == nil and ns.recommendation(e) == "scan" then needScan[e.itemID] = true end
+        end
+    end
     if isBank then return { protectedView } end
     if isGuild then return ns.guildViews and ns.guildViews() or {} end
     local views = {
@@ -2019,6 +2026,7 @@ local function pinnedViews(entries)
             items = BagLogic.idSet(state().recent or {}) },
         protectedView,
         { key = "gfas:autosell", name = "Auto-Sell", icon = 133784, items = autoSold },
+        { key = "gfas:scan", name = "Needs a Scan", icon = "Interface\\Icons\\INV_Misc_Spyglass_03", items = needScan },
         { key = "gfas:history", name = "History", icon = "Interface\\Icons\\INV_Scroll_03", items = {}, noCount = true },
     }
     -- both stay in the sidebar away from the auction house and the vendor, so the recommendations can be read anywhere;

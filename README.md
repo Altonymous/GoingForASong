@@ -30,7 +30,8 @@ The bag window opens beside them: pick a category on the left, or search.
 |---|---|
 | Category | Where Songbook files an item; the sidebar shows each one with a count |
 | Recent Items | The last 15 items you gained, newest first; logging in marks nothing |
-| History | What left your bags, newest first: sold, mailed, posted, or sold at auction, with when, how many and the gold |
+| Needs a Scan | Items whose auction price is missing or older than the Say Scan setting; look them up at the auction house |
+| History | What left your bags, grouped by day (or category, or none): sold, mailed, posted, or sold at auction, with when, how many and the gold; Clear history empties the Vendored part |
 | Gear Sets | One sidebar entry per equipment set; an item keeps its own category as well |
 | Profit | What the auction house pays after the 5% cut, minus what the vendor pays |
 | Top bar | Hearthstone takes you home, Bags shows the bag bar, Sort Items sorts your bags, Keyring lists your keys |
