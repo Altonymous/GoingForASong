@@ -1109,6 +1109,15 @@ do
     for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.name == "Smoldering Rune" then kept = r end end
     check(kept and rawget(kept.icon, "alpha") == 0.5 and kept.name:GetText():find("|cff8a8a8a", 1, true),
         "a protected item with nothing spare is dimmed to half, its name grey")
+    local wasArea = d.bags.area
+    d.bags.area = "gfas:auction"
+    ns.Logic.setOverride(d, 5, "auction")
+    ns.updateBags()
+    local passRow
+    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.name == "Smoldering Rune" then passRow = r end end
+    check(passRow and rawget(passRow.icon, "alpha") == 1 and passRow.name:GetText():find("pass", 1, true)
+        and not passRow.name:GetText():find("|cff8a8a8a", 1, true), "with a pass to post it, it shows undimmed at the auction house, marked pass")
+    d.override[5], d.bags.area = nil, wasArea
     d.queue[5], d.ignore[5], B.footFilter = wasQ, wasIgnore, wasFilter
     ns.updateBags()
     mail:GetScript("OnClick")(mail)

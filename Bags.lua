@@ -1026,6 +1026,9 @@ local function fillRow(r, rec, width)
         and not BagLogic.slotTakes(ns.dropSlot(), select(4, C_Item.GetItemInfoInstant(rec.e.itemID)))
     -- an item with nothing spare above its protected amount is dimmed a little; its buttons still work, after a confirm
     local allKept = isItem and hasActs and (ctx.protected or (ctx.partProtect or 0) >= (ctx.held or 1))
+    -- a pass through protection, said yes to, makes the item this view's to act on until the pass ends
+    local passed = isItem and ctx.override ~= nil and ("gfas:" .. ctx.override) == state().area
+    if passed then allKept = false end
     local fade = (moved or noFit) and 0.35 or allKept and 0.5 or 1
     r.icon:SetAlpha(fade)
     r.name:SetAlpha(fade)
@@ -1141,6 +1144,8 @@ local function fillRow(r, rec, width)
         local tag = ""
         if state().area == "gfas:auction" and not rec.stack and bags.skipped and bags.skipped[BagLogic.stackKey(e)] then
             tag = "  |cff8898a8skipped|r"
+        elseif passed then
+            tag = "  |cff8898a8pass|r"
         elseif state().area == "gfas:vendor" and bags.repairStale and bags.repairStale[BagLogic.stackKey(e)] then
             tag = "  |cffffe14dprice over " .. (db().opts.repairFreshMins or 15) .. " min old: scan the auction house|r"
         end
