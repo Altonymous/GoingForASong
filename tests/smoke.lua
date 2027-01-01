@@ -736,7 +736,16 @@ do
         { receivedMailId = 3, senderName = "Tidepods", subject = "your order", codCopper = 10000, moneyLeftCopper = 0,
             expiresAt = time() + 86400, attachments = { { slotIndex = 1, itemLink = "|Hitem:5|h[x]|h", quantity = 1 } } },
         { receivedMailId = 4, senderName = "Bob", subject = "thanks", moneyLeftCopper = 0, expiresAt = time() + 86400, attachments = {} },
+        { receivedMailId = 5, senderName = "Crawler Christ", subject = "hi", moneyLeftCopper = 0, expiresAt = time() + 20 * 86400,
+            attachments = {} },
+        { receivedMailId = 6, senderName = "Customer Support", subject = "ticket", moneyLeftCopper = 0,
+            expiresAt = time() + 20 * 86400, attachments = {}, game = true },
     }
+    local realHeader = GetInboxHeaderInfo
+    GetInboxHeaderInfo = function(i)
+        local m = ssd.inbox[i]
+        return nil, nil, m.senderName, m.subject, 0, 0, 1, false, false, false, false, not m.game
+    end
     local took = {}
     TakeInboxMoney = function(i) took[#took + 1] = "money" .. ssd.inbox[i].receivedMailId; ssd.inbox[i].moneyLeftCopper = 0 end
     TakeInboxItem = function(i, j) took[#took + 1] = "item" .. ssd.inbox[i].receivedMailId; ssd.inbox[i].attachments[j].takenAt = 1 end
@@ -749,9 +758,16 @@ do
     check(B.state().area == "gfas:inbox", "with mail waiting, the mailbox opens on the Inbox")
     local heads = {}
     for _, rec in ipairs(B.data) do if rec.kind == "parent" then heads[#heads + 1] = rec.node.name end end
-    check(table.concat(heads, ",") == "Auctions sold,From players,COD", "mail is grouped by kind")
+    check(table.concat(heads, ",") == "Auctions sold,From players,COD,From the game", "mail is grouped by kind")
+    local kindOfName = {}
+    local under
+    for _, rec in ipairs(B.data) do
+        if rec.kind == "parent" then under = rec.node.name elseif rec.mail then kindOfName[rec.mail.senderName] = under end
+    end
+    check(kindOfName["Crawler Christ"] == "From players" and kindOfName["Customer Support"] == "From the game",
+        "a two-word player name is player mail; the game's own mail is told by the game, not the name")
     local p = ns.inboxPanel
-    check(p and p:IsShown() and p.summary:GetText():match("^4 mails, 3 expire within 3 days"), "the Inbox panel sums it up")
+    check(p and p:IsShown() and p.summary:GetText():match("^6 mails, 3 expire within 3 days"), "the Inbox panel sums it up")
     p.openAll:GetScript("OnClick")(p.openAll)
     check(table.concat(took, ",") == "item2,money1", "Open All takes oldest expiry first, never a COD or a bare letter")
     took = {}
@@ -816,6 +832,7 @@ do
     check(rawget(MailFrame, "alpha") == 1, "and stays shown while the Mail view does not open at the mailbox")
     d.opts.mailOffer = true
     StaticPopup_Show = realShow
+    GetInboxHeaderInfo = realHeader
     C_Container.GetContainerNumFreeSlots = realFree
     ssd.inbox = nil
 end

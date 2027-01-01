@@ -19,6 +19,13 @@ local function indexOf(id)
     for i, m in ipairs(inbox()) do if m.receivedMailId == id then return i, m end end
 end
 
+local function canReply(m)
+    local i = indexOf(m.receivedMailId)
+    if i and GetInboxHeaderInfo then return (select(12, GetInboxHeaderInfo(i))) and true or false end
+end
+
+local function kindOf(m) return Logic.inboxKind(m, canReply(m)) end
+
 local function freeSlots()
     local n = 0
     for bag = 0, NUM_BAG_SLOTS or 4 do n = n + (C_Container.GetContainerNumFreeSlots(bag) or 0) end
@@ -39,7 +46,7 @@ end
 function ns.inboxRows(query)
     local now, byKind = time(), {}
     for _, m in ipairs(inbox()) do
-        local k = Logic.inboxKind(m)
+        local k = kindOf(m)
         if ns.inboxFilter == nil or ns.inboxFilter == k then
             local label = (m.senderName or "") .. "  " .. (m.subject or "")
             if query == "" or Logic.matches(query, label, "") then
@@ -132,7 +139,7 @@ local function take(mails)
     step()
 end
 
-function ns.openAllMail(kind) take(Logic.openAllPlan(inbox(), kind)) end
+function ns.openAllMail(kind) take(Logic.openAllPlan(inbox(), kind, canReply)) end
 
 if StaticPopupDialogs then
     StaticPopupDialogs["GOINGFORASONG_COD"] = {
@@ -167,7 +174,7 @@ end
 
 -- mail from the auction house or the game cannot be answered or sent back
 local function fromPlayer(m)
-    local k = Logic.inboxKind(m)
+    local k = kindOf(m)
     return k == "players" or k == "cod"
 end
 
@@ -323,7 +330,7 @@ function ns.paintInboxPanel()
     p.summary:SetText(n .. (n == 1 and " mail" or " mails") .. ", " .. soon .. " expire within 3 days, "
         .. Logic.money(money) .. " to collect")
     local counts = {}
-    for _, m in ipairs(mails) do local k = Logic.inboxKind(m); counts[k] = (counts[k] or 0) + 1 end
+    for _, m in ipairs(mails) do local k = kindOf(m); counts[k] = (counts[k] or 0) + 1 end
     for i, b in ipairs(p.filters) do
         local f = FILTERS[i]
         b.text:SetText(f[2] .. " " .. (f[1] and (counts[f[1]] or 0) or n))

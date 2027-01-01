@@ -1154,10 +1154,11 @@ local function attachmentsLeft(mail)
 end
 Logic.attachmentsLeft = attachmentsLeft
 
-function Logic.inboxKind(mail)
+-- canReply is the game's own word (GetInboxHeaderInfo); a sender's name cannot tell, as Forever names may hold a space.
+function Logic.inboxKind(mail, canReply)
     if mail.auction and mail.auction.kind then return mail.auction.kind end
     if (mail.codCopper or 0) > 0 then return "cod" end
-    if (mail.senderName or ""):find(" ") then return "game" end
+    if canReply == false then return "game" end
     return "players"
 end
 
@@ -1172,10 +1173,10 @@ end
 
 -- What Open All (kind nil) or Take Matching (kind) takes, oldest expiry first: never a COD, and a player letter with
 -- only text stays unread, as the game marks a letter read when it is taken.
-function Logic.openAllPlan(mails, kind)
+function Logic.openAllPlan(mails, kind, canReplyOf)
     local out = {}
     for _, m in ipairs(mails) do
-        local k = Logic.inboxKind(m)
+        local k = Logic.inboxKind(m, canReplyOf and canReplyOf(m))
         local has = (m.moneyLeftCopper or m.moneyCopper or 0) > 0 or attachmentsLeft(m) > 0
         if k ~= "cod" and has and (kind == nil or kind == k) then out[#out + 1] = m end
     end
