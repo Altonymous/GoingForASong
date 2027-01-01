@@ -3262,14 +3262,25 @@ do
         "a stack's tooltip shows the vendor price each and for the stack")
     check(lines[2][1]:find("^Auction, seen 3d") and plain(lines[2][2]) == "48c each, 9s 60c for 20",
         "and the auction price, with its age once it is older than a day")
-    lines = T.lines({ itemID = 30, count = 1, vendor = 0 }, {}, look)
+    lines = T.lines({ itemID = 40, count = 1, vendor = 0 }, {}, look)
+    check(#lines == 2 and lines[1][2] == "does not buy it" and lines[2][2] == "no price seen",
+        "with their toggles on, the vendor and auction lines show even when the value is unknown")
+    lines = T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false }, look)
     check(#lines == 3 and lines[1][1] == "Disenchant" and plain(lines[1][2]) == "at least 1s 80c",
         "gear shows what disenchanting is expected to give, a floor while a material has no price")
     check(lines[2][1] == "   Strange Dust x1-2, 80%" and plain(lines[2][2]) == "1s 50c each",
         "then each material with its quantity, chance and price")
     check(lines[3][1] == "   Lesser Magic Essence x1, 20%" and lines[3][2] == "", "an unpriced material is still listed")
-    check(#T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipMaterials = false }, look) == 1, "the materials can be turned off")
-    check(#T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipDisenchant = false }, look) == 0, "and the disenchant block")
+    local off = { tipVendor = false, tipAuction = false }
+    check(#T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false, tipMaterials = false }, look) == 1,
+        "the materials can be turned off")
+    check(#T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false, tipDisenchant = false }, look) == 0,
+        "and the disenchant block")
+    check(#T.lines({ itemID = 10, count = 1, vendor = 13 }, off, look) == 0, "an item that cannot be disenchanted gets no Disenchant lines")
+    prices[20] = nil
+    lines = T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false, tipMaterials = false }, look)
+    check(lines[1][2] == "no material prices seen", "with no material priced, the Disenchant line still shows and says so")
+    prices[20] = { 150, now }
     check(#T.lines({ itemID = 10, count = 1, vendor = 13 }, { tipVendor = false, tipAuction = false }, look) == 0,
         "and the vendor and auction lines")
     local id = bagItems[0][1].itemID

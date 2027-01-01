@@ -26,8 +26,9 @@ end
 function Tooltip.lines(item, opts, look)
     local out = {}
     local count = math.max(1, item.count or 1)
-    if on(opts, "tipVendor") and (item.vendor or 0) > 0 then
-        out[#out + 1] = { "Vendor", priced(item.vendor, count) }
+    -- the toggle alone decides whether a line shows; an unknown value reads plainly instead of hiding it
+    if on(opts, "tipVendor") then
+        out[#out + 1] = { "Vendor", (item.vendor or 0) > 0 and priced(item.vendor, count) or "does not buy it" }
     end
     if on(opts, "tipAuction") and look.price then
         local unit, at = look.price(item.link, item.itemID)
@@ -35,6 +36,8 @@ function Tooltip.lines(item, opts, look)
             local age = at and look.now and look.now - at
             local label = age and age > DAY and ("Auction, seen " .. Logic.ago(age)) or "Auction"
             out[#out + 1] = { label, priced(unit, count) }
+        else
+            out[#out + 1] = { "Auction", "no price seen" }
         end
     end
     local wantValue = on(opts, "tipDisenchant")
