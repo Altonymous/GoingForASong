@@ -2379,6 +2379,14 @@ do
         end
         check(p and p:IsShown() and shown > 0, "and it opens a list of stacks")
         check(not set, "leaving out gear in an equipment set")
+        local feral = bagItems[0][2].set
+        bagItems[0][2].set = nil
+        B.update()
+        local boundRow
+        for _, r in ipairs(p.rows) do if r:IsShown() and r.e.itemID == 2 then boundRow = r end end
+        check(boundRow and boundRow.name:GetText():find("Soulbound", 1, true), "soulbound gear out of a set is listed, marked Soulbound")
+        bagItems[0][2].set = feral
+        B.update()
         B.makeRoomBtn:GetScript("OnClick")(B.makeRoomBtn)
         check(not p:IsShown(), "a second click closes it")
     end

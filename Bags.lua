@@ -2425,7 +2425,8 @@ function bags.paintMakeRoom()
         local q = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[e.quality or 1]
         r.e = e
         r.icon:SetTexture(e.icon)
-        r.name:SetText((q and q.hex or "|cffffffff") .. (e.name or "?") .. "|r" .. ((e.count or 1) > 1 and ("  |cff8898a8x" .. e.count .. "|r") or ""))
+        r.name:SetText((q and q.hex or "|cffffffff") .. (e.name or "?") .. "|r" .. ((e.count or 1) > 1 and ("  |cff8898a8x" .. e.count .. "|r") or "")
+            .. (e.bound and "  |cff8898a8Soulbound|r" or ""))
         r.worth:SetText(it.worth and Logic.money(it.worth) or "|cff8898a8no price|r")
         r.won:SetText(it.worth and it.won or "")
         r:Show()
