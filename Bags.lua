@@ -1902,7 +1902,8 @@ local function mailDefs(groups)
     for i, g in ipairs(groups) do
         local inGroup = {}
         for _, it in ipairs(g.items) do inGroup[it.row.itemID] = true end
-        defs[#defs + 1] = { key = "gfas:sec:mail" .. i, name = g.name and ("To " .. g.name) or "Queued, nobody picked yet",
+        local name = g.forPost and ("To " .. g.name .. " (to post)") or g.name and ("To " .. g.name) or "Queued, nobody picked yet"
+        defs[#defs + 1] = { key = "gfas:sec:mail" .. i, name = name,
             has = function(e) return inGroup[e.itemID] or false end }
     end
     defs[#defs + 1] = { key = "gfas:sec:mother", name = "Other Mailable Items", has = function(e) return not e.bound end }
@@ -1964,6 +1965,7 @@ end
 
 function bags.mailArea(open)
     if not open and state().area == "gfas:inbox" then state().area = "gfas:mail" end
+    if open and db().opts.mailOffer == false then return end
     placeArea("gfas:mail", open)
 end
 
@@ -2143,7 +2145,7 @@ function bags.update()
         bags.data = BagLogic.sections(entries, bags.tree, s.selected, matches,
             { hideEmpty = true, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending }, vendorDefs(keys))
     elseif s.area == "gfas:mail" then
-        bags.mailGroups = Logic.mailGroups(db(), bags.mailRows(), bags.mailFree)
+        bags.mailGroups = Logic.mailGroups(db(), bags.mailRows(), bags.mailFree, ns.postCharacter())
         bags.data = BagLogic.sections(entries, bags.tree, s.selected, matches,
             { hideEmpty = true, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending }, mailDefs(bags.mailGroups))
     else

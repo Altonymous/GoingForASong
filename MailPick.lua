@@ -5,7 +5,7 @@ local db = ns.db
 local SSD = SignedSealedDelivered.API
 local W, ROW_H, MOST = 290, 20, 5
 
--- People with a reason to get this item: your own characters, then who it was mailed to before, newest first.
+-- People with a reason to get this item: your auction character, your other characters, then who it was mailed to before, newest first.
 -- Everyone else is typed in.
 local function suggestions(itemID)
     local out, seen = {}, {}
@@ -16,6 +16,7 @@ local function suggestions(itemID)
         seen[key] = true
         out[#out + 1] = { name = name, why = why }
     end
+    if ns.postCharacter then add(ns.postCharacter(), "your auction character") end
     for _, name in ipairs(SSD.GetOwnRecipients() or {}) do add(name, "your character") end
     local recent = 0
     for _, m in ipairs(SSD.GetSent({ itemId = itemID }) or {}) do

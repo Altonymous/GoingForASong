@@ -111,7 +111,8 @@ local function current()
     return list[i], list, i
 end
 
-local function whyFor(name)
+local function whyFor(name, forPost)
+    if forPost then return "Your auction character, to post what you queued for Auction." end
     for _, own in ipairs(SSD.GetOwnRecipients() or {}) do
         if Logic.sameName(own, name) then return name .. ", your character." end
     end
@@ -149,7 +150,7 @@ function ns.paintMailPanel()
     end
     local mails = math.max(1, math.ceil(stacks / 12))
     p.title:SetText("Send mail" .. (#list > 1 and ("  |cff8898a8" .. i .. " of " .. #list .. "|r") or ""))
-    p.why:SetText(whyFor(g.name))
+    p.why:SetText(whyFor(g.name, g.forPost))
     p.what:SetText(g.count .. (g.count == 1 and " item" or " items") .. " in " .. stacks .. (stacks == 1 and " stack, " or " stacks, ")
         .. mails .. (mails == 1 and " mail" or " mails") .. "\n|cff8898a8" .. ns.mailSubject(g) .. "|r")
     p.postage:SetText("Postage  " .. Logic.money(POSTAGE * stacks))

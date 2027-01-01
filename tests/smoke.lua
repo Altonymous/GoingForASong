@@ -651,6 +651,45 @@ do
     ssd.fire("RunFinished", runId, "done")
     check(ns.mailSending == nil, "and Send is ready for the next")
 end
+-- the auction character gets what is queued for Auction on any other character, to post it
+do
+    local B, d = ns.bags, ns.db()
+    local qWas = d.queue[1]
+    d.opts.mailTo = "Tester"
+    check(ns.postCharacter() == nil, "on the auction character itself nothing is mailed to post")
+    d.opts.mailTo = "Alt"
+    d.queue[1] = "once"
+    ns.updateBags()
+    local g
+    for _, x in ipairs(B.mailGroups) do if x.forPost then g = x end end
+    check(g and g.name == "Alt" and g.items[1].row.itemID == 1, "what is queued for Auction is grouped for the auction character")
+    local head = false
+    for _, rec in ipairs(B.data) do if rec.kind == "parent" and rec.node.name == "To Alt (to post)" then head = true end end
+    check(head, "under a To Alt (to post) header")
+    local held1 = 0
+    for _, e in ipairs(ns.entries) do if e.itemID == 1 then held1 = held1 + e.count end end
+    local runId = ns.sendGroup(g)
+    check(runId and ssd.runs[runId].to == "Alt", "Send mails it to the auction character")
+    ssd.runs[runId].mails[1] = { attachments = { { itemId = 1, quantity = held1, itemLink = "|Hitem:1|h[x]|h" } } }
+    ssd.fire("MailSent", runId, 1)
+    check(d.queue[1] == nil, "a Once Auction item leaves the queue once all of it is mailed")
+    ssd.fire("RunFinished", runId, "done")
+    ns.openMailPick(entry("Linen Cloth"), nil, false)
+    check(ns.mailPick.rows[1].name == "Alt" and ns.mailPick.rows[1].why:GetText() == "your auction character",
+        "the auction character is first in Mail to")
+    ns.mailPick:Hide()
+    d.queue[1], d.opts.mailTo = qWas, ""
+    fire("MAIL_CLOSED")
+    d.opts.mailOffer = false
+
+    fire("MAIL_SHOW")
+    check(B.state().area ~= "gfas:mail", "with Open the Mail view off, the mailbox leaves the view alone")
+    fire("MAIL_CLOSED")
+    d.opts.mailOffer = true
+    fire("MAIL_SHOW")
+    check(B.state().area == "gfas:mail", "and on again it opens it")
+    ns.updateBags()
+end
 do
     local B = ns.bags
     ssd.inbox = {
@@ -2548,6 +2587,14 @@ do
     limit.w.cycle:GetScript("OnClick")(limit.w.cycle, "LeftButton")
     check(o.limitMode == "amount" and limit.w.num:GetText() == tostring(o.limitCopper), "the limit box follows Percent or Amount")
     o.limitMode = "percent"
+    local who
+    for _, sec in ipairs(ns.SETTINGS) do
+        for _, it in ipairs(sec.widgets) do if it.row.name == "mailTo" then who = it end end
+    end
+    who.w.name:SetText("  Alt ")
+    who.w.name:GetScript("OnEnterPressed")(who.w.name)
+    check(o.mailTo == "Alt", "the auction character box saves the name, trimmed")
+    o.mailTo = ""
     check(ns.settingsStep({ { 2 }, { 8 }, { 24 } }, 24, 1) == 2 and ns.settingsStep({ { 2 }, { 8 }, { 24 } }, 2, -1) == 24 and ns.settingsStep({ { 2 }, { 8 } }, nil, 1) == 2,
         "the cycler wraps, and an unknown value starts at the first choice")
     B.settingsBtn:GetScript("OnClick")(B.settingsBtn)

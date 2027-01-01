@@ -94,6 +94,13 @@ local runs = {}
 
 -- One recipient's share of everything queued for Mail, sent as one run: the library splits part stacks and fills
 -- 12 to a mail. to may differ from the group's name, for this mail only.
+-- the character set to post your auctions, unless it is the one being played
+function ns.postCharacter()
+    local t = db().opts.mailTo
+    if not t or t == "" or SSD.IsSelf(t) then return nil end
+    return t
+end
+
 function ns.sendGroup(group, to, codCopper)
     to = to or group.name
     if not to or to == "" then return nil, "Choose who gets this mail." end
@@ -109,7 +116,7 @@ function ns.sendGroup(group, to, codCopper)
     for _, o in ipairs(ns.entries) do have[o.itemID] = (have[o.itemID] or 0) + o.count end
     local sendRunId, why = SSD.SendItems(to, asItems(list), { subject = ns.mailSubject(group), requestedByAddon = ADDON,
         codCopper = (codCopper or 0) > 0 and codCopper or nil })
-    if sendRunId then runs[sendRunId] = { have = have, sent = {}, to = group.name or to } end
+    if sendRunId then runs[sendRunId] = { have = have, sent = {}, to = group.name or to, forPost = group.forPost } end
     return sendRunId, why
 end
 
@@ -131,12 +138,14 @@ SSD.RegisterCallback("MailSent", function(sendRunId, sentMailId)
         if id then
             run.sent[id] = (run.sent[id] or 0) + (a.quantity or 1)
             mailQty[id] = nil
-            if run.to then Logic.mailSent(db(), id, run.to, a.quantity or 1) end
+            if run.to and not run.forPost then Logic.mailSent(db(), id, run.to, a.quantity or 1) end
         end
     end
     -- a Once item leaves the queue when all of it has gone; a shortfall someone is still owed keeps it queued
     for id, n in pairs(run.sent) do
-        if n >= (run.have[id] or 0) then
+        if run.forPost then
+            if n >= (run.have[id] or 0) then Logic.doneOnce(db(), id, "auction") end
+        elseif n >= (run.have[id] or 0) then
             local owed = false
             for _, r in ipairs(Logic.mailRecipients(db(), id)) do if r.once then owed = true end end
             if not owed then Logic.clearOnce(db(), id, "mail") end

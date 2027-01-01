@@ -3,7 +3,8 @@
 ## Unreleased
 
 **Added**
-- A Settings panel beside the window, from the cog on the top bar, with every setting the old Options tab had: Selling, Recommendations, Posting, History and Window, one section open at a time. A setting that only matters when another is on sits in a box under it, faded while that one is off.
+- The Auction character is back, in Settings under Mail: at a mailbox on any other character, what you queued for Auction shows under "To <name> (to post)" and Send mails it there; a Once item leaves the queue once all of it has gone. It is also first in Mail to. Open the Mail view when a mailbox opens is back beside it.
+- A Settings panel beside the window, from the cog on the top bar, with every setting the old Options tab had: Selling, Recommendations, Posting, Mail, History and Window, one section open at a time. A setting that only matters when another is on sits in a box under it, faded while that one is off.
 - Protected items with none spare are dimmed slightly, and Auction, Vendor and Mail on them (and a right-click at a vendor or the auction house) ask first: "You have protected all of these items. Are you sure you would like to Sell the protected ones?" Yes goes through this once and keeps the protection; tick Remove Protection to unprotect it as well. Spares above a protected amount still go without asking.
 - Under an item's name, how it binds: "Binds when equipped" in green for gear not yet bound, or the tooltip's own word (Soulbound, Account Bound) in grey; beside any "Protected N".
 - Drop an item on a category in the sidebar to file it there in Songbook (a main category such as Field Kit takes it too); the item goes back to its slot and a notice at the top of the screen says where it went. While an item is held, the sidebar shows every category, empty ones too, and a Reset Category entry at the top of Categories that hands the item back to Songbook's own rules (as a drop on Miscellaneous does).

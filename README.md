@@ -78,6 +78,8 @@ The bag window opens beside them: pick a category on the left, or search.
 | Listings last | 8 hours | Default listing duration |
 | Bait rules | 15 listings, 3 times, 5 percent, slope 50 percent | How a low listing is judged bait and left out |
 | Repair prices last | 15 minutes | How long a checked repair price counts as fresh |
+| Auction character | none | The character who posts your auctions: at a mailbox on any other character, what you queued for Auction is ready to mail there |
+| Open the Mail view when a mailbox opens | on | The window moves to Mail at a mailbox |
 | Keep Vendored and Auctioned history | forever | Or for a number of hours, days, weeks or months |
 | Show the minimap icon | on | Shared by all your characters |
 | Hide empty categories | on | Categories and gear sets with nothing in the bags stay out of the sidebar |

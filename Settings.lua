@@ -44,6 +44,11 @@ local SECTIONS = {
         { label = "Price slope, percent", num = "baitSlope" },
         { label = "Repair prices last, minutes", num = "repairFreshMins", min = 1 },
     } },
+    { title = "Mail", rows = {
+        { label = "Auction character", name = "mailTo",
+            tip = "The character who posts your auctions. At a mailbox on any other character, what you queued for Auction is ready to mail there. Leave empty for none." },
+        { check = "mailOffer", label = "Open the Mail view when a mailbox opens" },
+    } },
     { title = "History", rows = {
         { check = "keepForever", label = "Keep Vendored history forever" },
         { box = function(o) return not o.keepForever end, rows = {
@@ -146,6 +151,20 @@ local function buildRow(parent, row, y, width)
         w.cycle = b
         right = right - (row.cycle.wide and 110 or CYCLE_W) - 6
     end
+    if row.name then
+        local eb = Skin.editBox(parent, 130, 40, 22)
+        eb:SetNumeric(false)
+        eb:SetJustifyH("LEFT")
+        eb:SetPoint("TOPRIGHT", parent, "TOPRIGHT", right, y - 1)
+        local function save(self)
+            store(row)[row.name] = (self:GetText() or ""):match("^%s*(.-)%s*$")
+            changed()
+        end
+        eb:SetScript("OnEnterPressed", function(self) save(self); self:ClearFocus() end)
+        eb:SetScript("OnEditFocusLost", save)
+        tipOn(eb, row.label, row.tip)
+        w.name = eb
+    end
     if row.num then
         local eb = Skin.editBox(parent, NUM_W, 6, 22)
         eb:SetPoint("TOPRIGHT", parent, "TOPRIGHT", right, y - 1)
@@ -160,7 +179,7 @@ local function buildRow(parent, row, y, width)
         eb:SetScript("OnEditFocusLost", save)
         w.num = eb
     end
-    local stop = w.num or w.cycle
+    local stop = w.num or w.name or w.cycle
     l:SetPoint("RIGHT", stop or parent, stop and "LEFT" or "RIGHT", -6, 0)
     l:SetWordWrap(false)
     local function paint(o, on)
@@ -174,6 +193,10 @@ local function buildRow(parent, row, y, width)
         if w.cycle then
             w.cycle.text:SetText(labelOf(row.cycle, s[row.cycle.key]))
             w.cycle:SetEnabled(on)
+        end
+        if w.name and not (w.name.HasFocus and w.name:HasFocus()) then
+            w.name:SetText(s[row.name] or "")
+            w.name:EnableMouse(on)
         end
         if w.num and not (w.num.HasFocus and w.num:HasFocus()) then
             w.num:SetText(tostring(s[numKey(row, s)] or ""))

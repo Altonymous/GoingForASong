@@ -44,7 +44,7 @@ function Logic.profileDefaults()
             keepForever = true, keepNum = 30, keepUnit = "days",
             limitMode = "percent", limitPercent = 20, limitCopper = 200,
             basis = "item", cutOn = true, safety = false, staleOn = true, staleNum = 3, staleUnit = "days",
-            mailTo = "",
+            mailTo = "", mailOffer = true,
             postRule = "undercut", postUndercutNum = 1, postUndercutUnit = "copper", postHours = 8,
             mailHistForever = true, mailHistNum = 90, mailHistUnit = "days",
             auctionHistForever = true, auctionHistNum = 90, auctionHistUnit = "days", auctionProfit = "received",
@@ -55,7 +55,7 @@ end
 
 -- Settings of the Advisor window, which the bag window replaced.
 local ADVISOR_OPTS = { "openOn", "groupBy", "hideEmpty", "soldGroupBy", "soldHideEmpty", "mailGroupBy", "mailHideEmpty",
-    "auctionGroupBy", "auctionHideEmpty", "mailOffer", "postOffer", "mailAsk", "postSource", "windowScale", "keys",
+    "auctionGroupBy", "auctionHideEmpty", "postOffer", "mailAsk", "postSource", "windowScale", "keys",
     "colTags", "colVendor", "colAH", "colProfit", "colRec" }
 
 local function fillMissing(into, from)
@@ -988,15 +988,30 @@ end
 -- they first appear, each entry with how many that person gets now and what is short. rows are one per item
 -- ({ itemID, count, ... }); freeOf(row) is what can be mailed of it. Items with nobody picked share a group of
 -- their own (name nil), as Mail on them still has to ask.
-function Logic.mailGroups(db, rows, freeOf)
+-- postTo: the auction character, when it is not this one; what is queued for Auction is mailed there to be posted
+function Logic.mailGroups(db, rows, freeOf, postTo)
     local groups, byName = {}, {}
-    local function group(name)
-        local key = name and (name:gsub("%-.*$", "")):lower() or false
+    local function group(name, forPost)
+        local key = name and ((forPost and "post:" or "") .. (name:gsub("%-.*$", "")):lower()) or false
         if not byName[key] then
-            byName[key] = { name = name, items = {}, count = 0 }
+            byName[key] = { name = name, items = {}, count = 0, forPost = forPost or nil }
             groups[#groups + 1] = byName[key]
         end
         return byName[key]
+    end
+    if postTo and postTo ~= "" then
+        for _, row in ipairs(rows) do
+            local amt = db.queueAmt and db.queueAmt[row.itemID] and db.queueAmt[row.itemID].auction
+            if not row.bound and (Logic.queueOf(db, row.itemID) == "auction" or amt) then
+                local give = freeOf(row)
+                if amt and amt.n then give = math.min(give, amt.n) end
+                if give > 0 then
+                    local g = group(postTo, true)
+                    g.items[#g.items + 1] = { row = row, give = give, short = 0 }
+                    g.count = g.count + give
+                end
+            end
+        end
     end
     for _, row in ipairs(rows) do
         if Logic.queueOf(db, row.itemID) == "mail" then
