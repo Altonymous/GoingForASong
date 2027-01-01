@@ -1377,6 +1377,11 @@ do
     check(d.bags.histGroup == "none" and B.data[1].kind == "log", "Group steps back to None, the flat list")
     check(B.logCell({ gold = -250 }, "profit") == "|cffe06060-" .. ns.Logic.plainMoney(250) .. "|r",
         "a sale below vendor shows what it lost, in red")
+    local lossy = { itemID = 990, count = 1, vendorUnit = 500, ahUnit = 100 }
+    local realProfit = ns.Logic.profitEa
+    ns.Logic.profitEa = function() return -250 end
+    check(B.itemCell(lossy, "profit") == B.logCell({ gold = -250 }, "profit"), "and a loss reads the same in the item list")
+    ns.Logic.profitEa = realProfit
     check(B.logCell({ gold = 0 }, "profit"):find("-", 1, true) and B.logCell({}, "profit"):find("-", 1, true),
         "and nothing known or nothing gained is a dash")
     B.query = "auction"

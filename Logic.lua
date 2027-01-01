@@ -159,6 +159,9 @@ function Logic.plainMoney(n)
     return c .. "c"
 end
 
+-- every loss reads the same, in the item list and History alike
+function Logic.loss(n) return "|cffe06060-" .. Logic.plainMoney(math.abs(n)) .. "|r" end
+
 function Logic.ago(seconds)
     seconds = math.max(0, math.floor(seconds or 0))
     if seconds < 60 then return "just now" end

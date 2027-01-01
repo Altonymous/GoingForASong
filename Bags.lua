@@ -197,7 +197,7 @@ end
 
 local function signed(n)
     if n >= 0 then return "|cff78d088+|r" .. Logic.money(n) end
-    return "|cffe06060-|r" .. Logic.money(-n)
+    return Logic.loss(n)
 end
 
 -- Protect asks how many only of an item that can stack.
@@ -715,12 +715,12 @@ local function logCell(rec, key)
     if key == "vendor" then return rec.how or "" end
     if key == "ah" then return date("%b %d %H:%M", rec.t) end
     if key == "profit" then
-        if rec.gold and rec.gold < 0 then return "|cffe06060-" .. Logic.plainMoney(-rec.gold) .. "|r" end
+        if rec.gold and rec.gold < 0 then return Logic.loss(rec.gold) end
         return rec.gold and rec.gold > 0 and Logic.money(rec.gold) or "|cff8898a8-|r"
     end
     return ""
 end
-bags.logCell = logCell
+bags.logCell, bags.itemCell = logCell, cell
 
 -- Buttons only some rows need (Buy back, Repair), made on first use and kept per row.
 local extras = setmetatable({}, { __mode = "k" })
