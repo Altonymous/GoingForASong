@@ -2558,6 +2558,11 @@ do
     B.onAction(krow, "protect", "LeftButton")
     local box = B.protectBox
     check(box and box:IsShown() and d.ignore[id] == nil, "Protect on a stackable item asks how many")
+    box.amount:SetValue(999)
+    check(box.amount:GetValue() == box.total and rawget(box.info, "text") == "0 can be sold, mailed or posted.",
+        "Protect stops at the count, and says how many are left free")
+    box.amount:GetScript("OnMouseWheel")(box.amount, -1)
+    check(box.amount:GetValue() == box.total - 1 or box.total == 1, "and the mouse wheel steps it")
     box.eb:SetText("1")
     box.eb:GetScript("OnEnterPressed")(box.eb)
     check(d.keep[id] == 1 and d.ignore[id] == nil and not box:IsShown(), "an amount protects only that many")
@@ -2604,7 +2609,7 @@ do
     C_Item.GetItemMaxStackSizeByID = function() return 20 end
     ns.Logic.setIgnoreScope(d, id, "all", d.charName)
     B.onAction(krow, "protect", "LeftButton")
-    box.eb:SetText("1")
+    box.amount:SetValue(1)
     box.save:GetScript("OnClick")(box.save)
     check(lift:IsShown() and d.keep[id] == nil, "saving an amount on an everywhere item asks where first")
     lift.here:GetScript("OnClick")(lift.here)
@@ -2612,22 +2617,37 @@ do
     d.keep[id] = nil
     ns.Logic.setIgnoreScope(d, id, "none", d.charName)
     B.onAction(krow, "protect", "LeftButton")
-    check(box.whereBtn.text:GetText() == "This character" and box.forBtn.text:GetText() == "Always",
-        "the Protect box starts on this character, always")
-    box.whereBtn:GetScript("OnClick")(box.whereBtn, "LeftButton")
-    box.forBtn:GetScript("OnClick")(box.forBtn, "LeftButton")
-    box.forBtn:GetScript("OnClick")(box.forBtn, "LeftButton")
-    check(box.whereBtn.text:GetText() == "All characters" and box.forBtn.text:GetText() == "For 3 days",
-        "Where and For step through their choices")
-    box.forBtn:GetScript("OnClick")(box.forBtn, "RightButton")
-    box.forBtn:GetScript("OnClick")(box.forBtn, "LeftButton")
+    check(box.here:GetChecked() and box.forever:GetChecked() and not box.everywhere:GetChecked(),
+        "the Protect box starts on this character, until unprotected")
+    check(rawget(box.days, "alpha") == 0.4 and rawget(box.levels, "alpha") == 0.4 and rawget(box.whoBtn, "alpha") == 0.4,
+        "the day and level boxes and Choose... are greyed until their choice is picked")
+    box.everywhere:GetScript("OnClick")(box.everywhere)
+    box.daysRadio:GetScript("OnClick")(box.daysRadio)
+    check(box.everywhere:GetChecked() and not box.here:GetChecked() and rawget(box.days, "alpha") == 1,
+        "picking For wakes its day box")
+    box.days:SetValue(5)
+    box.days:GetScript("OnMouseWheel")(box.days, -1)
+    box.days.down:GetScript("OnClick")(box.days.down)
+    box.days.up:GetScript("OnClick")(box.days.up)
+    check(box.days:GetValue() == 4, "the mouse wheel and the arrows step the day box")
+    box.days:SetValue(99)
+    check(box.days:GetValue() == 30 and box.days.eb:GetText() == "30", "days stop at 30")
+    box.days:SetValue(0)
+    check(box.days:GetValue() == 1, "and start at 1")
+    box.levels:SetValue(40)
+    check(box.levels:GetValue() == 15, "levels stop at 15")
+    box.days:SetValue(3)
     box.all:GetScript("OnClick")(box.all)
     local v = SaibaSelloutDB.protect[id]
-    check(v and v.mode == "all" and v.untilAt and v.untilAt - time() > 2 * 86400,
+    check(v and v.mode == "all" and v.untilAt and v.untilAt - time() > 2 * 86400 and v.untilAt - time() <= 3 * 86400,
         "All protects it on all characters for 3 days")
     B.onAction(krow, "protect", "LeftButton")
-    check(box.whereBtn.text:GetText() == "All characters" and box.forBtn.text:GetText():match("^Keep: 3 days left"),
-        "reopening shows where it is protected and the time left")
+    check(box.everywhere:GetChecked() and box.daysRadio:GetChecked() and box.days:GetValue() == 3,
+        "reopening shows where it is protected and the days left")
+    local was = v.untilAt
+    v.untilAt = was - 100
+    box.all:GetScript("OnClick")(box.all)
+    check(SaibaSelloutDB.protect[id].untilAt == was - 100, "saving again without touching How long keeps the timer running")
     tipLines = {}
     B.frame:Show()
     for _, b in ipairs(krow.acts) do if b.key == "protect" then b:GetScript("OnEnter")(b) end end
@@ -2636,24 +2656,33 @@ do
     check(said, "the Protect tooltip says where and how long")
     box:Hide()
     ns.Logic.setIgnoreScope(d, id, "none", d.charName)
+    B.onAction(krow, "protect", "LeftButton")
+    box.levelsRadio:GetScript("OnClick")(box.levelsRadio)
+    box.levels:SetValue(2)
+    box.all:GetScript("OnClick")(box.all)
+    v = SaibaSelloutDB.protect[id]
+    check(v and v.mode == "only" and v.untilLevel == (UnitLevel and UnitLevel("player") or 1) + 2 and v.levelOf == "Tester-PvE",
+        "Until I gain 2 levels counts on this character")
+    ns.Logic.setIgnoreScope(d, id, "none", d.charName)
     SaibaSelloutDB.profiles.Alt = ns.Logic.fillProfile({})
     B.onAction(krow, "protect", "LeftButton")
-    box.whereBtn:GetScript("OnClick")(box.whereBtn, "RightButton")
-    check(box.whereBtn.text:GetText() == "Some characters..." and box.whoBtn.text:GetText() == "None chosen",
-        "Where reaches Some characters, with nobody chosen yet")
+    box.someRadio:GetScript("OnClick")(box.someRadio)
+    check(box.someRadio:GetChecked() and box.whoBtn.text:GetText() == "Choose..." and rawget(box.whoBtn, "alpha") == 1,
+        "Some characters wakes Choose..., with nobody chosen yet")
     box.all:GetScript("OnClick")(box.all)
     check(box:IsShown() and d.ignore[id] == nil, "All with nobody chosen waits for a choice")
     box.whoBtn:GetScript("OnClick")(box.whoBtn)
     local altRow
     for _, b in ipairs(box.pick.rows) do if b:IsShown() and b.name == "Alt" then altRow = b end end
-    check(box.pick:IsShown() and altRow, "Who lists every character")
+    check(box.pick:IsShown() and altRow, "Choose... lists every character")
+    altRow:SetChecked(true)
     altRow:GetScript("OnClick")(altRow)
-    check(box.whoBtn.text:GetText() == "Alt", "picking a character names it")
+    check(box.whoBtn.text:GetText() == "Alt", "ticking a character names it")
     box.all:GetScript("OnClick")(box.all)
     check(ns.Logic.covers(SaibaSelloutDB.protect[id], "?Alt") and d.ignore[id] == nil and not box.pick:IsShown(),
         "All protects it on the chosen characters only")
     B.onAction(krow, "protect", "LeftButton")
-    check(box.whereBtn.text:GetText() == "Some characters..." and box.whoBtn.text:GetText() == "Alt",
+    check(box.someRadio:GetChecked() and box.whoBtn.text:GetText() == "Alt",
         "reopening shows who it is protected for")
     box:Hide()
     tipLines = {}

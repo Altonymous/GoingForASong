@@ -803,7 +803,7 @@ end
 local function protectBox()
     if bags.protectBox then return bags.protectBox end
     local f = CreateFrame("Frame", nil, bags.frame)
-    f:SetSize(270, 282)
+    f:SetSize(310, 318)
     f:SetFrameStrata("DIALOG")
     f:EnableMouse(true)
     local bg = Skin.tex(f, "BACKGROUND", "bg")
@@ -814,72 +814,86 @@ local function protectBox()
     f.title:SetText("Protect an amount")
     f.desc = Skin.fs(f, 11, "dim", "LEFT")
     f.desc:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -6)
-    f.desc:SetWidth(246)
+    f.desc:SetWidth(286)
     local lbl = Skin.fs(f, 12, "text", "LEFT")
-    lbl:SetPoint("TOPLEFT", f.desc, "BOTTOMLEFT", 0, -10)
+    lbl:SetPoint("TOPLEFT", f.desc, "BOTTOMLEFT", 0, -12)
     lbl:SetText("Protect")
-    f.eb = Skin.editBox(f, 52, 4, 24)
-    f.eb:SetPoint("LEFT", lbl, "RIGHT", 8, 0)
+    local function freeLine(n) f.info:SetText(math.max(0, (f.total or 0) - n) .. " can be sold, mailed or posted.") end
+    f.amount = Skin.stepper(f, 40, 1, 1, freeLine)
+    f.amount:SetPoint("LEFT", lbl, "RIGHT", 8, 0)
+    f.eb = f.amount.eb
     f.of = Skin.fs(f, 12, "dim", "LEFT")
-    f.of:SetPoint("LEFT", f.eb, "RIGHT", 8, 0)
+    f.of:SetPoint("LEFT", f.amount, "RIGHT", 8, 0)
     f.info = Skin.fs(f, 11, "dim", "LEFT")
-    f.info:SetPoint("TOPLEFT", lbl, "BOTTOMLEFT", 0, -12)
-    f.info:SetWidth(246)
+    f.info:SetPoint("TOPLEFT", lbl, "BOTTOMLEFT", 0, -14)
+    f.info:SetWidth(286)
     -- Where and how long belong to All alone, so they sit in a box of their own under it; an amount is kept here for good
     local box = CreateFrame("Frame", nil, f)
-    box:SetPoint("TOPLEFT", f.info, "BOTTOMLEFT", 8, -10)
+    box:SetPoint("TOPLEFT", f.info, "BOTTOMLEFT", 0, -10)
     box:SetPoint("RIGHT", f, "RIGHT", -12, 0)
-    box:SetHeight(106)
+    box:SetHeight(170)
     Skin.border(box)
     local head = Skin.fs(box, 11, "dim", "LEFT")
     head:SetPoint("TOPLEFT", 10, -8)
-    head:SetText("When you protect All:")
-    local function cycler(label, y, onStep)
-        local l = Skin.fs(box, 12, "text", "LEFT")
+    head:SetText("When you protect All")
+    local function label(text, y)
+        local l = Skin.fs(box, 12, "dim", "LEFT")
         l:SetPoint("TOPLEFT", 10, y)
-        l:SetText(label)
-        local b = Skin.button(box, "", 160, 22, 11)
-        b:SetPoint("TOPRIGHT", box, "TOPRIGHT", -10, y + 4)
-        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        b:SetScript("OnClick", function(_, button) onStep(button == "RightButton" and -1 or 1) end)
-        b:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(label)
-            GameTooltip:AddLine("Click: next choice. Right-click: previous.", 0.6, 0.6, 0.6)
-            GameTooltip:Show()
-        end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        l:SetText(text)
+    end
+    local function radio(key, text, y)
+        local b = Skin.radio(box, text, 130)
+        b:SetPoint("TOPLEFT", 80, y)
+        b.key = key
         return b
     end
-    local WHERE = { "here", "all", "some" }
-    local WHERE_LABEL = { here = "This character", all = "All characters", some = "Some characters..." }
+    label("Where", -28)
+    f.here = radio("here", "This character", -28)
+    f.everywhere = radio("all", "All characters", -48)
+    f.someRadio = radio("some", "Some characters", -68)
+    f.whoBtn = Skin.button(box, "Choose...", 76, 20, 11)
+    f.whoBtn:SetPoint("LEFT", f.someRadio, "RIGHT", 4, 0)
+    label("How long", -98)
+    f.forever = radio("forever", "Until I unprotect it", -98)
+    f.daysRadio = radio("days", "For", -118)
+    f.daysRadio:SetWidth(40)
+    f.days = Skin.stepper(box, 30, 1, 30, function() f.howTouched = true end)
+    f.days:SetPoint("LEFT", f.daysRadio, "RIGHT", 2, 0)
+    local daysWord = Skin.fs(box, 12, "text", "LEFT")
+    daysWord:SetPoint("LEFT", f.days, "RIGHT", 6, 0)
+    daysWord:SetText("days")
+    f.levelsRadio = radio("levels", "Until I gain", -140)
+    f.levelsRadio:SetWidth(82)
+    f.levels = Skin.stepper(box, 30, 1, 15, function() f.howTouched = true end)
+    f.levels:SetPoint("LEFT", f.levelsRadio, "RIGHT", 2, 0)
+    local levelsWord = Skin.fs(box, 12, "text", "LEFT")
+    levelsWord:SetPoint("LEFT", f.levels, "RIGHT", 6, 0)
+    levelsWord:SetText("levels")
+
     local function chosenNames()
         local names = {}
         for _, name in ipairs(f.names) do if f.some[name] then names[#names + 1] = name end end
-        return #names > 0 and table.concat(names, ", ") or "None chosen"
+        return names
     end
     function f.paintChoices()
-        f.whereBtn.text:SetText(WHERE_LABEL[f.where])
-        f.forBtn.text:SetText(f.choices[f.forIdx][1])
         local some = f.where == "some"
-        f.whoBtn.text:SetText(some and chosenNames() or "")
         f.whoBtn:SetAlpha(some and 1 or 0.4)
         f.whoBtn:EnableMouse(some)
-        f.all:SetAlpha((some and not next(f.some)) and 0.4 or 1)
+        local names = chosenNames()
+        f.whoBtn.text:SetText(some and #names > 0 and (#names == 1 and names[1] or (#names .. " chosen")) or "Choose...")
+        f.days:SetOn(f.how == "days")
+        f.levels:SetOn(f.how == "levels")
+        f.all:SetAlpha((some and #names == 0) and 0.4 or 1)
         if not some then f.pick:Hide() end
     end
-    f.whereBtn = cycler("Where", -28, function(step)
-        local i = 1
-        for n, w in ipairs(WHERE) do if w == f.where then i = n end end
-        f.where = WHERE[(i - 1 + step) % #WHERE + 1]
-        f.paintChoices()
+    f.whereGroup = Skin.radioGroup({ f.here, f.everywhere, f.someRadio }, function(key)
+        f.where = key
+        if f.paintChoices then f.paintChoices() end
     end)
-    local who = Skin.fs(box, 12, "text", "LEFT")
-    who:SetPoint("TOPLEFT", 10, -80)
-    who:SetText("Who")
-    f.whoBtn = Skin.button(box, "", 160, 22, 11)
-    f.whoBtn:SetPoint("TOPRIGHT", box, "TOPRIGHT", -10, -76)
-    f.whoBtn.text:SetWidth(150)
+    f.howGroup = Skin.radioGroup({ f.forever, f.daysRadio, f.levelsRadio }, function(key)
+        f.how, f.howTouched = key, true
+        if f.paintChoices then f.paintChoices() end
+    end)
     f.pick = CreateFrame("Frame", nil, f)
     f.pick:SetFrameStrata("FULLSCREEN_DIALOG")
     f.pick:EnableMouse(true)
@@ -892,21 +906,26 @@ local function protectBox()
         for i, name in ipairs(f.names) do
             local b = f.pick.rows[i]
             if not b then
-                b = Skin.button(f.pick, "", 150, 20, 11)
+                b = CreateFrame("CheckButton", nil, f.pick, "UICheckButtonTemplate")
+                b:SetSize(20, 20)
                 b:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 22)
+                Skin.widget("check", b)
+                b.label = Skin.fs(f.pick, 12, "text", "LEFT")
+                b.label:SetPoint("LEFT", b, "RIGHT", 4, 0)
                 b:SetScript("OnClick", function(self)
-                    f.some[self.name] = (not f.some[self.name]) or nil
-                    f.paintPick()
+                    f.some[self.name] = self:GetChecked() and true or nil
                     f.paintChoices()
                 end)
                 f.pick.rows[i] = b
             end
             b.name = name
-            b.text:SetText((f.some[name] and "|cff7fd68a+|r  " or "    ") .. name)
+            b.label:SetText(name == f.me and (name .. " (this character)") or name)
+            b:SetChecked(f.some[name] == true)
             b:Show()
+            b.label:Show()
         end
-        for i = #f.names + 1, #f.pick.rows do f.pick.rows[i]:Hide() end
-        f.pick:SetSize(162, 12 + #f.names * 22)
+        for i = #f.names + 1, #f.pick.rows do f.pick.rows[i]:Hide(); f.pick.rows[i].label:Hide() end
+        f.pick:SetSize(180, 12 + #f.names * 22)
     end
     f.whoBtn:SetScript("OnClick", function()
         if f.pick:IsShown() then return f.pick:Hide() end
@@ -915,10 +934,12 @@ local function protectBox()
         f.pick:SetPoint("TOPLEFT", f.whoBtn, "TOPRIGHT", 4, 0)
         f.pick:Show()
     end)
-    f.forBtn = cycler("For", -54, function(step)
-        f.forIdx = (f.forIdx - 1 + step) % #f.choices + 1
-        f.paintChoices()
-    end)
+    function f.rule()
+        if not f.howTouched and f.limited then return "keep" end
+        if f.how == "days" then return { days = f.days:GetValue() } end
+        if f.how == "levels" then return { levels = f.levels:GetValue() } end
+        return nil
+    end
     -- All is today's whole-item Protect, which also covers what is picked up later; an amount leaves the rest free
     local function save(n, all)
         local d = db()
@@ -928,7 +949,7 @@ local function protectBox()
         if all then
             Logic.setKeep(d, f.itemID, 0)
             local where = f.where == "some" and f.some or f.where
-            Logic.protectWhole(d, f.itemID, where, f.choices[f.forIdx][2], time(), UnitLevel and UnitLevel("player") or 1)
+            Logic.protectWhole(d, f.itemID, where, f.rule(), time(), UnitLevel and UnitLevel("player") or 1)
             return bags.update()
         end
         if d.ignore[f.itemID] == nil then
@@ -942,16 +963,12 @@ local function protectBox()
     f.all:SetScript("OnClick", function() save(0, true) end)
     f.save = Skin.button(f, "Save", 60, 22)
     f.save:SetPoint("BOTTOMRIGHT", -10, 10)
-    f.save:SetScript("OnClick", function() save(f.eb:GetNumber()) end)
+    f.save:SetScript("OnClick", function() save(f.amount:GetValue()) end)
     f.clear = Skin.button(f, "Unprotect", 76, 22)
     f.clear:SetPoint("RIGHT", f.save, "LEFT", -6, 0)
     f.clear:SetScript("OnClick", function() save(0) end)
-    f.eb:SetScript("OnEnterPressed", function() save(f.eb:GetNumber()) end)
+    f.eb:SetScript("OnEnterPressed", function() save(f.amount:GetValue()) end)
     f.eb:SetScript("OnEscapePressed", function() f:Hide() end)
-    f.eb:SetScript("OnTextChanged", function()
-        local left = math.max(0, (f.total or 0) - f.eb:GetNumber())
-        f.info:SetText(left .. " can be sold, mailed or posted.")
-    end)
     f:Hide()
     bags.protectBox = f
     return f
@@ -965,26 +982,27 @@ function bags.openProtect(r, anchor)
     f.itemID, f.total, f.e, f.anchor = e.itemID, e.count or 1, e, anchor or r
     f.desc:SetText((e.name or "This item") .. ": protected ones are never sold, mailed or posted.")
     f.of:SetText("of " .. f.total)
+    f.amount:SetRange(1, math.max(1, f.total))
     local where = Logic.protectedWhere(d, e.itemID)
-    f.names, f.some = Logic.characterNames(d, d.charName), {}
+    f.me, f.names, f.some = d.charName, Logic.characterNames(d, d.charName), {}
     if type(where) == "table" then
         for name in pairs(where) do f.some[name] = true end
         where = "some"
     end
-    f.where = where
     f.pick:Hide()
-    f.choices, f.forIdx = Logic.PROTECT_FOR, 1
-    local now = d.ignore[e.itemID]
-    if type(now) == "table" then
-        local left = Logic.ignoreLeft(now, time()) or ""
-        f.choices = { { "Keep: " .. left .. (left:match("^until") and "" or " left"), "keep" } }
-        for _, c in ipairs(Logic.PROTECT_FOR) do f.choices[#f.choices + 1] = c end
-    end
+    local rec = Logic.protection(d, e.itemID)
+    local level = UnitLevel and UnitLevel("player") or 1
+    f.limited = rec and (rec.untilAt or rec.untilLevel) and true or false
+    f.days:SetValue(rec and rec.untilAt and math.ceil(math.max(0, rec.untilAt - time()) / 86400) or 7)
+    f.levels:SetValue(rec and rec.untilLevel and (rec.untilLevel - level) or 5)
+    f.whereGroup.pick(where)
+    f.howGroup.pick(rec and rec.untilAt and "days" or rec and rec.untilLevel and "levels" or "forever")
+    f.howTouched = false
     f.paintChoices()
     f:ClearAllPoints()
     f:SetPoint("RIGHT", anchor or r, anchor and "LEFT" or "RIGHT", -4, 0)
     f:Show()
-    f.eb:SetText(tostring(d.keep[e.itemID] or f.total))
+    f.amount:SetValue(d.keep[e.itemID] or f.total)
     f.eb:SetFocus()
     f.eb:HighlightText()
 end

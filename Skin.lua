@@ -85,6 +85,77 @@ function Skin.textBox(parent, w, letters, h)
     return eb
 end
 
+-- A number box with up and down buttons; the mouse wheel steps it while the pointer is over any part of it.
+-- onChange(n) runs on every change, typed or stepped. Off, it fades and takes no input, keeping its place.
+function Skin.stepper(parent, w, lo, hi, onChange)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(w + 16, 22)
+    f.lo, f.hi = lo, hi
+    f.eb = Skin.editBox(f, w, 3, 22)
+    f.eb:SetPoint("LEFT")
+    f.up = Skin.button(f, "+", 16, 11, 9)
+    f.up:SetPoint("TOPLEFT", f.eb, "TOPRIGHT", 0, 0)
+    f.down = Skin.button(f, "-", 16, 11, 9)
+    f.down:SetPoint("BOTTOMLEFT", f.eb, "BOTTOMRIGHT", 0, 0)
+    function f.GetValue()
+        return math.max(f.lo, math.min(f.hi, tonumber(f.eb:GetText()) or f.lo))
+    end
+    function f.SetValue(_, n)
+        n = math.max(f.lo, math.min(f.hi, math.floor(tonumber(n) or f.lo)))
+        f.eb:SetText(tostring(n))
+        if onChange then onChange(n) end
+    end
+    function f.SetRange(_, a, b) f.lo, f.hi = a, b end
+    function f.SetOn(_, on)
+        f.on = on
+        f:SetAlpha(on and 1 or 0.4)
+        for _, w2 in ipairs({ f.eb, f.up, f.down }) do w2:EnableMouse(on) end
+        if not on then f.eb:ClearFocus() end
+    end
+    local function step(d) if f.on ~= false then f:SetValue(f.GetValue() + d) end end
+    f.up:SetScript("OnClick", function() step(1) end)
+    f.down:SetScript("OnClick", function() step(-1) end)
+    for _, w2 in ipairs({ f, f.eb, f.up, f.down }) do
+        w2:EnableMouseWheel(true)
+        w2:SetScript("OnMouseWheel", function(_, delta) step(delta > 0 and 1 or -1) end)
+    end
+    f.eb:SetScript("OnTextChanged", function(self, byUser)
+        if byUser and onChange then onChange(f.GetValue()) end
+    end)
+    f.eb:SetScript("OnEditFocusLost", function() f:SetValue(f.GetValue()) end)
+    return f
+end
+
+-- One choice of a group: a round mark and its label. Skin.radioGroup keeps one of them picked.
+function Skin.radio(parent, label, w)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(w or 150, 18)
+    b.ring = Skin.tex(b, "BORDER", "border")
+    b.ring:SetSize(12, 12)
+    b.ring:SetPoint("LEFT", 0, 0)
+    b.dot = Skin.tex(b, "ARTWORK", "text")
+    b.dot:SetSize(6, 6)
+    b.dot:SetPoint("CENTER", b.ring, "CENTER")
+    b.text = Skin.fs(b, 12, "text", "LEFT")
+    b.text:SetPoint("LEFT", b.ring, "RIGHT", 6, 0)
+    b.text:SetText(label)
+    function b.SetChecked(_, on) b.checked = on and true or false; b.dot:SetShown(on and true or false) end
+    function b.GetChecked() return b.checked end
+    b:SetChecked(false)
+    return b
+end
+
+function Skin.radioGroup(buttons, onPick)
+    local g = { buttons = buttons }
+    function g.pick(key)
+        g.value = key
+        for _, b in ipairs(buttons) do b:SetChecked(b.key == key) end
+        if onPick then onPick(key) end
+    end
+    for _, b in ipairs(buttons) do b:SetScript("OnClick", function() g.pick(b.key) end) end
+    return g
+end
+
 function Skin.border(frame, role)
     role = role or "border"
     local function line(a, b, w, h)

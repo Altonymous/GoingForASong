@@ -409,13 +409,6 @@ function Logic.setIgnoreScope(db, id, scope, me)
     end
 end
 
-Logic.PROTECT_FOR = {
-    { "Always", nil }, { "For 1 day", { days = 1 } }, { "For 3 days", { days = 3 } }, { "For 7 days", { days = 7 } },
-    { "For 14 days", { days = 14 } }, { "For 30 days", { days = 30 } },
-    { "Until I gain 1 level", { levels = 1 } }, { "Until I gain 3 levels", { levels = 3 } },
-    { "Until I gain 5 levels", { levels = 5 } }, { "Until I gain 10 levels", { levels = 10 } },
-    { "Until I gain 15 levels", { levels = 15 } },
-}
 
 -- The Protect box's whole-item protection: where is "here", "all" or a set of character names; rule "keep" leaves
 -- a running limit as it is, nil protects until unprotected, { days } or { levels } sets a limit.
