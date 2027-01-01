@@ -525,6 +525,8 @@ local function addSlot(r)
     -- the row's own highlight spans every column, so the button lights that instead of just itself
     local hl = btn:GetHighlightTexture()
     if hl then hl:SetAlpha(0) end
+    -- the slot takes no middle-click itself, so it is passed on to the row (Middle-click protects)
+    btn:HookScript("OnMouseUp", function(_, button) if button == "MiddleButton" then bags.onRowClick(r, button) end end)
     btn:HookScript("OnEnter", function() r:LockHighlight() end)
     btn:HookScript("OnLeave", function() r:UnlockHighlight() end)
     local pushed = btn:GetPushedTexture()
@@ -1233,6 +1235,10 @@ function bags.onRowClick(row, button)
         return
     end
     local e = rec.e
+    if hasActs and not rec.stack and button == "MiddleButton" then return bags.toggleProtect(row) end
+    if hasActs and not rec.stack and IsAltKeyDown and IsAltKeyDown() and not IsControlKeyDown() and not IsShiftKeyDown() then
+        return bags.queueRecommended(row, button)
+    end
     if button == "LeftButton" and IsModifiedClick and IsModifiedClick() and e.link and HandleModifiedItemClick then
         HandleModifiedItemClick(e.link)
         return
@@ -1248,6 +1254,34 @@ function bags.onRowClick(row, button)
         return
     end
     if isGuild and not bags.offline and ns.guildRowClick then ns.guildRowClick(row, button) end
+end
+
+-- Middle-click: the whole item, protected or not, as the Protect button does for an item that does not stack
+function bags.toggleProtect(row)
+    local e = row.rec and row.rec.e
+    if not e then return end
+    local d = db()
+    if d.ignore[e.itemID] ~= nil then return bags.liftProtection(e, row) end
+    Logic.setIgnored(d, e.itemID, true)
+    bags.update()
+end
+
+-- Alt+click queues what is recommended, once (left) or every visit (right), without selling or posting it there and then
+function bags.queueRecommended(row, button)
+    local e = row.rec and row.rec.e
+    if not e then return end
+    local act = ns.recommendation(e)
+    if act ~= "auction" and act ~= "vendor" then
+        return ns.notice(act == "scan" and "Scan the auction house first: there is no recommendation yet."
+            or "Nothing is recommended for this item.")
+    end
+    local d = db()
+    local ctx = actionContext(e, row.rec)
+    if not BagLogic.actionState(e, act, ctx) then return end
+    if BagLogic.needsConfirm(act, ctx) then return bags.onAction(row, act, button) end
+    d.queueAmt[e.itemID] = nil
+    Logic.cycleQueue(d, e.itemID, act, button, e)
+    bags.update()
 end
 
 function bags.onAction(row, act, button, from)

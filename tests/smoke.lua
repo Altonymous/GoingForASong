@@ -189,6 +189,8 @@ buybackList = {}
 ctrlDown, shiftDown, chatOpened = false, false, nil
 IsControlKeyDown = function() return ctrlDown end
 IsShiftKeyDown = function() return shiftDown end
+altDown = false
+IsAltKeyDown = function() return altDown end
 SendChatMessage = function(text, kind) chatOpened = text; chatKind = kind end
 GetChannelName = function() return 0 end
 IsInRaid = IsInRaid or function() return false end
@@ -2651,6 +2653,34 @@ do
     check(B.state().hiddenCols.vendor and B.colW({ "vendor", "Vendor", 96 }) == 0 and not vendorHead:IsShown(), "unticking hides the column")
     m.reset:GetScript("OnClick")(m.reset)
     check(B.state().hiddenCols == nil and vendorHead:IsShown(), "Reset Columns shows every column again")
+    ns.setBagsShown(false)
+end
+
+-- Middle-click protects a row's item, and Alt+click queues what is recommended
+do
+    local B, d = ns.bags, ns.db()
+    if not B.frame:IsShown() then ns.toggleBags() end
+    d.bags.area = nil
+    ns.updateBags()
+    local row, act
+    for _, r in ipairs(B.rows) do
+        local e = r:IsShown() and r.rec and r.rec.kind == "item" and not r.rec.stack and r.rec.e
+        local rec = e and d.ignore[e.itemID] == nil and ns.recommendation(e)
+        if rec == "auction" or rec == "vendor" then row, act = r, rec break end
+    end
+    local e = row.rec.e
+    local qWas, amtWas = d.queue[e.itemID], d.queueAmt[e.itemID]
+    d.queue[e.itemID] = nil
+    row:GetScript("OnClick")(row, "MiddleButton")
+    check(d.ignore[e.itemID] ~= nil, "Middle-click protects the item")
+    ns.Logic.setIgnored(d, e.itemID, false)
+    ns.updateBags()
+    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.itemID == e.itemID and not r.rec.stack then row = r end end
+    altDown = true
+    row:GetScript("OnClick")(row, "LeftButton")
+    altDown = false
+    check(ns.Logic.queueOf(d, e.itemID) == act, "Alt+click queues the recommended action")
+    d.queue[e.itemID], d.queueAmt[e.itemID] = qWas, amtWas
     ns.setBagsShown(false)
 end
 
