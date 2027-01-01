@@ -12,7 +12,7 @@ end
 
 -- shared by the characters of one ruleset and faction, such as PvE and Horde: they share an auction house and mail
 function Logic.ruleDefaults()
-    return { mailLog = {}, auctionLog = {}, auctionSeen = {}, known = {}, priceHist = {} }
+    return { mailLog = {}, auctionLog = {}, auctionSeen = {}, known = {} }
 end
 
 function Logic.fillRule(r)
@@ -57,6 +57,13 @@ function Logic.rekeyFriends(friends)
         if not had or (v.at or 0) > (had.at or 0) then out[key] = v end
     end
     return out
+end
+
+-- Prices now live in Going Rate; a market's old prices stay only until the player says yes to handing them over.
+function Logic.dropEmptyPrices(rulesets)
+    for _, r in pairs(rulesets) do
+        if r.priceHist and next(r.priceHist) == nil then r.priceHist = nil end
+    end
 end
 
 -- Mail and auction lines from before they named their character cannot be shown per character, so they go.

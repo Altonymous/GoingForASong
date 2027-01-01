@@ -414,7 +414,8 @@ local function fire(event, arg)
 end
 
 EUI_Bags = Frame.new()
-SaibaSelloutDB = { rulesets = { ["RP PvP Horde"] = { mailLog = { { t = 1, from = "Tester" } }, auctionLog = {} } },
+SaibaSelloutDB = { rulesets = { ["RP PvP Horde"] = { mailLog = { { t = 1, from = "Tester" } }, auctionLog = {} },
+    ["PvP Horde"] = { priceHist = {}, priceEach = true }, ["PvP Alliance"] = { priceHist = { [5] = { { t = 1, p = 2 } } }, priceEach = true } },
     friendProfessions = { ["mira bell"] = { at = 1, skills = {} } } }
 fire("ADDON_LOADED", "GoingForASong")
 check(SaibaSelloutDB.friendProfessions.mirabell and SaibaSelloutDB.friendProfessions["mira bell"] == nil
@@ -422,7 +423,10 @@ check(SaibaSelloutDB.friendProfessions.mirabell and SaibaSelloutDB.friendProfess
 SaibaSelloutDB.friendProfessions = {}
 check(SaibaSelloutDB.rulesets["RPPvP Horde"] and SaibaSelloutDB.rulesets["RP PvP Horde"] == nil
     and SaibaSelloutDB.rulesetWords == true, "rulesets saved under the old words move to the mail library's words once")
-SaibaSelloutDB.rulesets["RPPvP Horde"] = nil
+check(SaibaSelloutDB.rulesets["PvP Horde"].priceHist == nil and SaibaSelloutDB.rulesets["PvP Alliance"].priceHist[5],
+    "an empty old price table goes on login, one still waiting for Going Rate stays")
+check(SaibaSelloutDB.rulesets["PvE Horde"].priceHist == nil, "a new market starts with no price table")
+SaibaSelloutDB.rulesets["RPPvP Horde"], SaibaSelloutDB.rulesets["PvP Horde"], SaibaSelloutDB.rulesets["PvP Alliance"] = nil, nil, nil
 check(SaibaSelloutDB and ns.db().opts.grayOn == true, "defaults filled, gray selling on")
 local realPrint0 = print
 print = function() end
@@ -1058,7 +1062,7 @@ do
     local row = gr.imports[1] and gr.imports[1].list[1]
     check(row and row.item == 5 and #row.prices == 2 and row.prices[2].seenAt == 2000 and row.prices[2].unitPrice == 80
         and gr.imports[1].source == "GoingForASong", "each price goes over with when it was seen")
-    check(next(rs["PvE Horde"].priceHist) == nil, "and a yes clears them")
+    check(rs["PvE Horde"].priceHist == nil, "and a yes drops them")
     rs["PvE Horde"].priceHist = { [5] = { { t = 1000, p = 70 } } }
     gr.syncRefuse = "already brought over from GoingForASong for US:PvE:Horde"
     ns.offerPriceImport()

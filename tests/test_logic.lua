@@ -712,5 +712,13 @@ do
     eq(f.kaz and f.kaz.at, 1, "a one-word friend keeps its share")
 end
 
+do
+    local rs = { a = { priceHist = {} }, b = { priceHist = { [1] = { { t = 1, p = 1 } } } }, c = {} }
+    L.dropEmptyPrices(rs)
+    eq(rs.a.priceHist, nil, "an empty old price table goes")
+    eq(#rs.b.priceHist[1], 1, "old prices still waiting for Going Rate stay")
+    eq(L.ruleDefaults().priceHist, nil, "a new market has no price table")
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

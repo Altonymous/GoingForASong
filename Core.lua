@@ -142,6 +142,7 @@ local function migrate()
             r.priceEach = true
         end
     end
+    Logic.dropEmptyPrices(old.rulesets)
 end
 
 -- The one auction price of an item away from a live check: the cheapest listing that is neither yours nor bait

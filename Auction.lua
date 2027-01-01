@@ -401,7 +401,7 @@ function ns.offerPriceImport()
                 if #prices > 0 then list[#list + 1] = { item = item, prices = prices } end
             end
             local called, taken, why = pcall(GR.AddPrices, IMPORT_SOURCE, market, list, function(count, refused)
-                if count then rules.priceHist = {} end
+                if count then rules.priceHist = nil end
                 ns.lastPriceImport = { market = market, result = count and (count .. " taken") or (refused or "refused") }
             end)
             if not called or taken == false then
