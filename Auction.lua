@@ -4,7 +4,6 @@ local db = ns.db
 
 local function ah() return _G.C_AuctionHouse end
 local function modern() local a = ah(); return a and a.PostItem and a.PostCommodity and a.GetItemCommodityStatus end
-local function legacy() return _G.StartAuction and _G.ClickAuctionSellItemButton end
 local function atAH() return ns.where() == "auction" end
 
 local function known(name, itemID, icon, quality)
@@ -22,85 +21,15 @@ local function logAuction(kind, name, itemID, count, received, t)
         count = count or 1, received = received }
 end
 
-local function pc(fn, ...)
-    if not fn then return nil end
-    local ok, v = pcall(fn, ...)
-    if ok then return v end
-end
+-- a post sent to Going Rate and not yet confirmed; onDone is what the post panel runs when it is
+local posting
 
--- The server can drop a post with no error (during a full scan), so a post counts only once the auction is
--- created or the item leaves the bag.
-local CONFIRM_SECS = 5
-local pending
+function ns.postWaiting() return posting ~= nil end
+function ns.onPosted(fn) if posting then posting.onDone = fn end end
 
-local function leftBag(p)
-    local info = p.bag and C_Container.GetContainerItemInfo(p.bag, p.slot)
-    return not info or info.itemID ~= p.itemID or (info.stackCount or 1) < p.count
-end
-
-local function settle(ok)
-    local p = pending
-    if not p then return end
-    pending = nil
-    if ok then
-        known(p.name, p.itemID, p.icon, p.quality)
-        logAuction("posted", p.name, p.itemID, p.qty)
-        if p.clear then p.clear() end
-    end
-    if p.onDone then p.onDone(ok) end
-end
-
-function ns.postWaiting() return pending ~= nil end
-function ns.onPosted(fn) if pending then pending.onDone = fn end end
-
-local confirmEvents = CreateFrame("Frame")
-for _, ev in ipairs({ "AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED",
-    "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", "BAG_UPDATE_DELAYED", "AUCTION_HOUSE_CLOSED" }) do
-    pcall(confirmEvents.RegisterEvent, confirmEvents, ev)
-end
-confirmEvents:SetScript("OnEvent", function(_, event)
-    if event == "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" then
-        if ns.priceChanged then ns.priceChanged() end
-    elseif not pending then return
-    elseif event == "AUCTION_HOUSE_AUCTION_CREATED" then settle(true)
-    elseif event == "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" then settle(false)
-    elseif event == "BAG_UPDATE_DELAYED" then if leftBag(pending) then settle(true) end
-    else settle(leftBag(pending)) end
-end)
-
--- Any listing made on the auction house is counted as posted, whether this addon or the gamer made it.
-local hooked
-local function hookPosting()
-    if hooked then return end
-    local a = ah()
-    if modern() then
-        hooked = true
-        local function posted(loc, _, qty)
-            local itemID = pc(C_Item.GetItemID, loc)
-            local name = pc(C_Item.GetItemName, loc) or (itemID and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID))
-            if not name then return end
-            if pending then settle(leftBag(pending)) end
-            local bag, slot = loc.bagID or loc.bag, loc.slotIndex or loc.slot
-            local info = bag and C_Container.GetContainerItemInfo(bag, slot)
-            local p = { name = name, itemID = itemID, icon = pc(C_Item.GetItemIcon, loc), quality = pc(C_Item.GetItemQuality, loc),
-                qty = qty, bag = bag, slot = slot, count = info and info.stackCount or 1 }
-            pending = p
-            C_Timer.After(CONFIRM_SECS, function() if pending == p then settle(leftBag(p)) end end)
-        end
-        hooksecurefunc(a, "PostItem", posted)
-        hooksecurefunc(a, "PostCommodity", posted)
-    elseif legacy() and _G.GetAuctionSellItemInfo then
-        hooked = true
-        hooksecurefunc("StartAuction", function(_, _, _, stackSize, numStacks)
-            local name, icon, count, quality = GetAuctionSellItemInfo()
-            if not name then return end
-            known(name, nil, icon, quality)
-            for _ = 1, numStacks or 1 do logAuction("posted", name, nil, stackSize or count) end
-        end)
-    end
-end
-
-function ns.ahShown() hookPosting() end
+local readyEvents = CreateFrame("Frame")
+pcall(readyEvents.RegisterEvent, readyEvents, "AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+readyEvents:SetScript("OnEvent", function() if ns.priceChanged then ns.priceChanged() end end)
 
 local GR = GoingRate.API
 
@@ -186,14 +115,7 @@ end
 function ns.deposit(e)
     if not modern() then return nil end
     local first = (e.stacks and e.stacks[1]) or e
-    local a = ah()
-    local code = Logic.POST_HOURS[ns.saleHours(e)] or 2
-    local ok, v
-    if isCommodity(first) then
-        ok, v = pcall(a.CalculateCommodityDeposit, e.itemID, code, ns.saleQty(e))
-    else
-        ok, v = pcall(a.CalculateItemDeposit, locOf(first), code, ns.saleQty(e))
-    end
+    local ok, v = pcall(GR.GetDeposit, first.bag, first.slot, ns.saleQty(e), ns.saleHours(e))
     return ok and v or nil
 end
 
@@ -340,9 +262,8 @@ local function endBusySoon()
     end)
 end
 
-local function ahBusy()
-    local a = ah()
-    if a.IsThrottledMessageSystemReady and not a.IsThrottledMessageSystemReady() then
+local function ahBusy(reason)
+    if reason == "busy" then
         busyUntil = GetTime() + BUSY_HOLD
         endBusySoon()
     end
@@ -361,36 +282,28 @@ function ns.postBlock(e)
         return "Repair first" .. (e.repair and (" (" .. Logic.plainMoney(e.repair) .. ")") or "") .. ": damaged gear can't be posted."
     end
     if ns.available(e) <= 0 then return "You asked to keep all of this item, so nothing is above the keep amount." end
-    if not (modern() or legacy()) then return "This game version gives this addon no way to post items." end
-    if pending then return ns.AH_POSTING end
-    if modern() and ahBusy() then
-        return ns.AH_BUSY
-    end
-    if modern() then
-        local state, price = ns.priceState(e)
-        price = picked[keyOf(e)] or price
-        if sale[keyOf(e)] and sale[keyOf(e)].price then return nil end
-        if state == "checking" and not price then return ns.AH_CHECKING end
-        if noLivePrice(state) and Logic.listingPrice(ns.historyPrice(e), db().opts) then return nil end
-        if state == "none" then return "Nobody is selling this on the auction house and there is no earlier price, so there is nothing to follow. Click Check to look again." end
-        if (state ~= "ready" and state ~= "checking") or not Logic.listingPrice(price, db().opts) then return "The auction house price has not been checked yet. Click Check." end
-    elseif not Logic.listingPrice(e.ahUnit, db().opts) then
-        return "Auctionator has no price for this item yet. Scan the AH first."
-    end
+    if not modern() then return "This game version gives this addon no way to post items." end
+    local _, _, reason = GR.CanAct()
+    if posting or reason == "confirming" then return ns.AH_POSTING end
+    if ahBusy(reason) then return ns.AH_BUSY end
+    local state, price = ns.priceState(e)
+    price = picked[keyOf(e)] or price
+    if sale[keyOf(e)] and sale[keyOf(e)].price then return nil end
+    if state == "checking" and not price then return ns.AH_CHECKING end
+    if noLivePrice(state) and Logic.listingPrice(ns.historyPrice(e), db().opts) then return nil end
+    if state == "none" then return "Nobody is selling this on the auction house and there is no earlier price, so there is nothing to follow. Click Check to look again." end
+    if (state ~= "ready" and state ~= "checking") or not Logic.listingPrice(price, db().opts) then return "The auction house price has not been checked yet. Click Check." end
     return nil
 end
 
 function ns.listingFor(e)
     local own = sale[keyOf(e)]
     if own and own.price then return own.price end
-    if modern() then
-        local state, price = ns.priceState(e)
-        price = picked[keyOf(e)] or price
-        if noLivePrice(state) then return Logic.listingPrice(ns.historyPrice(e), db().opts) end
-        -- a re-check under way keeps the price it is checking again
-        return (state == "ready" or state == "checking") and Logic.listingPrice(price, db().opts) or nil
-    end
-    return Logic.listingPrice(e.ahUnit, db().opts)
+    local state, price = ns.priceState(e)
+    price = picked[keyOf(e)] or price
+    if noLivePrice(state) then return Logic.listingPrice(ns.historyPrice(e), db().opts) end
+    -- a re-check under way keeps the price it is checking again
+    return (state == "ready" or state == "checking") and Logic.listingPrice(price, db().opts) or nil
 end
 
 -- One click posts one item. A commodity goes up with all its stacks at once.
@@ -405,32 +318,26 @@ function ns.postOne(e)
         return false
     end
     local unit = ns.listingFor(e)
-    local hours = Logic.POST_HOURS[ns.saleHours(e)] or 2
     local posted = ns.saleQty(e)
     ns.lastPartial = posted < ns.available(e)
-    if modern() then
-        local loc = locOf(first)
-        local a = ah()
-        local ok, err = pcall(function()
-            if isCommodity(first) then
-                a.PostCommodity(loc, hours, posted, unit)
-            else
-                a.PostItem(loc, hours, posted, nil, unit)
-            end
-        end)
-        if not ok then ns.postFailure = tostring(err) return false end
-        local k = keyOf(first)
-        local function clear() picked[k], sale[k] = nil, nil end
-        if pending then pending.clear = clear return "pending" end
-        clear()
-    else
-        ClearCursor()
-        C_Container.PickupContainerItem(first.bag, first.slot)
-        ClickAuctionSellItemButton()
-        StartAuction(unit * posted, unit * posted, hours, posted, 1)
-        ClearCursor()
+    local k = keyOf(first)
+    local result
+    posting = {}
+    local function done(ok, why)
+        local p = posting
+        posting = nil
+        if ok then picked[k], sale[k] = nil, nil else ns.postFailure = why end
+        if p and p.onDone then p.onDone(ok) else result = ok end
     end
-    return true
+    local sent, why = GR.Post(first.bag, first.slot, posted, unit, ns.saleHours(e), done)
+    -- Going Rate may answer at once, before the post panel has said what to run when it does
+    if result ~= nil then return result end
+    if not sent then
+        posting = nil
+        ns.postFailure = why or "the auction house did not take it"
+        return false
+    end
+    return "pending"
 end
 
 function ns.dequeue(e)

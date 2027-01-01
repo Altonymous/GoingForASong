@@ -960,9 +960,6 @@ function Logic.listingPrice(ahUnit, opts)
     return math.max(1, price)
 end
 
--- 2, 8 and 24 hour listings are the values 1, 2 and 3 the game takes
-Logic.POST_HOURS = { [2] = 1, [8] = 2, [24] = 3 }
-
 -- which is "mail" or "auction": each history has its own keep-time setting
 function Logic.pruneLog(list, now, opts, which)
     if opts[which .. "HistForever"] ~= false then return list end

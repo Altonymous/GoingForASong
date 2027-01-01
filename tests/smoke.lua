@@ -300,9 +300,16 @@ end
 local grFrame = CreateFrame("Frame")
 grFrame:RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED")
 grFrame:RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED")
+grFrame:RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED")
+grFrame:RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED")
 grFrame:SetScript("OnEvent", function(_, event, arg)
-    if event == "COMMODITY_SEARCH_RESULTS_UPDATED" then grResults(arg, true) else grResults(arg and arg.itemID, false) end
+    if event == "COMMODITY_SEARCH_RESULTS_UPDATED" then return grResults(arg, true) end
+    if event == "ITEM_SEARCH_RESULTS_UPDATED" then return grResults(arg and arg.itemID, false) end
+    local done = gr.confirming
+    gr.confirming = nil
+    if done then done(event == "AUCTION_HOUSE_AUCTION_CREATED", "dropped") end
 end)
+gr.posts = {}
 GoingRate = { API = {
     IsOpen = function() return gr.open end,
     CheckItems = function(item, options)
@@ -331,6 +338,28 @@ GoingRate = { API = {
         return { state = l.state, attempt = l.attempt, maxAttempts = 3, tiers = l.tiers and tiers, observedAt = l.observedAt }
     end,
     AddListener = function(fn) gr.listeners[#gr.listeners + 1] = fn end,
+    CanAct = function()
+        if not gr.open then return false, "Open the auction house first.", "closed" end
+        local A = C_AuctionHouse
+        if A.IsThrottledMessageSystemReady and not A.IsThrottledMessageSystemReady() then return false, "busy", "busy" end
+        if gr.confirming then return false, "confirming", "confirming" end
+        return true
+    end,
+    GetDeposit = function(bag, slot, quantity, hours) return 100 * quantity * hours end,
+    Post = function(bag, slot, quantity, unitPrice, hours, done)
+        local ok, why, reason = GoingRate.API.CanAct()
+        if not ok then return false, why end
+        local loc = { bag = bag, slot = slot }
+        local code = ({ [2] = 1, [8] = 2, [24] = 3 })[hours]
+        gr.posts[#gr.posts + 1] = { bag = bag, slot = slot, quantity = quantity, unitPrice = unitPrice, hours = hours }
+        if C_AuctionHouse.GetItemCommodityStatus(loc) == 2 then
+            C_AuctionHouse.PostCommodity(loc, code, quantity, unitPrice)
+        else
+            C_AuctionHouse.PostItem(loc, code, quantity, nil, unitPrice)
+        end
+        gr.confirming = done
+        return true
+    end,
 } }
 
 local ns = {}
@@ -592,7 +621,6 @@ C_AuctionHouse = {
     GetItemCommodityStatus = function() return 2 end,
     PostCommodity = function(loc, hours, qty, unit)
         posted[#posted + 1] = { qty = qty, unit = unit, hours = hours }
-        if hooked.PostCommodity then hooked.PostCommodity(loc, hours, qty, unit) end
     end,
     PostItem = function() end,
     GetItemKeyFromItem = function(loc) return { itemID = bagItems[loc.bag][loc.slot].itemID } end,
@@ -664,9 +692,19 @@ check(not ns.postWaiting(), "the auction created confirms it")
 check(#posted == 1, "one post per call")
 check(posted[1].qty == 7, "a commodity posts with every stack at once")
 check(posted[1].unit ~= nil and posted[1].hours == 2, "listing has a price and the 8 hour code")
-if hooked.PostCommodity then hooked.PostCommodity({ bag = 0, slot = 5 }, 2, 1, 100) end
-fire("AUCTION_HOUSE_AUCTION_CREATED")
-check(#ns.db().auctionLog >= 3, "a listing is counted as posted")
+check(gr.posts[1].bag == 0 and gr.posts[1].slot == 5 and gr.posts[1].hours == 8, "the post goes through Going Rate for 8 hours")
+check(ns.deposit(E()) == 100 * 7 * 8, "the deposit is Going Rate's")
+do
+    local realPost = GoingRate.API.Post
+    GoingRate.API.Post = function() return false, "Going Rate said no" end
+    check(ns.postOne(E()) == false and ns.postFailure == "Going Rate said no" and not ns.postWaiting(), "a post Going Rate refuses says why")
+    GoingRate.API.Post = function(_, _, _, _, _, done) done(true) return true end
+    check(ns.postOne(E()) == true and not ns.postWaiting(), "a post confirmed at once is done at once")
+    GoingRate.API.Post = realPost
+    gr.confirming = function() end
+    check(ns.postBlock(E()) == ns.AH_POSTING, "a post made outside this addon holds Post until it is confirmed")
+    gr.confirming = nil
+end
 
 -- away from the auction house the newer of Auctionator's scan and this addon's own check is the price
 do
@@ -691,7 +729,6 @@ do
     a.GetItemSearchResultInfo = function() return { buyoutAmount = 500, quantity = 20 } end
     a.PostItem = function(loc, hours, qty, bid, buyout)
         itemPosts[#itemPosts + 1] = { qty = qty, buyout = buyout }
-        if hooked.PostItem then hooked.PostItem(loc, hours, qty, bid, buyout) end
     end
     local L = entry("Linen Cloth")
     L.commodity = nil

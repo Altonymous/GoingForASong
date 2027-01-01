@@ -838,7 +838,6 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
         refreshSoon()
     elseif event == "AUCTION_HOUSE_SHOW" then
         ns.ahOpen, ns.openedAt.auction = true, GetTime()
-        ns.ahShown()
         ns.bags.auctionArea(true)
         refreshSoon()
     elseif event == "AUCTION_HOUSE_CLOSED" then
