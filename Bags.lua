@@ -678,6 +678,63 @@ local function keepLine(r)
     return extras[r].keepLine
 end
 
+-- Protection for every character can be lifted here only or everywhere; anything else is lifted here at once.
+local function liftBox()
+    if bags.liftBox then return bags.liftBox end
+    local f = CreateFrame("Frame", nil, bags.frame)
+    f:SetSize(270, 150)
+    f:SetFrameStrata("DIALOG")
+    f:EnableMouse(true)
+    local bg = Skin.tex(f, "BACKGROUND", "bg")
+    bg:SetAllPoints()
+    Skin.border(f)
+    f.title = Skin.fs(f, 13, "text", "LEFT")
+    f.title:SetPoint("TOPLEFT", 12, -10)
+    f.title:SetText("Unprotect")
+    f.desc = Skin.fs(f, 11, "dim", "LEFT")
+    f.desc:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -6)
+    f.desc:SetWidth(246)
+    local box = CreateFrame("Frame", nil, f)
+    box:SetPoint("TOPLEFT", f.desc, "BOTTOMLEFT", 8, -10)
+    box:SetPoint("RIGHT", f, "RIGHT", -12, 0)
+    box:SetHeight(64)
+    Skin.border(box)
+    local function choose(where)
+        f:Hide()
+        if f.onPick then f.onPick(where) end
+    end
+    f.here = Skin.button(box, "On this character", 150, 22)
+    f.here:SetPoint("TOPLEFT", 10, -8)
+    f.here:SetScript("OnClick", function() choose("here") end)
+    f.everywhere = Skin.button(box, "On all characters", 150, 22)
+    f.everywhere:SetPoint("TOPLEFT", f.here, "BOTTOMLEFT", 0, -6)
+    f.everywhere:SetScript("OnClick", function() choose("all") end)
+    f.cancel = Skin.button(f, "Cancel", 60, 22)
+    f.cancel:SetPoint("BOTTOMRIGHT", -10, 10)
+    f.cancel:SetScript("OnClick", function() f:Hide() end)
+    f:Hide()
+    bags.liftBox = f
+    return f
+end
+
+-- Lifts the item's whole-item protection, asking where when it is protected for every character, then runs andThen.
+function bags.liftProtection(e, anchor, andThen)
+    local d = db()
+    local function lift(where)
+        Logic.setIgnored(d, e.itemID, false)
+        if where == "all" then Logic.setIgnoreScope(d, e.itemID, "none", d.charName) end
+        if andThen then andThen() end
+        bags.update()
+    end
+    if not Logic.everywhereFor(d, e.itemID, d.charName) then return lift("here") end
+    local f = liftBox()
+    f.desc:SetText((e.name or "This item") .. " is protected on all characters. Unprotect it:")
+    f.onPick = lift
+    f:ClearAllPoints()
+    f:SetPoint("RIGHT", anchor or bags.frame, "LEFT", -4, 0)
+    f:Show()
+end
+
 local function protectBox()
     if bags.protectBox then return bags.protectBox end
     local f = CreateFrame("Frame", nil, bags.frame)
@@ -706,11 +763,18 @@ local function protectBox()
     -- All is today's whole-item Protect, which also covers what is picked up later; an amount leaves the rest free
     local function save(n, all)
         local d = db()
-        Logic.setKeep(d, f.itemID, all and 0 or n)
-        Logic.setIgnored(d, f.itemID, all)
-        if all then Logic.unqueueRisky(d, f.itemID) end
         f:Hide()
-        bags.update()
+        if all then
+            Logic.setKeep(d, f.itemID, 0)
+            Logic.setIgnored(d, f.itemID, true)
+            Logic.unqueueRisky(d, f.itemID)
+            return bags.update()
+        end
+        if d.ignore[f.itemID] == nil then
+            Logic.setKeep(d, f.itemID, n)
+            return bags.update()
+        end
+        bags.liftProtection(f.e, f.anchor, function() Logic.setKeep(d, f.itemID, n) end)
     end
     f.all = Skin.button(f, "All", 44, 22)
     f.all:SetPoint("LEFT", f.of, "RIGHT", 10, 0)
@@ -737,7 +801,7 @@ function bags.openProtect(r, anchor)
     if not e then return end
     local d = db()
     local f = protectBox()
-    f.itemID, f.total = e.itemID, e.count or 1
+    f.itemID, f.total, f.e, f.anchor = e.itemID, e.count or 1, e, anchor or r
     f.desc:SetText((e.name or "This item") .. ": protected ones are never sold, mailed or posted.")
     f.of:SetText("of " .. f.total)
     f:ClearAllPoints()
@@ -1012,9 +1076,9 @@ function bags.onAction(row, act, button, from)
     local d = db()
     if act == "protect" and not rec.stack and stackable(e) then return bags.openProtect(row, from) end
     if act == "protect" then
-        local on = d.ignore[e.itemID] == nil
-        Logic.setIgnored(d, e.itemID, on)
-        if on then Logic.unqueueRisky(d, e.itemID) end
+        if d.ignore[e.itemID] ~= nil then return bags.liftProtection(e, from or row) end
+        Logic.setIgnored(d, e.itemID, true)
+        Logic.unqueueRisky(d, e.itemID)
         bags.update()
         return
     end

@@ -2210,6 +2210,32 @@ do
     check(d.ignore[id] ~= nil and not box:IsShown(), "an item that cannot stack is protected at once")
     B.onAction(krow, "protect", "LeftButton")
     check(d.ignore[id] == nil, "and a second click unprotects it")
+    ns.Logic.setIgnoreScope(d, id, "all", d.charName)
+    B.onAction(krow, "protect", "LeftButton")
+    local lift = B.liftBox
+    check(lift and lift:IsShown() and d.ignore[id] ~= nil, "Unprotect on an everywhere item asks where")
+    lift.here:GetScript("OnClick")(lift.here)
+    check(d.ignore[id] == nil and SaibaSelloutDB.ignoreAll[id] ~= nil, "On this character lifts it here only")
+    ns.Logic.setIgnored(d, id, true)
+    B.onAction(krow, "protect", "LeftButton")
+    lift.everywhere:GetScript("OnClick")(lift.everywhere)
+    check(d.ignore[id] == nil and SaibaSelloutDB.ignoreAll[id] == nil and SaibaSelloutDB.ignoreExcept[id] == nil,
+        "On all characters lifts it everywhere")
+    ns.Logic.setIgnoreScope(d, id, "all", d.charName)
+    B.onAction(krow, "protect", "LeftButton")
+    lift.cancel:GetScript("OnClick")(lift.cancel)
+    check(d.ignore[id] ~= nil and not lift:IsShown(), "Cancel leaves it protected")
+    ns.Logic.setIgnoreScope(d, id, "none", d.charName)
+    C_Item.GetItemMaxStackSizeByID = function() return 20 end
+    ns.Logic.setIgnoreScope(d, id, "all", d.charName)
+    B.onAction(krow, "protect", "LeftButton")
+    box.eb:SetText("1")
+    box.save:GetScript("OnClick")(box.save)
+    check(lift:IsShown() and d.keep[id] == nil, "saving an amount on an everywhere item asks where first")
+    lift.here:GetScript("OnClick")(lift.here)
+    check(d.keep[id] == 1 and d.ignore[id] == nil, "then keeps that amount here")
+    d.keep[id] = nil
+    ns.Logic.setIgnoreScope(d, id, "none", d.charName)
     C_Item.GetItemMaxStackSizeByID = realStack
     SlashCmdList.GOINGFORASONG("debug click")
     check(B.clickDebug, "/gfas debug click starts logging bag-slot clicks")
