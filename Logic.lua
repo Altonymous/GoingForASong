@@ -38,7 +38,7 @@ end
 function Logic.profileDefaults()
     return {
         ignore = {}, auto = {}, queue = {}, queueAmt = {}, keep = {}, sold = {}, bags = {}, bank = {}, guild = {}, noGray = {},
-        override = {},
+        override = {}, parked = {},
         opts = {
             grayOn = true, autoOnOpen = true,
             keepForever = true, keepNum = 30, keepUnit = "days",
@@ -202,6 +202,7 @@ function Logic.setIgnored(db, itemID, on, rule, now, level)
     if not on then
         local own = ownIgnore(db)
         own[itemID] = nil
+        Logic.unpark(db, itemID)
         -- protection for every character is lifted only here: the other characters keep it
         local all = db.ignoreAll and db.ignoreAll[itemID]
         if all ~= nil then
@@ -213,7 +214,7 @@ function Logic.setIgnored(db, itemID, on, rule, now, level)
         return
     end
     ownIgnore(db)[itemID] = ignoreValue(rule, now, level)
-    db.auto[itemID] = nil
+    Logic.unqueueRisky(db, itemID)
 end
 
 -- how long an ignored item stays hidden, in words; nil when it is hidden for good
@@ -236,7 +237,10 @@ end
 function Logic.expireIgnores(db, now, level)
     for _, t in ipairs({ ownIgnore(db), db.ignoreAll or {} }) do
         for id, v in pairs(t) do
-            if expired(v, now, level) then t[id] = nil end
+            if expired(v, now, level) then
+                t[id] = nil
+                Logic.unpark(db, id)
+            end
         end
     end
 end
@@ -720,14 +724,38 @@ function Logic.queueOf(db, itemID, e)
     return act, rest == ":always"
 end
 
--- Protecting an item takes it off every queue but the bank's, which cannot lose it.
+-- Protecting an item takes it off every queue but the bank's, which cannot lose it. What it was queued for and its
+-- Auto-Sell entry are kept aside, not lost, and come back on Unprotect; a one-time pass is simply dropped.
 function Logic.unqueueRisky(db, itemID)
     if db.override then db.override[itemID] = nil end
+    db.parked = db.parked or {}
+    local saved = db.parked[itemID] or {}
+    if db.auto[itemID] then saved.auto = db.auto[itemID] end
+    if db.queue[itemID] ~= nil and Logic.queueOf(db, itemID) ~= "bank" then saved.queue = db.queue[itemID] end
     if Logic.queueOf(db, itemID) ~= "bank" then Logic.setQueue(db, itemID, nil) end
+    db.auto[itemID] = nil
     local amt = db.queueAmt[itemID]
     if amt then
+        for k, v in pairs(amt) do
+            if k ~= "bank" then saved.queueAmt = saved.queueAmt or {}; saved.queueAmt[k] = v end
+        end
         local bank = amt.bank
         db.queueAmt[itemID] = bank and { bank = bank } or nil
+    end
+    db.parked[itemID] = next(saved) and saved or nil
+end
+
+-- Puts back what protecting the item kept aside, where nothing newer has taken its place.
+function Logic.unpark(db, itemID)
+    local saved = db.parked and db.parked[itemID]
+    if not saved then return end
+    db.parked[itemID] = nil
+    if saved.queue ~= nil and db.queue[itemID] == nil then db.queue[itemID] = saved.queue end
+    if saved.auto and db.queue[itemID] == nil then db.auto[itemID] = saved.auto end
+    if saved.queueAmt then
+        local amt = db.queueAmt[itemID] or {}
+        for k, v in pairs(saved.queueAmt) do if amt[k] == nil then amt[k] = v end end
+        db.queueAmt[itemID] = amt
     end
 end
 

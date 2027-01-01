@@ -274,6 +274,29 @@ do
     d.queueAmt[12] = { bank = { n = 2 }, mail = { n = 1 } }
     L.unqueueRisky(d, 12); eq(d.queueAmt[12].mail, nil, "an amount for mail goes"); eq(d.queueAmt[12].bank.n, 2, "an amount for the bank stays")
     d.ignore[11] = nil
+    d.parked = {}
+    L.setQueue(d, 13, "auction", true)
+    d.auto[14] = true
+    d.queueAmt[15] = { mail = { n = 3 } }
+    d.override = { [13] = "auction" }
+    for _, id in ipairs({ 13, 14, 15 }) do L.setIgnored(d, id, true) end
+    eq(st(13) .. st(14) .. tostring(d.queueAmt[15]), "nilnilnil", "protecting the whole item sets its queues aside")
+    eq(d.override[13], nil, "and drops a one-time pass")
+    for _, id in ipairs({ 13, 14, 15 }) do L.setIgnored(d, id, false) end
+    eq(d.queue[13], "always", "Unprotect brings back the auction queue")
+    eq(d.auto[14], true, "and the Auto-Sell entry")
+    eq(d.queueAmt[15].mail.n, 3, "and a queued amount")
+    eq(d.override[13], nil, "but not the pass")
+    L.setIgnored(d, 13, true)
+    L.setQueue(d, 13, "mail")
+    L.setIgnored(d, 13, false)
+    eq(d.queue[13], "mail", "a queue set while protected wins over the one set aside")
+    L.setQueue(d, 13, nil)
+    L.setIgnored(d, 16, true, { days = 1 }, 1000)
+    d.parked[16] = { queue = "vendor" }
+    L.expireIgnores(d, 1000 + 2 * 86400, 1)
+    eq(d.queue[16], "vendor", "a protection that runs out brings its queue back too")
+    d.queue[16] = nil
 end
 
 -- lines with no character are dropped once

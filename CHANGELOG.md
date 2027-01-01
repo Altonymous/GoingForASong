@@ -48,6 +48,7 @@
 - Protect, on rows, in the footer and as the sidebar's Protected entry, wears a painted gold shield with a padlock.
 - Categories come from Songbook (1.3 or later), now a required addon, instead of EllesmereUI Bags; a picked category shows what Songbook says is inside it; history keeps each sale's category through renames.
 - An item nobody is selling is priced from the last price seen instead of being blocked.
+- Protecting a whole item sets its queues and Auto-Sell entry aside instead of dropping them, and Unprotect brings them back; unprotecting on one character leaves the item protected on the others.
 - Selling never asks for confirmation; the vendor's buyback tab covers a mistake.
 - Bind-on-pickup, quest and account-bound items always count as bound, so they are never sent to the auction house.
 

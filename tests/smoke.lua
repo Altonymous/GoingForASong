@@ -920,6 +920,8 @@ do
     press(row("Smoldering Rune"), "bank"); check(d.queue[5] == "bank", "except Bank")
     press(row("Smoldering Rune"), "bank")
     press(row("Smoldering Rune"), "protect"); check(d.ignore[5] == nil, "Protect again unprotects")
+    check(d.queue[5] == "mail", "and the mail queue it had before Protect comes back")
+    d.queue[5] = nil
     local before = #d.sold
     fire("MERCHANT_SHOW"); flush()
     local rune = row("Silk Robe")
