@@ -7,7 +7,7 @@ Logic.AH_CUT = 0.05
 Logic.DEPOSIT_RATE = 0.2
 
 function Logic.accountDefaults()
-    return { chars = {}, profiles = {}, ignoreAll = {}, ignoreExcept = {}, rulesets = {} }
+    return { chars = {}, profiles = {}, ignoreAll = {}, ignoreExcept = {}, rulesets = {}, friendProfessions = {} }
 end
 
 -- shared by the characters of one ruleset and faction, such as PvE and Horde: they share an auction house and mail
@@ -382,6 +382,32 @@ end
 local SKILL = { alchemy = 171, blacksmithing = 164, enchanting = 333, engineering = 202, inscription = 773,
     jewelcrafting = 755, leatherworking = 165, tailoring = 197, cooking = 185, firstAid = 129, fishing = 356 }
 Logic.SKILL = SKILL
+Logic.SKILL_NAME = { [171] = "Alchemy", [164] = "Blacksmithing", [333] = "Enchanting", [202] = "Engineering",
+    [773] = "Inscription", [755] = "Jewelcrafting", [165] = "Leatherworking", [197] = "Tailoring", [185] = "Cooking",
+    [129] = "First Aid", [356] = "Fishing", [186] = "Mining", [182] = "Herbalism", [393] = "Skinning" }
+
+-- Professions shared between Battle.net friends: "P1:" and the skill line IDs, comma separated
+function Logic.encodeProfessions(profs)
+    local ids = {}
+    for id in pairs(profs or {}) do ids[#ids + 1] = id end
+    table.sort(ids)
+    return "P1:" .. table.concat(ids, ",")
+end
+
+function Logic.decodeProfessions(text)
+    local body = type(text) == "string" and text:match("^P1:([%d,]*)$")
+    if not body then return nil end
+    local out = {}
+    for id in body:gmatch("%d+") do out[tonumber(id)] = true end
+    return out
+end
+
+function Logic.professionNames(profs)
+    local names = {}
+    for id in pairs(profs or {}) do if Logic.SKILL_NAME[id] then names[#names + 1] = Logic.SKILL_NAME[id] end end
+    table.sort(names)
+    return table.concat(names, ", ")
+end
 local TRADE_GOODS = {
     [1] = { SKILL.engineering }, [2] = { SKILL.engineering }, [3] = { SKILL.engineering },
     [4] = { SKILL.jewelcrafting }, [5] = { SKILL.tailoring, SKILL.firstAid }, [6] = { SKILL.leatherworking },

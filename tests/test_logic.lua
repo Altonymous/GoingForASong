@@ -616,6 +616,11 @@ do
     L.addMailRecipient(d, 5, "Bob", nil, true)
     eq(#L.mailRecipients(d, 5), 1, "a pick of your own replaces the guess")
     eq(L.mailRecipients(d, 5)[1].name, "Bob", "with who you picked")
+    local text = L.encodeProfessions({ [197] = 60, [185] = 10 })
+    eq(text, "P1:185,197", "professions go to friends as their skill line IDs")
+    local back = L.decodeProfessions(text)
+    eq(back[197] and back[185] and L.professionNames(back), "Cooking, Tailoring", "and read back by name")
+    eq(L.decodeProfessions("hello"), nil, "anything else is ignored")
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))

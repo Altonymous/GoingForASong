@@ -230,6 +230,7 @@ local function candidates()
         out[#out + 1] = { name = name, why = why }
     end
     for _, n in ipairs(SSD.GetOwnRecipients() or {}) do add(n, "your character") end
+    for _, c in ipairs(ns.bnetCharacters()) do add(c.name, ns.bnetWhy(c.name)) end
     for _, m in ipairs(SSD.GetSent({}) or {}) do add(m.recipientName, "mailed before") end
     if C_FriendList and C_FriendList.GetNumFriends then
         for i = 1, C_FriendList.GetNumFriends() or 0 do
@@ -242,6 +243,8 @@ local function candidates()
     end
     return out
 end
+
+ns.nameCandidates = candidates
 
 function ns.suggestNames(p, typed)
     local box = p.suggest

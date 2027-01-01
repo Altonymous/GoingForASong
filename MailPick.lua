@@ -18,6 +18,10 @@ local function suggestions(itemID)
     end
     if ns.postCharacter then add(ns.postCharacter(), "your auction character") end
     for _, name in ipairs(SSD.GetOwnRecipients() or {}) do add(name, "your character") end
+    for i, c in ipairs(ns.bnetCharacters()) do
+        if i > MOST then break end
+        add(c.name, ns.bnetWhy(c.name))
+    end
     local recent = 0
     for _, m in ipairs(SSD.GetSent({ itemId = itemID }) or {}) do
         if recent >= MOST then break end
@@ -51,10 +55,70 @@ function ns.mailGuess(e)
     end)
 end
 
+local PREFIX = "GFAS"
+
+-- Battle.net friends playing this game now, by the name mail takes; online ones only, as only they can answer
+function ns.bnetCharacters()
+    local out = {}
+    if not (C_BattleNet and BNGetNumFriends) then return out end
+    for i = 1, BNGetNumFriends() or 0 do
+        for j = 1, (C_BattleNet.GetFriendNumGameAccounts and C_BattleNet.GetFriendNumGameAccounts(i)) or 0 do
+            local g = C_BattleNet.GetFriendGameAccountInfo(i, j)
+            if g and g.isOnline and g.clientProgram == (BNET_CLIENT_WOW or "WoW") and g.characterName
+                and (not WOW_PROJECT_ID or g.wowProjectID == WOW_PROJECT_ID) then
+                local realm = g.realmName or ""
+                out[#out + 1] = { name = realm ~= "" and (g.characterName .. "-" .. realm) or g.characterName,
+                    gameAccountID = g.gameAccountID }
+            end
+        end
+    end
+    return out
+end
+
+function ns.bnetWhy(name)
+    local profs = SaibaSelloutDB.friendProfessions and SaibaSelloutDB.friendProfessions[(name:gsub("%-.*$", "")):lower()]
+    local known = profs and Logic.professionNames(profs.skills) or ""
+    return known ~= "" and ("Battle.net friend, " .. known) or "Battle.net friend"
+end
+
+-- each friend's game account hears this character's professions once a session, and answers once in turn
+local told = {}
+local function tell(gameAccountID)
+    if told[gameAccountID] or not BNSendGameData then return end
+    told[gameAccountID] = true
+    BNSendGameData(gameAccountID, PREFIX, Logic.encodeProfessions(db().professions))
+end
+
+function ns.tellFriends()
+    for _, c in ipairs(ns.bnetCharacters()) do if c.gameAccountID then tell(c.gameAccountID) end end
+end
+
+function ns.heardFriend(prefix, text, senderID)
+    if prefix ~= PREFIX then return end
+    local skills = Logic.decodeProfessions(text)
+    if not skills then return end
+    local name
+    for _, c in ipairs(ns.bnetCharacters()) do if c.gameAccountID == senderID then name = c.name end end
+    if not name then return end
+    SaibaSelloutDB.friendProfessions = SaibaSelloutDB.friendProfessions or {}
+    SaibaSelloutDB.friendProfessions[(name:gsub("%-.*$", "")):lower()] = { skills = skills, at = time() }
+    tell(senderID)
+end
+
 local prof = CreateFrame("Frame")
 prof:RegisterEvent("PLAYER_LOGIN")
 prof:RegisterEvent("SKILL_LINES_CHANGED")
-prof:SetScript("OnEvent", function() ns.recordProfessions() end)
+prof:RegisterEvent("BN_CHAT_MSG_ADDON")
+prof:RegisterEvent("BN_FRIEND_INFO_CHANGED")
+prof:SetScript("OnEvent", function(_, event, ...)
+    if event == "BN_CHAT_MSG_ADDON" then return ns.heardFriend(...) end
+    if event == "BN_FRIEND_INFO_CHANGED" then return ns.tellFriends() end
+    ns.recordProfessions()
+    if event == "PLAYER_LOGIN" then
+        if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then C_ChatInfo.RegisterAddonMessagePrefix(PREFIX) end
+        C_Timer.After(10, ns.tellFriends)
+    end
+end)
 
 local function box()
     if ns.mailPick then return ns.mailPick end

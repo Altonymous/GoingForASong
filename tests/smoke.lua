@@ -2737,5 +2737,30 @@ do
     ns.setBagsShown(false)
 end
 
+-- Battle.net friends: suggested as Mail to, with the professions they shared
+do
+    local sent = {}
+    BNGetNumFriends = function() return 1 end
+    C_BattleNet = C_BattleNet or {}
+    C_BattleNet.GetFriendNumGameAccounts = function() return 1 end
+    C_BattleNet.GetFriendGameAccountInfo = function() return { isOnline = true, clientProgram = "WoW", characterName = "Mira", realmName = "", gameAccountID = 42 } end
+    BNSendGameData = function(id, prefix, text) sent[#sent + 1] = { id, prefix, text } end
+    ns.tellFriends()
+    check(sent[1] and sent[1][1] == 42 and sent[1][2] == "GFAS" and sent[1][3]:match("^P1:"), "your professions go to online Battle.net friends")
+    ns.heardFriend("GFAS", "P1:197", 42)
+    check(#sent == 1, "once a session")
+    check(ns.bnetWhy("Mira") == "Battle.net friend, Tailoring", "what a friend shared shows beside their name")
+    ns.openMailPick(entry("Linen Cloth"), nil, false)
+    local found
+    for _, r in ipairs(ns.mailPick.rows) do if r:IsShown() and r.name == "Mira" then found = r.why:GetText() end end
+    check(found == "Battle.net friend, Tailoring", "Mail to lists Battle.net friends playing now")
+    ns.mailPick:Hide()
+    local names = {}
+    for _, c in ipairs(ns.nameCandidates()) do names[c.name] = c.why end
+    check(names.Mira == "Battle.net friend, Tailoring", "and so do the names suggested as you type")
+    BNGetNumFriends, BNSendGameData = nil, nil
+    SaibaSelloutDB.friendProfessions = {}
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)
