@@ -1016,6 +1016,50 @@ function Logic.mailGroups(db, rows, freeOf)
     return groups
 end
 
+-- The Inbox's groups, in the order they show. A game mail's sender is a title with spaces (Customer Support, The
+-- Postmaster); a player's name never has one.
+Logic.INBOX_KINDS = {
+    { "sold", "Auctions sold" }, { "expired", "Auctions expired" }, { "cancelled", "Auctions cancelled" },
+    { "won", "Auctions won" }, { "outbid", "Outbid" }, { "players", "From players" }, { "cod", "COD" },
+    { "game", "From the game" },
+}
+
+local function attachmentsLeft(mail)
+    local n = 0
+    for _, a in pairs(mail.attachments or {}) do if not a.takenAt then n = n + 1 end end
+    return n
+end
+Logic.attachmentsLeft = attachmentsLeft
+
+function Logic.inboxKind(mail)
+    if mail.auction and mail.auction.kind then return mail.auction.kind end
+    if (mail.codCopper or 0) > 0 then return "cod" end
+    if (mail.senderName or ""):find(" ") then return "game" end
+    return "players"
+end
+
+function Logic.inboxSummary(mails, now)
+    local soon, money = 0, 0
+    for _, m in ipairs(mails) do
+        if m.expiresAt and m.expiresAt - now < 3 * 86400 then soon = soon + 1 end
+        money = money + (m.moneyLeftCopper or m.moneyCopper or 0)
+    end
+    return #mails, soon, money
+end
+
+-- What Open All (kind nil) or Take Matching (kind) takes, oldest expiry first: never a COD, and a player letter with
+-- only text stays unread, as the game marks a letter read when it is taken.
+function Logic.openAllPlan(mails, kind)
+    local out = {}
+    for _, m in ipairs(mails) do
+        local k = Logic.inboxKind(m)
+        local has = (m.moneyLeftCopper or m.moneyCopper or 0) > 0 or attachmentsLeft(m) > 0
+        if k ~= "cod" and has and (kind == nil or kind == k) then out[#out + 1] = m end
+    end
+    table.sort(out, function(a, b) return (a.expiresAt or 0) < (b.expiresAt or 0) end)
+    return out
+end
+
 function Logic.clearOnce(db, itemID, act)
     local cur, always = Logic.queueOf(db, itemID)
     if cur == act and not always then Logic.setQueue(db, itemID, nil) end

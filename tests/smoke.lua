@@ -254,6 +254,7 @@ SignedSealedDelivered = { API = {
         return out
     end,
     GetOwnRecipients = function() return ssd.own or {} end,
+    GetInbox = function() return ssd.inbox or {} end,
     FullName = function(unit)
         local first, surname = (UnitNameUnmodified or UnitName)(unit or "player")
         return surname and surname ~= "" and (first .. " " .. surname) or first
@@ -380,7 +381,7 @@ GetCursorInfo = function() return nil end
 lockedGear = {}
 IsInventoryItemLocked = function(slot) return lockedGear[slot] end
 C_Item.GetItemInfoInstant = function(id) return id, nil, nil, id == 1 and "INVTYPE_HEAD" or "" end
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Auction.lua", "Post.lua", "Minimap.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Auction.lua", "Post.lua", "Minimap.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -613,6 +614,46 @@ do
         "a Once item and a one-off pick go once all of it has been mailed")
     ssd.fire("RunFinished", runId, "done")
     check(ns.mailSending == nil, "and Send is ready for the next")
+end
+do
+    local B = ns.bags
+    ssd.inbox = {
+        { receivedMailId = 1, senderName = "Auction House", subject = "Auction successful: Copper Bar", auction = { kind = "sold" },
+            moneyCopper = 9287, moneyLeftCopper = 9287, expiresAt = time() + 29 * 86400, attachments = {} },
+        { receivedMailId = 2, senderName = "Mira", subject = "herbs", moneyLeftCopper = 0, expiresAt = time() + 2 * 86400,
+            attachments = { { slotIndex = 1, itemLink = "|Hitem:5|h[x]|h", quantity = 20 } } },
+        { receivedMailId = 3, senderName = "Tidepods", subject = "your order", codCopper = 10000, moneyLeftCopper = 0,
+            expiresAt = time() + 86400, attachments = { { slotIndex = 1, itemLink = "|Hitem:5|h[x]|h", quantity = 1 } } },
+        { receivedMailId = 4, senderName = "Bob", subject = "thanks", moneyLeftCopper = 0, expiresAt = time() + 86400, attachments = {} },
+    }
+    local took = {}
+    TakeInboxMoney = function(i) took[#took + 1] = "money" .. ssd.inbox[i].receivedMailId; ssd.inbox[i].moneyLeftCopper = 0 end
+    TakeInboxItem = function(i, j) took[#took + 1] = "item" .. ssd.inbox[i].receivedMailId; ssd.inbox[i].attachments[j].takenAt = 1 end
+    local realFree = C_Container.GetContainerNumFreeSlots
+    C_Container.GetContainerNumFreeSlots = function() return 5 end
+    fire("MAIL_CLOSED")
+    fire("MAIL_SHOW")
+    ssd.fire("InboxChanged")
+    ns.updateBags()
+    check(B.state().area == "gfas:inbox", "with mail waiting, the mailbox opens on the Inbox")
+    local heads = {}
+    for _, rec in ipairs(B.data) do if rec.kind == "parent" then heads[#heads + 1] = rec.node.name end end
+    check(table.concat(heads, ",") == "Auctions sold,From players,COD", "mail is grouped by kind")
+    local p = ns.inboxPanel
+    check(p and p:IsShown() and p.summary:GetText():match("^4 mails, 3 expire within 3 days"), "the Inbox panel sums it up")
+    p.openAll:GetScript("OnClick")(p.openAll)
+    check(table.concat(took, ",") == "item2,money1", "Open All takes oldest expiry first, never a COD or a bare letter")
+    took = {}
+    local codRow
+    for _, rec in ipairs(B.data) do if rec.mail and rec.mail.receivedMailId == 3 then codRow = rec end end
+    local asked
+    local realShow = StaticPopup_Show
+    StaticPopup_Show = function(which, text) asked = which .. ":" .. text end
+    ns.inboxClick(codRow, "LeftButton", B.frame)
+    check(asked and asked:match("^GOINGFORASONG_COD:Pay 1g 0s 0c to Tidepods") and #took == 0, "a COD asks first, with its price")
+    StaticPopup_Show = realShow
+    C_Container.GetContainerNumFreeSlots = realFree
+    ssd.inbox = nil
 end
 if not bagsWereShown then ns.setBagsShown(false) end
 for _, e in ipairs(ns.entries) do if e.bound then check(ns.mailItemBlock(e) ~= nil, "bound items cannot be mailed") end end

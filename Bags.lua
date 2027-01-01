@@ -127,7 +127,7 @@ if hasActs then COLS[#COLS + 1] = { "actions", "Actions", ACT_W } end
 
 local function db() return ns.db() end
 
-local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:history"] = true, ["gfas:mail"] = true,
+local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:history"] = true, ["gfas:mail"] = true, ["gfas:inbox"] = true,
     ["gfas:guildlog"] = true, ["gfas:moneylog"] = true, ["gfas:guildinfo"] = true }
 
 local function state()
@@ -592,6 +592,7 @@ local function makeRow(i)
     end
     r:SetScript("OnEnter", function(self)
         local rec = self.rec
+        if rec and rec.kind == "log" and rec.mail then return ns.inboxTip(self, rec) end
         if rec and rec.kind == "log" then
             if not (rec.link or rec.itemID) then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1198,6 +1199,7 @@ function bags.onRowClick(row, button)
         local link = rec.kind == "log" and rec.link or rec.e and rec.e.link
         if link then return linkToChat(link) end
     end
+    if rec.kind == "log" and rec.mail then return ns.inboxClick(rec, button, row) end
     if rec.kind == "log" then
         if button == "LeftButton" and IsModifiedClick and IsModifiedClick() and rec.link and HandleModifiedItemClick then
             HandleModifiedItemClick(rec.link)
@@ -1537,7 +1539,7 @@ end
 local HISTORY_HEAD = { name = "Item", count = "Count", vendor = "How", ah = "When", profit = "Gold", actions = "" }
 
 -- the guild bank's logs share History's columns
-local LOG_VIEWS = { ["gfas:history"] = true, ["gfas:guildlog"] = true, ["gfas:moneylog"] = true }
+local LOG_VIEWS = { ["gfas:history"] = true, ["gfas:guildlog"] = true, ["gfas:moneylog"] = true, ["gfas:inbox"] = true }
 local function inHistory() return LOG_VIEWS[state().area] or false end
 
 local function paintHeader()
@@ -1825,6 +1827,7 @@ local function pinnedViews(entries)
         for _, e in ipairs(entries) do
             if not e.bound then mailable[e.itemID] = true end
         end
+        views[#views + 1] = { key = "gfas:inbox", name = "Inbox", icon = "Interface\\Icons\\INV_Letter_02", items = {}, noCount = true }
         views[#views + 1] = { key = "gfas:mail", name = "Mail", icon = "Interface\\Icons\\INV_Letter_15", items = mailable }
     end
     return views
@@ -1910,7 +1913,11 @@ end
 
 function bags.vendorArea(open) placeArea("gfas:vendor", open) end
 
-function bags.mailArea(open) placeArea("gfas:mail", open) end
+-- Inbox and Mail are one mailbox visit: closing it from either goes back to where you were before
+function bags.mailArea(open)
+    if not open and state().area == "gfas:inbox" then state().area = "gfas:mail" end
+    placeArea("gfas:mail", open)
+end
 
 function bags.state() return state() end
 
@@ -2063,7 +2070,9 @@ function bags.update()
         bags.postQueue, bags.postNextE = {}, nil
     end
     if hasActs and ns.watchNext then ns.watchNext(ns.where() == "auction" and bags.postNextE or nil) end
-    if LOG_VIEWS[s.area] then
+    if s.area == "gfas:inbox" then
+        bags.data = ns.inboxRows(query)
+    elseif LOG_VIEWS[s.area] then
         local d = db()
         bags.data = {}
         local log = s.area == "gfas:history" and BagLogic.history(d.sold, ns.mailHistory(), ns.auctionLog(), ns.me, d.known)
@@ -2126,6 +2135,7 @@ function bags.update()
     end
     bags.paintBuyback()
     if ns.paintMailPanel then ns.paintMailPanel() end
+    if ns.paintInboxPanel then ns.paintInboxPanel() end
 end
 
 local function savePlace(f)
