@@ -33,6 +33,7 @@ Bank.lua
 Chars.lua
 Guild.lua
 Mail.lua
+MailPick.lua
 Auction.lua
 Post.lua
 Minimap.lua

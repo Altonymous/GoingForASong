@@ -245,7 +245,15 @@ SignedSealedDelivered = { API = {
     RegisterSendCheck = function(name, fn) ssd.checks[name] = fn end,
     RegisterCallback = function(event, fn) ssd.callbacks[event] = ssd.callbacks[event] or {}; table.insert(ssd.callbacks[event], fn) end,
     GetRun = function(id) return ssd.runs[id] end,
-    GetSent = function() return ssd.sent end,
+    GetSent = function(filter)
+        if not (filter and filter.itemId) then return ssd.sent end
+        local out = {}
+        for _, m in ipairs(ssd.sent) do
+            for _, a in ipairs(m.attachments or {}) do if a.itemId == filter.itemId then out[#out + 1] = m; break end end
+        end
+        return out
+    end,
+    GetOwnRecipients = function() return ssd.own or {} end,
     FullName = function(unit)
         local first, surname = (UnitNameUnmodified or UnitName)(unit or "player")
         return surname and surname ~= "" and (first .. " " .. surname) or first
@@ -372,7 +380,7 @@ GetCursorInfo = function() return nil end
 lockedGear = {}
 IsInventoryItemLocked = function(slot) return lockedGear[slot] end
 C_Item.GetItemInfoInstant = function(id) return id, nil, nil, id == 1 and "INVTYPE_HEAD" or "" end
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "Auction.lua", "Post.lua", "Minimap.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "Auction.lua", "Post.lua", "Minimap.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -923,7 +931,38 @@ do
     end
     local r = row("Smoldering Rune")
     check(r and #r.acts == 5, "each item row has five action buttons")
-    press(r, "mail"); check(d.queue[5] == "mail", "Mail away from a mailbox queues the item once")
+    ssd.own = { "Crawlersmith", "Tester" }
+    ssd.sent[#ssd.sent + 1] = { recipientName = "Bob", sentAt = time(), attachments = { { itemId = 5, quantity = 1 } } }
+    press(r, "mail")
+    local pick = ns.mailPick
+    check(pick and pick:IsShown() and d.queue[5] == nil, "Mail with nobody picked asks who first")
+    local names = {}
+    for _, b in ipairs(pick.rows) do if b:IsShown() then names[#names + 1] = b.name .. ":" .. b.why:GetText() end end
+    check(table.concat(names, ",") == "Crawlersmith:your character,Kyun:mailed it before,Bob:mailed it before",
+        "it lists your other characters, then who got it before")
+    tipLines = {}
+    for _, b in ipairs(row("Smoldering Rune").acts) do if b.key == "mail" then b:GetScript("OnEnter")(b) end end
+    local asked = false
+    for _, l in ipairs(tipLines) do if tostring(l):match("^No one is set to get") then asked = true end end
+    check(asked, "the Mail tooltip says nobody is set yet")
+    pick.rows[3]:GetScript("OnClick")(pick.rows[3])
+    check(d.queue[5] == "mail" and not pick:IsShown() and ns.Logic.mailRecipients(d, 5)[1].name == "Bob",
+        "picking someone queues it once to them")
+    press(row("Smoldering Rune"), "mail"); press(row("Smoldering Rune"), "mail")
+    check(d.queue[5] == "mail" and not pick:IsShown(), "with someone picked, Mail just queues again")
+    local kit = { itemID = 99, name = "Kit", count = 7 }
+    ns.openMailPick(kit, nil, false, 7)
+    pick.how:SetText("4")
+    pick.search:SetText("Mira")
+    pick.search:GetScript("OnEnterPressed")(pick.search)
+    check(pick:IsShown() and d.queue[99] == "mail", "on a stack, a pick queues that many and stays open for the next")
+    pick.how:SetText("4")
+    pick.remember:SetChecked(false)
+    pick.rows[1]:GetScript("OnClick")(pick.rows[1])
+    check(pick.picked:GetText() == "Mail to Mira 4, Crawlersmith 4 |cffff8a1f(1 short)|r", "it lists who gets how many, and the shortfall")
+    check(ns.Logic.mailRecipients(d, 99)[2].once == true, "Remember off makes it a one-off")
+    pick:Hide()
+    d.queue[99], d.mailFor[99] = nil, nil
     press(row("Smoldering Rune"), "mail"); check(d.queue[5] == nil, "a second click takes it off")
     press(row("Smoldering Rune"), "bank", "RightButton"); check(d.queue[5] == "bank:always", "right-click queues every visit")
     press(row("Smoldering Rune"), "protect"); check(d.ignore[5] ~= nil and d.queue[5] == "bank:always", "Protect keeps a bank queue")

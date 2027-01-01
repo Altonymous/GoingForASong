@@ -367,6 +367,11 @@ local function restAction(b)
     if amtOf[b] then amtOf[b]:SetText("") end
 end
 
+-- what can be mailed: all of it, less any protected amount
+local function mailFree(e)
+    return math.max(0, (e.count or 1) - (Logic.partProtect(db(), e.itemID) or 0))
+end
+
 local function actionTip(b)
     local row = b:GetParent().rec
     local e = row and row.e
@@ -399,6 +404,17 @@ local function actionTip(b)
     elseif ctx.part and ctx.part[b.key] and ctx.queued ~= b.key then
         GameTooltip:AddLine(ctx.part[b.key] .. " of " .. (e.count or 1) .. " queued", 0.47, 0.82, 0.53)
     elseif queued then GameTooltip:AddLine(queued == "always" and "Queued every visit" or "Queued once", 0.47, 0.82, 0.53) end
+    if b.key == "mail" and not row.stack and ns.where() ~= "mail" then
+        local line = Logic.mailLine(Logic.mailRecipients(db(), e.itemID), mailFree(e))
+        if line then
+            GameTooltip:AddLine(line:gsub("^Mail to", "Goes to"), 1, 1, 1)
+            GameTooltip:AddLine("Click the line under the name to choose someone else", 0.6, 0.6, 0.6)
+        else
+            GameTooltip:AddLine("No one is set to get " .. (e.name or "it") .. " yet.", 1, 1, 1)
+            GameTooltip:AddLine("Click: choose who, and queue it once", 0.6, 0.6, 0.6)
+            GameTooltip:AddLine("Right-click: choose who, every visit", 0.6, 0.6, 0.6)
+        end
+    end
     if b.key == "vendor" and not queued and not row.stack then
         GameTooltip:AddLine("Right-click: sell it every vendor visit", 0.6, 0.6, 0.6)
     end
@@ -1083,6 +1099,9 @@ local function fillRow(r, rec, width)
         local shown = hasActs and not rec.stack
         local under = BagLogic.underLine(e, shown and BagLogic.protectedText(db().ignore[e.itemID] ~= nil,
             Logic.partProtect(db(), e.itemID), e.count, state().area == "gfas:protected") or nil)
+        local mailTo = shown and Logic.queueOf(db(), e.itemID) == "mail"
+            and Logic.mailLine(Logic.mailRecipients(db(), e.itemID), mailFree(e))
+        if mailTo then under = (under and (under .. "  ") or "") .. "|cffc9a0ff" .. mailTo .. "|r" end
         r.name:ClearAllPoints()
         r.name:SetPoint(under and "BOTTOMLEFT" or "LEFT", r.icon, "RIGHT", 8, under and 1 or 0)
         r.name:SetPoint(under and "BOTTOMRIGHT" or "RIGHT", r, "LEFT", x - 6, under and 1 or 0)
@@ -1093,6 +1112,22 @@ local function fillRow(r, rec, width)
             k:SetPoint("RIGHT", r, "LEFT", x - 6, 0)
             k:SetText(under)
             k:Show()
+            -- the mail line opens the picker again, to choose someone else
+            if mailTo then
+                extras[r] = extras[r] or {}
+                local hit = extras[r].mailHit
+                if not hit then
+                    hit = CreateFrame("Button", nil, r)
+                    hit:SetScript("OnClick", function(self)
+                        local it = r.rec and r.rec.e
+                        if it then ns.openMailPick(it, self, Logic.queueOf(db(), it.itemID) == "mail:always", mailFree(it)) end
+                    end)
+                    extras[r].mailHit = hit
+                end
+                hit:ClearAllPoints()
+                hit:SetAllPoints(k)
+                hit:Show()
+            end
         end
         local label = e.name or (e.link and e.link:match("%[(.-)%]")) or "Loading..."
         local tag = ""
@@ -1209,6 +1244,10 @@ function bags.onAction(row, act, button, from)
     end
     local ctx = actionContext(e, rec)
     if not BagLogic.actionState(e, act, ctx) then return end
+    if act == "mail" and not rec.stack and ns.where() ~= "mail" and Logic.queueOf(d, e.itemID) ~= "mail"
+        and #Logic.mailRecipients(d, e.itemID) == 0 and not BagLogic.needsConfirm(act, ctx) then
+        return ns.openMailPick(e, from or row, button == "RightButton", mailFree(e))
+    end
     if BagLogic.needsConfirm(act, ctx) then
         return ns.confirmProtected(e, act, ctx, function(remove)
             if remove then

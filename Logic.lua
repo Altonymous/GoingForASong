@@ -38,7 +38,7 @@ end
 function Logic.profileDefaults()
     return {
         ignore = {}, auto = {}, queue = {}, queueAmt = {}, keep = {}, sold = {}, bags = {}, bank = {}, guild = {}, noGray = {},
-        override = {}, parked = {},
+        override = {}, parked = {}, mailFor = {},
         opts = {
             grayOn = true, autoOnOpen = true,
             keepForever = true, keepNum = 30, keepUnit = "days",
@@ -917,6 +917,73 @@ end
 
 -- Mail and bank entries that are done once leave the queue; every-visit entries stay.
 -- An item queued once for act leaves the queue; every visit stays.
+local function sameName(a, b)
+    local function bare(n) return (n or ""):gsub("%-.*$", ""):gsub("%s", ""):lower() end
+    return bare(a) == bare(b)
+end
+Logic.sameName = sameName
+
+-- Who an item is mailed to, in the order they were picked: { name, amount (nil is all of it), once }. A once pick
+-- is a one-off favor and goes after it is sent; a remembered one stays, so the next Mail click does not ask.
+function Logic.mailRecipients(db, itemID)
+    return db.mailFor and db.mailFor[itemID] or {}
+end
+
+function Logic.addMailRecipient(db, itemID, name, amount, remember)
+    db.mailFor = db.mailFor or {}
+    local list = db.mailFor[itemID] or {}
+    for i = #list, 1, -1 do if sameName(list[i].name, name) then table.remove(list, i) end end
+    list[#list + 1] = { name = name, amount = amount, once = not remember or nil }
+    db.mailFor[itemID] = list
+end
+
+function Logic.removeMailRecipient(db, itemID, name)
+    local list = db.mailFor and db.mailFor[itemID]
+    if not list then return end
+    for i = #list, 1, -1 do if name == nil or sameName(list[i].name, name) then table.remove(list, i) end end
+    if #list == 0 then db.mailFor[itemID] = nil end
+end
+
+-- How free (what can be mailed, above any protected amount) is shared out: the first picked gets theirs in full,
+-- the next what is left; an amount of nil takes all that is left. short is what is missing for that person.
+function Logic.mailShares(list, free)
+    local out, left = {}, free or 0
+    for _, r in ipairs(list) do
+        local want = r.amount or left
+        local give = math.min(want, left)
+        left = left - give
+        out[#out + 1] = { name = r.name, give = give, want = r.amount, short = r.amount and (want - give) or 0 }
+    end
+    return out
+end
+
+function Logic.mailLine(list, free, guessed)
+    if #list == 0 then return nil end
+    local shares = Logic.mailShares(list, free)
+    if #shares == 1 and not shares[1].want then
+        return "Mail to " .. shares[1].name .. (guessed and ", guessed" or "")
+    end
+    local parts, short = {}, 0
+    for _, s in ipairs(shares) do
+        parts[#parts + 1] = s.name .. " " .. (s.want or s.give)
+        short = short + s.short
+    end
+    return "Mail to " .. table.concat(parts, ", ") .. (short > 0 and (" |cffff8a1f(" .. short .. " short)|r") or "")
+end
+
+-- After n went to name: a once pick is done when it got all it asked for (or everything, with no amount), and a
+-- shortfall stays queued for them as a smaller amount.
+function Logic.mailSent(db, itemID, name, n)
+    local list = db.mailFor and db.mailFor[itemID]
+    for _, r in ipairs(list or {}) do
+        if sameName(r.name, name) and r.once then
+            if r.amount and n < r.amount then r.amount = r.amount - n
+            else Logic.removeMailRecipient(db, itemID, r.name) end
+            return
+        end
+    end
+end
+
 function Logic.clearOnce(db, itemID, act)
     local cur, always = Logic.queueOf(db, itemID)
     if cur == act and not always then Logic.setQueue(db, itemID, nil) end

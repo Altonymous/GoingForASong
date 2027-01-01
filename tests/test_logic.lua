@@ -548,5 +548,31 @@ do
     eq(d.override[3], nil, "the pass ends with that action")
 end
 
+
+-- who an item is mailed to
+do
+    local d = L.fillProfile({})
+    eq(type(d.mailFor), 'table', 'profiles keep mail picks')
+    eq(L.mailLine(L.mailRecipients(d, 1), 20), nil, 'nobody picked, no line')
+    L.addMailRecipient(d, 1, 'Bob', nil, true)
+    eq(L.mailLine(L.mailRecipients(d, 1), 20), 'Mail to Bob', 'one pick for all of it')
+    eq(L.mailLine(L.mailRecipients(d, 1), 20, true), 'Mail to Bob, guessed', 'a guess says so')
+    L.addMailRecipient(d, 2, 'Mira', 4, true)
+    L.addMailRecipient(d, 2, 'Bob', 4, false)
+    local sh = L.mailShares(L.mailRecipients(d, 2), 7)
+    eq(sh[1].give .. ',' .. sh[2].give .. ',' .. sh[2].short, '4,3,1', 'first in full, the next what is left, and the shortfall')
+    eq(L.mailLine(L.mailRecipients(d, 2), 7), 'Mail to Mira 4, Bob 4 |cffff8a1f(1 short)|r', 'the line names each and the shortfall')
+    L.addMailRecipient(d, 2, 'bob-Thrall', 2, false)
+    eq(#L.mailRecipients(d, 2) .. L.mailRecipients(d, 2)[2].amount, '22', 'picking someone again replaces them')
+    L.mailSent(d, 2, 'Bob', 1)
+    eq(L.mailRecipients(d, 2)[2].amount, 1, 'a once pick sent short keeps what is missing')
+    L.mailSent(d, 2, 'Bob', 1)
+    eq(#L.mailRecipients(d, 2), 1, 'and goes once it has it all')
+    L.mailSent(d, 2, 'Mira', 4)
+    eq(#L.mailRecipients(d, 2), 1, 'a remembered pick stays')
+    L.removeMailRecipient(d, 2, 'Mira')
+    eq(d.mailFor[2], nil, 'the last one off clears the item')
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)
