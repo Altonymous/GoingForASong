@@ -322,6 +322,29 @@ function Logic.setIgnoreScope(db, id, scope, me)
     Logic.settleProfiles(db, id)
 end
 
+Logic.PROTECT_FOR = {
+    { "Always", nil }, { "For 1 day", { days = 1 } }, { "For 3 days", { days = 3 } }, { "For 7 days", { days = 7 } },
+    { "For 14 days", { days = 14 } }, { "For 30 days", { days = 30 } },
+    { "Until I gain 1 level", { levels = 1 } }, { "Until I gain 3 levels", { levels = 3 } },
+    { "Until I gain 5 levels", { levels = 5 } }, { "Until I gain 10 levels", { levels = 10 } },
+    { "Until I gain 15 levels", { levels = 15 } },
+}
+
+-- The Protect box's whole-item protection: where is "here" or "all"; rule "keep" leaves a running timer as it is.
+-- Choosing here on an item protected for all characters narrows it to this one, as the box showed all characters.
+function Logic.protectWhole(db, id, where, rule, now, level)
+    local own = ownIgnore(db)
+    if where == "all" then
+        Logic.setIgnoreScope(db, id, "all", db.charName)
+        if rule ~= "keep" then db.ignoreAll[id] = ignoreValue(rule, now, level) end
+    elseif Logic.everywhereFor(db, id, db.charName) ~= nil then
+        Logic.setIgnoreScope(db, id, "me", db.charName)
+        if rule ~= "keep" then own[id] = ignoreValue(rule, now, level) end
+    elseif not (rule == "keep" and own[id] ~= nil) then
+        Logic.setIgnored(db, id, true, rule ~= "keep" and rule or nil, now, level)
+    end
+end
+
 -- Every character's queues and Auto-Sell entry are kept in its own profile, so a change of who is protected sets
 -- them aside or brings them back on each character it reaches, not only the one playing.
 function Logic.settleProfiles(db, id)

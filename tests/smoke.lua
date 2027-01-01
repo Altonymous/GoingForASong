@@ -2242,6 +2242,35 @@ do
     check(d.keep[id] == 1 and d.ignore[id] == nil, "then keeps that amount here")
     d.keep[id] = nil
     ns.Logic.setIgnoreScope(d, id, "none", d.charName)
+    B.onAction(krow, "protect", "LeftButton")
+    check(box.whereBtn.text:GetText() == "This character" and box.forBtn.text:GetText() == "Always",
+        "the Protect box starts on this character, always")
+    box.whereBtn:GetScript("OnClick")(box.whereBtn, "LeftButton")
+    box.forBtn:GetScript("OnClick")(box.forBtn, "LeftButton")
+    box.forBtn:GetScript("OnClick")(box.forBtn, "LeftButton")
+    check(box.whereBtn.text:GetText() == "All characters" and box.forBtn.text:GetText() == "For 3 days",
+        "Where and For step through their choices")
+    box.forBtn:GetScript("OnClick")(box.forBtn, "RightButton")
+    box.forBtn:GetScript("OnClick")(box.forBtn, "LeftButton")
+    box.all:GetScript("OnClick")(box.all)
+    local v = SaibaSelloutDB.ignoreAll[id]
+    check(type(v) == "table" and v.untilT and v.untilT - time() > 2 * 86400 and d.ignoreOwn[id] == nil,
+        "All protects it on all characters for 3 days")
+    B.onAction(krow, "protect", "LeftButton")
+    check(box.whereBtn.text:GetText() == "All characters" and box.forBtn.text:GetText():match("^Keep: 3 days left"),
+        "reopening shows where it is protected and the time left")
+    tipLines = {}
+    B.frame:Show()
+    for _, b in ipairs(krow.acts) do if b.key == "protect" then b:GetScript("OnEnter")(b) end end
+    local said = false
+    for _, l in ipairs(tipLines) do if tostring(l):match("^Protected: All characters, 3 days") then said = true end end
+    check(said, "the Protect tooltip says where and how long")
+    box:Hide()
+    ns.Logic.setIgnoreScope(d, id, "none", d.charName)
+    C_Item.GetItemMaxStackSizeByID = function() return 1 end
+    B.onAction(krow, "protect", "RightButton")
+    check(box:IsShown() and d.ignore[id] == nil, "right-click Protect on an item that cannot stack opens the Protect box")
+    box:Hide()
     C_Item.GetItemMaxStackSizeByID = realStack
     SlashCmdList.GOINGFORASONG("debug click")
     check(B.clickDebug, "/gfas debug click starts logging bag-slot clicks")

@@ -378,11 +378,21 @@ local function actionTip(b)
     GameTooltip:SetText(a.label)
     if b.key == "protect" then
         if ctx.partProtect then GameTooltip:AddLine(ctx.partProtect .. " protected", 0.47, 0.82, 0.53) end
+        local d = db()
+        local v = d.ignore[e.itemID]
+        if v ~= nil then
+            local left = Logic.ignoreLeft(v, time())
+            GameTooltip:AddLine("Protected: " .. Logic.ignoreScope(d, e.itemID, d.charName) .. (left and (", " .. left) or ""),
+                0.47, 0.82, 0.53)
+        end
         if stackable(e) and not row.stack then
-            GameTooltip:AddLine("Click: protect an amount, or All", 0.6, 0.6, 0.6)
+            GameTooltip:AddLine("Click: protect an amount, or All for here or every character, for a time", 0.6, 0.6, 0.6)
         else
             GameTooltip:AddLine(ctx.protected and "Click: stop protecting"
                 or "Click: protect it (no selling, mailing, trading or deleting)", 0.6, 0.6, 0.6)
+            if not row.stack then
+                GameTooltip:AddLine("Right-click: choose where and for how long", 0.6, 0.6, 0.6)
+            end
         end
     elseif ctx.part and ctx.part[b.key] and ctx.queued ~= b.key then
         GameTooltip:AddLine(ctx.part[b.key] .. " of " .. (e.count or 1) .. " queued", 0.47, 0.82, 0.53)
@@ -738,7 +748,7 @@ end
 local function protectBox()
     if bags.protectBox then return bags.protectBox end
     local f = CreateFrame("Frame", nil, bags.frame)
-    f:SetSize(270, 150)
+    f:SetSize(270, 256)
     f:SetFrameStrata("DIALOG")
     f:EnableMouse(true)
     local bg = Skin.tex(f, "BACKGROUND", "bg")
@@ -760,13 +770,51 @@ local function protectBox()
     f.info = Skin.fs(f, 11, "dim", "LEFT")
     f.info:SetPoint("TOPLEFT", lbl, "BOTTOMLEFT", 0, -12)
     f.info:SetWidth(246)
+    -- Where and how long belong to All alone, so they sit in a box of their own under it; an amount is kept here for good
+    local box = CreateFrame("Frame", nil, f)
+    box:SetPoint("TOPLEFT", f.info, "BOTTOMLEFT", 8, -10)
+    box:SetPoint("RIGHT", f, "RIGHT", -12, 0)
+    box:SetHeight(80)
+    Skin.border(box)
+    local head = Skin.fs(box, 11, "dim", "LEFT")
+    head:SetPoint("TOPLEFT", 10, -8)
+    head:SetText("When you protect All:")
+    local function cycler(label, y, onStep)
+        local l = Skin.fs(box, 12, "text", "LEFT")
+        l:SetPoint("TOPLEFT", 10, y)
+        l:SetText(label)
+        local b = Skin.button(box, "", 160, 22, 11)
+        b:SetPoint("TOPRIGHT", box, "TOPRIGHT", -10, y + 4)
+        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        b:SetScript("OnClick", function(_, button) onStep(button == "RightButton" and -1 or 1) end)
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(label)
+            GameTooltip:AddLine("Click: next choice. Right-click: previous.", 0.6, 0.6, 0.6)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        return b
+    end
+    function f.paintChoices()
+        f.whereBtn.text:SetText(f.where == "all" and "All characters" or "This character")
+        f.forBtn.text:SetText(f.choices[f.forIdx][1])
+    end
+    f.whereBtn = cycler("Where", -28, function()
+        f.where = f.where == "all" and "here" or "all"
+        f.paintChoices()
+    end)
+    f.forBtn = cycler("For", -54, function(step)
+        f.forIdx = (f.forIdx - 1 + step) % #f.choices + 1
+        f.paintChoices()
+    end)
     -- All is today's whole-item Protect, which also covers what is picked up later; an amount leaves the rest free
     local function save(n, all)
         local d = db()
         f:Hide()
         if all then
             Logic.setKeep(d, f.itemID, 0)
-            Logic.setIgnored(d, f.itemID, true)
+            Logic.protectWhole(d, f.itemID, f.where, f.choices[f.forIdx][2], time(), UnitLevel and UnitLevel("player") or 1)
             return bags.update()
         end
         if d.ignore[f.itemID] == nil then
@@ -803,6 +851,15 @@ function bags.openProtect(r, anchor)
     f.itemID, f.total, f.e, f.anchor = e.itemID, e.count or 1, e, anchor or r
     f.desc:SetText((e.name or "This item") .. ": protected ones are never sold, mailed or posted.")
     f.of:SetText("of " .. f.total)
+    f.where = Logic.everywhereFor(d, e.itemID, d.charName) ~= nil and "all" or "here"
+    f.choices, f.forIdx = Logic.PROTECT_FOR, 1
+    local now = d.ignore[e.itemID]
+    if type(now) == "table" then
+        local left = Logic.ignoreLeft(now, time()) or ""
+        f.choices = { { "Keep: " .. left .. (left:match("^until") and "" or " left"), "keep" } }
+        for _, c in ipairs(Logic.PROTECT_FOR) do f.choices[#f.choices + 1] = c end
+    end
+    f.paintChoices()
     f:ClearAllPoints()
     f:SetPoint("RIGHT", anchor or r, anchor and "LEFT" or "RIGHT", -4, 0)
     f:Show()
@@ -1073,7 +1130,9 @@ function bags.onAction(row, act, button, from)
     local e = rec and rec.e
     if not e then return end
     local d = db()
-    if act == "protect" and not rec.stack and stackable(e) then return bags.openProtect(row, from) end
+    if act == "protect" and not rec.stack and (stackable(e) or button == "RightButton") then
+        return bags.openProtect(row, from)
+    end
     if act == "protect" then
         if d.ignore[e.itemID] ~= nil then return bags.liftProtection(e, from or row) end
         Logic.setIgnored(d, e.itemID, true)
