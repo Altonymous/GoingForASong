@@ -81,6 +81,7 @@ The bag window opens beside them: pick a category on the left, or search.
 | Bait rules | 15 listings, 3 times, 5 percent, slope 50 percent | How a low listing is judged bait and left out |
 | Repair prices last | 15 minutes | How long a checked repair price counts as fresh |
 | Auction character | none | The character who posts your auctions: at a mailbox on any other character, what you queued for Auction is ready to mail there |
+| Share professions with Battle.net friends | asked once | Tells friends who use Going for a Song which professions your characters have; nothing is sent until you say yes. What friends share shows either way |
 | Disenchanter | your one Enchanter | Who gear goes to for disenchanting, for every character; first in Mail to for green to epic gear |
 | Open the Mail view when a mailbox opens | on | The window moves to Mail at a mailbox |
 | Hide the game's mail window | on | At a mailbox only this window shows; off, the game's own mail window shows beside it |
@@ -101,6 +102,7 @@ Click the cog on the top bar to change these in the Settings panel beside the wi
 | An item never seen at the auction house | No auction price, so it shows the vendor price only until the auction house is checked |
 | An item's data is still loading | It sits under Loading until the game sends it |
 | Selling | No confirmation; the vendor's buyback tab covers a mistake |
+| Disenchanting | Disenchant gear from the game's spell; a row has no cast button, as the game allows a cast only from a secure button, which cannot be added or changed in combat |
 | Settings and history | Settings and the window's place and size are kept per character; mail and auction history per ruleset and faction |
 
 ## Versioning
