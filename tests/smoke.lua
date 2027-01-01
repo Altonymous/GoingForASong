@@ -1425,8 +1425,11 @@ do
     check(#d.sold > 0 and B.data[2] and B.data[2].kind == "log" and B.data[2].how == "Sold", "History lists what was sold")
     local tools = B.histTools
     check(tools:IsShown() and tools.group.text:GetText() == "Group: Day", "History shows its Group button over Actions")
-    tools.group:GetScript("OnClick")(tools.group, "RightButton")
-    check(d.bags.histGroup == "none" and B.data[1].kind == "log", "Group steps back to None, the flat list")
+    tools.group:GetScript("OnClick")(tools.group, "LeftButton")
+    check(tools.group.menu:IsShown() and #tools.group.items == 3, "Group opens its list of Day, Category and None")
+    tools.group.items[3]:GetScript("OnClick")(tools.group.items[3], "LeftButton")
+    check(d.bags.histGroup == "none" and B.data[1].kind == "log" and tools.group.text:GetText() == "Group: None",
+        "picking None shows the flat list")
     check(B.logCell({ gold = -250 }, "profit") == "|cffe06060-" .. ns.Logic.plainMoney(250) .. "|r",
         "a sale below vendor shows what it lost, in red")
     local lossy = { itemID = 990, count = 1, vendorUnit = 500, ahUnit = 100 }

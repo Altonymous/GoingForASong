@@ -1730,7 +1730,7 @@ function bags.columnMenu(anchor)
     if m:IsShown() then m:Hide() else m:Show() end
 end
 
-local HIST_GROUPS = { { "day", "Day" }, { "category", "Category" }, { "none", "None" } }
+local HIST_GROUPS = { { "day", "Group: Day" }, { "category", "Group: Category" }, { "none", "Group: None" } }
 
 -- Vendored history is this addon's own; auction and mail history belong to their libraries and stay
 function bags.clearHistory()
@@ -1742,18 +1742,13 @@ end
 local function historyTools(head)
     local t = CreateFrame("Frame", nil, head)
     t:SetAllPoints()
-    t.group = Skin.button(t, "", 74, 18, 11)
-    t.group:SetPoint("LEFT", 4, 0)
-    t.group:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    t.group:SetScript("OnClick", function(_, button)
-        local s = state()
-        local cur, n = s.histGroup or "day", #HIST_GROUPS
-        for i, g in ipairs(HIST_GROUPS) do
-            if g[1] == cur then s.histGroup = HIST_GROUPS[(i - 1 + (button == "RightButton" and -1 or 1)) % n + 1][1] break end
-        end
+    t.group = Skin.dropdown(t, 100, HIST_GROUPS, function(v)
+        state().histGroup = v
         bags.offset = 0
         bags.update()
     end)
+    t.group:SetHeight(18)
+    t.group:SetPoint("LEFT", 4, 0)
     t.clear = Skin.button(t, "Clear history", 96, 18, 11)
     t.clear:SetPoint("LEFT", t.group, "RIGHT", 4, 0)
     local armedAt
@@ -1783,8 +1778,7 @@ local function historyTools(head)
         local on = state().area == "gfas:history"
         t:SetShown(on)
         if on then
-            local cur = state().histGroup or "day"
-            for _, g in ipairs(HIST_GROUPS) do if g[1] == cur then t.group.text:SetText("Group: " .. g[2]) end end
+            t.group:SetValue(state().histGroup or "day")
         end
     end
     t:Hide()
