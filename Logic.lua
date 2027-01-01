@@ -7,7 +7,7 @@ Logic.AH_CUT = 0.05
 Logic.DEPOSIT_RATE = 0.2
 
 function Logic.accountDefaults()
-    return { chars = {}, profiles = {}, ignoreAll = {}, ignoreExcept = {}, rulesets = {}, friendProfessions = {} }
+    return { chars = {}, profiles = {}, protect = {}, rulesets = {}, friendProfessions = {} }
 end
 
 -- shared by the characters of one ruleset and faction, such as PvE and Horde: they share an auction house and mail
@@ -81,7 +81,7 @@ end
 
 function Logic.profileDefaults()
     return {
-        ignore = {}, auto = {}, queue = {}, queueAmt = {}, keep = {}, sold = {}, bags = {}, bank = {}, guild = {}, noGray = {},
+        auto = {}, queue = {}, queueAmt = {}, keep = {}, sold = {}, bags = {}, bank = {}, guild = {}, noGray = {},
         override = {}, parked = {}, mailFor = {}, professions = {},
         opts = {
             grayOn = true, autoOnOpen = true,
@@ -159,7 +159,9 @@ end
 
 -- everything in one table, as the tests use it
 function Logic.fillDefaults(db)
-    return Logic.fillRule(Logic.fillProfile(Logic.fillAccount(db)))
+    Logic.fillRule(Logic.fillProfile(Logic.fillAccount(db)))
+    if db.ignore == nil then db.ignore = Logic.protectView(db) end
+    return db
 end
 
 function Logic.matches(query, ...)
@@ -224,61 +226,111 @@ function Logic.agoColor(seconds)
     return 1, 0.45, 0.45
 end
 
-local function ownIgnore(db) return db.ignoreOwn or db.ignore end
+-- Protection is one record per item for the whole account: { mode = "all" | "only", characters = set of character
+-- keys, untilAt = time, untilLevel = level, levelOf = key }. For "all" the set holds the characters it was lifted on,
+-- so characters made later are covered; for "only" it holds the characters it covers. A level limit counts on the
+-- character that set it.
+local function myKey(db) return db.charKey or ("?" .. tostring(db.charName or "")) end
+Logic.myKey = myKey
 
--- Protection for every character, with the characters it was lifted on; the rest, later ones too, stay protected.
-local function excepted(db, id, name)
-    local ex = db.ignoreExcept and db.ignoreExcept[id]
-    return ex ~= nil and name ~= nil and ex[name] == true
+-- a character known only by its profile name until it logs in is keyed "?Name"
+function Logic.keyOfProfile(db, name)
+    if name == db.charName then return myKey(db) end
+    local p = db.profiles and db.profiles[name]
+    return p and p.charKey or ("?" .. name)
 end
 
-function Logic.everywhereFor(db, id, name)
-    local v = db.ignoreAll and db.ignoreAll[id]
-    if v == nil or excepted(db, id, name) then return nil end
-    return v
+local function nameOfKey(db, key)
+    if key == myKey(db) then return db.charName end
+    for name, p in pairs(db.profiles or {}) do
+        if p.charKey == key or "?" .. name == key then return name end
+    end
+    return (tostring(key):gsub("^%?", ""):match("^[^%s%-]+")) or tostring(key)
+end
+
+local function records(db)
+    db.protect = db.protect or {}
+    return db.protect
+end
+
+function Logic.protection(db, id) return id and db.protect and db.protect[id] or nil end
+
+local function covers(rec, key)
+    if not rec then return false end
+    if rec.mode == "all" then return not rec.characters[key] end
+    return rec.characters[key] == true
+end
+Logic.covers = covers
+
+-- what this character sees for an item: true for good, { untilT } or { untilLevel } for a limit, nil when free
+function Logic.protectValue(db, id)
+    local rec = Logic.protection(db, id)
+    if not covers(rec, myKey(db)) then return nil end
+    if rec.untilAt then return { untilT = rec.untilAt } end
+    if rec.untilLevel then return { untilLevel = rec.untilLevel } end
+    return true
+end
+
+-- db.ignore as the rest of the addon reads it: this character's protection, one item at a time
+function Logic.protectView(db)
+    return setmetatable({}, {
+        __index = function(_, id) return Logic.protectValue(db, id) end,
+        __newindex = function(_, id, v)
+            if v == nil then return Logic.setIgnored(db, id, false) end
+            Logic.setIgnored(db, id, true)
+            local rec = Logic.protection(db, id)
+            if rec and type(v) == "table" then rec.untilAt, rec.untilLevel = v.untilT, v.untilLevel end
+        end,
+    })
+end
+
+local function setUntil(rec, rule, now, level, key)
+    rec.untilAt, rec.untilLevel, rec.levelOf = nil, nil, nil
+    if rule and rule.days then rec.untilAt = (now or 0) + rule.days * 86400 end
+    if rule and rule.levels then rec.untilLevel, rec.levelOf = (level or 1) + rule.levels, key end
+end
+
+function Logic.settleProfiles(db, id)
+    local rec = Logic.protection(db, id)
+    for name, p in pairs(db.profiles or {}) do
+        if covers(rec, Logic.keyOfProfile(db, name)) then Logic.unqueueRisky(p, id) else Logic.unpark(p, id) end
+    end
+end
+
+local function drop(db, id)
+    records(db)[id] = nil
+    Logic.settleProfiles(db, id)
+    if not (db.profiles and db.profiles[db.charName]) then Logic.unpark(db, id) end
 end
 
 function Logic.ignoreList(db)
-    local ids, seen = {}, {}
-    for _, t in ipairs({ ownIgnore(db), db.ignoreAll or {} }) do
-        for id in pairs(t) do
-            local here = t ~= db.ignoreAll or not excepted(db, id, db.charName)
-            if here and not seen[id] then seen[id] = true; ids[#ids + 1] = id end
-        end
+    local ids, me = {}, myKey(db)
+    for id, rec in pairs(db.protect or {}) do
+        if covers(rec, me) then ids[#ids + 1] = id end
     end
     table.sort(ids)
     return ids
 end
 
-local function ignoreValue(rule, now, level)
-    if rule and rule.days then return { untilT = (now or 0) + rule.days * 86400 } end
-    if rule and rule.levels then return { untilLevel = (level or 1) + rule.levels } end
-    return true
-end
-
--- rule: nil ignores for good, { days = n } until then, { levels = n } until the character gains n levels.
--- It applies to this character only.
+-- rule: nil protects for good, { days = n } until then, { levels = n } until this character gains n levels.
+-- On protects this character; off lifts it on this character only.
 function Logic.setIgnored(db, itemID, on, rule, now, level)
-    local ex = db.ignoreExcept and db.ignoreExcept[itemID]
+    local me, rec = myKey(db), Logic.protection(db, itemID)
     if not on then
-        ownIgnore(db)[itemID] = nil
-        Logic.unpark(db, itemID)
-        -- protection for every character is lifted only on this one
-        if db.ignoreAll and db.ignoreAll[itemID] ~= nil and db.charName then
-            db.ignoreExcept = db.ignoreExcept or {}
-            db.ignoreExcept[itemID] = ex or {}
-            db.ignoreExcept[itemID][db.charName] = true
+        if rec then
+            if rec.mode == "all" then rec.characters[me] = true else rec.characters[me] = nil end
+            if rec.mode == "only" and next(rec.characters) == nil then records(db)[itemID] = nil end
         end
-        return
+        return Logic.unpark(db, itemID)
     end
-    -- protection for every character already covers this one unless it was lifted here, and then only that comes off
-    if db.ignoreAll and db.ignoreAll[itemID] ~= nil then
-        if not excepted(db, itemID, db.charName) then return end
-        ex[db.charName] = nil
-        if next(ex) == nil then db.ignoreExcept[itemID] = nil end
-        return Logic.unqueueRisky(db, itemID)
+    if covers(rec, me) then return end
+    if rec then
+        if rec.mode == "all" then rec.characters[me] = nil else rec.characters[me] = true end
+    else
+        rec = { mode = "only", characters = { [me] = true } }
+        setUntil(rec, rule, now, level, me)
+        records(db)[itemID] = rec
     end
-    ownIgnore(db)[itemID] = ignoreValue(rule, now, level)
     Logic.unqueueRisky(db, itemID)
 end
 
@@ -295,80 +347,66 @@ function Logic.ignoreLeft(v, now)
     return h .. (h == 1 and " hour" or " hours")
 end
 
-local function expired(v, now, level)
-    return type(v) == "table" and ((v.untilT and now >= v.untilT) or (v.untilLevel and level >= v.untilLevel))
-end
-
 function Logic.expireIgnores(db, now, level)
-    for _, t in ipairs({ ownIgnore(db), db.ignoreAll or {} }) do
-        for id, v in pairs(t) do
-            if expired(v, now, level) then
-                t[id] = nil
-                if t == db.ignoreAll then
-                    if db.ignoreExcept then db.ignoreExcept[id] = nil end
-                    Logic.settleProfiles(db, id)
-                end
-                Logic.unpark(db, id)
-            end
+    local me, gone = myKey(db), {}
+    for id, rec in pairs(db.protect or {}) do
+        if (rec.untilAt and now >= rec.untilAt) or (rec.untilLevel and rec.levelOf == me and level >= rec.untilLevel) then
+            gone[#gone + 1] = id
         end
     end
+    for _, id in ipairs(gone) do drop(db, id) end
 end
 
 -- most: past that many names, a count stands in for them, as a tooltip line has no room for a long list
 function Logic.ignoreScope(db, id, me, most)
-    if db.ignoreAll and db.ignoreAll[id] then
-        local ex = {}
-        for name in pairs(db.ignoreExcept and db.ignoreExcept[id] or {}) do ex[#ex + 1] = (name == me) and "this character" or name end
-        table.sort(ex)
-        if #ex == 0 then return "All characters" end
-        return "All characters except " .. table.concat(ex, ", ")
-    end
+    local rec, mine = Logic.protection(db, id), myKey(db)
+    if not rec then return "This character" end
     local names = {}
-    for name, p in pairs(db.profiles or {}) do
-        if p.ignore[id] then names[#names + 1] = (name == me) and "This character" or name end
+    for key in pairs(rec.characters) do
+        names[#names + 1] = key == mine and (rec.mode == "all" and "this character" or "This character") or nameOfKey(db, key)
     end
     table.sort(names)
+    if rec.mode == "all" then
+        if #names == 0 then return "All characters" end
+        return "All characters except " .. table.concat(names, ", ")
+    end
     if #names == 0 or (#names == 1 and names[1] == "This character") then return "This character" end
     if most and #names > most then return #names .. " characters" end
     return table.concat(names, ", ")
 end
 
 function Logic.ignoreSet(db, id, names)
-    local set = {}
+    local set, rec = {}, Logic.protection(db, id)
     for _, n in ipairs(names) do
-        local p = db.profiles and db.profiles[n]
-        if Logic.everywhereFor(db, id, n) or (p and p.ignore[id]) then set[n] = true end
+        if covers(rec, Logic.keyOfProfile(db, n)) then set[n] = true end
     end
     return set
 end
 
--- scope: "me", "all", "none" (unprotected on every character), or a set of character names
+local function keysOf(db, names)
+    local keys = {}
+    for name in pairs(names) do keys[Logic.keyOfProfile(db, name)] = true end
+    return keys
+end
+
+-- scope: "me", "all", "none" (unprotected on every character), or a set of character names; a running limit stays
 function Logic.setIgnoreScope(db, id, scope, me)
-    local own = ownIgnore(db)
-    local v = (db.ignoreAll and db.ignoreAll[id]) or own[id]
-    for _, p in pairs(db.profiles or {}) do
-        v = v or p.ignore[id]
-        p.ignore[id] = nil
-    end
-    v = v or true
-    own[id] = nil
-    if db.ignoreAll then db.ignoreAll[id] = nil end
-    if db.ignoreExcept then db.ignoreExcept[id] = nil end
+    local old = Logic.protection(db, id)
+    if scope == "none" or (type(scope) == "table" and next(scope) == nil) then return drop(db, id) end
+    local rec = { untilAt = old and old.untilAt, untilLevel = old and old.untilLevel, levelOf = old and old.levelOf }
     if scope == "all" then
-        db.ignoreAll[id] = v
+        rec.mode, rec.characters = "all", {}
     elseif scope == "me" then
-        own[id] = v
-    elseif type(scope) == "table" then
-        for name in pairs(scope) do
-            if name == me then
-                own[id] = v
-            else
-                db.profiles[name] = db.profiles[name] or Logic.fillProfile({})
-                db.profiles[name].ignore[id] = v
-            end
-        end
+        rec.mode, rec.characters = "only", { [myKey(db)] = true }
+    else
+        rec.mode, rec.characters = "only", keysOf(db, scope)
     end
+    records(db)[id] = rec
     Logic.settleProfiles(db, id)
+    -- settling reaches this character through its own profile, when it has one yet
+    if not (db.profiles and db.profiles[db.charName]) then
+        if covers(rec, myKey(db)) then Logic.unqueueRisky(db, id) else Logic.unpark(db, id) end
+    end
 end
 
 Logic.PROTECT_FOR = {
@@ -380,48 +418,73 @@ Logic.PROTECT_FOR = {
 }
 
 -- The Protect box's whole-item protection: where is "here", "all" or a set of character names; rule "keep" leaves
--- a running timer as it is. The box opens on where the item is protected now (Logic.protectedWhere), so choosing
--- here on an item protected more widely narrows it to this character.
+-- a running limit as it is, nil protects until unprotected, { days } or { levels } sets a limit.
 function Logic.protectWhole(db, id, where, rule, now, level)
-    local me = db.charName
-    local function put(t) if rule ~= "keep" then t[id] = ignoreValue(rule, now, level) end end
-    if where == "all" then
-        Logic.setIgnoreScope(db, id, "all", me)
-        return put(db.ignoreAll)
-    end
-    if type(where) == "table" then
-        if next(where) == nil then return end
-        Logic.setIgnoreScope(db, id, where, me)
-        for name in pairs(where) do put(name == me and ownIgnore(db) or db.profiles[name].ignore) end
-        return
-    end
-    local wider = Logic.everywhereFor(db, id, me) ~= nil
-    for name, p in pairs(db.profiles or {}) do
-        if name ~= me and p.ignore[id] ~= nil then wider = true end
-    end
-    if wider then
-        Logic.setIgnoreScope(db, id, "me", me)
-        return put(ownIgnore(db))
-    end
-    if not (rule == "keep" and ownIgnore(db)[id] ~= nil) then
-        Logic.setIgnored(db, id, true, rule ~= "keep" and rule or nil, now, level)
-    end
+    if type(where) == "table" and next(where) == nil then return end
+    Logic.setIgnoreScope(db, id, where == "here" and "me" or where, db.charName)
+    local rec = Logic.protection(db, id)
+    if rec and rule ~= "keep" then setUntil(rec, rule, now, level, myKey(db)) end
 end
 
--- Where the Protect box should open for an item: "all", a set of names when other characters have it, else "here".
--- An item lifted on this character from all characters opens on here, so All takes only the exception off.
+-- Where the Protect box should open for an item: "all", a set of names when it covers others, else "here".
 function Logic.protectedWhere(db, id)
-    local me = db.charName
-    if Logic.everywhereFor(db, id, me) ~= nil then return "all" end
-    if db.ignoreAll and db.ignoreAll[id] ~= nil then return "here" end
-    local set, others = {}, false
-    for name, p in pairs(db.profiles or {}) do
-        if p.ignore[id] ~= nil then
-            set[name] = true
-            if name ~= me then others = true end
-        end
+    local rec = Logic.protection(db, id)
+    if not rec then return "here" end
+    if rec.mode == "all" then return "all" end
+    local set, others, me = {}, false, myKey(db)
+    for key in pairs(rec.characters) do
+        set[nameOfKey(db, key)] = true
+        if key ~= me then others = true end
     end
     return others and set or "here"
+end
+
+-- One record per item from the old per-character lists, the all-characters list and its exceptions. keyFor turns a
+-- profile name into a character key; a name it cannot place is kept as "?Name" until that character logs in.
+function Logic.migrateProtect(acct, keyFor)
+    acct.protect = acct.protect or {}
+    local function key(name) return keyFor(name) or ("?" .. name) end
+    local function limit(rec, v, name)
+        if type(v) ~= "table" then rec.forever = true return end
+        if v.untilT then rec.untilAt = math.max(rec.untilAt or 0, v.untilT) end
+        if v.untilLevel then rec.untilLevel, rec.levelOf = v.untilLevel, key(name) end
+    end
+    for id, v in pairs(acct.ignoreAll or {}) do
+        local rec = { mode = "all", characters = {} }
+        for name in pairs(acct.ignoreExcept and acct.ignoreExcept[id] or {}) do rec.characters[key(name)] = true end
+        limit(rec, v)
+        acct.protect[id] = rec
+    end
+    for name, p in pairs(acct.profiles or {}) do
+        for id, v in pairs(p.ignore or {}) do
+            local rec = acct.protect[id]
+            if rec and rec.mode == "all" then
+                rec.characters[key(name)] = nil
+            else
+                rec = rec or { mode = "only", characters = {} }
+                rec.characters[key(name)] = true
+                limit(rec, v, name)
+                acct.protect[id] = rec
+            end
+        end
+        p.ignore = nil
+        if keyFor(name) then p.charKey = p.charKey or keyFor(name) end
+    end
+    for _, rec in pairs(acct.protect) do
+        if rec.forever then rec.untilAt, rec.untilLevel, rec.levelOf, rec.forever = nil, nil, nil, nil end
+    end
+    acct.ignoreAll, acct.ignoreExcept = nil, nil
+end
+
+-- A character placed as "?Name" by the migration takes its real key the first time it logs in.
+function Logic.claimKey(acct, name, key)
+    local old = "?" .. name
+    for _, rec in pairs(acct.protect or {}) do
+        if rec.characters[old] then rec.characters[old], rec.characters[key] = nil, true end
+        if rec.levelOf == old then rec.levelOf = key end
+    end
+    local p = acct.profiles and acct.profiles[name]
+    if p then p.charKey = key end
 end
 
 -- Trade goods and recipes by the professions that use them, as skill line IDs. Metal and herbs serve more than one,
@@ -531,17 +594,6 @@ function Logic.characterNames(db, me)
     return names
 end
 
--- Every character's queues and Auto-Sell entry are kept in its own profile, so a change of who is protected sets
--- them aside or brings them back on each character it reaches, not only the one playing.
-function Logic.settleProfiles(db, id)
-    for name, p in pairs(db.profiles or {}) do
-        if p.ignore[id] ~= nil or Logic.everywhereFor(db, id, name) ~= nil then
-            Logic.unqueueRisky(p, id)
-        else
-            Logic.unpark(p, id)
-        end
-    end
-end
 
 function Logic.setAuto(db, itemID, on)
     db.auto[itemID] = on or nil

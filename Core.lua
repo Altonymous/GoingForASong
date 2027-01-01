@@ -49,27 +49,17 @@ local function profile()
     return p
 end
 
-local ignoreView = setmetatable({}, {
-    __index = function(_, id)
-        local v = profile().ignore[id]
-        if v ~= nil then return v end
-        return Logic.everywhereFor(SaibaSelloutDB, id, ns.me or UnitName("player"))
-    end,
-    __newindex = function(_, id, v) profile().ignore[id] = v end,
-})
-
 local view = setmetatable({}, {
     __index = function(_, k)
-        if k == "ignore" then return ignoreView end
-        if k == "ignoreOwn" then return profile().ignore end
+        if k == "ignore" then return ns.protectView end
+        if k == "charKey" then return SignedSealedDelivered.API.GetCharacterKey() end
         if k == "charName" then return ns.me or UnitName("player") or "Unknown" end
         if PROFILE_KEYS[k] then return profile()[k] end
         if RULE_KEYS[k] then return rules()[k] end
         return SaibaSelloutDB[k]
     end,
     __newindex = function(_, k, v)
-        if k == "ignore" or k == "ignoreOwn" then profile().ignore = v
-        elseif PROFILE_KEYS[k] then profile()[k] = v
+        if PROFILE_KEYS[k] then profile()[k] = v
         elseif RULE_KEYS[k] then rules()[k] = v
         else SaibaSelloutDB[k] = v end
     end,
@@ -77,6 +67,23 @@ local view = setmetatable({}, {
 
 local function db() return view end
 ns.db = db
+ns.protectView = Logic.protectView(view)
+
+-- The old protection lists name characters by first name only; the character keys come from Syndicator's list,
+-- matched on that first name when exactly one character has it.
+local function keyForName(name)
+    if name == ns.me then return SignedSealedDelivered.API.GetCharacterKey() end
+    local sapi = _G.Syndicator and _G.Syndicator.API
+    local all = sapi and sapi.GetAllCharacters and sapi.GetAllCharacters() or {}
+    local found
+    for _, key in ipairs(all) do
+        if key:match("^[^%s%-]+") == name then
+            if found then return nil end
+            found = key
+        end
+    end
+    return found
+end
 
 -- the game's own red line at the top of the screen, where "Inventory is full" shows, so nothing goes to chat
 -- the game's own errors stay up about 2 s, easy to miss, so these stay twice as long and make a sound once per burst
@@ -107,10 +114,17 @@ local function migrate()
             old[k] = nil
         end
         p.ignore = {}
+        old.ignoreAll = old.ignoreAll or {}
         for id, v in pairs(old.ignore or {}) do old.ignoreAll[id] = v end
         old.ignore = nil
         old.profiles[ns.me] = Logic.fillProfile(p)
     end
+    if not old.protectRecords then
+        Logic.migrateProtect(old, keyForName)
+        old.protectRecords = true
+    end
+    local me = profile()
+    if not me.charKey then Logic.claimKey(old, ns.me, SignedSealedDelivered.API.GetCharacterKey()) end
     if not old.rulesetWords then
         Logic.renameRulesets(old.rulesets)
         old.rulesetWords = true

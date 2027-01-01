@@ -267,6 +267,7 @@ SignedSealedDelivered = { API = {
     end,
     IsSelf = function(n) return SignedSealedDelivered.API.NameKey(n) == "tester" end,
     GetRuleset = function() return "PvE" end,
+    GetCharacterKey = function() return "Tester-PvE" end,
     HasImported = function() return ssd.imported end,
     OfferImport = function(name, rows, onDone) ssd.offered = rows; ssd.imported = true; onDone(#rows); return true end,
 } }
@@ -417,11 +418,16 @@ end
 EUI_Bags = Frame.new()
 SaibaSelloutDB = { rulesets = { ["RP PvP Horde"] = { mailLog = { { t = 1, from = "Tester" } }, auctionLog = {} },
     ["PvP Horde"] = { priceHist = {}, priceEach = true }, ["PvP Alliance"] = { priceHist = { [5] = { { t = 1, p = 2 } } }, priceEach = true } },
-    friendProfessions = { ["mira bell"] = { at = 1, skills = {} } } }
+    friendProfessions = { ["mira bell"] = { at = 1, skills = {} } },
+    ignoreAll = { [901] = true }, ignoreExcept = {}, profiles = { Tester = { ignore = { [902] = { untilT = 1 } } } } }
 fire("ADDON_LOADED", "GoingForASong")
 check(SaibaSelloutDB.friendProfessions.mirabell and SaibaSelloutDB.friendProfessions["mira bell"] == nil
     and SaibaSelloutDB.friendKeys == true, "friends' shared professions are re-keyed once by the mail library's name form")
 SaibaSelloutDB.friendProfessions = {}
+check(SaibaSelloutDB.protect[901] and SaibaSelloutDB.protect[901].mode == "all" and SaibaSelloutDB.protect[902]
+    and SaibaSelloutDB.protect[902].characters["Tester-PvE"] and SaibaSelloutDB.ignoreAll == nil
+    and SaibaSelloutDB.profiles.Tester.ignore == nil and SaibaSelloutDB.protectRecords, "old protections become one record per item on login")
+SaibaSelloutDB.protect[901], SaibaSelloutDB.protect[902] = nil, nil
 check(SaibaSelloutDB.rulesets["RPPvP Horde"] and SaibaSelloutDB.rulesets["RP PvP Horde"] == nil
     and SaibaSelloutDB.rulesetWords == true, "rulesets saved under the old words move to the mail library's words once")
 check(SaibaSelloutDB.rulesets["PvP Horde"].priceHist == nil and SaibaSelloutDB.rulesets["PvP Alliance"].priceHist[5],
@@ -555,7 +561,7 @@ fire("MERCHANT_SHOW")
 check(used[1] == true, "auto-sell list sold on open")
 
 fire("MERCHANT_CLOSED"); used = {}
-ns.db().ignore = {}; ns.db().auto = {}
+SaibaSelloutDB.protect = {}; ns.db().auto = {}
 ns.db().opts.grayOn = false
 fire("MERCHANT_SHOW")
 
@@ -595,19 +601,19 @@ end
 -- protection for every character, lifted on this one only, as the bag window reads it
 do
     local d = ns.db()
-    SaibaSelloutDB.ignoreAll[4] = true
+    SaibaSelloutDB.protect[4] = { mode = "all", characters = {} }
     check(d.ignore[4] == true, "protected for every character is protected here")
     ns.Logic.setIgnored(d, 4, false)
-    check(d.ignore[4] == nil and SaibaSelloutDB.ignoreAll[4] == true and SaibaSelloutDB.ignoreExcept[4][d.charName],
-        "Unprotect here lifts it only on this character")
+    check(d.ignore[4] == nil and SaibaSelloutDB.protect[4].mode == "all" and SaibaSelloutDB.protect[4].characters["Tester-PvE"],
+        "Unprotect here lifts it only on this character, by its character key")
     ns.Logic.setIgnored(d, 4, true)
     ns.Logic.setIgnoreScope(d, 4, "none", d.charName)
-    check(d.ignore[4] == nil and SaibaSelloutDB.ignoreAll[4] == nil, "and it can be lifted for all characters")
+    check(d.ignore[4] == nil and SaibaSelloutDB.protect[4] == nil, "and it can be lifted for all characters")
 end
 
 -- the mailbox: Auction items are mailed in one mail, and the history records them
 fire("MERCHANT_CLOSED")
-ns.db().ignore = {}
+SaibaSelloutDB.protect = {}
 used = {}
 ns.Logic.addMailRecipient(ns.db(), 5, "Kyun", nil, false)
 ns.db().queue[5] = "mail"
@@ -1201,7 +1207,7 @@ end
 do
     fire("MERCHANT_CLOSED")
     local d = ns.db()
-    d.queue, d.auto, d.ignore = {}, {}, {}
+    d.queue, d.auto, SaibaSelloutDB.protect = {}, {}, {}
     ns.toggleBags()
     local B = ns.bags
     local function row(name)
@@ -1276,7 +1282,7 @@ end
 -- the footer counts what waits and filters to it
 do
     local d = ns.db()
-    d.queue, d.ignore = { [5] = "mail" }, {}
+    d.queue, SaibaSelloutDB.protect = { [5] = "mail" }, {}
     ns.toggleBags()
     local B = ns.bags
     local mail
@@ -2584,11 +2590,11 @@ do
     local lift = B.liftBox
     check(lift and lift:IsShown() and d.ignore[id] ~= nil, "Unprotect on an everywhere item asks where")
     lift.here:GetScript("OnClick")(lift.here)
-    check(d.ignore[id] == nil and SaibaSelloutDB.ignoreAll[id] ~= nil, "On this character lifts it here only")
+    check(d.ignore[id] == nil and SaibaSelloutDB.protect[id] ~= nil, "On this character lifts it here only")
     ns.Logic.setIgnored(d, id, true)
     B.onAction(krow, "protect", "LeftButton")
     lift.everywhere:GetScript("OnClick")(lift.everywhere)
-    check(d.ignore[id] == nil and SaibaSelloutDB.ignoreAll[id] == nil and SaibaSelloutDB.ignoreExcept[id] == nil,
+    check(d.ignore[id] == nil and SaibaSelloutDB.protect[id] == nil,
         "On all characters lifts it everywhere")
     ns.Logic.setIgnoreScope(d, id, "all", d.charName)
     B.onAction(krow, "protect", "LeftButton")
@@ -2616,8 +2622,8 @@ do
     box.forBtn:GetScript("OnClick")(box.forBtn, "RightButton")
     box.forBtn:GetScript("OnClick")(box.forBtn, "LeftButton")
     box.all:GetScript("OnClick")(box.all)
-    local v = SaibaSelloutDB.ignoreAll[id]
-    check(type(v) == "table" and v.untilT and v.untilT - time() > 2 * 86400 and d.ignoreOwn[id] == nil,
+    local v = SaibaSelloutDB.protect[id]
+    check(v and v.mode == "all" and v.untilAt and v.untilAt - time() > 2 * 86400,
         "All protects it on all characters for 3 days")
     B.onAction(krow, "protect", "LeftButton")
     check(box.whereBtn.text:GetText() == "All characters" and box.forBtn.text:GetText():match("^Keep: 3 days left"),
@@ -2644,7 +2650,7 @@ do
     altRow:GetScript("OnClick")(altRow)
     check(box.whoBtn.text:GetText() == "Alt", "picking a character names it")
     box.all:GetScript("OnClick")(box.all)
-    check(SaibaSelloutDB.profiles.Alt.ignore[id] == true and d.ignore[id] == nil and not box.pick:IsShown(),
+    check(ns.Logic.covers(SaibaSelloutDB.protect[id], "?Alt") and d.ignore[id] == nil and not box.pick:IsShown(),
         "All protects it on the chosen characters only")
     B.onAction(krow, "protect", "LeftButton")
     check(box.whereBtn.text:GetText() == "Some characters..." and box.whoBtn.text:GetText() == "Alt",

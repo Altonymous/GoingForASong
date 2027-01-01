@@ -790,7 +790,8 @@ function bags.liftProtection(e, anchor, andThen)
         if andThen then andThen() end
         bags.update()
     end
-    if not Logic.everywhereFor(d, e.itemID, d.charName) then return lift("here") end
+    local rec = Logic.protection(d, e.itemID)
+    if not (rec and rec.mode == "all") then return lift("here") end
     local f = liftBox()
     f.desc:SetText((e.name or "This item") .. " is protected on all characters. Unprotect it:")
     f.onPick = lift

@@ -72,6 +72,7 @@
 - An item nobody is selling is priced from the last price seen instead of being blocked.
 - Protecting a whole item sets its queues and Auto-Sell entry aside instead of dropping them, and Unprotect brings them back, on every character the protection covers; Unprotect on an item protected for all characters asks whether to lift it on this character (every other character, later ones too, stays protected) or on all characters.
 - Selling never asks for confirmation; the vendor's buyback tab covers a mistake.
+- Protection is kept as one record per item for the account: all characters (with the ones it was lifted on) or only the characters chosen, with one time or level limit. Saved protections move over once on login; a character not yet known by its full name is matched when it next logs in.
 - Bind-on-pickup, quest and account-bound items always count as bound, so they are never sent to the auction house.
 - Each market is filed under the ruleset word Signed, Sealed, Delivered uses (RPPvP, RP, HC), so Going for a Song, Going Rate and the mail library name it the same way; saved history moves over once on login. /gfas debug shows the market and why Going Rate last took or turned down the old prices.
 

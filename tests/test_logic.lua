@@ -155,37 +155,44 @@ end
 do
     local d = L.fillAccount(L.fillProfile({}))
     d.profiles = { Me = L.fillProfile({}), Alt = L.fillProfile({}) }
-    d.ignoreOwn = d.profiles.Me.ignore
-    d.ignore = setmetatable({}, { __index = function(_, id) return d.ignoreOwn[id] or L.everywhereFor(d, id, d.charName) end })
+    d.charName, d.charKey = 'Me', 'Me Self-PvE'
+    d.profiles.Alt.charKey = 'Alt Other-PvE'
+    d.ignore = L.protectView(d)
+    local function on(id, name) return L.covers(L.protection(d, id), L.keyOfProfile(d, name)) end
+    local function rec(id) return L.protection(d, id) end
     L.setIgnored(d, 5, true)
+    eq(rec(5).mode .. ':' .. tostring(rec(5).characters['Me Self-PvE']), 'only:true', 'Protect on this character is only {me}')
     eq(L.ignoreScope(d, 5, 'Me'), 'This character', 'ignored here only')
     L.setIgnoreScope(d, 5, 'all', 'Me')
+    eq(rec(5).mode .. ':' .. tostring(next(rec(5).characters)), 'all:nil', 'All characters is all {}')
     eq(L.ignoreScope(d, 5, 'Me'), 'All characters', 'ignored everywhere')
     eq(#L.ignoreList(d), 1, 'listed once')
     L.setIgnoreScope(d, 5, { Alt = true }, 'Me')
+    eq(rec(5).mode .. ':' .. tostring(rec(5).characters['Alt Other-PvE']), 'only:true', 'Some characters is only {the ticked ones}, by key')
     eq(L.ignoreScope(d, 5, 'Me'), 'Alt', 'ignored on Alt only')
     eq(#L.ignoreList(d), 0, 'not on this character list')
-    d.charName = 'Me'
-    local function everywhere(id, name) return L.everywhereFor(d, id, name) ~= nil end
     L.setIgnoreScope(d, 6, 'all', 'Me')
     L.setIgnored(d, 6, false)
     eq(d.ignore[6], nil, 'unprotecting an everywhere item lifts it on this character')
-    eq(tostring(everywhere(6, 'Alt')) .. tostring(everywhere(6, 'NewAlt')), 'truetrue', 'and every other character, later ones too, keeps it')
-    eq(d.profiles.Alt.ignore[6], nil, 'kept everywhere, not copied to each character')
+    eq(tostring(rec(6).characters['Me Self-PvE']) .. tostring(on(6, 'Alt')), 'truetrue', 'mode all adds me to the exceptions; Alt stays covered')
     eq(L.ignoreScope(d, 6, 'Me'), 'All characters except this character', 'the scope names who it was lifted on')
     eq(#L.ignoreList(d), 0, 'it leaves this character list')
     L.setIgnored(d, 6, true)
-    eq(d.ignoreExcept[6], nil, 'protecting it again here takes this character off the exceptions')
-    eq(d.ignoreOwn[6], nil, 'and saves no protection of its own')
+    eq(rec(6).mode .. ':' .. tostring(next(rec(6).characters)), 'all:nil', 'protecting it again here takes me off the exceptions')
     L.setIgnored(d, 6, true, { days = 1 }, 0, 1)
-    eq(tostring(d.ignoreOwn[6]) .. tostring(d.ignoreExcept[6]), 'nilnil', 'protecting an item already protected here does nothing')
-    d.ignoreExcept[6] = { Alt = true, Me = true }
+    eq(tostring(rec(6).untilAt), 'nil', 'protecting an item already protected here does nothing')
+    rec(6).characters = { ['Alt Other-PvE'] = true, ['Me Self-PvE'] = true }
     L.setIgnored(d, 6, true)
-    eq(tostring(d.ignoreExcept[6].Me) .. tostring(d.ignoreExcept[6].Alt), 'niltrue', 'other characters stay excepted')
-    d.ignoreExcept[6] = nil
-    L.setIgnored(d, 6, false)
+    eq(tostring(rec(6).characters['Me Self-PvE']) .. tostring(rec(6).characters['Alt Other-PvE']), 'niltrue', 'other characters stay excepted')
     L.setIgnoreScope(d, 6, 'none', 'Me')
-    eq(tostring(everywhere(6, 'Alt')) .. tostring(d.ignoreExcept[6]), 'falsenil', 'unprotecting for all characters clears both')
+    eq(rec(6), nil, 'unprotecting on all characters deletes the record')
+    L.setIgnoreScope(d, 7, { Me = true, Alt = true }, 'Me')
+    L.setIgnored(d, 7, false)
+    eq(tostring(on(7, 'Me')) .. tostring(on(7, 'Alt')), 'falsetrue', 'mode only: unprotect here removes me')
+    d.charName, d.charKey = 'Alt', 'Alt Other-PvE'
+    L.setIgnored(d, 7, false)
+    eq(rec(7), nil, 'and an empty set deletes the record')
+    d.charName, d.charKey = 'Me', 'Me Self-PvE'
     local alt = d.profiles.Alt
     alt.queue[8], alt.auto[9] = 'mail', true
     L.setIgnoreScope(d, 8, 'all', 'Me')
@@ -197,41 +204,72 @@ do
     eq(alt.queue[8], nil, 'protecting on a chosen character sets its queue aside')
     L.setIgnoreScope(d, 8, 'me', 'Me')
     eq(alt.queue[8], 'mail', 'and moving the protection off it brings the queue back')
-    d.ignoreAll[9] = { untilT = 10 }
+    rec(9).untilAt = 10
     L.expireIgnores(d, 20, 1)
-    eq(alt.auto[9], true, 'protection for all characters running out brings back another character Auto-Sell')
+    eq(tostring(alt.auto[9]) .. tostring(rec(9)), 'truenil', 'a record running out brings back Auto-Sell on every character it covered')
     alt.queue[8], alt.auto[9] = nil, nil
     L.setIgnoreScope(d, 8, 'none', 'Me')
     L.protectWhole(d, 10, 'all', { days = 3 }, 100, 1)
-    eq(tostring(everywhere(10, 'Alt')) .. tostring(d.ignoreAll[10].untilT), 'true259300', 'All characters for 3 days')
+    eq(tostring(on(10, 'Alt')) .. tostring(rec(10).untilAt), 'true259300', 'All characters for 3 days')
     L.protectWhole(d, 10, 'all', 'keep', 200, 1)
-    eq(d.ignoreAll[10].untilT, 259300, 'keep leaves the timer running')
+    eq(rec(10).untilAt, 259300, 'keep leaves the timer running')
     L.protectWhole(d, 10, 'here', { levels = 5 }, 300, 20)
-    eq(tostring(d.ignoreAll[10]) .. tostring(d.ignoreOwn[10].untilLevel), 'nil25', 'here narrows it to this character, until 5 levels on')
+    eq(tostring(on(10, 'Alt')) .. tostring(rec(10).untilLevel), 'false25', 'here narrows it to this character, until 5 levels on')
+    d.charName, d.charKey = 'Alt', 'Alt Other-PvE'
+    L.expireIgnores(d, 300, 30)
+    eq(rec(10) ~= nil, true, 'a level limit counts only on the character that set it')
+    d.charName, d.charKey = 'Me', 'Me Self-PvE'
     L.protectWhole(d, 10, 'here', nil, 300, 20)
-    eq(d.ignoreOwn[10], true, 'Always replaces the timer')
-    L.setIgnoreScope(d, 10, 'all', 'Me')
-    L.setIgnored(d, 10, false)
-    L.protectWhole(d, 10, 'here', { days = 1 }, 0, 1)
-    eq(tostring(everywhere(10, 'Me')) .. tostring(everywhere(10, 'Alt')), 'truetrue', 'here on an item lifted on this character only takes off the exception')
+    eq(tostring(rec(10).untilLevel) .. tostring(d.ignore[10]), 'niltrue', 'until I unprotect it replaces the limit')
     L.setIgnoreScope(d, 10, 'none', 'Me')
     L.protectWhole(d, 12, { Alt = true, Me = true }, { days = 7 }, 0, 1)
-    eq(tostring(d.ignoreOwn[12].untilT) .. tostring(d.profiles.Alt.ignore[12].untilT), '604800604800', 'some characters, each for 7 days')
+    eq(tostring(on(12, 'Me')) .. tostring(on(12, 'Alt')) .. tostring(rec(12).untilAt), 'truetrue604800', 'some characters, one limit for the record')
     eq(L.ignoreScope(d, 12, 'Me'), 'Alt, This character', 'the scope names them')
     eq(L.ignoreScope(d, 12, 'Me', 1), '2 characters', 'past the most names it gives a count')
     local w = L.protectedWhere(d, 12)
     eq(type(w) == 'table' and tostring(w.Alt) .. tostring(w.Me), 'truetrue', 'the box opens on those characters')
     L.protectWhole(d, 12, 'here', 'keep', 0, 1)
-    eq(tostring(d.profiles.Alt.ignore[12]) .. tostring(d.ignoreOwn[12].untilT), 'nil604800', 'here narrows a set to this character, keeping the timer')
+    eq(tostring(on(12, 'Alt')) .. tostring(rec(12).untilAt), 'false604800', 'here narrows a set to this character, keeping the timer')
     L.protectWhole(d, 12, {}, nil, 0, 1)
-    eq(d.ignoreOwn[12].untilT, 604800, 'nobody chosen changes nothing')
+    eq(rec(12).untilAt, 604800, 'nobody chosen changes nothing')
     eq(L.protectedWhere(d, 12), 'here', 'an item protected only here opens on here')
     L.setIgnoreScope(d, 12, 'none', 'Me')
     eq(table.concat(L.characterNames(d, 'New'), ','), 'Alt,Me,New', 'every character with a profile, and this one')
-    d.profiles.Alt.ignore[7] = true
-    L.setIgnored(d, 7, true)
-    L.setIgnored(d, 7, false)
-    eq(d.profiles.Alt.ignore[7], true, 'unprotecting here leaves another character protection alone')
+    L.setIgnoreScope(d, 13, { Alt = true }, 'Me')
+    L.setIgnored(d, 13, true)
+    L.setIgnored(d, 13, false)
+    eq(on(13, 'Alt'), true, 'unprotecting here leaves another character protection alone')
+    d.ignore[14] = { untilT = 50 }
+    eq(tostring(rec(14).untilAt) .. tostring(d.ignore[14].untilT), '5050', 'writing the view protects here with its limit')
+    d.ignore[14] = nil
+    eq(rec(14), nil, 'and clearing it unprotects')
+end
+
+-- the old per-character lists, the all-characters list and its exceptions become one record per item
+do
+    local acct = {
+        profiles = {
+            Me = { ignore = { [1] = true, [2] = { untilT = 500 }, [4] = true } },
+            Alt = { ignore = { [1] = { untilT = 300 }, [2] = { untilT = 900 }, [3] = { untilLevel = 30 }, [4] = true } },
+            Gone = { ignore = { [5] = true } },
+        },
+        ignoreAll = { [4] = true, [6] = { untilT = 70 } },
+        ignoreExcept = { [4] = { Alt = true, Gone = true }, [6] = { Me = true } },
+    }
+    local keys = { Me = 'Me Self-PvE', Alt = 'Alt Other-PvP' }
+    L.migrateProtect(acct, function(n) return keys[n] end)
+    local p = acct.protect
+    eq(p[1].mode .. ':' .. tostring(p[1].characters['Me Self-PvE']) .. ':' .. tostring(p[1].untilAt), 'only:true:nil', 'a character protection becomes only {that character}; for good wins over a limit elsewhere')
+    eq(tostring(p[2].characters['Me Self-PvE']) .. tostring(p[2].characters['Alt Other-PvP']) .. p[2].untilAt, 'truetrue900', 'the same item on two characters is one record, the later limit kept')
+    eq(p[3].untilLevel .. ':' .. p[3].levelOf, '30:Alt Other-PvP', 'a level limit keeps the character it counts on')
+    eq(tostring(p[4].mode) .. ':' .. tostring(p[4].characters['Alt Other-PvP']) .. ':' .. tostring(p[4].characters['?Gone']),
+        'all:nil:true', 'all characters keeps its exceptions, less a character that protected it itself')
+    eq(p[5].characters['?Gone'], true, 'a character Syndicator does not know is kept by name until it logs in')
+    eq(p[6].mode .. ':' .. tostring(p[6].characters['Me Self-PvE']) .. ':' .. p[6].untilAt, 'all:true:70', 'an exception and a limit on all characters carry over')
+    eq(tostring(acct.ignoreAll) .. tostring(acct.ignoreExcept) .. tostring(acct.profiles.Me.ignore), 'nilnilnil', 'the old fields go')
+    eq(acct.profiles.Alt.charKey, 'Alt Other-PvP', 'each known character keeps its key')
+    L.claimKey(acct, 'Gone', 'Gone Again-PvE')
+    eq(tostring(p[5].characters['?Gone']) .. tostring(p[5].characters['Gone Again-PvE']), 'niltrue', 'logging in swaps the name for the key')
 end
 
 do
@@ -671,7 +709,8 @@ do
     d.queue[9] = "mail:always"
     d.keep[9] = 3
     eq(table.concat(L.tags(d, e), ","), "Keep 3,Mail always", "tags list the amount kept and the queue")
-    d.ignore[9], d.auto[9], d.override = { by = "t" }, true, { [9] = "auction" }
+    d.ignore[9] = { by = "t" }
+    d.auto[9], d.override = true, { [9] = "auction" }
     eq(table.concat(L.tags(d, e), ","), "Protected,Auto-Sell,Pass", "protection, Auto-Sell and a pass")
     d.ignore[9], d.auto[9], d.keep[9], d.override = nil, nil, nil, nil
     d.queue[9] = "vendor"
