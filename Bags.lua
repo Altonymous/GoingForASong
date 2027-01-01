@@ -1236,6 +1236,9 @@ function bags.onRowClick(row, button)
     end
     local e = rec.e
     if hasActs and not rec.stack and button == "MiddleButton" then return bags.toggleProtect(row) end
+    if hasActs and state().area == "gfas:mail" and button == "RightButton" and ns.attachToCurrentMail then
+        return ns.attachToCurrentMail(e)
+    end
     if hasActs and not rec.stack and IsAltKeyDown and IsAltKeyDown() and not IsControlKeyDown() and not IsShiftKeyDown() then
         return bags.queueRecommended(row, button)
     end

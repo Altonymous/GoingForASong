@@ -3,6 +3,7 @@ local Logic, Skin = ns.Logic, ns.Skin
 
 local SSD = SignedSealedDelivered.API
 local PAD, W = 12, 280
+local SLOTS, SLOT_W = 12, 38
 -- the game's postage is 30 copper for each item attached
 local POSTAGE = 30
 
@@ -52,8 +53,35 @@ local function panel()
     p.what = Skin.fs(p, 12, "text", "LEFT")
     p.what:SetPoint("TOPLEFT", p.why, "BOTTOMLEFT", 0, -12)
     p.what:SetWidth(W - PAD * 2)
+    -- the first mail's attachments, two rows of six; a click takes one out of this mail, and it stays queued
+    p.slots = {}
+    for i = 1, SLOTS do
+        local b = CreateFrame("Button", nil, p)
+        b:SetSize(SLOT_W, SLOT_W)
+        b:SetPoint("TOPLEFT", p.what, "BOTTOMLEFT", ((i - 1) % 6) * (SLOT_W + 4), -10 - math.floor((i - 1) / 6) * (SLOT_W + 4))
+        b.bg = Skin.tex(b, "BACKGROUND", "field")
+        b.bg:SetAllPoints()
+        Skin.border(b)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetPoint("TOPLEFT", 1, -1)
+        b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+        b.count = Skin.fs(b, 11, "text", "RIGHT")
+        b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+        b:SetScript("OnClick", function(self) if self.item then ns.takeOutOfMail(self.item) end end)
+        b:SetScript("OnEnter", function(self)
+            if not self.item then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            if self.item.link then GameTooltip:SetHyperlink(self.item.link) end
+            GameTooltip:AddLine("Click to take it out of this mail. It stays queued for the next.", 0.6, 0.6, 0.6, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        p.slots[i] = b
+    end
+    p.more = Skin.fs(p, 11, "dim", "LEFT")
+    p.more:SetPoint("TOPLEFT", p.slots[7], "BOTTOMLEFT", 0, -4)
     p.postage = Skin.fs(p, 12, "text", "LEFT")
-    p.postage:SetPoint("TOPLEFT", p.what, "BOTTOMLEFT", 0, -10)
+    p.postage:SetPoint("TOPLEFT", p.more, "BOTTOMLEFT", 0, -8)
     -- money or cash on delivery, one at a time, in boxes typed in at once
     p.moneyBtn = Skin.button(p, "Send money", 110, 20, 11)
     p.moneyBtn:SetPoint("TOPLEFT", p.postage, "BOTTOMLEFT", 0, -12)
@@ -104,11 +132,59 @@ local function sendable()
     return out
 end
 
+-- For this visit only: items taken out of a person's mail, and items right-clicked into it, by the group's key
+ns.mailOut, ns.mailExtra = {}, {}
+local function groupKey(g) return (g.forPost and "post:" or "") .. (g.name or ""):gsub("%-.*$", ""):lower() end
+
+-- the group as it will be sent: without what was taken out, with what was right-clicked in
+local function asSent(g)
+    local key = groupKey(g)
+    local out, extra = ns.mailOut[key] or {}, ns.mailExtra[key] or {}
+    local items, count, seen = {}, 0, {}
+    for _, it in ipairs(g.items) do
+        if not out[it.row.itemID] then
+            items[#items + 1] = it
+            count = count + it.give
+            seen[it.row.itemID] = true
+        end
+    end
+    for _, it in ipairs(extra) do
+        if not seen[it.row.itemID] and not out[it.row.itemID] then
+            items[#items + 1] = it
+            count = count + it.give
+        end
+    end
+    return { name = g.name, forPost = g.forPost, items = items, count = count, key = key }
+end
+ns.mailAsSent = asSent
+
 local function current()
     local list = sendable()
     if #list == 0 then return nil, list end
     local i = ((ns.mailSkip or 0) % #list) + 1
-    return list[i], list, i
+    return asSent(list[i]), list, i
+end
+
+function ns.takeOutOfMail(item)
+    local g = current()
+    if not g then return end
+    ns.mailOut[g.key] = ns.mailOut[g.key] or {}
+    ns.mailOut[g.key][item.itemID] = true
+    ns.paintMailPanel()
+end
+
+-- Right-click on a row at the mailbox: into the mail being filled, whether queued or not
+function ns.attachToCurrentMail(e)
+    local g = current()
+    if not g then return ns.notice("Pick who gets a mail first: Mail on an item asks who.") end
+    local row = ns.stackedRow(e)
+    local free = ns.bags.mailFree(row)
+    if free <= 0 or e.bound then return ns.notice("Nothing of it can be mailed.") end
+    if ns.mailOut[g.key] then ns.mailOut[g.key][e.itemID] = nil end
+    ns.mailExtra[g.key] = ns.mailExtra[g.key] or {}
+    for _, it in ipairs(ns.mailExtra[g.key]) do if it.row.itemID == e.itemID then return ns.paintMailPanel() end end
+    table.insert(ns.mailExtra[g.key], { row = row, give = free, short = 0 })
+    ns.paintMailPanel()
 end
 
 local function whyFor(name, forPost)
@@ -130,6 +206,8 @@ function ns.paintMailPanel()
     p:Show()
     local g, list, i = current()
     if not g then
+        for _, b in ipairs(p.slots) do b.item = nil; b.icon:SetTexture(nil); b.count:SetText("") end
+        p.more:SetText("")
         p.title:SetText("Send mail")
         p.to:SetText("")
         p.why:SetText("Nothing queued for Mail has someone picked. Mail on an item asks who.")
@@ -144,10 +222,22 @@ function ns.paintMailPanel()
         p.group = g.name
         p.to:SetText(g.name)
     end
-    local stacks = 0
+    local stacks, planned = 0, {}
     for _, it in ipairs(g.items) do
-        if it.give > 0 then stacks = stacks + #ns.mailPlan(it.row, it.give) end
+        if it.give > 0 then
+            for _, s in ipairs(ns.mailPlan(it.row, it.give)) do
+                stacks = stacks + 1
+                planned[#planned + 1] = s
+            end
+        end
     end
+    for n, b in ipairs(p.slots) do
+        local s = planned[n]
+        b.item = s
+        b.icon:SetTexture(s and (s.icon or (C_Item.GetItemIconByID and C_Item.GetItemIconByID(s.itemID))) or nil)
+        b.count:SetText(s and s.take > 1 and s.take or "")
+    end
+    p.more:SetText(stacks > SLOTS and ("and " .. (stacks - SLOTS) .. " more in the next mail" .. (stacks > 2 * SLOTS and "s" or "")) or "")
     local mails = math.max(1, math.ceil(stacks / 12))
     p.title:SetText("Send mail" .. (#list > 1 and ("  |cff8898a8" .. i .. " of " .. #list .. "|r") or ""))
     p.why:SetText(whyFor(g.name, g.forPost))
@@ -180,7 +270,7 @@ function ns.sendMailNow()
     local id, why = ns.sendGroup(g, to, p.cod and copper or 0, not p.cod and copper or 0)
     if id then for _, eb in ipairs(p.coins) do eb:SetText("") end end
     p.lastWhy = why
-    if id then ns.mailSending = id end
+    if id then ns.mailSending, p.sentKey = id, g.key end
     if not id and why then ns.alert(why) end
     ns.paintMailPanel()
 end
@@ -188,6 +278,8 @@ end
 SSD.RegisterCallback("RunFinished", function(sendRunId, how, reason)
     if ns.mailSending ~= sendRunId then return end
     ns.mailSending = nil
+    local sentKey = ns.mailPanel and ns.mailPanel.sentKey
+    if sentKey then ns.mailOut[sentKey], ns.mailExtra[sentKey] = nil, nil end
     if ns.mailPanel then
         ns.mailPanel.lastWhy = how == "done" and "Sent." or (reason or "Stopped.")
         ns.mailPanel.group = nil
@@ -197,6 +289,7 @@ end)
 
 SSD.RegisterCallback("MailboxClosed", function()
     ns.mailSkip, ns.mailSending = nil, nil
+    ns.mailOut, ns.mailExtra = {}, {}
     if ns.mailPanel then ns.mailPanel.lastWhy, ns.mailPanel.group = nil, nil end
 end)
 

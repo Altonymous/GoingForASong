@@ -676,6 +676,27 @@ do
     local head = false
     for _, rec in ipairs(B.data) do if rec.kind == "parent" and rec.node.name == "To Alt (to post)" then head = true end end
     check(head, "under a To Alt (to post) header")
+    -- the Send panel shows the first mail's attachments; a click takes one out for this mail only
+    ns.mailSkip = 0
+    local panelG
+    for i = 1, 5 do
+        ns.paintMailPanel()
+        panelG = select(1, ns.mailAsSent(B.mailGroups[((ns.mailSkip or 0) % #B.mailGroups) + 1]))
+        if panelG.forPost then break end
+        ns.mailSkip = (ns.mailSkip or 0) + 1
+    end
+    local sp = ns.mailPanel
+    check(sp.slots[1].item and sp.slots[1].item.itemID == 1, "the Send panel shows what goes in the mail, in its slots")
+    sp.slots[1]:GetScript("OnClick")(sp.slots[1])
+    ns.paintMailPanel()
+    check(rawget(sp.slots[1], "item") == nil and d.queue[1] == "once", "clicking a slot takes it out of this mail, and it stays queued")
+    local extraRow
+    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.itemID == 1 and not r.rec.stack then extraRow = r end end
+    extraRow:GetScript("OnClick")(extraRow, "RightButton")
+    ns.paintMailPanel()
+    check(rawget(sp.slots[1], "item") and sp.slots[1].item.itemID == 1, "right-clicking a row in Mail puts it in the mail being filled")
+    ns.mailOut, ns.mailExtra = {}, {}
+    ns.mailSkip = nil
     local held1 = 0
     for _, e in ipairs(ns.entries) do if e.itemID == 1 then held1 = held1 + e.count end end
     local runId = ns.sendGroup(g)
