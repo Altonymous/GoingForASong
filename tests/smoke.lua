@@ -3417,6 +3417,21 @@ do
     local screenWas = { UIParent.w, UIParent.h }
     UIParent.w, UIParent.h = 2560, 1440
     A.setEnabled(true)
+    do
+        local shownWas, whereWas = f:IsShown(), ns.where
+        ns.where = function() return nil end
+        A.setEnabled(false)
+        f:Show()
+        B.update()
+        local h = B.makeRoomHandle
+        check(h and h:IsShown(), "with the new design off, away from every place, the Make room button shows outside Inventory")
+        A.setEnabled(true)
+        check(not h:IsShown(), "turning the new design on hides the Make room button at once, with no reload")
+        B.update()
+        check(not h:IsShown() and A.button:IsShown(), "and it stays hidden on every repaint, leaving only the Activity button")
+        ns.where = whereWas
+        if not shownWas then f:Hide() end
+    end
     check(A.button and A.button:IsShown() and B.gutter == A.GUTTER, "turned on, the Activity button shows on Inventory's right edge in its own strip")
     A.toggle()
     local s = A.state()
