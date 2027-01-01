@@ -130,7 +130,7 @@ end
 local ACT_W = #BagLogic.ACTIONS * (ACT_SIZE + ACT_GAP) + 10
 -- the fourth field marks a column of the item lists only: History and the logs have no use for it
 local COLS = { { "tags", "Tags", 110, true }, { "ilvl", "iLvl", 44, true }, { "req", "Req", 44, true }, { "count", "#", 50 },
-    { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 } }
+    { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 }, { "worth", "Worth", 90, true } }
 local HIDDEN_AT_FIRST = { req = true }
 -- nothing can be done to an item while it is in the bank, so the bank has no Actions column
 if hasActs then COLS[#COLS + 1] = { "actions", "Actions", ACT_W } end
@@ -220,6 +220,11 @@ end
 
 local function cell(e, key)
     local count = e.count or 1
+    if key == "worth" then
+        local v, why = BagLogic.worth(e, db().opts, db().ignore[e.itemID] ~= nil)
+        if not v then return "|cff8898a8" .. why .. "|r", "" end
+        return Logic.money(v), why
+    end
     if key == "count" then
         local stacks = e.stacks and #e.stacks or 1
         return count > 1 and tostring(count) or "", stacks > 1 and (stacks .. " stacks") or ""
@@ -1698,7 +1703,7 @@ end
 
 -- Right-click a column header: show or hide the value columns, or put every column back as it started
 local HIDEABLE = { { "tags", "Tags" }, { "ilvl", "iLvl" }, { "req", "Required level" }, { "count", "#" }, { "vendor", "Vendor" },
-    { "ah", "Auction" }, { "profit", "Profit" } }
+    { "ah", "Auction" }, { "profit", "Profit" }, { "worth", "Worth" } }
 if hasActs then HIDEABLE[#HIDEABLE + 1] = { "actions", "Actions" } end
 function bags.columnMenu(anchor)
     local m = bags.colMenu
@@ -2758,7 +2763,8 @@ function bags.build()
             -- History keeps its own sort: its columns mean other things
             local kf, df = "sortKey", "descending"
             if inHistory() then kf, df = "histSort", "histDesc" end
-            local textCol = self.key == "name" or (kf == "histSort" and self.key == "vendor")
+            -- Worth is for finding what to destroy, so its first click puts the cheapest at the top
+            local textCol = self.key == "name" or (kf == "histSort" and self.key == "vendor") or self.key == "worth"
             if s[kf] ~= self.key then s[kf], s[df] = self.key, not textCol
             elseif s[df] == (not textCol) then s[df] = not s[df]
             else s[kf], s[df] = nil, nil end

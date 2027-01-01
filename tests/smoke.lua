@@ -2363,6 +2363,9 @@ do
     bagItems[6] = nil
     Enum, C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots = savedEnum, slots, free
 
+    check(ns.bags.itemCell({ itemID = 99, count = 1, vendorUnit = 0 }, "worth"):find("no price", 1, true),
+        "Worth says no price, not zero, for an item with neither price")
+    check(ns.bags.itemCell({ itemID = 98, count = 3, vendorUnit = 7 }, "worth") ~= "", "and a vendor total for one with a price")
     check(ns.bags.bankBtn, "the bags window has a Bank icon")
     -- the Hearthstone is protected and anchored along the divider's chain; a bare texture there breaks the build
     check(rawget(ns.bags.topDivider, "line"), "the top bar divider is a frame, not a texture")
