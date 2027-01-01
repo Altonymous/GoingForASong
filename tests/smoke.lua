@@ -3298,8 +3298,8 @@ do
     check(#lines == 2 and lines[1][2] == "does not buy it" and lines[1][3] == "unknown" and lines[2][2] == "no price seen" and lines[2][3] == "unknown",
         "with their toggles on, the vendor and auction lines show even when the value is unknown, greyed")
     lines = T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false }, look)
-    check(#lines == 3 and lines[1][1] == "Disenchant" and plain(lines[1][2]) == "at least 1s 80c",
-        "gear shows what disenchanting is expected to give, a floor while a material has no price")
+    check(#lines == 3 and lines[1][1] == "Disenchant" and lines[1][2] == "",
+        "gear gets a Disenchant heading with no total on the right")
     check(lines[2][1] == "   (80%) Strange Dust x1-2" and lines[2][2] == "1s 50c" and lines[2][3] == "material",
         "then each material with its chance before its name and its auction price each on the right")
     check(lines[3][1] == "   (20%) Lesser Magic Essence x1" and lines[3][2] == "no price seen" and lines[3][3] == "material unknown",
@@ -3308,14 +3308,14 @@ do
         { price = look.price, disenchant = look.disenchant, money = ns.Logic.plainMoney, chance = function(p) return "[" .. p .. "]" end })[2][1]) == 0,
         "the chance field comes from the look, so the game pads it to a fixed width")
     local off = { tipVendor = false, tipAuction = false }
-    check(#T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false, tipMaterials = false }, look) == 1,
-        "the materials can be turned off")
+    check(#T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false, tipMaterials = false }, look) == 0,
+        "with the materials off the heading goes too, as it has nothing under it")
     check(#T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false, tipDisenchant = false }, look) == 0,
         "and the disenchant block")
     check(#T.lines({ itemID = 10, count = 1, vendor = 13 }, off, look) == 0, "an item that cannot be disenchanted gets no Disenchant lines")
     prices[20] = nil
-    lines = T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false, tipMaterials = false }, look)
-    check(lines[1][2] == "no material prices seen" and lines[1][3] == "unknown", "with no material priced, the Disenchant line still shows and says so")
+    lines = T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false }, look)
+    check(#lines == 3 and lines[2][2] == "no price seen" and lines[3][2] == "no price seen", "with no material priced, each material says so")
     prices[20] = { 150, now }
     check(#T.lines({ itemID = 10, count = 1, vendor = 13 }, { tipVendor = false, tipAuction = false }, look) == 0,
         "and the vendor and auction lines")

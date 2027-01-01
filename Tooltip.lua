@@ -84,26 +84,15 @@ function Tooltip.lines(item, opts, look)
             add("Auction", "no price seen", "unknown")
         end
     end
-    local wantValue = on(opts, "tipDisenchant")
-    local de = wantValue and look.disenchant and look.disenchant(item.link, item.itemID)
+    -- a heading over the materials, each with the price of one: an expected total read as a sum that did not add up
+    local de = on(opts, "tipDisenchant") and on(opts, "tipMaterials") and look.disenchant and look.disenchant(item.link, item.itemID)
     if de and de.results and #de.results > 0 then
-        local value, unpriced, units = 0, 0, {}
-        for k, r in ipairs(de.results) do
+        add("Disenchant", "")
+        for _, r in ipairs(de.results) do
             local unit = look.price and look.price(nil, r.materialItemId)
-            if unit and unit > 0 then
-                units[k] = unit
-                value = value + (r.chancePercent / 100) * r.averageQuantity * unit
-            else unpriced = unpriced + 1 end
-        end
-        if unpriced == #de.results then add("Disenchant", "no material prices seen", "unknown")
-        elseif unpriced > 0 then add("Disenchant" .. suffix, GREY .. "at least|r " .. money(value * times))
-        else add("Disenchant" .. suffix, money(value * times)) end
-        if on(opts, "tipMaterials") then
-            for k, r in ipairs(de.results) do
-                local label = "   " .. pct(r.chancePercent) .. " " .. (r.materialName or ("item " .. r.materialItemId)) .. " " .. range(r)
-                if units[k] then add(label, money(units[k]), "material")
-                else add(label, "no price seen", "material unknown") end
-            end
+            local label = "   " .. pct(r.chancePercent) .. " " .. (r.materialName or ("item " .. r.materialItemId)) .. " " .. range(r)
+            if unit and unit > 0 then add(label, money(unit), "material")
+            else add(label, "no price seen", "material unknown") end
         end
     end
     return out
