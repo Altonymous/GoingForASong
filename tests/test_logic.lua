@@ -185,6 +185,22 @@ do
     L.setIgnored(d, 6, false)
     L.setIgnoreScope(d, 6, 'none', 'Me')
     eq(tostring(everywhere(6, 'Alt')) .. tostring(d.ignoreExcept[6]), 'falsenil', 'unprotecting for all characters clears both')
+    local alt = d.profiles.Alt
+    alt.queue[8], alt.auto[9] = 'mail', true
+    L.setIgnoreScope(d, 8, 'all', 'Me')
+    L.setIgnoreScope(d, 9, 'all', 'Me')
+    eq(tostring(alt.queue[8]) .. tostring(alt.auto[9]), 'nilnil', 'protecting for all characters sets aside another character queue and Auto-Sell')
+    L.setIgnoreScope(d, 8, 'none', 'Me')
+    eq(alt.queue[8], 'mail', 'unprotecting on all characters brings that character queue back')
+    L.setIgnoreScope(d, 8, { Alt = true }, 'Me')
+    eq(alt.queue[8], nil, 'protecting on a chosen character sets its queue aside')
+    L.setIgnoreScope(d, 8, 'me', 'Me')
+    eq(alt.queue[8], 'mail', 'and moving the protection off it brings the queue back')
+    d.ignoreAll[9] = { untilT = 10 }
+    L.expireIgnores(d, 20, 1)
+    eq(alt.auto[9], true, 'protection for all characters running out brings back another character Auto-Sell')
+    alt.queue[8], alt.auto[9] = nil, nil
+    L.setIgnoreScope(d, 8, 'none', 'Me')
     d.profiles.Alt.ignore[7] = true
     L.setIgnored(d, 7, true)
     L.setIgnored(d, 7, false)

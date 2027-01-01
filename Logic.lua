@@ -257,7 +257,10 @@ function Logic.expireIgnores(db, now, level)
         for id, v in pairs(t) do
             if expired(v, now, level) then
                 t[id] = nil
-                if t == db.ignoreAll and db.ignoreExcept then db.ignoreExcept[id] = nil end
+                if t == db.ignoreAll then
+                    if db.ignoreExcept then db.ignoreExcept[id] = nil end
+                    Logic.settleProfiles(db, id)
+                end
                 Logic.unpark(db, id)
             end
         end
@@ -302,12 +305,11 @@ function Logic.setIgnoreScope(db, id, scope, me)
     own[id] = nil
     if db.ignoreAll then db.ignoreAll[id] = nil end
     if db.ignoreExcept then db.ignoreExcept[id] = nil end
-    if scope == "none" then return end
     if scope == "all" then
         db.ignoreAll[id] = v
     elseif scope == "me" then
         own[id] = v
-    else
+    elseif type(scope) == "table" then
         for name in pairs(scope) do
             if name == me then
                 own[id] = v
@@ -315,6 +317,19 @@ function Logic.setIgnoreScope(db, id, scope, me)
                 db.profiles[name] = db.profiles[name] or Logic.fillProfile({})
                 db.profiles[name].ignore[id] = v
             end
+        end
+    end
+    Logic.settleProfiles(db, id)
+end
+
+-- Every character's queues and Auto-Sell entry are kept in its own profile, so a change of who is protected sets
+-- them aside or brings them back on each character it reaches, not only the one playing.
+function Logic.settleProfiles(db, id)
+    for name, p in pairs(db.profiles or {}) do
+        if p.ignore[id] ~= nil or Logic.everywhereFor(db, id, name) ~= nil then
+            Logic.unqueueRisky(p, id)
+        else
+            Logic.unpark(p, id)
         end
     end
 end
