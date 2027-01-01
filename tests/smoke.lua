@@ -2873,7 +2873,11 @@ do
     check(asked == 1 and #sent == 0, "sharing professions asks first, once, and sends nothing until a yes")
     ns.heardFriend("GFAS", "P1:197", 42)
     check(#sent == 0 and ns.bnetWhy("Mira") == "Battle.net friend, Tailoring", "a friend's share still shows, with no answer sent")
-    StaticPopupDialogs.GOINGFORASONG_SHARE_PROFESSIONS.OnCancel()
+    local dialog = StaticPopupDialogs.GOINGFORASONG_SHARE_PROFESSIONS
+    check(dialog.noCancelOnEscape, "Escape closes the question without answering it")
+    dialog.OnCancel(nil, nil, "override")
+    check(SaibaSelloutDB.shareProfessions == nil, "nor does another popup taking its place")
+    dialog.OnCancel(nil, nil, "clicked")
     ns.tellFriends()
     check(SaibaSelloutDB.shareProfessions == false and #sent == 0 and asked == 1, "after a no, nothing goes and it does not ask again")
     StaticPopup_Show = realShow

@@ -111,12 +111,15 @@ end
 if StaticPopupDialogs then
     StaticPopupDialogs["GOINGFORASONG_SHARE_PROFESSIONS"] = {
         text = "Share your characters' professions with Battle.net friends who use Going for a Song?",
-        button1 = YES, button2 = NO, timeout = 0, whileDead = 1, hideOnEscape = 1,
+        -- Escape, or another popup taking its place, leaves it unanswered, to ask again next session; only No is a no
+        button1 = YES, button2 = NO, timeout = 0, whileDead = 1, hideOnEscape = 1, noCancelOnEscape = 1,
         OnAccept = function()
             SaibaSelloutDB.shareProfessions = true
             ns.tellFriends()
         end,
-        OnCancel = function() SaibaSelloutDB.shareProfessions = false end,
+        OnCancel = function(_, _, reason)
+            if reason == nil or reason == "clicked" then SaibaSelloutDB.shareProfessions = false end
+        end,
     }
 end
 
