@@ -64,6 +64,7 @@
 
 **Changed**
 - Settings choices open a list to pick from (click, then pick) instead of stepping through on each click, and every Settings number has up and down buttons, follows the mouse wheel, and keeps within its range (a number typed past either end is set to it).
+- The post panel's quantity and its gold, silver and copper boxes have up and down buttons and follow the mouse wheel; a coin steps over into the next, so a silver down from 1g 0s is 99s, and the price never goes below 1 copper.
 - Auction prices, price checks, posting and the auction history (posted, sold, expired) come from Going Rate, now a required addon; no other auction addon is needed. The prices this addon saw before go over to Going Rate once, without asking, and are cleared once it takes them; the old auction history still shows for the time before Going Rate until it ages out.
 - Categories come from Songbook, Categorizor's new name; Songbook is the required dependency in its place.
 - The sidebar has two parts. Views on top (All Items, now with an icon, Recent Items, Protected, Auction and History) pick what the list shows; Categories below the rule filter within that view, so Protected or Recent Items can be narrowed to one category. Click a category again, or All Items, to clear the filter; switching views clears it too. At the auction house the window opens on Auction (everything that can be listed: not bound, not protected); it leaves the sidebar when the auction house closes, and the window goes back to the view you had.

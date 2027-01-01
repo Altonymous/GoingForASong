@@ -85,6 +85,24 @@ function Skin.textBox(parent, w, letters, h)
     return eb
 end
 
+-- Up and down buttons on the right of a number box, and the mouse wheel over either; step(1) or step(-1) runs.
+function Skin.steps(eb, step)
+    local parent = eb:GetParent()
+    local h = eb:GetHeight()
+    local up = Skin.button(parent, "+", 16, h / 2, 9)
+    up:SetPoint("TOPLEFT", eb, "TOPRIGHT", 0, 0)
+    local down = Skin.button(parent, "-", 16, h / 2, 9)
+    down:SetPoint("BOTTOMLEFT", eb, "BOTTOMRIGHT", 0, 0)
+    up:SetScript("OnClick", function() step(1) end)
+    down:SetScript("OnClick", function() step(-1) end)
+    for _, w in ipairs({ eb, up, down }) do
+        w:EnableMouseWheel(true)
+        w:SetScript("OnMouseWheel", function(_, delta) step(delta > 0 and 1 or -1) end)
+    end
+    eb.up, eb.down = up, down
+    return up, down
+end
+
 -- A number box with up and down buttons; the mouse wheel steps it while the pointer is over any part of it.
 -- onChange(n) runs on every change, typed or stepped. Off, it fades and takes no input, keeping its place.
 -- SetValue(n, true) shows n without running onChange, for painting a stored value.
@@ -94,10 +112,6 @@ function Skin.stepper(parent, w, lo, hi, onChange)
     f.lo, f.hi = lo, hi
     f.eb = Skin.editBox(f, w, #tostring(hi), 22)
     f.eb:SetPoint("LEFT")
-    f.up = Skin.button(f, "+", 16, 11, 9)
-    f.up:SetPoint("TOPLEFT", f.eb, "TOPRIGHT", 0, 0)
-    f.down = Skin.button(f, "-", 16, 11, 9)
-    f.down:SetPoint("BOTTOMLEFT", f.eb, "BOTTOMRIGHT", 0, 0)
     function f.GetValue()
         return math.max(f.lo, math.min(f.hi, tonumber(f.eb:GetText()) or f.lo))
     end
@@ -117,12 +131,9 @@ function Skin.stepper(parent, w, lo, hi, onChange)
         if not on then f.eb:ClearFocus() end
     end
     local function step(d) if f.on ~= false then f:SetValue(f.GetValue() + d) end end
-    f.up:SetScript("OnClick", function() step(1) end)
-    f.down:SetScript("OnClick", function() step(-1) end)
-    for _, w2 in ipairs({ f, f.eb, f.up, f.down }) do
-        w2:EnableMouseWheel(true)
-        w2:SetScript("OnMouseWheel", function(_, delta) step(delta > 0 and 1 or -1) end)
-    end
+    f.up, f.down = Skin.steps(f.eb, step)
+    f:EnableMouseWheel(true)
+    f:SetScript("OnMouseWheel", function(_, delta) step(delta > 0 and 1 or -1) end)
     f.eb:SetScript("OnTextChanged", function(self, byUser)
         if byUser and onChange then onChange(f.GetValue()) end
     end)

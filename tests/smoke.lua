@@ -1556,6 +1556,26 @@ do
     P.copper:SetText("")
     P.gold:GetScript("OnTextChanged")(P.gold, true)
     check(ns.listingFor(B.postNextE) == 20000 and P.how:GetText() == "Typed by you", "a typed price is used as it is")
+    check(P.copper.up and P.copper.down and P.gold.up and P.qty.up, "the quantity and each coin box have up and down buttons")
+    P.copper.up:GetScript("OnClick")(P.copper.up)
+    check(ns.listingFor(B.postNextE) == 20001 and P.copper:GetText() == "1", "copper up adds a copper")
+    P.silver:GetScript("OnMouseWheel")(P.silver, -1)
+    check(ns.listingFor(B.postNextE) == 19901 and P.gold:GetText() == "1" and P.silver:GetText() == "99",
+        "the wheel down over silver takes a silver, borrowing from the gold")
+    P.gold.down:GetScript("OnClick")(P.gold.down)
+    P.gold.down:GetScript("OnClick")(P.gold.down)
+    check(ns.listingFor(B.postNextE) == 1, "stepping below nothing stops at one copper")
+    do
+        local e = B.postNextE
+        local was, most = ns.sale(e).qty, ns.available(e)
+        ns.sale(e).qty = most
+        ns.postRefresh()
+        P.qty.up:GetScript("OnClick")(P.qty.up)
+        check(ns.saleQty(e) == most, "the quantity never steps past what can be posted")
+        P.qty:GetScript("OnMouseWheel")(P.qty, -1)
+        check(most == 1 or (ns.saleQty(e) == most - 1 and P.qty:GetText() == tostring(most - 1)), "and the wheel steps it down")
+        ns.sale(e).qty = was
+    end
     P.tiers[1]:GetScript("OnClick")(P.tiers[1])
     check(ns.sale(B.postNextE).price == nil and ns.pickedPrice(B.postNextE) == 5000, "clicking a listing follows it instead")
     d.keep[1] = nil
@@ -2837,6 +2857,9 @@ do
     check(o.staleNum == 4, "up adds one and saves it")
     sn.eb:GetScript("OnMouseWheel")(sn.eb, -1)
     check(o.staleNum == 3, "the wheel over the box steps it down")
+    sn:GetScript("OnMouseWheel")(sn, 1)
+    check(o.staleNum == 4, "and over the gap beside it too")
+    sn:SetValue(3)
     sn.eb:SetText("0")
     sn.eb:GetScript("OnEditFocusLost")(sn.eb)
     check(o.staleNum == 1 and sn.eb:GetText() == "1", "a number under its least is raised to it")

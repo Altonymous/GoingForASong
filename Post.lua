@@ -304,14 +304,21 @@ local function build()
         ns.sale(e).qty = n and n > 0 and math.min(n, ns.available(e)) or nil
         ns.postRefresh()
     end)
+    local qtyUp = Skin.steps(p.qty, function(d)
+        local e = current()
+        if not e then return end
+        ns.sale(e).qty = ns.saleQty(e) + d
+        p.qty:ClearFocus()
+        ns.postRefresh()
+    end)
     p.max = button(p, "Max", 44, BOX_H)
-    p.max:SetPoint("LEFT", p.qty, "RIGHT", 4, 0)
+    p.max:SetPoint("LEFT", qtyUp, "RIGHT", 4, 0)
     p.max:SetScript("OnClick", function()
         local e = current()
         if e then ns.sale(e).qty = nil; p.qty:ClearFocus(); ns.postRefresh() end
     end)
     tip(p.max, "Max", "Post everything above the amount you keep.")
-    local durX = PAD + 52 + 4 + 44 + 12
+    local durX = PAD + 52 + 16 + 4 + 44 + 12
     local durL = label(p, "Duration", 12)
     durL:SetPoint("TOPLEFT", durX, fieldsY)
     p.durations = {}
@@ -332,10 +339,19 @@ local function build()
     priceL:SetPoint("TOPLEFT", qtyL, "BOTTOMLEFT", 0, -(4 + BOX_H + GAP))
     local share = (inner - 12) / 3.3
     local x = 0
-    for _, part in ipairs({ { "gold", "g", 6, share * 1.3 }, { "silver", "s", 2, share }, { "copper", "c", 2, share } }) do
-        local eb = editBox(p, part[4], part[3], BOX_H, 22)
+    -- a coin's step carries over, so copper past 99 adds a silver
+    for _, part in ipairs({ { "gold", "g", 6, share * 1.3, 10000 }, { "silver", "s", 2, share, 100 }, { "copper", "c", 2, share, 1 } }) do
+        local eb = editBox(p, part[4] - 16, part[3], BOX_H, 22)
         eb:SetPoint("TOPLEFT", priceL, "BOTTOMLEFT", x, -4)
         x = x + part[4] + 6
+        Skin.steps(eb, function(d)
+            local e = current()
+            if not e then return end
+            local price = (ns.listingFor(e) or 0) + d * part[5]
+            ns.sale(e).price = math.max(1, math.min(price, 999999 * 10000 + 9999))
+            for _, o in ipairs({ p.gold, p.silver, p.copper }) do o:ClearFocus() end
+            ns.refresh()
+        end)
         local icon = eb:CreateTexture(nil, "OVERLAY")
         icon:SetSize(13, 13)
         icon:SetTexture(COIN[part[2]])
