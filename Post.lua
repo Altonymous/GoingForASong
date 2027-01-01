@@ -520,6 +520,7 @@ local function build()
     end)
     list:SetScript("OnSizeChanged", function() p.layoutRows(); ns.postRefresh() end)
     p:Hide()
+    ns.activity.adopt(p, "auction", "Sell")
 end
 
 -- a new live price changes the rows (Auction, Profit, the recommendation), not just the panel

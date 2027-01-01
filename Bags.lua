@@ -2347,6 +2347,8 @@ local function buybackPanel()
     p.hint:SetWidth(240)
     bags.buybackRows = {}
     bags.buybackPanel = p
+    p:Hide()
+    ns.activity.adopt(p, "vendor", "Buyback")
     return p
 end
 
@@ -2895,7 +2897,7 @@ function bags.build()
     -- the right button only matters to the Activity panel, which decides whether Inventory moves
     top:RegisterForDrag("LeftButton", "RightButton")
     top:SetScript("OnDragStart", function(_, button)
-        if state().locked then return end
+        if state().locked or bags.hosted then return end
         local act = hasActs and ns.activity
         if act and not act.invDragStart(button) then return end
         if not act and button == "RightButton" then return end
@@ -3369,6 +3371,7 @@ function bags.build()
     end
 
     local sizer = CreateFrame("Button", nil, f)
+    bags.sizer = sizer
     sizer:SetSize(16, 16)
     sizer:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
     sizer:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
@@ -3494,7 +3497,7 @@ end
 -- the saved spot is in the window's own scale, so it is converted to keep the top-left corner where it was
 function bags.applyScale()
     local f = bags.frame
-    if not f then return end
+    if not f or bags.hosted then return end
     local old, new = f:GetScale() or 1, db().opts.bagScale or 1
     if old == new then return end
     local s = state()
@@ -3503,6 +3506,25 @@ function bags.applyScale()
     place(f)
 end
 
+
+-- Inside the Activity panel the window fills its tab: the panel already carries the scale, and the window keeps
+-- no spot or size of its own there, so its saved ones are back when the new design is off.
+function bags.hostIn(pane)
+    local f = bags.frame
+    if not f then return end
+    bags.hosted = pane
+    f:SetParent(pane or UIParent)
+    f:SetToplevel(not pane)
+    if bags.sizer then bags.sizer:SetShown(not pane) end
+    if pane then
+        f:SetScale(1)
+        f:ClearAllPoints()
+        f:SetAllPoints(pane)
+    else
+        f:SetFrameStrata("HIGH")
+        place(f)
+    end
+end
 
 local SMALL_W = 1860
 -- The new design's Inventory parts, turned on or off together. The first time on a screen too narrow for both panels

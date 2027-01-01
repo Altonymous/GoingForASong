@@ -132,6 +132,7 @@ local function panel()
     end)
     p:Hide()
     ns.mailPanel = p
+    ns.activity.adopt(p, "mail", "Send")
     return p
 end
 

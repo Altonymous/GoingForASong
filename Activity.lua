@@ -20,18 +20,22 @@ Activity.VIEWS = {
 }
 -- what each view will hold, so a look at an early build stage says what is coming
 local COMING = {
-    bank = { 3, "Your bank as one list, reagents with everything else: Sort Items, Deposit Reagents, and what is queued to put in or take out." },
-    guild = { 3, "Your guild bank by tab, with its log, money log and info, your withdraw allowance, and Withdraw and Deposit money." },
     ["vendor:Sell"] = { 3, "Queued for Vendor and Auto-Sell, Recommended for Vendor, Other Sellable Items, and Repair." },
     ["vendor:Auto-Sell"] = { 3, "The items that sell by themselves when a vendor opens; add items or take them off." },
-    ["vendor:Buyback"] = { 3, "What you sold this visit, to buy back." },
     ["auction:Buy"] = { 5, "Search the auction house and buy or bid; away, a price lookup over the last scan." },
-    ["auction:Sell"] = { 3, "Queued for Auction, Recommended, Other Auctionable Items, the current listings beside them, and Post in two rows below." },
     ["auction:Auctions"] = { 5, "Your auctions with time left and an undercut check; cancelling happens at an auctioneer." },
-    ["mail:Inbox"] = { 3, "Your mail grouped by kind, with filters, Open All and Take Matching." },
-    ["mail:Send"] = { 3, "What is queued to mail, grouped by who gets it, and Send." },
     History = { 7, "What happened here: sales, posts, mail and buybacks, one line per item or amount of gold." },
     Settings = { 6, "This view's own settings." },
+}
+
+-- where a view moved in as it is today shows, when it is not showing
+local WAITING = {
+    bank = "Your bank opens here, at a banker or as last seen.",
+    guild = "Your guild bank opens here, at the guild vault or as last seen.",
+    ["vendor:Buyback"] = "Shows here at a vendor: what you sold this visit, to buy back.",
+    ["auction:Sell"] = "Shows here at the auction house, for the item picked in Inventory.",
+    ["mail:Inbox"] = "Shows here at a mailbox, with Inbox picked in Inventory's sidebar.",
+    ["mail:Send"] = "Shows here at a mailbox, with Mail picked in Inventory's sidebar.",
 }
 
 local byKey = {}
@@ -197,6 +201,118 @@ function Activity.invDragStop()
     if Activity.moving == "inventory" then finish() end
 end
 
+
+-- Today's windows and side panels, moved in as they are: each sits in its tab's pane while the new design is on,
+-- and goes back to where it was when it is off. Showing one (at a place) opens the panel on its tab.
+local hosts, panes = {}, {}
+
+local function paneFor(key)
+    if panes[key] then return panes[key] end
+    local p = CreateFrame("Frame", nil, Activity.body)
+    p:SetAllPoints(Activity.body)
+    p:Hide()
+    panes[key] = p
+    return p
+end
+
+local function keyOf(view, section) return section and (view .. ":" .. section) or view end
+
+local function currentKey()
+    local s = Activity.state()
+    local view = byKey[s.view]
+    return keyOf(view.key, view.sections and (s.sections[view.key] or view.sections[1]))
+end
+
+local function seat(h, on)
+    if (h.seated and true or false) == on then return end
+    local f = h.frame
+    if on then
+        local pane = paneFor(h.key)
+        if h.win then
+            h.win.hostIn(pane)
+            h.seated = true
+            return
+        end
+        if not h.saved then
+            local points = {}
+            for i = 1, f:GetNumPoints() do points[i] = { f:GetPoint(i) } end
+            h.saved = { parent = f:GetParent(), points = points }
+        end
+        f:SetParent(pane)
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", pane, "TOPLEFT", 8, -8)
+        f:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 8, 8)
+    elseif h.win then
+        h.win.hostIn(nil)
+    else
+        f:SetParent(h.saved.parent)
+        f:ClearAllPoints()
+        for _, a in ipairs(h.saved.points) do f:SetPoint(unpack(a)) end
+    end
+    h.seated = on
+end
+
+local function anyShown()
+    -- a bank window opened away, as last seen, is no reason to keep the panel open
+    for _, h in pairs(hosts) do if h.seated and h.frame:IsShown() and not (h.win and h.win.offline) then return true end end
+    return false
+end
+
+local function shownChanged(h)
+    local now = h.frame:IsShown()
+    if now == h.last then return end
+    h.last = now
+    if not h.seated or Activity.painting then return end
+    local s = Activity.state()
+    if now then
+        s.view = h.view
+        if h.section then s.sections[h.view] = h.section end
+        if not s.open then s.open, Activity.autoOpened = true, true end
+        Activity.sync()
+    elseif Activity.autoOpened and not anyShown() then
+        s.open, Activity.autoOpened = false, nil
+        Activity.sync()
+    end
+end
+
+-- a whole window (win) fills its tab and seats itself; a side panel keeps its own width at its tab's left edge
+function Activity.adopt(frame, view, section, win)
+    if not frame or hosts[frame] then return end
+    local h = { frame = frame, view = view, section = section, key = keyOf(view, section), win = win, last = frame:IsShown() }
+    hosts[frame] = h
+    for _, method in ipairs({ "Show", "Hide", "SetShown" }) do
+        local original = frame[method]
+        frame[method] = function(self, ...)
+            original(self, ...)
+            shownChanged(h)
+        end
+    end
+    if Activity.frame and Activity.enabled() then seat(h, true) end
+end
+
+local function adoptWindows()
+    for _, w in ipairs({ { ns.bank, "bank" }, { ns.guild, "guild" } }) do
+        local win, view = w[1], w[2]
+        if win and win.build and win.hostIn then
+            win.build()
+            Activity.adopt(win.frame, view, nil, win)
+        end
+    end
+end
+
+local function seatAll(on)
+    for _, h in pairs(hosts) do seat(h, on) end
+end
+
+-- away, the bank and guild bank tabs open the window as last seen, as today's top bar buttons did
+local function openAway(key)
+    if key == "bank" and ns.bank.frame and not ns.bank.frame:IsShown() and ns.where() ~= "bank" then
+        ns.bank.toggle()
+    elseif key == "guild" and ns.guild.frame and not ns.guild.frame:IsShown() and not ns.guildOpen and IsInGuild and IsInGuild() then
+        ns.guild.toggle()
+    end
+end
+
 function Activity.paintTabs()
     local s = Activity.state()
     local view = byKey[s.view]
@@ -219,8 +335,17 @@ function Activity.paintTabs()
     Activity.body:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -(TOP_H + (secs and SEC_H or 0) + 1))
     Activity.body:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
     Activity.bodyTitle:SetText(view.name .. (pick and (": " .. pick) or ""))
-    local coming = COMING[view.key .. ":" .. (pick or "")] or COMING[pick or ""] or COMING[view.key]
-    Activity.bodyNote:SetText(coming and ("Coming in build stage " .. coming[1] .. ": " .. coming[2]) or "")
+    local key = keyOf(view.key, pick)
+    local coming = COMING[key] or COMING[pick or ""] or COMING[view.key]
+    Activity.bodyNote:SetText(coming and ("Coming in build stage " .. coming[1] .. ": " .. coming[2]) or WAITING[key] or "")
+    Activity.painting = true
+    if f:IsShown() then openAway(key) end
+    local filled = false
+    for k, p in pairs(panes) do p:SetShown(k == key) end
+    for _, h in pairs(hosts) do if h.key == key and h.seated and h.frame:IsShown() then filled = true end end
+    Activity.painting = nil
+    Activity.bodyTitle:SetShown(not filled)
+    Activity.bodyNote:SetShown(not filled)
 end
 
 local function tab(parent, label, onClick)
@@ -393,19 +518,22 @@ function Activity.sync()
         ns.bags.applyNewDesign(on, Activity.GUTTER)
     end
     if not on then
+        seatAll(false)
         if Activity.button then Activity.button:Hide() end
         if Activity.frame then Activity.frame:Hide() end
         return
     end
     Activity.buildButton()
     Activity.build()
+    adoptWindows()
+    seatAll(true)
     local s = Activity.state()
     Activity.button:Show()
     Activity.button.active:SetShown(s.open and true or false)
     if s.open then
         Activity.apply()
-        Activity.paintTabs()
         Activity.frame:Show()
+        Activity.paintTabs()
     else
         Activity.frame:Hide()
     end
@@ -413,7 +541,7 @@ end
 
 function Activity.toggle()
     local s = Activity.state()
-    s.open = not s.open
+    s.open, Activity.autoOpened = not s.open, nil
     Activity.sync()
 end
 

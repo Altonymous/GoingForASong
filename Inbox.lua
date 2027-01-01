@@ -306,6 +306,7 @@ local function panel()
     p.note:SetWidth(W - PAD * 2)
     p:Hide()
     ns.inboxPanel = p
+    ns.activity.adopt(p, "mail", "Inbox")
     return p
 end
 

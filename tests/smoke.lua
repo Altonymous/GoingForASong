@@ -56,6 +56,11 @@ function Frame.SetPoint(self, point, rel, relPoint, x, y)
     self.anchors = list
 end
 function Frame.ClearAllPoints(self) self.anchors = nil end
+function Frame.GetNumPoints(self) return #(rawget(self, "anchors") or {}) end
+function Frame.GetPoint(self, i)
+    local a = (rawget(self, "anchors") or {})[i or 1]
+    if a then return a.point, a.rel, a.relPoint, a.x, a.y end
+end
 function Frame.GetID(self) return rawget(self, "id") or 0 end
 
 function CreateFrame(kind, name, parent, template)
@@ -3443,7 +3448,38 @@ do
     A.state().view = "bank"
     A.toggle(); A.toggle()
     check(A.bodyTitle.text == "Bank" and not A.secRow:IsShown(), "and the bank has none")
+    local bank = ns.bank.frame
+    check(bank and ns.bank.hosted and bank.parent == ns.bank.hosted and bank.parent.parent == A.body and bank:IsShown() and not A.bodyTitle:IsShown(),
+        "today's Bank window fills the Bank tab, opened as last seen when away")
     A.toggle()
+    bank:Hide()
+    do
+        local whereWas, shownWas = ns.where, f:IsShown()
+        f:Show()
+        ns.where = function() return "vendor" end
+        B.paintBuyback()
+        local bb = B.buybackPanel
+        local s2 = A.state()
+        check(bb:IsShown() and s2.open and A.frame:IsShown() and s2.view == "vendor" and s2.sections.vendor == "Buyback"
+            and bb.parent.parent == A.body and bb.parent:IsShown() and not A.bodyTitle:IsShown(),
+            "at a vendor, today's Buyback panel opens the Activity panel on Vendor: Buyback, inside it")
+        B.paintBuyback()
+        A.state().sections.vendor = "Sell"
+        A.paintTabs()
+        check(not bb.parent:IsShown() and A.bodyTitle:IsShown(), "another section hides it, and a repaint at the vendor keeps the section picked")
+        ns.where = function() return nil end
+        B.paintBuyback()
+        check(not s2.open and not A.frame:IsShown(), "leaving the vendor closes the panel it opened")
+        A.setEnabled(false)
+        local a1 = bb.anchors and bb.anchors[1]
+        check(bb.parent == f and a1 and a1.point == "TOPLEFT" and a1.rel == f and a1.relPoint == "TOPRIGHT"
+            and bank.parent == UIParent and not ns.bank.hosted,
+            "turned off, each goes back where it was")
+        A.setEnabled(true)
+        check(bb.parent.parent == A.body and ns.bank.hosted, "and back in when turned on again")
+        ns.where = whereWas
+        if not shownWas then f:Hide() end
+    end
     local shownWas = f:IsShown()
     f:Show()
     B.update()
