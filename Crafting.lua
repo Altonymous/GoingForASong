@@ -59,7 +59,8 @@ local function days(seconds)
 end
 
 -- { label, value, colour } rows; colour "good", "bad" or nil (white)
-function Crafting.lines(s, money)
+-- loss(n), when given, formats a negative amount itself, so its minus can sit beside the digits inside a padded field
+function Crafting.lines(s, money, loss)
     local out = {}
     local costAge = s.costAge and ("  " .. GREY .. days(s.costAge) .. "|r") or ""
     local floor = s.unpriced > 0 and (GREY .. "at least|r ") or ""
@@ -72,7 +73,7 @@ function Crafting.lines(s, money)
         out[#out + 1] = { "Sells for" .. sellsAge, money(s.sells) }
         local p = s.profit
         local cap = s.unpriced > 0 and p >= 0 and (GREY .. "at most|r ") or ""
-        local text = p < 0 and ("-" .. money(-p)) or (cap .. money(p))
+        local text = p < 0 and (loss and loss(p) or ("-" .. money(-p))) or (cap .. money(p))
         -- with a reagent unpriced the cost is a floor, so a loss is certain but a gain is not
         local colour = p < 0 and "bad" or (s.unpriced == 0 and "good" or nil)
         out[#out + 1] = { "Profit, after the cut", text, colour }
@@ -145,6 +146,50 @@ local function build(form)
     end
 end
 
+-- The window's own reagent name text, so the lines wear whatever font the window has, skinned or plain.
+local function windowFont(form)
+    local function font(fs) return type(fs) == "table" and fs.GetFont and fs:GetFont() and fs or nil end
+    if type(form.reagentSlots) == "table" then
+        for _, list in pairs(form.reagentSlots) do
+            if type(list) == "table" then
+                for _, slot in ipairs(list) do
+                    local hit = type(slot) == "table" and font(slot.Name)
+                    if hit then return hit end
+                end
+            end
+        end
+    end
+    if form.Reagents and form.Reagents.GetChildren then
+        for _, child in ipairs({ form.Reagents:GetChildren() }) do
+            local hit = type(child) == "table" and font(child.Name)
+            if hit then return hit end
+        end
+    end
+    return font(form.Description)
+end
+
+local function restyle(form)
+    local src = windowFont(form)
+    local face, size, flags
+    if src then face, size, flags = src:GetFont() end
+    Crafting.panelFont = face and { face, size, flags } or nil
+    local step = (size or 12) + 4
+    local gold = NORMAL_FONT_COLOR or { r = 1, g = 0.82, b = 0 }
+    for i, row in ipairs(panel.rows) do
+        if face then row[1]:SetFont(face, size, flags); row[2]:SetFont(face, size, flags) end
+        row[1]:ClearAllPoints(); row[2]:ClearAllPoints()
+        row[1]:SetPoint("TOPLEFT", 0, -(i - 1) * step)
+        row[2]:SetPoint("TOPRIGHT", 0, -(i - 1) * step)
+        row[1]:SetTextColor(gold.r, gold.g, gold.b)
+    end
+    panel:SetHeight(ROWS * step)
+    local T = ns.Tooltip
+    local digit = T and T.digitWidthOf and T.digitWidthOf(panel.rows[1][2])
+    if not (T and T.column) then return Logic.plainMoney end
+    local function column(n) return T.column(n, digit) end
+    return column, column
+end
+
 local function place(form)
     panel:ClearAllPoints()
     local below = form.Reagents
@@ -165,7 +210,7 @@ function Crafting.update(form)
     local reagents, product
     if (not opts or opts.craftCost ~= false) and ns.marketPrice then reagents, product = Crafting.read(form) end
     if not reagents then panel:Hide(); return end
-    local rows = Crafting.lines(Crafting.summary(reagents, product, look()), ns.Tooltip and ns.Tooltip.coins or Logic.plainMoney)
+    local rows = Crafting.lines(Crafting.summary(reagents, product, look()), restyle(form))
     for i, row in ipairs(panel.rows) do
         local line = rows[i]
         row[1]:SetText(line and line[1] or "")

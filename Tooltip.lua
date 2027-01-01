@@ -146,11 +146,9 @@ local function countOf(tooltip)
 end
 
 local measure
--- Widest digit in the tooltip's right-hand font, cached per font, so a padded field is exactly one digit wide.
+-- Widest digit in a fontstring's font, cached per font, so a padded field is exactly one digit wide.
 local digitCache = {}
-local function digitWidth(tooltip)
-    local name = tooltip.GetName and tooltip:GetName()
-    local fs = name and _G[name .. "TextRight2"]
+function Tooltip.digitWidthOf(fs)
     local font, size, flags
     if fs and fs.GetFont then font, size, flags = fs:GetFont() end
     if not font and GameTooltipText and GameTooltipText.GetFont then font, size, flags = GameTooltipText:GetFont() end
@@ -167,6 +165,11 @@ local function digitWidth(tooltip)
     if widest <= 0 then widest = (size or 12) * 0.6 end
     digitCache[key] = widest
     return widest
+end
+
+local function digitWidth(tooltip)
+    local name = tooltip.GetName and tooltip:GetName()
+    return Tooltip.digitWidthOf(name and _G[name .. "TextRight2"])
 end
 
 function Tooltip.onItem(tooltip, data)

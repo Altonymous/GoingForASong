@@ -3369,6 +3369,8 @@ do
     check(plain(lines[2][1]) == "1 reagent has no price", "and says how many reagents have no price")
     check(s.sells == 90 and s.profit == -110 and lines[4][3] == "bad" and plain(lines[4][2]) == "-1s 10c",
         "a product with no auction price falls back to its vendor price, with no cut; a loss shows red even with a reagent unpriced, as the cost is only a floor")
+    check(C.lines(s, money, function(n) return "loss " .. n end)[4][2] == "loss -110",
+        "given its own loss format, the window's column puts the minus beside the digits")
     s = C.summary({ { itemID = 101, quantity = 1 } }, { itemID = 999, count = 1 }, look)
     check(plain(C.lines(s, money)[2][2]) == "no price seen", "a product with no price at all says so")
     local store = {}
@@ -3380,6 +3382,7 @@ do
     GetMerchantNumItems, GetMerchantItemID, GetMerchantItemInfo = nil, nil, nil
     local form = CreateFrame("Frame")
     form.Reagents = CreateFrame("Frame")
+    form.reagentSlots = { [0] = { { Name = { GetFont = function() return "Fonts\\Skin.ttf", 13, "" end } } } }
     form.Init = function() end
     form.GetRecipeInfo = function() return { recipeID = 7 } end
     C_TradeSkillUI = { GetRecipeSchematic = function() return { quantityMin = 1, outputItemID = 200,
@@ -3388,6 +3391,8 @@ do
     C.attach()
     hooked.Init()
     check(C.attached and C.shown == 3, "the professions window's recipe gets the cost, sells for and profit lines when a recipe is shown")
+    check(C.panelFont and C.panelFont[1] == "Fonts\\Skin.ttf" and C.panelFont[2] == 13,
+        "the lines take the font of the window's own reagent names, so a skin's font carries over")
     ns.db().opts.craftCost = false
     C.shown = nil
     hooked.Init()
