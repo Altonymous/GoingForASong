@@ -48,6 +48,17 @@ function Logic.renameRulesets(rulesets)
     end
 end
 
+-- Friends' shared professions were keyed with the spaces of a two-word name left in; the mail library's form has none.
+function Logic.rekeyFriends(friends)
+    local out = {}
+    for name, v in pairs(friends) do
+        local key = SignedSealedDelivered.API.NameKey(name)
+        local had = out[key]
+        if not had or (v.at or 0) > (had.at or 0) then out[key] = v end
+    end
+    return out
+end
+
 -- Mail and auction lines from before they named their character cannot be shown per character, so they go.
 function Logic.ownLogs(r)
     if r.ownedLogs then return end

@@ -115,6 +115,10 @@ local function migrate()
         Logic.renameRulesets(old.rulesets)
         old.rulesetWords = true
     end
+    if not old.friendKeys then
+        old.friendProfessions = Logic.rekeyFriends(old.friendProfessions or {})
+        old.friendKeys = true
+    end
     Logic.fillProfile(profile())
     Logic.fillRule(rules())
     for _, r in pairs(SaibaSelloutDB.rulesets or {}) do Logic.ownLogs(r) end

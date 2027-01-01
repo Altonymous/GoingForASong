@@ -701,5 +701,16 @@ end
 eq(L.sameName("Crawler\194\160Christ-RPPvP", "crawler christ"), true, "names match through the mail library's rule, no-break space too")
 eq(L.sameName("", ""), false, "an empty name matches nobody")
 
+do
+    local f = L.rekeyFriends({ ["crawler christ"] = { at = 5, skills = "old" }, crawlerchrist = { at = 9, skills = "new" },
+        ["mira bell"] = { at = 3 }, ["kaz"] = { at = 1 } })
+    eq(f["crawler christ"], nil, "a friend key with a space goes")
+    eq(f.crawlerchrist.skills, "new", "and on a collision the newer share is kept")
+    local g = L.rekeyFriends({ ["crawler christ"] = { at = 9, skills = "new" }, crawlerchrist = { at = 5, skills = "old" } })
+    eq(g.crawlerchrist.skills, "new", "whichever key held it")
+    eq(f.mirabell and f.mirabell.at, 3, "a two-word friend is re-keyed")
+    eq(f.kaz and f.kaz.at, 1, "a one-word friend keeps its share")
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

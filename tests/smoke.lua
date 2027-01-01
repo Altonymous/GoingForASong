@@ -414,8 +414,12 @@ local function fire(event, arg)
 end
 
 EUI_Bags = Frame.new()
-SaibaSelloutDB = { rulesets = { ["RP PvP Horde"] = { mailLog = { { t = 1, from = "Tester" } }, auctionLog = {} } } }
+SaibaSelloutDB = { rulesets = { ["RP PvP Horde"] = { mailLog = { { t = 1, from = "Tester" } }, auctionLog = {} } },
+    friendProfessions = { ["mira bell"] = { at = 1, skills = {} } } }
 fire("ADDON_LOADED", "GoingForASong")
+check(SaibaSelloutDB.friendProfessions.mirabell and SaibaSelloutDB.friendProfessions["mira bell"] == nil
+    and SaibaSelloutDB.friendKeys == true, "friends' shared professions are re-keyed once by the mail library's name form")
+SaibaSelloutDB.friendProfessions = {}
 check(SaibaSelloutDB.rulesets["RPPvP Horde"] and SaibaSelloutDB.rulesets["RP PvP Horde"] == nil
     and SaibaSelloutDB.rulesetWords == true, "rulesets saved under the old words move to the mail library's words once")
 SaibaSelloutDB.rulesets["RPPvP Horde"] = nil
