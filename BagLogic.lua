@@ -2,10 +2,11 @@ local _, ns = ...
 ns = ns or {}
 local BagLogic = {}
 ns.BagLogic = BagLogic
+local Logic = ns.Logic
 
 -- The sidebar's own order for Songbook's top-level categories; Songbook's order says where items land, not
 -- where they are drawn.
-BagLogic.TOP_ORDER = { "gfas:recent", "gfas:protected", "gfas:auction", "gfas:vendor", "gfas:inbox", "gfas:mail", "gfas:history", "field_kit", "fishing", "professions", "equipment", "gfas:sets", "quests", "reputation",
+BagLogic.TOP_ORDER = { "gfas:recent", "gfas:protected", "gfas:autosell", "gfas:auction", "gfas:vendor", "gfas:inbox", "gfas:mail", "gfas:history", "field_kit", "fishing", "professions", "equipment", "gfas:sets", "quests", "reputation",
     "containers", "keys", "junk", "miscellaneous", "gfas:guildlog", "gfas:moneylog", "gfas:guildinfo" }
 
 -- categories: Songbook's list ({ key, name, icon, parent }). sets: the character's equipment sets
@@ -534,6 +535,42 @@ end
 function BagLogic.protectedText(full, keep, count, inView)
     if full then return "Protected" end
     if keep then return "Protected " .. keep .. (inView and (" of " .. (count or 1)) or "") end
+end
+
+-- Items on the Protected or Auto-Sell list that are not in the bags, under a header of their own, as history-style
+-- rows: the only place such an item can be seen or taken off the list.
+function BagLogic.ruleRows(rule, db, carried, query, collapsed)
+    local ids = {}
+    if rule == "protect" then
+        for _, id in ipairs(Logic.ignoreList(db)) do ids[#ids + 1] = id end
+        for id in pairs(db.keep or {}) do if db.ignore[id] == nil then ids[#ids + 1] = id end end
+    else
+        for id in pairs(db.auto or {}) do ids[#ids + 1] = id end
+    end
+    local out = {}
+    for _, id in ipairs(ids) do
+        if not carried[id] then
+            local name, link, quality, _, _, _, _, _, _, icon = C_Item.GetItemInfo(id)
+            name = name or ("item " .. id)
+            if (query or "") == "" or Logic.matches(query, name, "") then
+                local how
+                if rule == "protect" then
+                    local v = db.ignore[id]
+                    how = v ~= nil and (Logic.ignoreScope(db, id, db.charName, 3) .. (Logic.ignoreLeft(v, time()) and (", " .. Logic.ignoreLeft(v, time())) or ""))
+                        or ("Protected " .. db.keep[id])
+                end
+                out[#out + 1] = { kind = "log", rule = rule, itemID = id, name = name, link = link, icon = icon,
+                    quality = quality or 1, how = how or "", t = 0 }
+            end
+        end
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    if #out == 0 then return out end
+    local key = "gfas:sec:notcarried"
+    local head = { kind = "parent", node = { key = key, name = "Not in your bags", children = {} }, count = #out, depth = 0, section = true }
+    if collapsed and collapsed[key] then return { head } end
+    table.insert(out, 1, head)
+    return out
 end
 
 function BagLogic.underLine(e, protectedText)

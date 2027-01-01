@@ -1213,8 +1213,8 @@ do
     fire("AUCTION_HOUSE_SHOW")
     ns.updateBags()
     local keys = {}
-    for i = 1, 6 do keys[i] = rawget(B.sideButtons[i], "key") or "all" end
-    check(d.bags.area == "gfas:auction" and table.concat(keys, ",") == "all,gfas:recent,gfas:protected,gfas:auction,gfas:vendor,gfas:history",
+    for i = 1, 7 do keys[i] = rawget(B.sideButtons[i], "key") or "all" end
+    check(d.bags.area == "gfas:auction" and table.concat(keys, ",") == "all,gfas:recent,gfas:protected,gfas:autosell,gfas:auction,gfas:vendor,gfas:history",
         "the auction house opens Auction, listed above History")
     local bound = false
     for _, rec in ipairs(B.data) do if rec.kind == "item" and rec.e.bound then bound = true end end
@@ -1426,10 +1426,10 @@ do
     fire("AUCTION_HOUSE_CLOSED")
     ns.updateBags()
     check(not B.strip:IsShown(), "the strip goes with the auction house")
-    check(d.bags.area == "gfas:protected" and rawget(B.sideButtons[4], "key") == "gfas:auction", "closing it goes back, and Auction stays in the sidebar")
+    check(d.bags.area == "gfas:protected" and rawget(B.sideButtons[5], "key") == "gfas:auction", "closing it goes back, and Auction stays in the sidebar")
     d.bags.area = nil
-    check(rawget(B.sideButtons[2], "key") == "gfas:recent" and B.sideButtons[6].rule:IsShown(), "Recent Items, Protected and History sit under All Items, above a rule")
-    check(rawget(B.sideButtons[7], "isHeading") and B.sideButtons[7].label:GetText() == "Categories", "Categories heads the part below the rule")
+    check(rawget(B.sideButtons[2], "key") == "gfas:recent" and B.sideButtons[7].rule:IsShown(), "Recent Items, Protected and History sit under All Items, above a rule")
+    check(rawget(B.sideButtons[8], "isHeading") and B.sideButtons[8].label:GetText() == "Categories", "Categories heads the part below the rule")
     ns.toggleBags()
     d.keep[1] = heldKeep
 end
@@ -1953,11 +1953,7 @@ end
 do
     ns.toggleBags()
     local B = ns.bags
-    local function shown()
-        local n = 0
-        for _, b in ipairs(B.sideButtons) do if b:IsShown() then n = n + 1 end end
-        return n
-    end
+    local function shown() return B.sideCount end
     local parent
     for _, b in ipairs(B.sideButtons) do if b:IsShown() and b.fold:IsShown() then parent = parent or b end end
     if parent then
@@ -2218,8 +2214,8 @@ do
     fire("MERCHANT_SHOW")
     ns.updateBags()
     local keys = {}
-    for i = 1, 6 do keys[i] = rawget(B.sideButtons[i], "key") or "all" end
-    check(d.bags.area == "gfas:vendor" and table.concat(keys, ",") == "all,gfas:recent,gfas:protected,gfas:auction,gfas:vendor,gfas:history",
+    for i = 1, 7 do keys[i] = rawget(B.sideButtons[i], "key") or "all" end
+    check(d.bags.area == "gfas:vendor" and table.concat(keys, ",") == "all,gfas:recent,gfas:protected,gfas:autosell,gfas:auction,gfas:vendor,gfas:history",
         "a merchant opens the Vendor view, listed with the views above History")
     local secs = {}
     for _, rec in ipairs(B.data) do if rec.section then secs[#secs + 1] = rec.node.name end end
@@ -2436,6 +2432,39 @@ do
         "the view state says where a protected item shows")
     check(v.lastUpdate and v.lastRescan, "and when the window was last rebuilt")
     ns.Logic.setIgnored(ns.db(), 5, false)
+end
+
+-- the Protected and Auto-Sell lists show what you are not carrying too
+do
+    local B, d = ns.bags, ns.db()
+    if not B.frame:IsShown() then ns.toggleBags() end
+    ns.Logic.setIgnored(d, 777, true)
+    d.auto[778] = true
+    d.bags.area = "gfas:protected"
+    ns.updateBags()
+    local function ruleRow(id)
+        for _, rec in ipairs(B.data) do if rec.rule and rec.itemID == id then return rec end end
+    end
+    local head = false
+    for _, rec in ipairs(B.data) do if rec.kind == "parent" and rec.node.name == "Not in your bags" then head = true end end
+    check(head and ruleRow(777) and ruleRow(777).how == "This character", "Protected lists items not in your bags, with who they are protected for")
+    B.ruleClick(ruleRow(777), B.frame)
+    check(d.ignore[777] == nil, "clicking one stops protecting it")
+    d.bags.area = "gfas:autosell"
+    ns.updateBags()
+    check(ruleRow(778) ~= nil, "Auto-Sell lists items not in your bags")
+    B.ruleClick(ruleRow(778), B.frame)
+    check(d.auto[778] == nil, "clicking one takes it off the Auto-Sell List")
+    local realCursor, realClear = GetCursorInfo, ClearCursor
+    GetCursorInfo = function() return "item", 779, "|Hitem:779|h[Thing]|h" end
+    ClearCursor = function() end
+    check(B.fileDropped({ key = "gfas:autosell" }) and d.auto[779], "dropping an item on Auto-Sell adds it")
+    check(B.fileDropped({ key = "gfas:protected" }) and d.ignore[779] ~= nil, "dropping an item on Protected protects it")
+    GetCursorInfo, ClearCursor = realCursor, realClear
+    ns.Logic.setIgnored(d, 779, false)
+    d.auto[779] = nil
+    d.bags.area = nil
+    ns.setBagsShown(false)
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))

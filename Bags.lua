@@ -127,7 +127,7 @@ if hasActs then COLS[#COLS + 1] = { "actions", "Actions", ACT_W } end
 
 local function db() return ns.db() end
 
-local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:history"] = true, ["gfas:mail"] = true, ["gfas:inbox"] = true,
+local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:autosell"] = true, ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:history"] = true, ["gfas:mail"] = true, ["gfas:inbox"] = true,
     ["gfas:guildlog"] = true, ["gfas:moneylog"] = true, ["gfas:guildinfo"] = true }
 
 local function state()
@@ -593,6 +593,13 @@ local function makeRow(i)
     r:SetScript("OnEnter", function(self)
         local rec = self.rec
         if rec and rec.kind == "log" and rec.mail then return ns.inboxTip(self, rec) end
+        if rec and rec.kind == "log" and rec.rule then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetHyperlink("item:" .. rec.itemID)
+            GameTooltip:AddLine(rec.rule == "protect" and "Click: stop protecting it" or "Click: take it off the Auto-Sell List", 0.6, 0.6, 0.6)
+            GameTooltip:Show()
+            return
+        end
         if rec and rec.kind == "log" then
             if not (rec.link or rec.itemID) then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1200,6 +1207,7 @@ function bags.onRowClick(row, button)
         if link then return linkToChat(link) end
     end
     if rec.kind == "log" and rec.mail then return ns.inboxClick(rec, button, row) end
+    if rec.kind == "log" and rec.rule then return bags.ruleClick(rec, row) end
     if rec.kind == "log" then
         if button == "LeftButton" and IsModifiedClick and IsModifiedClick() and rec.link and HandleModifiedItemClick then
             HandleModifiedItemClick(rec.link)
@@ -1327,6 +1335,22 @@ end
 -- An item dropped on a Songbook category is filed there; it goes back to its bag slot, since only its category changes.
 function bags.fileDropped(b)
     local key = b.key
+    -- dropping an item on Protected or Auto-Sell puts it on that list, carried or not
+    if hasActs and (key == "gfas:protected" or key == "gfas:autosell") then
+        local kind, itemID, link = GetCursorInfo()
+        if kind ~= "item" or not itemID then return false end
+        ClearCursor()
+        local d = db()
+        if key == "gfas:protected" then
+            Logic.setIgnored(d, itemID, true)
+            ns.notice(("Protected %s."):format(link or "the item"))
+        else
+            Logic.setAuto(d, itemID, true)
+            ns.notice(("%s is on the Auto-Sell List."):format(link or "The item"))
+        end
+        bags.update()
+        return true
+    end
     if key == RESET_KEY and not filingDrag() then return true end
     if hasActs == false or b.isArea or b.isHeading or type(key) ~= "string" or (key:find("^gfas:") and key ~= RESET_KEY) then
         return false
@@ -1487,6 +1511,7 @@ function bags.drawSide()
     end
     local fit = math.floor((side:GetHeight() - 30) / SIDE_ROW_H)
     bags.sideOffset = math.max(0, math.min(bags.sideOffset or 0, #items - fit))
+    bags.sideCount = #items
     bags.sideButtons = bags.sideButtons or {}
     local selected, area = state().selected, state().area
     for i = 1, math.max(fit, #bags.sideButtons) do
@@ -1797,12 +1822,17 @@ local function pinnedViews(entries)
     end
     local protectedView = { key = "gfas:protected", name = "Protected", icon = ns.PROTECT_ICON,
         items = protected }
+    local autoSold = {}
+    for _, e in ipairs(entries) do
+        if d.auto[e.itemID] then autoSold[e.itemID] = true end
+    end
     if isBank then return { protectedView } end
     if isGuild then return ns.guildViews and ns.guildViews() or {} end
     local views = {
         { key = "gfas:recent", name = "Recent Items", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
             items = BagLogic.idSet(state().recent or {}) },
         protectedView,
+        { key = "gfas:autosell", name = "Auto-Sell", icon = 133784, items = autoSold },
         { key = "gfas:history", name = "History", icon = "Interface\\Icons\\INV_Scroll_03", items = {}, noCount = true },
     }
     -- both stay in the sidebar away from the auction house and the vendor, so the recommendations can be read anywhere;
@@ -1914,6 +1944,19 @@ end
 function bags.vendorArea(open) placeArea("gfas:vendor", open) end
 
 -- Inbox and Mail are one mailbox visit: closing it from either goes back to where you were before
+function bags.ruleClick(rec, row)
+    local d = db()
+    if rec.rule == "protect" then
+        Logic.setKeep(d, rec.itemID, 0)
+        if d.ignore[rec.itemID] ~= nil then
+            return bags.liftProtection({ itemID = rec.itemID, name = rec.name }, row)
+        end
+    else
+        Logic.setAuto(d, rec.itemID, false)
+    end
+    bags.update()
+end
+
 function bags.mailArea(open)
     if not open and state().area == "gfas:inbox" then state().area = "gfas:mail" end
     placeArea("gfas:mail", open)
@@ -2101,6 +2144,15 @@ function bags.update()
     else
         bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
             { hideEmpty = (act or s.area) and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending })
+        -- the lists hold items you are not carrying too, which can only be seen and taken off here
+        if (s.area == "gfas:protected" or s.area == "gfas:autosell") and hasActs and not bags.offline then
+            local carried = {}
+            for _, e in ipairs(allEntries) do carried[e.itemID] = true end
+            for _, rec in ipairs(BagLogic.ruleRows(s.area == "gfas:protected" and "protect" or "auto", db(), carried,
+                query, s.collapsed)) do
+                bags.data[#bags.data + 1] = rec
+            end
+        end
     end
     bags.paintStrip()
     if isGuild then
