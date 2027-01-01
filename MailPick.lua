@@ -74,6 +74,13 @@ function ns.mailGuess(e)
     end)
 end
 
+-- Read-only, for checks outside the addon that need the same guess without keeping a copy of the rule
+GoingForASongDebug = GoingForASongDebug or {}
+function GoingForASongDebug.mailGuess(itemID)
+    if type(itemID) ~= "number" then return nil end
+    return ns.mailGuess({ itemID = itemID })
+end
+
 local PREFIX = "GFAS"
 
 -- Battle.net friends playing this game now, by the name mail takes; online ones only, as only they can answer

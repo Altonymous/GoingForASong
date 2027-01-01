@@ -3052,6 +3052,10 @@ do
     B.onAction(row, "mail", "RightButton")
     local _, always = ns.Logic.queueOf(d, 1)
     check(ns.Logic.queueOf(d, 1) == "mail" and not always, "a right-click on a guess queues one send, not every visit")
+    local qBefore, forBefore = d.queue[1], d.mailFor[1]
+    check(GoingForASongDebug.mailGuess(1) == "Stitch", "the debug global gives the same guess by itemID")
+    check(d.queue[1] == qBefore and d.mailFor[1] == forBefore, "and changes nothing")
+    check(GoingForASongDebug.mailGuess("1") == nil and GoingForASongDebug.mailGuess(nil) == nil, "anything but an itemID gets nil")
     d.queue[1], d.mailFor[1] = qWas, forWas
     C_Item.GetItemInfoInstant = realInstant
     SaibaSelloutDB.profiles.Stitch = nil
