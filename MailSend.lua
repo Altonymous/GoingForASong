@@ -221,6 +221,7 @@ function ns.paintMailPanel()
         p.next:SetText("")
         p.send:SetEnabled(false)
         p.send:SetAlpha(0.4)
+        p.status:SetText(ns.mailSending and "Sending..." or (p.lastWhy or ""))
         return
     end
     if p.group ~= g.name then

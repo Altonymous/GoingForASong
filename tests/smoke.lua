@@ -659,8 +659,11 @@ do
     ssd.fire("MailSent", runId, 1)
     check(ns.db().queue[5] == nil and #ns.Logic.mailRecipients(ns.db(), 5) == 0,
         "a Once item and a one-off pick go once all of it has been mailed")
+    p.status:SetText("Sending...")
     ssd.fire("RunFinished", runId, "done")
     check(ns.mailSending == nil, "and Send is ready for the next")
+    ns.paintMailPanel()
+    check(p.status:GetText() == "Sent.", "with nothing left to send, the panel says Sent.")
 end
 -- the auction character gets what is queued for Auction on any other character, to post it
 do
