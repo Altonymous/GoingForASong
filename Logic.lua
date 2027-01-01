@@ -658,6 +658,10 @@ function Logic.overridden(db, itemID, act)
     return act ~= nil and o ~= nil and o[itemID] == act
 end
 
+function Logic.dropOverrides(db, act)
+    for id, a in pairs(db.override or {}) do if a == act then db.override[id] = nil end end
+end
+
 function Logic.setOverride(db, itemID, act)
     if not db.override then db.override = {} end
     db.override[itemID] = act
@@ -721,6 +725,8 @@ end
 
 function Logic.setQueue(db, itemID, act, always)
     db.queue[itemID], db.auto[itemID] = nil, nil
+    -- a pass through protection is for the queue it was given for; leaving that queue ends it
+    if db.override and db.override[itemID] and db.override[itemID] ~= act then db.override[itemID] = nil end
     if not act then return end
     if act == "vendor" then
         if always then db.auto[itemID] = true else db.queue[itemID] = "vendor" end

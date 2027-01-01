@@ -744,7 +744,9 @@ do
     GoingRate.API.Post = function() return false, "Going Rate said no" end
     check(ns.postOne(E()) == false and ns.postFailure == "Going Rate said no" and not ns.postWaiting(), "a post Going Rate refuses says why")
     GoingRate.API.Post = function(_, _, _, _, _, done) done(true) return true end
+    ns.Logic.setOverride(ns.db(), 5, "auction")
     check(ns.postOne(E()) == true and not ns.postWaiting(), "a post confirmed at once is done at once")
+    check(ns.db().override[5] == nil, "and a pass through protection ends once it posts")
     GoingRate.API.Post = realPost
     gr.confirming = function() end
     check(ns.postBlock(E()) == ns.AH_POSTING, "a post made outside this addon holds Post until it is confirmed")
@@ -1033,6 +1035,23 @@ do
             local inQueue
             for _, q in ipairs(B.postQueue or {}) do if q.itemID == 5 then inQueue = true end end
             check(not inQueue, "but stays off the post queue, even when queued")
+            local r5
+            for _, x in ipairs(B.rows) do if x:IsShown() and x.rec and x.rec.kind == "item" and x.rec.e.itemID == 5 and not x.rec.stack then r5 = x end end
+            ns.Logic.setQueue(d, 5, nil)
+            B.postProtected(r5)
+            check(ns.protectConfirm:IsShown() and not B.postNextE, "a right-click on it at the auction house asks first")
+            ns.protectConfirm.yes:GetScript("OnClick")(ns.protectConfirm.yes)
+            check(d.override[5] == "auction" and B.postNextE and B.postNextE.itemID == 5 and ns.available(B.postNextE) > 0,
+                "Yes queues it and it posts next, all of it")
+            inQueue = false
+            for _, q in ipairs(B.postQueue or {}) do if q.itemID == 5 then inQueue = true end end
+            check(inQueue, "and with the pass it is in the post queue")
+            ns.Logic.setQueue(d, 5, "vendor")
+            check(d.override[5] == nil, "the pass ends when it leaves the auction queue")
+            ns.Logic.setOverride(d, 5, "auction")
+            ns.Logic.dropOverrides(d, "auction")
+            check(d.override[5] == nil, "and every auction pass can be dropped at once")
+            B.chosenNext = nil
         end
         d.queue[5], d.auto[5] = wasQ, wasAuto
     end

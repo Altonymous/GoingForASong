@@ -55,7 +55,12 @@ local isBank = kind == "bank"
 local isGuild = kind == "guild"
 -- only your own bags act on items; the bank and the guild bank just hold them
 local hasActs = kind == "bags"
-if hasActs then ns.onProtectedClick = function(r, act) bags.onAction(r, act, "LeftButton") end end
+if hasActs then
+    ns.onProtectedClick = function(r, act)
+        if act == "auction" then return bags.postProtected(r) end
+        bags.onAction(r, act, "LeftButton")
+    end
+end
 
 
 local W, H = 1020, 600
@@ -1042,6 +1047,33 @@ function bags.onAction(row, act, button, from)
     bags.update()
 end
 
+-- A right-click on a protected item at the auction house posts it next, as on any other item, once the gamer has
+-- said yes to the pass through protection; the pass lasts until it posts or leaves the queue.
+function bags.postProtected(row)
+    local rec = row.rec
+    local e = rec and rec.e
+    if not e then return end
+    local d = db()
+    local function postNext()
+        if Logic.queueOf(d, e.itemID) ~= "auction" then Logic.setQueue(d, e.itemID, "auction") end
+        bags.chosenNext = BagLogic.stackKey(e)
+        if bags.skipped then bags.skipped[bags.chosenNext] = nil end
+        bags.update()
+    end
+    local ctx = actionContext(e, rec)
+    local asks = ctx.override ~= "auction" and (ctx.protected or (ctx.partProtect or 0) >= (ctx.held or 1))
+    if not asks then return postNext() end
+    ns.confirmProtected(e, "auction", ctx, function(remove)
+        if remove then
+            Logic.setKeep(d, e.itemID, 0)
+            Logic.setIgnored(d, e.itemID, false)
+        else
+            Logic.setOverride(d, e.itemID, "auction")
+        end
+        postNext()
+    end)
+end
+
 function bags.scroll(step)
     if bags.protectBox then bags.protectBox:Hide() end
     bags.offset = math.max(0, math.min((bags.offset or 0) + step, math.max(0, #(bags.data or {}) - 1)))
@@ -1562,7 +1594,8 @@ local function auctionDefs()
     return {
         { key = "gfas:sec:queued", name = "Queued for Auction", strip = true, has = function(e)
             local c = actionContext(e)
-            if c.protected then return false end
+            -- a protected item joins only with a pass the gamer said yes to
+            if c.protected and c.override ~= "auction" then return false end
             return c.queued == "auction" or (c.part and c.part.auction) and true or false
         end },
         { key = "gfas:sec:recommended", name = "Recommended for Auction", has = function(e)

@@ -191,6 +191,7 @@ local closed = CreateFrame("Frame")
 closed:RegisterEvent("AUCTION_HOUSE_CLOSED")
 closed:SetScript("OnEvent", function()
     picked, sale = {}, {}
+    Logic.dropOverrides(db(), "auction")
     ns.watchedKey, ns.watchedE = nil, nil
 end)
 
@@ -320,7 +321,13 @@ function ns.postOne(e)
     local function done(ok, why)
         local p = posting
         posting = nil
-        if ok then picked[k], sale[k] = nil, nil else ns.postFailure = why end
+        if ok then
+            picked[k], sale[k] = nil, nil
+            local o = db().override
+            if o and o[e.itemID] == "auction" then o[e.itemID] = nil end
+        else
+            ns.postFailure = why
+        end
         if p and p.onDone then p.onDone(ok) else result = ok end
     end
     local sent, why = GR.Post(first.bag, first.slot, posted, unit, ns.saleHours(e), done)
