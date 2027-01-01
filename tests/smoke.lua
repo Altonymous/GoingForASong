@@ -1835,6 +1835,13 @@ do
     check(not ssfShown, "the game's split popup gives way")
     local d = B.splitBox
     check(d and d:IsShown() and d.max == 19, "the Split box opens, up to all but one")
+    d.eb:SetText("18")
+    d.eb.up:GetScript("OnClick")(d.eb.up)
+    d.eb.up:GetScript("OnClick")(d.eb.up)
+    check(d.eb:GetText() == "19", "its up button stops at all but one")
+    d.eb.down:GetScript("OnClick")(d.eb.down)
+    d.eb:GetScript("OnMouseWheel")(d.eb, -1)
+    check(d.eb:GetText() == "17", "its down button and the wheel step it down")
     d.eb:SetText("5")
     d.split:GetScript("OnClick")(d.split)
     check(inv["0:1"] == 15 and inv["1:1"] == 5, "Split puts 5 in an empty slot")

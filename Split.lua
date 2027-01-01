@@ -160,7 +160,7 @@ local function build()
 
     local eb = CreateFrame("EditBox", nil, d)
     eb:SetSize(56, 22)
-    eb:SetPoint("TOP", 0, -32)
+    eb:SetPoint("TOP", -8, -32)
     eb:SetAutoFocus(false)
     eb:SetNumeric(true)
     eb:SetMaxLetters(5)
@@ -172,7 +172,8 @@ local function build()
     Skin.border(eb)
     d.eb = eb
     d.of = Skin.fs(d, 11, "dim", "LEFT")
-    d.of:SetPoint("LEFT", eb, "RIGHT", 6, 0)
+    local up = Skin.steps(eb, function(step) d:set(d:current() + step) end)
+    d.of:SetPoint("LEFT", up, "RIGHT", 6, 0)
 
     function d:current()
         local n = tonumber(eb:GetText()) or 1
