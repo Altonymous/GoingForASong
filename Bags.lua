@@ -1539,18 +1539,19 @@ local function pinnedViews(entries)
         protectedView,
         { key = "gfas:history", name = "History", icon = "Interface\\Icons\\INV_Scroll_03", items = {}, noCount = true },
     }
-    -- both stay in the sidebar away from the auction house and the vendor, so the recommendations can be read anywhere
+    -- both stay in the sidebar away from the auction house and the vendor, so the recommendations can be read anywhere;
+    -- fully protected items are listed too, dimmed and behind the confirm, so one just bought back does not vanish
     if not bags.offline then
         local sellable = {}
         for _, e in ipairs(entries) do
-            if not e.bound and d.ignore[e.itemID] == nil then sellable[e.itemID] = true end
+            if not e.bound then sellable[e.itemID] = true end
         end
         views[#views + 1] = { key = "gfas:auction", name = "Auction", icon = 463874, items = sellable }
     end
     if not bags.offline then
         local sellable = {}
         for _, e in ipairs(entries) do
-            if (e.vendorUnit or 0) > 0 and d.ignore[e.itemID] == nil then sellable[e.itemID] = true end
+            if (e.vendorUnit or 0) > 0 then sellable[e.itemID] = true end
         end
         views[#views + 1] = { key = "gfas:vendor", name = "Vendor", icon = 133785, items = sellable }
     end
@@ -1561,6 +1562,7 @@ local function auctionDefs()
     return {
         { key = "gfas:sec:queued", name = "Queued for Auction", strip = true, has = function(e)
             local c = actionContext(e)
+            if c.protected then return false end
             return c.queued == "auction" or (c.part and c.part.auction) and true or false
         end },
         { key = "gfas:sec:recommended", name = "Recommended for Auction", has = function(e)

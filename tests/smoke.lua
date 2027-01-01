@@ -755,6 +755,30 @@ do
     ns.updateBags()
     check(d.bags.selected == filter.key, "a filter the view has items in stays")
     d.bags.selected = nil
+    do
+        local e5
+        for _, e in ipairs(ns.entries) do if e.itemID == 5 then e5 = e end end
+        local function listed()
+            for _, rec in ipairs(B.data) do if rec.kind == "item" and rec.e.itemID == 5 then return true end end
+        end
+        check(e5 and d.ignore[5] ~= nil, "item 5 is fully protected for the view checks")
+        local wasQ, wasAuto = d.queue[5], d.auto[5]
+        ns.Logic.setQueue(d, 5, "auction")
+        if (e5.vendorUnit or 0) > 0 then
+            d.bags.area = "gfas:vendor"
+            ns.updateBags()
+            check(listed(), "a fully protected item is listed in the Vendor view")
+        end
+        if not e5.bound then
+            d.bags.area = "gfas:auction"
+            ns.updateBags()
+            check(listed(), "and in the Auction view")
+            local inQueue
+            for _, q in ipairs(B.postQueue or {}) do if q.itemID == 5 then inQueue = true end end
+            check(not inQueue, "but stays off the post queue, even when queued")
+        end
+        d.queue[5], d.auto[5] = wasQ, wasAuto
+    end
     ns.Logic.setIgnored(d, 5, false)
     d.bags.area = "gfas:history"
     ns.updateBags()
