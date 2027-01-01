@@ -78,6 +78,13 @@ function Skin.editBox(parent, w, letters, h, rightInset)
     return eb
 end
 
+function Skin.textBox(parent, w, letters, h)
+    local eb = Skin.editBox(parent, w, letters, h)
+    eb:SetNumeric(false)
+    eb:SetJustifyH("LEFT")
+    return eb
+end
+
 function Skin.border(frame, role)
     role = role or "border"
     local function line(a, b, w, h)

@@ -164,9 +164,7 @@ local function buildRow(parent, row, y, width)
         right = right - (row.cycle.wide and 110 or CYCLE_W) - 6
     end
     if row.name then
-        local eb = Skin.editBox(parent, 130, 40, 22)
-        eb:SetNumeric(false)
-        eb:SetJustifyH("LEFT")
+        local eb = Skin.textBox(parent, 130, 40, 22)
         eb:SetPoint("TOPRIGHT", parent, "TOPRIGHT", right, y - 1)
         local function save(self)
             store(row)[row.name] = (self:GetText() or ""):match("^%s*(.-)%s*$")

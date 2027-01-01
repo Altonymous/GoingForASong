@@ -146,7 +146,7 @@ local function box()
     f.picked:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -6)
     f.picked:SetWidth(W - 24)
     f.rows = {}
-    f.search = Skin.editBox(f, W - 24, 48, 24)
+    f.search = Skin.textBox(f, W - 24, 48, 24)
     f.search.hint = Skin.fs(f.search, 11, "dim", "LEFT")
     f.search.hint:SetPoint("LEFT", 8, 0)
     f.search.hint:SetText("Type a name, then Enter...")

@@ -18,6 +18,7 @@ function Frame.GetStringWidth(self) return 5 * #(rawget(self, "text") or "") end
 function Frame.GetStringHeight(self) return 14 end
 function Frame.SetText(self, t) self.text = t end
 function Frame.GetText(self) return rawget(self, "text") or "" end
+function Frame.SetNumeric(self, on) self.numeric = on end
 function Frame.GetNumber(self) return tonumber(rawget(self, "text")) or 0 end
 function Frame.SetChecked(self, c) self.checked = c end
 function Frame.GetChecked(self) return rawget(self, "checked") end
@@ -708,6 +709,7 @@ do
     ns.openMailPick(entry("Linen Cloth"), nil, false)
     check(ns.mailPick.rows[1].name == "Alt" and ns.mailPick.rows[1].why:GetText() == "your auction character",
         "the auction character is first in Mail to")
+    check(rawget(ns.mailPick.search, "numeric") == false, "the Mail to search takes letters")
     ns.mailPick:Hide()
     d.queue[1], d.opts.mailTo = qWas, ""
     fire("MAIL_CLOSED")
@@ -797,6 +799,7 @@ do
     ns.updateBags()
     local mp = ns.mailPanel
     check(mp and mp.to:GetText() == "Bob" and mp.why:GetText():match("^Reply to Bob"), "with their name filled in")
+    check(rawget(mp.to, "numeric") == false, "the To box takes letters, not only numbers")
     ns.mailReply = nil
     B.state().area = "gfas:inbox"
     local d = ns.db()
