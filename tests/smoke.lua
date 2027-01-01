@@ -626,6 +626,8 @@ do
     check(head, "with a To Kyun header")
     local p = ns.mailPanel
     check(p and p:IsShown() and p.to:GetText() == "Kyun", "the Send panel fills in who it goes to")
+    ssd.own = { "KYUN-RPPvP" }; ns.paintMailPanel()
+    check(rawget(p.why, "text") == "Kyun, your character.", "the panel says when it goes to your own character")
     do
         local sentWas = ssd.sent
         ssd.own, ssd.sent = { "Crawler Christ" }, { { recipientName = "CrawlerChrist-RPPvP" } }

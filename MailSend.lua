@@ -194,9 +194,7 @@ end
 local function whyFor(name, forPost, reply)
     if reply then return "Reply to " .. name .. ". Right-click items in your bags to put them in." end
     if forPost then return "Your auction character, to post what you queued for Auction." end
-    for _, own in ipairs(SSD.GetOwnRecipients() or {}) do
-        if Logic.sameName(own, name) then return name .. ", your character." end
-    end
+    if ns.isOwnCharacter(name) then return name .. ", your character." end
     return "Picked for these items. Change it here for this mail only."
 end
 
