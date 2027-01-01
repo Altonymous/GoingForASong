@@ -264,6 +264,7 @@ SignedSealedDelivered = { API = {
     end,
     SameName = function(a, b) return plainName(a) ~= "" and plainName(a) == plainName(b) end,
     IsSelf = function(n) return plainName(n) == "tester" end,
+    GetRuleset = function() return "PvE" end,
     HasImported = function() return ssd.imported end,
     OfferImport = function(name, rows, onDone) ssd.offered = rows; ssd.imported = true; onDone(#rows); return true end,
 } }

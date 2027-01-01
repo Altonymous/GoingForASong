@@ -5,11 +5,15 @@ local db = ns.db
 local SSD = SignedSealedDelivered.API
 local ADDON = "GoingForASong"
 
--- GFAS keys its per-ruleset data by its own names; the mail library uses Syndicator's words
-local RULESET_WORD = { PvE = "PvE", PvP = "PvP", ["RP PvE"] = "RP", ["RP PvP"] = "RPPvP", Hardcore = "HC" }
+-- GFAS keys its per-ruleset data by its own names; the mail library uses Syndicator's words, and for the current
+-- ruleset its own reading, so a realm with two rules is filed the same way on both sides
+local RULESET_WORD = { ["RP PvE"] = "RP", ["RP PvP"] = "RPPvP", Hardcore = "HC" }
 
 local function rulesetFilter(key)
-    local name, faction = (key or ns.ruleKey()):match("^(.-) (%a*)$")
+    if not key or key == ns.ruleKey() then
+        return { ruleset = SSD.GetRuleset(), faction = UnitFactionGroup and UnitFactionGroup("player") or nil }
+    end
+    local name, faction = key:match("^(.-) (%a*)$")
     return { ruleset = RULESET_WORD[name] or name, faction = faction ~= "" and faction or nil }
 end
 
@@ -72,9 +76,9 @@ local function protectCheck(item)
     if d.ignore[id] ~= nil then return false, "Protected in Going for a Song." end
     local keep = Logic.partProtect(d, id)
     if not keep then return true end
-    -- AttachItems has no send id; its checks all run in the one call, so the frame's time tells them apart
-    local key = item.sendRunId or ("attach" .. GetTime())
+    local key = item.sendRunId or ("attach" .. tostring(item.attachId))
     if not item.sendRunId then
+        -- an attach call's checks all run inside it, so the ones before it are finished
         for k in pairs(sendLeft) do if type(k) == "string" and k ~= key then sendLeft[k] = nil end end
     end
     sendLeft[key] = sendLeft[key] or {}
