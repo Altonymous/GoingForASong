@@ -31,8 +31,11 @@ function Dock.snapSide(moving, fixed, snap, screenH)
     return best
 end
 
--- Where a panel of w x h sits on side of fixed: flush against it, lined up at the top beside it or at the left above or below.
+-- Where a panel of w x h sits on side of fixed: flush against it, sharing its top and bottom edges beside it,
+-- or its left and right edges above or below.
 function Dock.place(side, fixed, w, h)
+    local beside = side == "right" or side == "left"
+    if beside then h = fixed.height else w = fixed.width end
     local r = { width = w, height = h, left = fixed.left, top = fixed.top }
     if side == "right" then r.left = fixed.left + fixed.width
     elseif side == "left" then r.left = fixed.left - w
@@ -41,13 +44,15 @@ function Dock.place(side, fixed, w, h)
     return r
 end
 
--- The anchors that keep the Activity panel on side of Inventory: its point, then Inventory's.
+-- The anchors that keep the Activity panel on side of Inventory, two per side so the shared edges stay shared:
+-- { its point, Inventory's point } each.
 Dock.anchors = {
-    right = { "TOPLEFT", "TOPRIGHT" },
-    left = { "TOPRIGHT", "TOPLEFT" },
-    top = { "BOTTOMLEFT", "TOPLEFT" },
-    bottom = { "TOPLEFT", "BOTTOMLEFT" },
+    right = { { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" } },
+    left = { { "TOPRIGHT", "TOPLEFT" }, { "BOTTOMRIGHT", "BOTTOMLEFT" } },
+    top = { { "BOTTOMLEFT", "TOPLEFT" }, { "BOTTOMRIGHT", "TOPRIGHT" } },
+    bottom = { { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } },
 }
+function Dock.beside(side) return side == "right" or side == "left" end
 
 local function onScreen(r, screenW, screenH)
     return r.left >= 0 and r.left + r.width <= screenW and r.top <= screenH and r.top - r.height >= 0

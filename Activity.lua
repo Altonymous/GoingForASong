@@ -18,6 +18,22 @@ Activity.VIEWS = {
     { key = "auction", name = "Auction", sections = { "Buy", "Sell", "Auctions", "History", "Settings" } },
     { key = "mail", name = "Mailbox", sections = { "Inbox", "Send", "History", "Settings" } },
 }
+-- what each view will hold, so a look at an early build stage says what is coming
+local COMING = {
+    bank = { 3, "Your bank as one list, reagents with everything else: Sort Items, Deposit Reagents, and what is queued to put in or take out." },
+    guild = { 3, "Your guild bank by tab, with its log, money log and info, your withdraw allowance, and Withdraw and Deposit money." },
+    ["vendor:Sell"] = { 3, "Queued for Vendor and Auto-Sell, Recommended for Vendor, Other Sellable Items, and Repair." },
+    ["vendor:Auto-Sell"] = { 3, "The items that sell by themselves when a vendor opens; add items or take them off." },
+    ["vendor:Buyback"] = { 3, "What you sold this visit, to buy back." },
+    ["auction:Buy"] = { 5, "Search the auction house and buy or bid; away, a price lookup over the last scan." },
+    ["auction:Sell"] = { 3, "Queued for Auction, Recommended, Other Auctionable Items, the current listings beside them, and Post in two rows below." },
+    ["auction:Auctions"] = { 5, "Your auctions with time left and an undercut check; cancelling happens at an auctioneer." },
+    ["mail:Inbox"] = { 3, "Your mail grouped by kind, with filters, Open All and Take Matching." },
+    ["mail:Send"] = { 3, "What is queued to mail, grouped by who gets it, and Send." },
+    History = { 7, "What happened here: sales, posts, mail and buybacks, one line per item or amount of gold." },
+    Settings = { 6, "This view's own settings." },
+}
+
 local byKey = {}
 for _, v in ipairs(Activity.VIEWS) do byKey[v.key] = v end
 
@@ -72,8 +88,9 @@ function Activity.apply()
     end
     f:ClearAllPoints()
     if s.docked then
-        local a = Dock.anchors[s.side]
-        f:SetPoint(a[1], host, a[2], 0, 0)
+        -- the shared edges come from Inventory, so only the panel's own depth is set
+        if Dock.beside(s.side) then f:SetWidth(w) else f:SetHeight(h) end
+        for _, a in ipairs(Dock.anchors[s.side]) do f:SetPoint(a[1], host, a[2], 0, 0) end
     else
         local pos = s.pos or { left = 40, top = select(2, screen(f)) - 110 }
         f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos.left, pos.top)
@@ -202,7 +219,8 @@ function Activity.paintTabs()
     Activity.body:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -(TOP_H + (secs and SEC_H or 0) + 1))
     Activity.body:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
     Activity.bodyTitle:SetText(view.name .. (pick and (": " .. pick) or ""))
-    Activity.bodyNote:SetText("This view moves in here in a later build stage.")
+    local coming = COMING[view.key .. ":" .. (pick or "")] or COMING[pick or ""] or COMING[view.key]
+    Activity.bodyNote:SetText(coming and ("Coming in build stage " .. coming[1] .. ": " .. coming[2]) or "")
 end
 
 local function tab(parent, label, onClick)
@@ -295,6 +313,7 @@ function Activity.build()
     Activity.bodyTitle:SetPoint("TOPLEFT", body, "TOPLEFT", 12, -12)
     Activity.bodyNote = Skin.fs(body, 13, "dim", "LEFT")
     Activity.bodyNote:SetPoint("TOPLEFT", Activity.bodyTitle, "BOTTOMLEFT", 0, -6)
+    Activity.bodyNote:SetPoint("RIGHT", body, "RIGHT", -12, 0)
 
     local sizer = CreateFrame("Button", nil, f)
     sizer:SetSize(16, 16)
@@ -306,7 +325,14 @@ function Activity.build()
     sizer:SetScript("OnMouseUp", function()
         f:StopMovingOrSizing()
         local s = Activity.state()
-        s.size = { w = f:GetWidth(), h = f:GetHeight() }
+        local w, h = f:GetWidth(), f:GetHeight()
+        -- docked, the shared edge is the pair's: stretching it resizes Inventory along with the panel
+        if s.docked and ns.bags.resizeTo then
+            local host = inv()
+            if Dock.beside(s.side) then ns.bags.resizeTo(host:GetWidth(), h) else ns.bags.resizeTo(w, host:GetHeight()) end
+        end
+        local old = s.size or {}
+        s.size = { w = (s.docked and not Dock.beside(s.side)) and (old.w or W) or w, h = (s.docked and Dock.beside(s.side)) and (old.h or H) or h }
         if not s.docked then
             local r = rect(f)
             if r then s.pos = { left = r.left, top = r.top } end

@@ -3416,8 +3416,9 @@ do
     A.toggle()
     local s = A.state()
     local anchor = A.frame.anchors and A.frame.anchors[1]
-    check(A.frame:IsShown() and s.docked and s.side == "right" and anchor and anchor.point == "TOPLEFT" and anchor.rel == f and anchor.relPoint == "TOPRIGHT",
-        "the button opens the Activity panel docked on the right of Inventory the first time")
+    check(A.frame:IsShown() and s.docked and s.side == "right" and anchor and anchor.point == "TOPLEFT" and anchor.rel == f and anchor.relPoint == "TOPRIGHT"
+        and A.frame.anchors[2] and A.frame.anchors[2].point == "BOTTOMLEFT" and A.frame.anchors[2].relPoint == "BOTTOMRIGHT",
+        "the button opens the Activity panel docked on the right of Inventory the first time, sharing its top and bottom edges")
     check(A.button.active:IsShown(), "and shows pressed while it is open")
     A.frame.GetLeft = function() return 1400 end
     A.frame.GetTop = function() return 900 end
@@ -3437,7 +3438,8 @@ do
     check(not A.frame:IsShown() and not A.button.active:IsShown(), "the button closes it again")
     A.state().view = "auction"
     A.toggle()
-    check(A.bodyTitle.text == "Auction: Buy" and A.secRow:IsShown(), "each view has its section tabs")
+    check(A.bodyTitle.text == "Auction: Buy" and A.secRow:IsShown() and A.bodyNote.text:find("^Coming in build stage 5: Search"),
+        "each view has its section tabs, and an empty one says what is coming")
     A.state().view = "bank"
     A.toggle(); A.toggle()
     check(A.bodyTitle.text == "Bank" and not A.secRow:IsShown(), "and the bank has none")

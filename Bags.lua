@@ -2840,6 +2840,15 @@ end
 
 function bags.savePlace() if bags.frame then savePlace(bags.frame) end end
 
+function bags.resizeTo(w, h)
+    local f = bags.frame
+    if not f then return end
+    state().size = { w = w, h = h }
+    f:SetSize(w, h)
+    savePlace(f)
+    bags.update()
+end
+
 function bags.moveTo(left, top)
     local f = bags.frame
     if not f then return end
