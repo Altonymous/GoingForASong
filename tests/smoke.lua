@@ -47,6 +47,8 @@ end
 function Frame.SetParent(self, p) self.parent = p end
 function Frame.SetID(self, id) self.id = id end
 function Frame.SetAlpha(self, a) self.alpha = a end
+function Frame.SetScale(self, s) self.scale = s end
+function Frame.GetScale(self) return rawget(self, "scale") or 1 end
 function Frame.SetPoint(self, point, rel, relPoint, x, y)
     local list = rawget(self, "anchors") or {}
     list[#list + 1] = { point = point, rel = rel, relPoint = relPoint, x = x, y = y }
@@ -2598,6 +2600,14 @@ do
     check(under.w.cycle.enabled == false, "the box is faded while Price is Lowest found")
     rule.w.cycle:GetScript("OnClick")(rule.w.cycle, "RightButton")
     check(o.postRule == "undercut" and under.w.cycle.enabled == true, "a right-click steps back, and the box wakes")
+    local scale = find("bagScale")
+    B.state().pos = { left = 100, top = 800 }
+    scale.w.cycle:GetScript("OnClick")(scale.w.cycle, "LeftButton")
+    check(o.bagScale == 1.15 and B.frame:GetScale() == 1.15, "Window scale resizes the window at once")
+    check(math.abs(B.state().pos.left * 1.15 - 100) < 0.01, "keeping its corner where it was")
+    o.bagScale = 1
+    ns.applyScale()
+    B.state().pos = nil
     local prof = find("auctionProfit")
     prof.w.cycle:GetScript("OnClick")(prof.w.cycle, "LeftButton")
     check(o.auctionProfit == "gain" and prof.w.cycle.text:GetText() == "Above vendor", "Auction sales show steps to Above vendor")

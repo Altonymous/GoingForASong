@@ -2297,6 +2297,7 @@ end
 
 local function place(f)
     local s = state()
+    f:SetScale(db().opts.bagScale or 1)
     f:ClearAllPoints()
     if s.pos then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", s.pos.left, s.pos.top)
     elseif not hasActs then f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -110)
@@ -2623,10 +2624,10 @@ function bags.build()
         g.line:SetPoint("BOTTOM")
         g.line:SetColorTexture(1, 1, 1, 0.5)
         g:SetScript("OnMouseDown", function(self)
-            self.from = GetCursorPosition() / (UIParent:GetEffectiveScale() or 1)
+            self.from = GetCursorPosition() / (self:GetEffectiveScale() or 1)
             self.start = colW(col)
             self:SetScript("OnUpdate", function(me)
-                local at = GetCursorPosition() / (UIParent:GetEffectiveScale() or 1)
+                local at = GetCursorPosition() / (me:GetEffectiveScale() or 1)
                 local w = math.floor(math.max(COL_MIN, math.min(COL_MAX, me.start + me.from - at)) + 0.5)
                 if w == colW(col) then return end
                 local s = state()
@@ -2865,6 +2866,17 @@ function bags.toggle()
     if f:IsShown() then f:Hide() else f:Show() end
 end
 
+-- the saved spot is in the window's own scale, so it is converted to keep the top-left corner where it was
+function bags.applyScale()
+    local f = bags.frame
+    if not f then return end
+    local old, new = f:GetScale() or 1, db().opts.bagScale or 1
+    if old == new then return end
+    local s = state()
+    if s.pos then s.pos = { left = s.pos.left * old / new, top = s.pos.top * old / new } end
+    place(f)
+end
+
 function bags.setShown(shown)
     bags.build()
     bags.frame:SetShown(shown)
@@ -2877,6 +2889,9 @@ window(bags, "bags")
 window(bank, "bank")
 window(guild, "guild")
 ns.updateBags, ns.toggleBags, ns.setBagsShown = bags.update, bags.toggle, bags.setShown
+function ns.applyScale()
+    for _, w in ipairs({ bags, bank, guild }) do w.applyScale() end
+end
 
 local recentWatch = CreateFrame("Frame")
 recentWatch:RegisterEvent("PLAYER_ENTERING_WORLD")

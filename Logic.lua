@@ -48,7 +48,7 @@ function Logic.profileDefaults()
             postRule = "undercut", postUndercutNum = 1, postUndercutUnit = "copper", postHours = 8,
             mailHistForever = true, mailHistNum = 90, mailHistUnit = "days",
             auctionHistForever = true, auctionHistNum = 90, auctionHistUnit = "days", auctionProfit = "received",
-            bagsHideEmpty = true, keepFilter = false, baitListings = 15, baitOutlier = 3, baitJump = 5, baitSlope = 50, repairFreshMins = 15, linkPreview = false,
+            bagsHideEmpty = true, keepFilter = false, baitListings = 15, baitOutlier = 3, baitJump = 5, baitSlope = 50, repairFreshMins = 15, linkPreview = false, bagScale = 1,
         },
     }
 end

@@ -83,6 +83,7 @@ The bag window opens beside them: pick a category on the left, or search.
 | Keep Vendored and Auctioned history | forever | Or for a number of hours, days, weeks or months |
 | Auction sales show | After the cut | In History, a sale at auction shows what it paid you, or that less the vendor price |
 | Show the minimap icon | on | Shared by all your characters |
+| Window scale | 100% | Text and icon size of the bag, bank and guild bank windows |
 | Hide empty categories | on | Categories and gear sets with nothing in the bags stay out of the sidebar |
 | Keep the category filter between views | off | The picked category stays picked when the view changes |
 | Ctrl+Shift+click opens the chat box first | off | Also `/gfas preview` |

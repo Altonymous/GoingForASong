@@ -65,6 +65,8 @@ local SECTIONS = {
     { title = "Window", rows = {
         -- the minimap setting is account-wide, outside the character's opts
         { check = "minimapHide", account = true, invert = true, label = "Show the minimap icon" },
+        { label = "Window scale", cycle = { key = "bagScale", { 0.9, "90%" }, { 1, "100%" }, { 1.15, "115%" }, { 1.3, "130%" } },
+            tip = "The size of text and icons in the bag, bank and guild bank windows. Drag a window's corner to change its area." },
         { check = "bagsHideEmpty", label = "Hide empty categories" },
         { check = "keepFilter", label = "Keep the category filter between views" },
         { check = "linkPreview", label = "Ctrl+Shift+click opens the chat box first" },
@@ -77,6 +79,7 @@ local function store(row) return row.account and ns.db() or opts() end
 
 local function changed()
     if ns.applyMinimap then ns.applyMinimap() end
+    if ns.applyScale then ns.applyScale() end
     if ns.bags.frame and ns.bags.frame:IsShown() then ns.updateBags() end
     if ns.settingsPanel then ns.settingsPanel.paint() end
 end
