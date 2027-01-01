@@ -200,8 +200,16 @@ end
 -- It applies to this character only.
 function Logic.setIgnored(db, itemID, on, rule, now, level)
     if not on then
-        ownIgnore(db)[itemID] = nil
-        if db.ignoreAll then db.ignoreAll[itemID] = nil end
+        local own = ownIgnore(db)
+        own[itemID] = nil
+        -- protection for every character is lifted only here: the other characters keep it
+        local all = db.ignoreAll and db.ignoreAll[itemID]
+        if all ~= nil then
+            db.ignoreAll[itemID] = nil
+            for _, p in pairs(db.profiles or {}) do
+                if p.ignore and p.ignore ~= own then p.ignore[itemID] = all end
+            end
+        end
         return
     end
     ownIgnore(db)[itemID] = ignoreValue(rule, now, level)

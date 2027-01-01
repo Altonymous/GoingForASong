@@ -164,6 +164,14 @@ do
     L.setIgnoreScope(d, 5, { Alt = true }, 'Me')
     eq(L.ignoreScope(d, 5, 'Me'), 'Alt', 'ignored on Alt only')
     eq(#L.ignoreList(d), 0, 'not on this character list')
+    L.setIgnoreScope(d, 6, 'all', 'Me')
+    L.setIgnored(d, 6, false)
+    eq(d.ignore[6], nil, 'unprotecting an everywhere item lifts it on this character')
+    eq(d.profiles.Alt.ignore[6], true, 'and the other characters keep it')
+    d.profiles.Alt.ignore[7] = true
+    L.setIgnored(d, 7, true)
+    L.setIgnored(d, 7, false)
+    eq(d.profiles.Alt.ignore[7], true, 'unprotecting here leaves another character protection alone')
 end
 
 do
