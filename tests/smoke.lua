@@ -2705,5 +2705,37 @@ do
     ns.setBagsShown(false)
 end
 
+-- a Mail click on cloth queues it to the one other tailor, marked guessed
+do
+    local B, d = ns.bags, ns.db()
+    GetProfessions = function() return 1, nil, nil, nil, 2 end
+    GetProfessionInfo = function(i) if i == 1 then return "Mining", 0, 75, 150, 0, 0, 186 end return "Cooking", 0, 40, 75, 0, 0, 185 end
+    ns.recordProfessions()
+    check(d.professions[186] == 75 and d.professions[185] == 40, "this character's professions are kept in its profile")
+    SaibaSelloutDB.profiles.Stitch = ns.Logic.fillProfile({ professions = { [197] = 60 } })
+    local realInstant = C_Item.GetItemInfoInstant
+    C_Item.GetItemInfoInstant = function(id)
+        if id == 1 then return 1, "Tradeskill", "Cloth", "", 0, 7, 5 end
+        return realInstant(id)
+    end
+    if not B.frame:IsShown() then ns.toggleBags() end
+    d.bags.area = nil
+    ns.updateBags()
+    local row
+    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.itemID == 1 and not r.rec.stack then row = r end end
+    local qWas, forWas = d.queue[1], d.mailFor[1]
+    d.queue[1], d.mailFor[1] = nil, nil
+    B.onAction(row, "mail", "LeftButton")
+    local list = d.mailFor[1] or {}
+    check(list[1] and list[1].name == "Stitch" and list[1].guessed and ns.Logic.queueOf(d, 1) == "mail",
+        "Mail on cloth queues it to your one tailor, guessed")
+    check(not (ns.mailPick and ns.mailPick:IsShown()), "without asking")
+    d.queue[1], d.mailFor[1] = qWas, forWas
+    C_Item.GetItemInfoInstant = realInstant
+    SaibaSelloutDB.profiles.Stitch = nil
+    GetProfessions, GetProfessionInfo = nil, nil
+    ns.setBagsShown(false)
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

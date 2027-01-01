@@ -1302,7 +1302,12 @@ function bags.onAction(row, act, button, from)
     if not BagLogic.actionState(e, act, ctx) then return end
     if act == "mail" and not rec.stack and Logic.queueOf(d, e.itemID) ~= "mail"
         and #Logic.mailRecipients(d, e.itemID) == 0 and not BagLogic.needsConfirm(act, ctx) then
-        return ns.openMailPick(e, from or row, button == "RightButton", mailFree(e))
+        local guess = ns.mailGuess and ns.mailGuess(e)
+        if not guess then return ns.openMailPick(e, from or row, button == "RightButton", mailFree(e)) end
+        Logic.addMailRecipient(d, e.itemID, guess, nil, false, true)
+        Logic.setQueue(d, e.itemID, "mail", button == "RightButton")
+        bags.update()
+        return
     end
     if BagLogic.needsConfirm(act, ctx) then
         return ns.confirmProtected(e, act, ctx, function(remove)

@@ -600,5 +600,23 @@ do
     eq(L.attachmentsLeft(herbs), 1, 'taken attachments do not count')
 end
 
+-- the profession guess for Mail
+do
+    local S = L.SKILL
+    local db = { profiles = { Me = { professions = { [S.tailoring] = 100 } }, Alt = { professions = { [S.tailoring] = 50 } },
+        Smith = { professions = { [S.blacksmithing] = 80 } }, Miner = { professions = { [S.engineering] = 10 } } } }
+    eq(L.professionGuess(db, 7, 5, "Me"), "Alt", "cloth goes to the one other tailor")
+    eq(L.professionGuess(db, 7, 7, "Me"), nil, "metal has two users here, so no guess")
+    eq(L.professionGuess(db, 7, 7, "Me", function(n) return n ~= "Miner" end), "Smith", "one that cannot get your mail does not count")
+    eq(L.professionGuess(db, 2, 0, "Me"), nil, "gear is never guessed")
+    eq(L.professionGuess(db, 9, 4, "Me"), "Smith", "a Blacksmithing recipe goes to the smith")
+    local d = { mailFor = {} }
+    L.addMailRecipient(d, 5, "Alt", nil, false, true)
+    eq(L.mailLine(L.mailRecipients(d, 5), 3), "Mail to Alt, guessed", "the mail line says it was guessed")
+    L.addMailRecipient(d, 5, "Bob", nil, true)
+    eq(#L.mailRecipients(d, 5), 1, "a pick of your own replaces the guess")
+    eq(L.mailRecipients(d, 5)[1].name, "Bob", "with who you picked")
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

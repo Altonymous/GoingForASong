@@ -28,6 +28,34 @@ local function suggestions(itemID)
     return out
 end
 
+-- What this character can do, kept in its profile so the others can guess who uses an item
+function ns.recordProfessions()
+    if not (GetProfessions and GetProfessionInfo) then return end
+    local got = {}
+    -- a missing profession is a nil in the middle (no second profession, but fishing), so ipairs would stop there
+    local list = { GetProfessions() }
+    for i = 1, 5 do
+        local index = list[i]
+        if index then
+            local _, _, level, _, _, _, skillLine = GetProfessionInfo(index)
+            if skillLine then got[skillLine] = level or 1 end
+        end
+    end
+    db().professions = got
+end
+
+function ns.mailGuess(e)
+    local classID, subclassID = select(6, C_Item.GetItemInfoInstant(e.itemID))
+    return Logic.professionGuess(SaibaSelloutDB, classID, subclassID, ns.me, function(name)
+        return (SSD.CanMailTo(name))
+    end)
+end
+
+local prof = CreateFrame("Frame")
+prof:RegisterEvent("PLAYER_LOGIN")
+prof:RegisterEvent("SKILL_LINES_CHANGED")
+prof:SetScript("OnEvent", function() ns.recordProfessions() end)
+
 local function box()
     if ns.mailPick then return ns.mailPick end
     local f = CreateFrame("Frame", nil, ns.bags.frame)

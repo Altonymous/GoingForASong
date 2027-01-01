@@ -38,7 +38,7 @@ end
 function Logic.profileDefaults()
     return {
         ignore = {}, auto = {}, queue = {}, queueAmt = {}, keep = {}, sold = {}, bags = {}, bank = {}, guild = {}, noGray = {},
-        override = {}, parked = {}, mailFor = {},
+        override = {}, parked = {}, mailFor = {}, professions = {},
         opts = {
             grayOn = true, autoOnOpen = true,
             keepForever = true, keepNum = 30, keepUnit = "days",
@@ -375,6 +375,44 @@ function Logic.protectedWhere(db, id)
         end
     end
     return others and set or "here"
+end
+
+-- Trade goods and recipes by the professions that use them, as skill line IDs. Metal and herbs serve more than one,
+-- so a guess needs exactly one character with any of them. Elemental serves nearly all and is left out.
+local SKILL = { alchemy = 171, blacksmithing = 164, enchanting = 333, engineering = 202, inscription = 773,
+    jewelcrafting = 755, leatherworking = 165, tailoring = 197, cooking = 185, firstAid = 129, fishing = 356 }
+Logic.SKILL = SKILL
+local TRADE_GOODS = {
+    [1] = { SKILL.engineering }, [2] = { SKILL.engineering }, [3] = { SKILL.engineering },
+    [4] = { SKILL.jewelcrafting }, [5] = { SKILL.tailoring, SKILL.firstAid }, [6] = { SKILL.leatherworking },
+    [7] = { SKILL.blacksmithing, SKILL.engineering, SKILL.jewelcrafting }, [8] = { SKILL.cooking },
+    [9] = { SKILL.alchemy, SKILL.inscription }, [12] = { SKILL.enchanting }, [16] = { SKILL.inscription },
+}
+local RECIPES = { [1] = SKILL.leatherworking, [2] = SKILL.tailoring, [3] = SKILL.engineering, [4] = SKILL.blacksmithing,
+    [5] = SKILL.cooking, [6] = SKILL.alchemy, [7] = SKILL.firstAid, [8] = SKILL.enchanting, [9] = SKILL.fishing,
+    [10] = SKILL.jewelcrafting, [11] = SKILL.inscription }
+
+function Logic.professionsFor(classID, subclassID)
+    if classID == 7 then return TRADE_GOODS[subclassID] or {} end
+    if classID == 9 and RECIPES[subclassID] then return { RECIPES[subclassID] } end
+    return {}
+end
+
+-- The one other character of yours with a profession that uses the item, or nil when none or several have one.
+-- canMail(name) leaves out characters on another ruleset or faction.
+function Logic.professionGuess(db, classID, subclassID, me, canMail)
+    local wanted = Logic.professionsFor(classID, subclassID)
+    if #wanted == 0 then return nil end
+    local found
+    for name, p in pairs(db.profiles or {}) do
+        local has = false
+        for _, id in ipairs(wanted) do if p.professions and p.professions[id] then has = true end end
+        if has and not Logic.sameName(name, me) and (not canMail or canMail(name)) then
+            if found then return nil end
+            found = name
+        end
+    end
+    return found
 end
 
 function Logic.characterNames(db, me)
@@ -929,11 +967,12 @@ function Logic.mailRecipients(db, itemID)
     return db.mailFor and db.mailFor[itemID] or {}
 end
 
-function Logic.addMailRecipient(db, itemID, name, amount, remember)
+-- guessed: picked from professions, not by the gamer; any pick of theirs replaces it
+function Logic.addMailRecipient(db, itemID, name, amount, remember, guessed)
     db.mailFor = db.mailFor or {}
     local list = db.mailFor[itemID] or {}
-    for i = #list, 1, -1 do if sameName(list[i].name, name) then table.remove(list, i) end end
-    list[#list + 1] = { name = name, amount = amount, once = not remember or nil }
+    for i = #list, 1, -1 do if sameName(list[i].name, name) or list[i].guessed then table.remove(list, i) end end
+    list[#list + 1] = { name = name, amount = amount, once = not remember or nil, guessed = guessed or nil }
     db.mailFor[itemID] = list
 end
 
@@ -959,6 +998,7 @@ end
 
 function Logic.mailLine(list, free, guessed)
     if #list == 0 then return nil end
+    guessed = guessed or (#list == 1 and list[1].guessed)
     local shares = Logic.mailShares(list, free)
     if #shares == 1 and not shares[1].want then
         return "Mail to " .. shares[1].name .. (guessed and ", guessed" or "")
