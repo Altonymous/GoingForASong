@@ -672,7 +672,7 @@ local function euiArrow() return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOn
 -- the art points left: a half turn points it right (folded), a quarter turn down (open)
 local function turnArrow(t, open) t:SetRotation(open and math.pi / 2 or math.pi) end
 
--- The sidebar's fold chevron; the Make room handle reuses it so both read as one control.
+-- The sidebar's fold chevron, shared by every fold so they read as one control.
 local function chevron(btn, size, tip)
     btn.arrow, btn.text = false, false
     if euiArrow() then
@@ -2332,7 +2332,7 @@ end
 -- Away from every activity spot, Make room slides out from a handle on the bag window's right edge, where the
 -- Buyback panel sits at a vendor: the bag stacks to destroy first, top row first. Only plain bags, since destroying
 -- from the reagent bag or a profession bag frees none of the room you need.
-local MR_W, MR_HEAD, MR_FOOT, MR_SLIDE = 300, 34, 34, 0.15
+local MR_W, MR_HEAD, MR_FOOT = 300, 34, 34
 
 local function makeRoomOn()
     return hasActs and not bags.offline and not bags.viewing and ns.where() == nil and bags.frame and bags.frame:IsShown()
@@ -2444,28 +2444,17 @@ end
 
 local function makeRoomPanel()
     if bags.makeRoomPanel then return bags.makeRoomPanel end
-    local p = CreateFrame("Frame", "GoingForASongMakeRoomPanel", bags.frame)
-    p:SetWidth(1)
-    p:SetPoint("TOPLEFT", bags.frame, "TOPRIGHT", 4, 0)
-    p:SetPoint("BOTTOMLEFT", bags.frame, "BOTTOMRIGHT", 4, 0)
-    p:SetClipsChildren(true)
-    p:EnableMouse(true)
+    local sp = ns.SidePanel.new({ host = bags.frame, width = MR_W, title = "Make room",
+        tip = "Show what to destroy first, cheapest stack on top.",
+        buttonName = "GoingForASongMakeRoomHandle", panelName = "GoingForASongMakeRoomPanel",
+        onToggle = function(open) bags.makeRoomOpen = open; bags.paintMakeRoom() end })
+    local p = sp.panel
+    p.side = sp
     p:EnableMouseWheel(true)
     p:SetScript("OnMouseWheel", function(_, delta) bags.scrollMakeRoom(-delta) end)
-    p:Hide()
-    local bg = Skin.tex(p, "BACKGROUND", "bg")
-    bg:SetAllPoints()
-    Skin.border(p)
-    local topLine = Skin.tex(p, "BORDER", "accent")
-    topLine:SetPoint("TOPLEFT")
-    topLine:SetPoint("TOPRIGHT")
-    topLine:SetHeight(2)
-    topLine:SetAlpha(0.6)
-    p.title = Skin.fs(p, 13, "text", "LEFT")
-    p.title:SetPoint("TOPLEFT", BB_PAD, -BB_PAD)
     p.count = Skin.fs(p, 12, "dim", "RIGHT")
-    p.count:SetPoint("TOPLEFT", BB_PAD + 160, -BB_PAD)
-    p.count:SetWidth(MR_W - 2 * BB_PAD - 160)
+    p.count:SetPoint("TOPLEFT", BB_PAD + 150, -BB_PAD)
+    p.count:SetWidth(MR_W - 2 * BB_PAD - 150 - 30)
     p.empty = Skin.fs(p, 11, "dim", "LEFT")
     p.empty:SetPoint("TOPLEFT", BB_PAD, -(MR_HEAD + 4))
     p.empty:SetWidth(MR_W - 2 * BB_PAD)
@@ -2507,41 +2496,9 @@ local function makeRoomPanel()
     return p
 end
 
--- The handle stays on the panel's outer edge, so it rides out with the panel and back against the bags.
 local function makeRoomHandle()
-    if bags.makeRoomHandle then return bags.makeRoomHandle end
-    local p = makeRoomPanel()
-    local h = CreateFrame("Button", "GoingForASongMakeRoomHandle", bags.frame)
-    h:SetSize(16, SIDE_ROW_H)
-    h:SetPoint("TOPLEFT", p, "TOPRIGHT", 0, -60)
-    chevron(h, 10, function()
-        GameTooltip:AddLine("Make room")
-        GameTooltip:AddLine("The stacks to destroy first, cheapest on top.", 0.8, 0.8, 0.8, true)
-    end)
-    h:SetScript("OnClick", function() bags.toggleMakeRoom() end)
-    bags.makeRoomHandle = h
-    return h
-end
-
--- The art points left: untouched it points back in (open), a half turn points out (closed).
-local function paintHandle(h, open)
-    if h.arrow then h.arrow:SetRotation(open and 0 or math.pi)
-    else h.text:SetText(open and "<" or ">") end
-end
-
-local function slide(p, open)
-    p.target = open and MR_W or 1
-    if open then p:Show() end
-    p:SetScript("OnUpdate", function(self, elapsed)
-        local w = self:GetWidth()
-        local step = (MR_W / MR_SLIDE) * elapsed
-        w = open and math.min(self.target, w + step) or math.max(1, w - step)
-        self:SetWidth(w)
-        if w == self.target then
-            self:SetScript("OnUpdate", nil)
-            if not open then self:Hide() end
-        end
-    end)
+    if not bags.makeRoomHandle then bags.makeRoomHandle = makeRoomPanel().side.button end
+    return bags.makeRoomHandle
 end
 
 function bags.scrollMakeRoom(step)
@@ -2552,18 +2509,13 @@ end
 function bags.paintMakeRoom()
     local on = makeRoomOn()
     if not on then
-        if bags.makeRoomHandle then bags.makeRoomHandle:Hide() end
-        if bags.makeRoomPanel then bags.makeRoomPanel:SetScript("OnUpdate", nil); bags.makeRoomPanel:SetWidth(1); bags.makeRoomPanel:Hide() end
+        if bags.makeRoomPanel then bags.makeRoomPanel.side.hide() end
         return
     end
-    local h, p = makeRoomHandle(), makeRoomPanel()
-    h:Show()
-    paintHandle(h, bags.makeRoomOpen)
-    if not bags.makeRoomOpen then
-        if p:IsShown() and p.target ~= 1 then slide(p, false) end
-        return
-    end
-    if not p:IsShown() or p.target ~= MR_W then slide(p, true) end
+    makeRoomHandle()
+    local p = makeRoomPanel()
+    p.side.sync(bags.makeRoomOpen)
+    if not bags.makeRoomOpen then return end
     local showIgnored = bags.makeRoomIgnored
     local list = showIgnored and ignoredList() or makeRoomList()
     local ignoredCount = 0

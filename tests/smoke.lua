@@ -401,7 +401,7 @@ local tipHooks = {}
 TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) tipHooks[kind] = fn end }
 Enum = Enum or {}
 Enum.TooltipDataType = { Item = 0 }
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "SidePanel.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -2374,18 +2374,25 @@ do
         local h = B.makeRoomHandle
         check(h and h:IsShown(), "away from every spot the bags have a Make room handle on the right")
         local function settle(panel) local step = panel:GetScript("OnUpdate"); if step then step(panel, 1) end end
-        check(h.text and h.text:GetText() == ">", "closed, the handle is only the sidebar's chevron, pointing out")
-        check(type(h.label) ~= "table" and h:GetHeight() < 40, "with no Make room lettering on it")
+        local a = h.anchors and h.anchors[1]
+        check(a and a.rel == B.frame and a.relPoint == "TOPRIGHT" and a.x > 0, "the Make room button sits just outside the window's right edge")
+        check(h.bg and h.icon and h:GetWidth() == h:GetHeight() and h:GetWidth() >= 28, "as a square box with a background and the addon's icon")
+        check(type(h.label) ~= "table" and type(h.text) ~= "table", "with no text on it")
         local handleTip = {}
         local addTip = GameTooltip.AddLine
         GameTooltip.AddLine = function(_, line) handleTip[#handleTip + 1] = line end
         h:GetScript("OnEnter")(h)
         GameTooltip.AddLine = addTip
-        check(handleTip[1] == "Make room", "pointing at it names it Make room")
+        check(handleTip[1] == "Make room" and handleTip[2] and handleTip[2]:find("cheapest", 1, true),
+            "pointing at it gives its title and one sentence")
+        check(h.glow:IsShown(), "and lights its border")
+        h:GetScript("OnLeave")(h)
+        check(not h.glow:IsShown() and not h.active:IsShown(), "closed, the button is not pressed")
         h:GetScript("OnClick")(h)
         local p = B.makeRoomPanel
         settle(p)
-        check(h.text and h.text:GetText() == "<", "open, the handle's chevron points back in")
+        check(h:IsShown() and h.active:IsShown(), "open, the button stays and shows pressed")
+        check(p.title:GetText() == "Make room" and p.headIcon and p.close, "the panel's header has the icon, Make room and a close")
         local shown, set = 0, false
         for _, r in ipairs(p and p.rows or {}) do
             if r:IsShown() then
@@ -2394,6 +2401,11 @@ do
             end
         end
         check(p and p:IsShown() and p:GetWidth() > 100 and shown > 0, "it slides out a list of stacks")
+        p.close:GetScript("OnClick")(p.close)
+        settle(p)
+        check(not p:IsShown() and not h.active:IsShown() and h:IsShown(), "the close in its header folds it back to the button")
+        h:GetScript("OnClick")(h)
+        settle(p)
         check(not set, "leaving out gear in an equipment set")
         local feral = bagItems[0][2].set
         bagItems[0][2].set = nil
