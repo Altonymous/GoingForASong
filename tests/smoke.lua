@@ -413,7 +413,11 @@ local function fire(event, arg)
 end
 
 EUI_Bags = Frame.new()
+SaibaSelloutDB = { rulesets = { ["RP PvP Horde"] = { mailLog = { { t = 1, from = "Tester" } }, auctionLog = {} } } }
 fire("ADDON_LOADED", "GoingForASong")
+check(SaibaSelloutDB.rulesets["RPPvP Horde"] and SaibaSelloutDB.rulesets["RP PvP Horde"] == nil
+    and SaibaSelloutDB.rulesetWords == true, "rulesets saved under the old words move to the mail library's words once")
+SaibaSelloutDB.rulesets["RPPvP Horde"] = nil
 check(SaibaSelloutDB and ns.db().opts.grayOn == true, "defaults filled, gray selling on")
 local realPrint0 = print
 print = function() end
@@ -429,18 +433,11 @@ StaticPopupDialogs.GOINGFORASONG_TAKEOVER.OnCancel()
 check(SaibaSelloutDB.takeoverAsked == true, "Not now is remembered")
 check(#catListeners == 1, "listens to Songbook")
 do
-    local savedEnum, savedRules = Enum, C_GameRules
-    Enum = { GameRule = { PvPRuleset = 1, RPRuleset = 2, HardcoreRuleset = 3 } }
-    local active = {}
-    C_GameRules = { IsGameRuleActive = function(r) return active[r] end }
-    check(ns.rulesetName() == "PvE", "no rules active is PvE")
-    active[1] = true
-    check(ns.rulesetName() == "PvP", "the PvP rule is PvP")
-    active[2] = true
-    check(ns.rulesetName() == "RP PvP", "PvP and RP rules are RP PvP")
-    active[1] = nil
-    check(ns.rulesetName() == "RP PvE", "the RP rule alone is RP PvE")
-    Enum, C_GameRules = savedEnum, savedRules
+    local API = SignedSealedDelivered.API
+    local saved = API.GetRuleset
+    API.GetRuleset = function() return "RPPvP" end
+    check(ns.rulesetName() == "RPPvP" and ns.ruleKey() == "RPPvP Horde", "the ruleset word is the mail library's")
+    API.GetRuleset = saved
 end
 
 -- the bag window lists every item under its category, the Hearthstone and quest items included

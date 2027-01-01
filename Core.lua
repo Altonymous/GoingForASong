@@ -12,20 +12,9 @@ ns.stat = { scans = 0, sold = 0 }
 local PROFILE_KEYS = { opts = true, auto = true, queue = true, queueAmt = true, keep = true, sold = true, bags = true, bank = true, guild = true, noGray = true, override = true, parked = true, mailFor = true, professions = true }
 local RULE_KEYS = { mailLog = true, auctionLog = true, auctionSeen = true, known = true, lastScan = true, priceHist = true }
 
--- WoW Forever has no realms and GetRealmName is empty there; the game says which ruleset is active.
+-- The mail library owns the ruleset words, so every addon files a market the same way.
 function ns.rulesetName()
-    local rules, enum = _G.C_GameRules, Enum and Enum.GameRule
-    if rules and rules.IsGameRuleActive and enum and enum.PvPRuleset then
-        local function on(rule) return rule and rules.IsGameRuleActive(rule) end
-        if on(enum.HardcoreRuleset) then return "Hardcore" end
-        local pvp, rp = on(enum.PvPRuleset), on(enum.RPRuleset)
-        if pvp and rp then return "RP PvP" end
-        if pvp then return "PvP" end
-        if rp then return "RP PvE" end
-        return "PvE"
-    end
-    local realm = GetRealmName and GetRealmName() or ""
-    return realm ~= "" and realm or "Unknown"
+    return SignedSealedDelivered.API.GetRuleset()
 end
 
 -- Ruleset and faction: the auction house, and so the mail and auction history, is split by both.
@@ -121,6 +110,10 @@ local function migrate()
         for id, v in pairs(old.ignore or {}) do old.ignoreAll[id] = v end
         old.ignore = nil
         old.profiles[ns.me] = Logic.fillProfile(p)
+    end
+    if not old.rulesetWords then
+        Logic.renameRulesets(old.rulesets)
+        old.rulesetWords = true
     end
     Logic.fillProfile(profile())
     Logic.fillRule(rules())

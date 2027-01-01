@@ -22,6 +22,32 @@ function Logic.fillRule(r)
     return r
 end
 
+-- Rulesets were once filed under this addon's own words; the mail library's words are the ones now, so the keys
+-- match what Going Rate and the mail library call each market.
+local OLD_RULESET_WORD = { ["RP PvP"] = "RPPvP", ["RP PvE"] = "RP", Hardcore = "HC" }
+function Logic.renameRulesets(rulesets)
+    local keys = {}
+    for key in pairs(rulesets) do keys[#keys + 1] = key end
+    for _, key in ipairs(keys) do
+        local old = rulesets[key]
+        local name, faction = key:match("^(.-) (%a*)$")
+        local word = name and OLD_RULESET_WORD[name]
+        if word then
+            local newKey = word .. " " .. faction
+            local kept = rulesets[newKey]
+            if kept then
+                for _, log in ipairs({ "mailLog", "auctionLog" }) do
+                    kept[log] = kept[log] or {}
+                    for _, rec in ipairs(old[log] or {}) do kept[log][#kept[log] + 1] = rec end
+                end
+            else
+                rulesets[newKey] = old
+            end
+            rulesets[key] = nil
+        end
+    end
+end
+
 -- Mail and auction lines from before they named their character cannot be shown per character, so they go.
 function Logic.ownLogs(r)
     if r.ownedLogs then return end

@@ -671,5 +671,25 @@ do
     eq(table.concat(L.tags(d, e), ","), "Vendor once", "a queue once says once")
 end
 
+do
+    local rs = {
+        ["RP PvP Horde"] = { mailLog = { { t = 1 } }, auctionLog = {} },
+        ["RP PvE Alliance"] = { mailLog = {}, auctionLog = { { t = 2 } } },
+        ["Hardcore Horde"] = { mailLog = { { t = 3 } }, auctionLog = { { t = 4 } } },
+        ["HC Horde"] = { mailLog = { { t = 5 } }, auctionLog = {}, priceHist = { [7] = {} } },
+        ["PvE Horde"] = { mailLog = { { t = 6 } } },
+    }
+    L.renameRulesets(rs)
+    eq(rs["RP PvP Horde"], nil, "the old RP PvP key goes")
+    eq(rs["RPPvP Horde"] and rs["RPPvP Horde"].mailLog[1].t, 1, "and its data is under RPPvP")
+    eq(rs["RP Alliance"] and rs["RP Alliance"].auctionLog[1].t, 2, "RP PvE becomes RP")
+    eq(rs["Hardcore Horde"], nil, "the old Hardcore key goes")
+    local hc = rs["HC Horde"]
+    eq(hc.priceHist[7] ~= nil, true, "when both exist the library-word entry is kept")
+    eq(#hc.mailLog .. ":" .. hc.mailLog[1].t .. hc.mailLog[2].t, "2:53", "and the old mail log is added to it")
+    eq(#hc.auctionLog .. ":" .. hc.auctionLog[1].t, "1:4", "and the old auction log")
+    eq(rs["PvE Horde"].mailLog[1].t, 6, "a key in the library's words is left alone")
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)
