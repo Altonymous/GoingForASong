@@ -2404,13 +2404,20 @@ local function savePlace(f)
     if left and top then state().pos = { left = left, top = top } end
 end
 
+-- The default spot, bottom right, held by its top-left corner as a saved one is, so a new scale keeps that corner.
+local function defaultPos(scale)
+    local size = state().size
+    if not hasActs then return { left = 40 / scale, top = (UIParent:GetHeight() - 110) / scale } end
+    return { left = (UIParent:GetWidth() - 40) / scale - (size and size.w or W), top = 90 / scale + (size and size.h or H) }
+end
+
 local function place(f)
     local s = state()
-    f:SetScale(db().opts.bagScale or 1)
+    local scale = db().opts.bagScale or 1
+    f:SetScale(scale)
     f:ClearAllPoints()
-    if s.pos then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", s.pos.left, s.pos.top)
-    elseif not hasActs then f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -110)
-    else f:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -40, 90) end
+    local pos = s.pos or defaultPos(scale)
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos.left, pos.top)
     local size = s.size
     f:SetSize(size and size.w or W, size and size.h or H)
 end
@@ -2984,7 +2991,8 @@ function bags.applyScale()
     local old, new = f:GetScale() or 1, db().opts.bagScale or 1
     if old == new then return end
     local s = state()
-    if s.pos then s.pos = { left = s.pos.left * old / new, top = s.pos.top * old / new } end
+    local pos = s.pos or defaultPos(old)
+    s.pos = { left = pos.left * old / new, top = pos.top * old / new }
     place(f)
 end
 

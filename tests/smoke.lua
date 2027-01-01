@@ -2711,6 +2711,17 @@ do
     o.bagScale = 1
     ns.applyScale()
     B.state().pos = nil
+    local sizeWas = B.state().size
+    B.state().size = { w = 500, h = 600 }
+    o.bagScale = 1.3
+    ns.applyScale()
+    local a1 = B.frame.anchors[1]
+    check(a1.point == "TOPLEFT" and math.abs(a1.x * 1.3 - (UIParent:GetWidth() - 40 - 500)) < 0.01
+        and math.abs(a1.y * 1.3 - (90 + 600)) < 0.01,
+        "a window never moved keeps its top-left corner when the scale changes")
+    o.bagScale = 1
+    ns.applyScale()
+    B.state().pos, B.state().size = nil, sizeWas
     local prof = find("auctionProfit")
     prof.w.cycle:GetScript("OnClick")(prof.w.cycle, "LeftButton")
     check(o.auctionProfit == "gain" and prof.w.cycle.text:GetText() == "Above vendor", "Auction sales show steps to Above vendor")
