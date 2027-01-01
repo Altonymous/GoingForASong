@@ -110,6 +110,8 @@ end
 
 function Logic.fillAccount(db)
     fillMissing(db, Logic.accountDefaults())
+    -- a yes saved before answers were timed cannot be told from one written without asking, so it is asked again
+    if db.shareProfessions == true and db.shareAnsweredAt == nil then db.shareProfessions = nil end
     return db
 end
 
