@@ -110,21 +110,6 @@ eq(L.markBuyback(bdb, 9, 7, now), nil, "wrong quantity not marked")
 local bg = L.soldGroups(bdb, "A", now, day, function(k) return k end)
 eq(bg[1].count, 1, "bought back item not counted"); eq(bg[1].total, 15, "bought back total removed")
 
--- auction mail subjects
-do
-    local k, n, c = L.parseAuctionMail("Auction successful: Linen Cloth (5)")
-    eq(k .. n .. c, "soldLinen Cloth5", "sold mail parsed")
-    k, n, c = L.parseAuctionMail("Auction expired: Medium Armor Kit")
-    eq(k .. n .. c, "expiredMedium Armor Kit1", "expired mail without a count")
-    eq(L.parseAuctionMail("Auction won: Linen Cloth"), nil, "won mail is not ours")
-    eq(L.parseAuctionMail("Hello"), nil, "other mail ignored")
-    local seen = { [L.mailKey("s", 100, 29.5, 1000)] = true }
-    eq(L.seenMail(seen, L.mailKey("s", 100, 29.5, 1000)), true, "same mail seen")
-    eq(L.seenMail(seen, L.mailKey("s", 100, 29.5 - 1 / 1440, 1000)), true, "one minute apart is the same mail")
-    eq(L.seenMail(seen, L.mailKey("s", 101, 29.5, 1000)), false, "other money is another mail")
-    eq(L.seenMail(seen, L.mailKey("s", 100, 28, 1000)), false, "other expiry is another mail")
-end
-
 -- auction stats
 do
     local log = {

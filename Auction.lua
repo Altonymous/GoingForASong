@@ -6,21 +6,6 @@ local function ah() return _G.C_AuctionHouse end
 local function modern() local a = ah(); return a and a.PostItem and a.PostCommodity and a.GetItemCommodityStatus end
 local function atAH() return ns.where() == "auction" end
 
-local function known(name, itemID, icon, quality)
-    if not name then return end
-    local k = db().known[name] or {}
-    k.itemID = itemID or k.itemID
-    k.icon = icon or k.icon
-    k.quality = quality or k.quality
-    db().known[name] = k
-end
-
-local function logAuction(kind, name, itemID, count, received, t)
-    local log = db().auctionLog
-    log[#log + 1] = { t = t or time(), from = ns.me, kind = kind, name = name, itemID = itemID or (db().known[name] or {}).itemID,
-        count = count or 1, received = received }
-end
-
 -- a post sent to Going Rate and not yet confirmed; onDone is what the post panel runs when it is
 local posting
 
@@ -132,6 +117,8 @@ end
 
 -- the answer is read several times per redraw, so it is kept until Going Rate reports a change
 local looks = {}
+-- this character's auction record, built once until Going Rate reports a change
+local record
 
 -- Going Rate's answer for an item in the shape the post panel draws, with the cheapest listing to follow
 function ns.listings(item)
@@ -157,7 +144,7 @@ local function changed() if ns.priceChanged then ns.priceChanged() end end
 -- as every redraw reads the bags again.
 local quiet = 0
 GR.AddListener(function(_, itemId)
-    looks = {}
+    looks, record = {}, nil
     if ns.watchedE and itemId == ns.watchedE.itemID then
         C_Timer.After(0.1, changed)
         return
@@ -365,46 +352,45 @@ function ns.dequeue(e)
     Logic.clearOnce(db(), e.itemID, "auction")
 end
 
--- Auction mails: "Auction successful: Name (3)" carries the gold, "Auction expired: Name (3)" returns the item.
-function ns.scanInbox()
-    if not (GetInboxNumItems and GetInboxHeaderInfo) then return end
-    local d = db()
-    local now = time()
-    local seen = d.auctionSeen
-    local added = false
-    for key, expires in pairs(seen) do
-        if expires < now then seen[key] = nil end
+-- Going Rate names a character as it does on Forever: the ruleset stands where the realm would be.
+local function characterKey()
+    local name, second = UnitName("player")
+    if RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled() then
+        local sep = Constants and Constants.CharacterNameSeparatorConsts
+            and Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR or ""
+        if second and second ~= "" then name = name .. sep .. second end
+        return name .. "-" .. SignedSealedDelivered.API.GetRuleset()
     end
-    for i = 1, (GetInboxNumItems() or 0) do
-        local _, _, _, subject, money, _, daysLeft = GetInboxHeaderInfo(i)
-        local kind, name, count = Logic.parseAuctionMail(subject)
-        if kind then
-            local key = Logic.mailKey(subject, money, daysLeft, now)
-            if not Logic.seenMail(seen, key) then
-                local arrived = math.floor(now + (daysLeft or 30) * 86400 - 30 * 86400)
-                seen[key] = now + (daysLeft or 30) * 86400 + 3600
-                local received
-                if kind == "sold" then
-                    local ok, invoiceType, _, _, bid, buyout, _, consignment = pcall(GetInboxInvoiceInfo, i)
-                    if ok and invoiceType == "seller" then
-                        local price = (bid and bid > 0) and bid or buyout or 0
-                        received = math.max(0, price - (consignment or 0))
-                    else
-                        received = money or 0
-                    end
-                else
-                    local itemName, itemID, icon = GetInboxItem(i, 1)
-                    known(itemName or name, itemID, icon)
-                end
-                logAuction(kind, name, nil, count, received, arrived)
-                added = true
-            end
-        end
-    end
-    if added then
-        d.auctionLog = Logic.pruneLog(d.auctionLog, now, d.opts, "auction")
-        end
+    local _, realm = UnitFullName("player")
+    return name .. "-" .. (realm or "")
 end
+
+-- This character's auctions on this market from Going Rate, in the old log's shape. The old log is read only for
+-- the time before Going Rate's first record, so nothing is counted twice, and goes as it ages out.
+function ns.auctionLog()
+    if record then return record end
+    local d = db()
+    local options = { seenBy = { characterKey() } }
+    local rows, first = {}, math.huge
+    for _, p in ipairs(GR.GetPosts(nil, 0, options) or {}) do
+        first = math.min(first, p.postedAt or first)
+        rows[#rows + 1] = { t = p.postedAt, from = ns.me, kind = "posted", name = p.itemName, itemID = p.itemId, count = p.quantity }
+    end
+    for _, r in ipairs(GR.GetSales(nil, 0, options) or {}) do
+        first = math.min(first, r.endedAt or first)
+        local sold = r.outcome == "sold"
+        rows[#rows + 1] = { t = r.endedAt, from = ns.me, kind = r.outcome, name = r.itemName, itemID = r.itemId,
+            count = sold and r.soldQuantity or r.quantity, received = sold and r.amountReceived or nil }
+    end
+    d.auctionLog = Logic.pruneLog(d.auctionLog, time(), d.opts, "auction")
+    for _, r in ipairs(d.auctionLog) do
+        if r.t < first then rows[#rows + 1] = r end
+    end
+    record = Logic.pruneLog(rows, time(), d.opts, "auction")
+    return record
+end
+
+Logic.auctionRecord = function() return ns.auctionLog() end
 
 -- The prices this addon saw before Going Rate go over to it once per market, after the player says yes there;
 -- they are cleared only once Going Rate has taken them.

@@ -368,11 +368,14 @@ local function breakEven(e, opts)
     return d / (p + d)
 end
 
+-- What every auction listing did, in the old log's shape; the addon swaps in Going Rate's record
+function Logic.auctionRecord(db) return db.auctionLog end
+
 -- True when the item has failed before and its record says it sells less often than it needs to
 -- to beat the vendor at today's prices.
 function Logic.losesOnAuction(e, db)
     if not e.name or not Logic.unitPrice(e) or (e.vendorUnit or 0) <= 0 then return false end
-    local t = Logic.listingTotals(db.auctionLog)[e.name]
+    local t = Logic.listingTotals(Logic.auctionRecord(db))[e.name]
     if not t or t.expired == 0 then return false end
     local need = breakEven(e, db.opts)
     return need ~= nil and sellRate(t) < need
@@ -380,7 +383,7 @@ end
 
 -- Tooltip lines about the item's failed listings; nil when it has never failed.
 function Logic.failLines(e, db)
-    local t = e.name and Logic.listingTotals(db.auctionLog)[e.name]
+    local t = e.name and Logic.listingTotals(Logic.auctionRecord(db))[e.name]
     if not t or t.expired == 0 then return nil end
     local lines = { ("Auction record: sold %d, failed %d."):format(t.sold, t.expired) }
     if Logic.losesOnAuction(e, db) then
@@ -946,31 +949,6 @@ function Logic.pruneLog(list, now, opts, which)
         if now - r.t <= limit then kept[#kept + 1] = r end
     end
     return kept
-end
-
--- "Auction successful: Name (3)" and "Auction expired: Name (3)"; the count defaults to 1
-function Logic.parseAuctionMail(subject)
-    local kind, rest = (subject or ""):match("^Auction (%a+): (.+)$")
-    if not rest then return nil end
-    if kind ~= "successful" and kind ~= "expired" then return nil end
-    local name, n = rest:match("^(.-)%s*%((%d+)%)$")
-    if not name then name, n = rest, 1 end
-    return kind == "successful" and "sold" or "expired", name, tonumber(n) or 1
-end
-
--- a mail keeps the same expiry time however often the mailbox is opened, so it names the mail
-function Logic.mailKey(subject, money, daysLeft, now)
-    return ("%s|%d|%d"):format(subject or "", money or 0, math.floor((now + (daysLeft or 0) * 86400) / 60 + 0.5))
-end
-
-function Logic.seenMail(seen, key)
-    if seen[key] then return true end
-    local s, m, e = key:match("^(.*)|(%d+)|(%d+)$")
-    e = tonumber(e)
-    for d = -1, 1, 2 do
-        if seen[("%s|%s|%d"):format(s, m, e + d)] then return true end
-    end
-    return false
 end
 
 function Logic.median(v)

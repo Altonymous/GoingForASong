@@ -41,7 +41,7 @@
 - A post counts only once the auction house confirms it (the auction is created or the item leaves your bags). A post the auction house drops, as during a full scan, says "Not posted" and stays queued and posting next; while the auction house is busy, Post waits and says so. History logs a listing only once it is confirmed.
 
 **Changed**
-- Auction prices, price checks and posting come from Going Rate, now a required addon; no other auction addon is needed. The prices this addon saw before are offered to Going Rate once, and cleared once it takes them.
+- Auction prices, price checks, posting and the auction history (posted, sold, expired) come from Going Rate, now a required addon; no other auction addon is needed. The prices this addon saw before are offered to Going Rate once, and cleared once it takes them; the old auction history still shows for the time before Going Rate until it ages out.
 - Categories come from Songbook, Categorizor's new name; Songbook is the required dependency in its place.
 - The sidebar has two parts. Views on top (All Items, now with an icon, Recent Items, Protected, Auction and History) pick what the list shows; Categories below the rule filter within that view, so Protected or Recent Items can be narrowed to one category. Click a category again, or All Items, to clear the filter; switching views clears it too. At the auction house the window opens on Auction (everything that can be listed: not bound, not protected); it leaves the sidebar when the auction house closes, and the window goes back to the view you had.
 - Category headers in the list fold with the same arrow as the sidebar and the stack rows, in place of + and - (with EllesmereUI installed; without it all three use + and -).

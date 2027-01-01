@@ -139,11 +139,6 @@ SSD.RegisterCallback("RunFinished", function(sendRunId)
     ns.refresh()
 end)
 
--- sold-auction mail is read here until that moves to Going Rate
-local inbox = CreateFrame("Frame")
-inbox:RegisterEvent("MAIL_INBOX_UPDATE")
-inbox:SetScript("OnEvent", function() if ns.scanInbox then ns.scanInbox() end end)
-
 function ns.mailClosed()
     ns.mailOverride = nil
 end

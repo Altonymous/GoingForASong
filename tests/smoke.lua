@@ -178,9 +178,6 @@ Songbook = { API = {
     end,
     AddListener = function(fn) catListeners[#catListeners + 1] = fn end,
 } }
-ForeverMailDB = { profile = { receivedHistory = {
-    { subject = "Auction successful: Linen Cloth" }, { subject = "Auction expired: Silk Robe" },
-} } }
 
 StaticPopupDialogs = {}
 popups = {}
@@ -207,11 +204,6 @@ sentMails, attached = {}, {}
 C_Container_pick = nil
 SendMail = function(to, subject) sentMails[#sentMails + 1] = { to = to, items = attached }; attached = {} end
 ClickSendMailItemButton = function(i) attached[i] = C_Container_pick end
-inbox = {}
-GetInboxNumItems = function() return #inbox end
-GetInboxHeaderInfo = function(i) local m = inbox[i]; return nil, nil, "Auction House", m.subject, m.money or 0, 0, m.daysLeft or 29.9 end
-GetInboxItem = function(i) return "Silk Robe", 4, 104, 1 end
-GetInboxInvoiceInfo = function(i) local m = inbox[i]; if m.price then return "seller", "x", "Buyer", m.price, m.price, 10, m.cut or 5 end end
 C_FriendList = { GetNumFriends = function() return 1 end, GetFriendInfoByIndex = function() return { name = "Goma", connected = true } end }
 MailFrame = Frame.new()
 function BuybackItem() end
@@ -266,7 +258,8 @@ SignedSealedDelivered = { API = {
 
 -- Going Rate stands in as a fake driven by the C_AuctionHouse stubs below: its own tests cover its queue and bait rule.
 -- Items are keyed by item ID alone, as Going Rate keys everything but gear.
-gr = { looks = {}, listeners = {}, stored = {} }
+gr = { looks = {}, listeners = {}, stored = {}, postLog = {}, sales = {} }
+UnitFullName = function() return "Tester", "PvE" end
 for _, it in ipairs(bagItems[0]) do gr.stored[it.itemID] = it.ah end
 local function grID(item) return tonumber(item) or tonumber(tostring(item):match("item:(%d+)")) end
 local function grNotify() for _, fn in ipairs(gr.listeners) do fn() end end
@@ -341,6 +334,8 @@ GoingRate = { API = {
             source = found and source }
     end,
     AddListener = function(fn) gr.listeners[#gr.listeners + 1] = fn end,
+    GetPosts = function(item, since, options) gr.lastSeenBy = options and options.seenBy; return gr.postLog end,
+    GetSales = function(item, since, options) return gr.sales end,
     AddPrices = function(source, market, list, done)
         gr.imports = gr.imports or {}
         gr.imports[#gr.imports + 1] = { source = source, market = market, list = list }
@@ -597,12 +592,31 @@ do
     ns.db().mailLog = {}
 end
 
--- auction mails fill the Auction tab once, however often the mailbox opens
-inbox = { { subject = "Auction successful: Silk Robe (1)", money = 5400, price = 5500, cut = 275 },
-          { subject = "Auction expired: Silk Robe" } }
-fire("MAIL_INBOX_UPDATE"); fire("MAIL_INBOX_UPDATE")
-check(#ns.db().auctionLog == 2, "each auction mail counted once")
-check(ns.db().auctionLog[1].received == 5225, "gold received is the sale minus the cut")
+-- the auction record is Going Rate's, with the old log only for the time before it
+do
+    local now = time()
+    ns.db().auctionLog = { { t = now - 900, from = "Tester", kind = "sold", name = "Silk Robe", count = 1, received = 100 },
+        { t = now - 50, from = "Tester", kind = "sold", name = "Silk Robe", count = 1, received = 100 } }
+    gr.postLog = { { itemId = 4, itemName = "Silk Robe", quantity = 1, postedAt = now - 200 } }
+    gr.sales = { { itemId = 4, itemName = "Silk Robe", quantity = 1, soldQuantity = 1, amountReceived = 5225, outcome = "sold", endedAt = now - 100 },
+        { itemId = 4, itemName = "Silk Robe", quantity = 1, outcome = "expired", endedAt = now - 60 } }
+    gr.notify()
+    local kinds = {}
+    for _, r in ipairs(ns.auctionLog()) do kinds[#kinds + 1] = r.kind .. ":" .. (r.received or "") end
+    check(table.concat(kinds, ",") == "posted:,sold:5225,expired:,sold:100", "posts and their ends come from Going Rate, the old log only from before")
+    check(gr.lastSeenBy and gr.lastSeenBy[1] == "Tester-PvE", "for this character")
+    check(#ns.db().auctionLog == 2, "and the old log is left as it was")
+    fire("MAIL_INBOX_UPDATE")
+    check(#ns.db().auctionLog == 2, "the mailbox is no longer read for auction mail")
+    local robe = { name = "Silk Robe", itemID = 4, vendorUnit = 5000, ahUnit = 5500, count = 1 }
+    local sales = gr.sales
+    gr.sales = {}
+    for i = 1, 8 do gr.sales[i] = { itemId = 4, itemName = "Silk Robe", quantity = 1, outcome = "expired", endedAt = now - i } end
+    gr.notify()
+    check(ns.failWarn(robe), "an item that keeps failing on Going Rate's record is flagged")
+    gr.sales = sales
+    gr.notify()
+end
 ns.mailOverride = "Someone"
 fire("MAIL_CLOSED")
 check(ns.where() == nil and ns.mailOverride == nil, "mailbox closed, and the picked recipient with it")
@@ -1004,6 +1018,9 @@ do
     ns.updateBags()
     check(#d.sold > 0 and B.data[1] and B.data[1].kind == "log" and B.data[1].how == "Sold", "History lists what was sold")
     check(B.headButtons[#B.headButtons].label:GetText() == "Item", "and its header reads Item")
+    local atAuction
+    for _, rec in ipairs(B.data) do if rec.how == "Sold at auction" and rec.gold == 5225 and rec.itemID == 4 then atAuction = true end end
+    check(atAuction, "and what sold at auction, from Going Rate")
     d.bags.area = "gfas:protected"
     -- the prices below are the stored ones; the live checks made earlier would be newer and win
     gr.looks = {}
