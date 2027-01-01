@@ -1,0 +1,403 @@
+local _, ns = ...
+local Skin, Dock = ns.Skin, ns.Dock
+
+-- The Activity panel: one panel with a tab per view, docked beside Inventory or separated.
+-- It is the new design's shell and stays off until the newDesign setting is on, so today's windows are untouched.
+local Activity = {}
+ns.activity = Activity
+
+local W, H, MIN_W, MIN_H, MAX_W, MAX_H = 800, 600, 720, 400, 1400, 1200
+local TOP_H, SEC_H, BTN = 44, 30, 36
+local ICON = "Interface\\AddOns\\GoingForASong\\Media\\icon.png"
+Activity.GUTTER = BTN + 8
+
+Activity.VIEWS = {
+    { key = "bank", name = "Bank" },
+    { key = "guild", name = "Guild Bank" },
+    { key = "vendor", name = "Vendor", sections = { "Sell", "Auto-Sell", "Buyback", "History", "Settings" } },
+    { key = "auction", name = "Auction", sections = { "Buy", "Sell", "Auctions", "History", "Settings" } },
+    { key = "mail", name = "Mailbox", sections = { "Inbox", "Send", "History", "Settings" } },
+}
+local byKey = {}
+for _, v in ipairs(Activity.VIEWS) do byKey[v.key] = v end
+
+local function db() return ns.db() end
+function Activity.enabled() return db().opts.newDesign == true end
+
+function Activity.state()
+    local d = db()
+    d.activity = d.activity or {}
+    local s = d.activity
+    if s.docked == nil then s.docked = true end
+    s.sections = s.sections or {}
+    if not byKey[s.view or ""] then s.view = "bank" end
+    return s
+end
+
+local function inv() return ns.bags and ns.bags.frame end
+local function locked() return ns.bags and ns.bags.state and ns.bags.state().locked end
+
+local function rect(f)
+    local l, t = f:GetLeft(), f:GetTop()
+    if not (l and t) then return nil end
+    return { left = l, top = t, width = f:GetWidth(), height = f:GetHeight() }
+end
+
+-- the screen in the windows' own scale, as their rects are
+local function screen(f)
+    local ratio = (UIParent:GetEffectiveScale() or 1) / (f:GetEffectiveScale() or 1)
+    return UIParent:GetWidth() * ratio, UIParent:GetHeight() * ratio
+end
+
+local function sizeOf(s) return s.size and s.size.w or W, s.size and s.size.h or H end
+
+function Activity.apply()
+    local f, host = Activity.frame, inv()
+    if not (f and host) then return end
+    local s = Activity.state()
+    local w, h = sizeOf(s)
+    f:SetSize(w, h)
+    if s.docked and not s.side then
+        local r = rect(host)
+        local sw, sh = screen(f)
+        if not r then return end
+        s.side = Dock.firstSide(r, w, h, sw, sh)
+        if not s.side then
+            -- neither side fits: separated at the left of the screen, level with Inventory
+            s.docked = false
+            s.pos = { left = 40, top = r and r.top or (sh - 110) }
+        end
+    end
+    f:ClearAllPoints()
+    if s.docked then
+        local a = Dock.anchors[s.side]
+        f:SetPoint(a[1], host, a[2], 0, 0)
+    else
+        local pos = s.pos or { left = 40, top = select(2, screen(f)) - 110 }
+        f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos.left, pos.top)
+    end
+end
+
+local function moveTo(f, r)
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", r.left, r.top)
+end
+
+local function separate()
+    local s, f = Activity.state(), Activity.frame
+    local r = rect(f)
+    s.docked = false
+    if r then s.pos = { left = r.left, top = r.top } end
+    moveTo(f, s.pos or { left = 40, top = 600 })
+end
+
+-- While a separated panel moves: the side it would join, drawn as an outline where it would sit.
+local function snapTarget()
+    local f, host = Activity.frame, inv()
+    local moving, fixed = Activity.moving == "inventory" and host or f, Activity.moving == "inventory" and f or host
+    local m, x = rect(moving), rect(fixed)
+    if not (m and x) then return nil end
+    local _, sh = screen(f)
+    local side = Dock.snapSide(m, x, Dock.SNAP, sh)
+    return side, side and Dock.place(side, x, m.width, m.height)
+end
+
+local function previewTick()
+    local side, at = snapTarget()
+    local p = Activity.preview
+    if not side then p:Hide(); return end
+    p:ClearAllPoints()
+    p:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", at.left, at.top)
+    p:SetSize(at.width, at.height)
+    p:Show()
+end
+
+local function startPreview()
+    Activity.frame:SetScript("OnUpdate", previewTick)
+end
+
+local function finish()
+    local f, host, s = Activity.frame, inv(), Activity.state()
+    f:SetScript("OnUpdate", nil)
+    Activity.preview:Hide()
+    local side, at = snapTarget()
+    if side and Activity.moving == "inventory" then
+        -- Inventory joins the Activity panel, so the panel keeps its place and Inventory lines up to it
+        if ns.bags.moveTo then ns.bags.moveTo(at.left, at.top) end
+        s.docked, s.side = true, Dock.opposite[side]
+    elseif side then
+        s.docked, s.side = true, side
+    else
+        local r = rect(f)
+        if r then s.pos = { left = r.left, top = r.top } end
+    end
+    Activity.moving = nil
+    Activity.apply()
+end
+
+-- Activity's title: a left-drag moves both while docked, a right-drag pulls the panel away.
+local function titleDragStart(_, button)
+    if locked() then return end
+    local s, f, host = Activity.state(), Activity.frame, inv()
+    if s.docked and button ~= "RightButton" then
+        Activity.moving = "pair"
+        host:StartMoving()
+        return
+    end
+    if s.docked then separate() end
+    Activity.moving = "activity"
+    f:StartMoving()
+    startPreview()
+end
+
+local function titleDragStop()
+    local f, host = Activity.frame, inv()
+    if Activity.moving == "pair" then
+        host:StopMovingOrSizing()
+        if ns.bags.savePlace then ns.bags.savePlace() end
+        Activity.moving = nil
+        return
+    end
+    if Activity.moving ~= "activity" then return end
+    f:StopMovingOrSizing()
+    finish()
+end
+
+-- Inventory's title, called from the bag window: returns false when Inventory should not move.
+function Activity.invDragStart(button)
+    if not (Activity.enabled() and Activity.frame and Activity.frame:IsShown()) then return button ~= "RightButton" end
+    local s = Activity.state()
+    if s.docked and button ~= "RightButton" then return true end
+    if s.docked then separate() end
+    Activity.moving = "inventory"
+    startPreview()
+    return true
+end
+
+function Activity.invDragStop()
+    if Activity.moving == "inventory" then finish() end
+end
+
+function Activity.paintTabs()
+    local s = Activity.state()
+    local view = byKey[s.view]
+    for _, b in ipairs(Activity.tabs) do b.active:SetShown(b.key == s.view) end
+    local secs = view.sections
+    local pick = secs and (s.sections[view.key] or secs[1])
+    for i, b in ipairs(Activity.secTabs) do
+        local name = secs and secs[i]
+        b:SetShown(name ~= nil)
+        if name then
+            b.text:SetText(name)
+            b.name = name
+            b:SetWidth(math.max(70, (b.text:GetStringWidth() or 40) + 24))
+            b.active:SetShown(name == pick)
+        end
+    end
+    local f = Activity.frame
+    Activity.secRow:SetShown(secs ~= nil)
+    Activity.body:ClearAllPoints()
+    Activity.body:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -(TOP_H + (secs and SEC_H or 0) + 1))
+    Activity.body:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+    Activity.bodyTitle:SetText(view.name .. (pick and (": " .. pick) or ""))
+    Activity.bodyNote:SetText("This view moves in here in a later build stage.")
+end
+
+local function tab(parent, label, onClick)
+    local b = Skin.button(parent, label, 100, 30, 13)
+    b.active = Skin.tex(b, "BORDER", "tabOn")
+    b.active:SetAllPoints()
+    b.active:Hide()
+    b:SetWidth(math.max(80, (b.text:GetStringWidth() or 50) + 28))
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+function Activity.build()
+    if Activity.frame or not inv() then return end
+    local host = inv()
+    local f = CreateFrame("Frame", "GoingForASongActivity", host)
+    Activity.frame = f
+    f:SetFrameLevel((host:GetFrameLevel() or 1) + 5)
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:SetResizable(true)
+    f:SetClampedToScreen(true)
+    if f.SetResizeBounds then f:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H) elseif f.SetMinResize then f:SetMinResize(MIN_W, MIN_H) end
+    f.bg = Skin.tex(f, "BACKGROUND", "bg")
+    f.bg:SetAllPoints()
+    Skin.border(f)
+    f:Hide()
+
+    local top = CreateFrame("Frame", nil, f)
+    top:SetPoint("TOPLEFT", 1, -1)
+    top:SetPoint("TOPRIGHT", -1, -1)
+    top:SetHeight(TOP_H)
+    top:EnableMouse(true)
+    top:RegisterForDrag("LeftButton", "RightButton")
+    top:SetScript("OnDragStart", titleDragStart)
+    top:SetScript("OnDragStop", titleDragStop)
+    local rule = Skin.tex(top, "BORDER", "border")
+    rule:SetPoint("BOTTOMLEFT")
+    rule:SetPoint("BOTTOMRIGHT")
+    rule:SetHeight(1)
+
+    Activity.tabs = {}
+    local prev
+    for _, v in ipairs(Activity.VIEWS) do
+        local b = tab(top, v.name, function()
+            Activity.state().view = v.key
+            Activity.paintTabs()
+        end)
+        b.key = v.key
+        if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("LEFT", top, "LEFT", 8, 0) end
+        prev = b
+        Activity.tabs[#Activity.tabs + 1] = b
+    end
+
+    -- greyed until the views move in: at a place it opens the game's own window and hides this view for the visit
+    local game = Skin.button(top, "Show the game's window", 170, 26, 12)
+    game:SetPoint("RIGHT", top, "RIGHT", -8, 0)
+    game:SetAlpha(0.45)
+    game:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
+        GameTooltip:AddLine("Show the game's window", 1, 1, 1)
+        GameTooltip:AddLine("At a place: opens the game's own window and hides this view for this visit.", 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    game:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    Activity.gameButton = game
+
+    local sec = CreateFrame("Frame", nil, f)
+    sec:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
+    sec:SetPoint("TOPRIGHT", top, "BOTTOMRIGHT", 0, 0)
+    sec:SetHeight(SEC_H)
+    Activity.secRow = sec
+    Activity.secTabs = {}
+    prev = nil
+    for i = 1, 5 do
+        local b = tab(sec, "", function(self)
+            local s = Activity.state()
+            s.sections[s.view] = self.name
+            Activity.paintTabs()
+        end)
+        b:SetHeight(24)
+        if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("LEFT", sec, "LEFT", 8, 0) end
+        prev = b
+        Activity.secTabs[i] = b
+    end
+
+    local body = CreateFrame("Frame", nil, f)
+    Activity.body = body
+    Activity.bodyTitle = Skin.fs(body, 16, "text", "LEFT")
+    Activity.bodyTitle:SetPoint("TOPLEFT", body, "TOPLEFT", 12, -12)
+    Activity.bodyNote = Skin.fs(body, 13, "dim", "LEFT")
+    Activity.bodyNote:SetPoint("TOPLEFT", Activity.bodyTitle, "BOTTOMLEFT", 0, -6)
+
+    local sizer = CreateFrame("Button", nil, f)
+    sizer:SetSize(16, 16)
+    sizer:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
+    sizer:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
+    sizer:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    sizer:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    sizer:SetScript("OnMouseDown", function() if not locked() then f:StartSizing("BOTTOMRIGHT") end end)
+    sizer:SetScript("OnMouseUp", function()
+        f:StopMovingOrSizing()
+        local s = Activity.state()
+        s.size = { w = f:GetWidth(), h = f:GetHeight() }
+        if not s.docked then
+            local r = rect(f)
+            if r then s.pos = { left = r.left, top = r.top } end
+        end
+        Activity.apply()
+    end)
+    sizer:SetScript("OnDoubleClick", function()
+        Activity.state().size = nil
+        Activity.apply()
+    end)
+
+    local p = CreateFrame("Frame", nil, host)
+    p:SetFrameLevel((f:GetFrameLevel() or 1) + 30)
+    Skin.border(p, "accent")
+    p.label = Skin.fs(p, 13, "accent", "RIGHT")
+    p.label:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -10, 8)
+    p.label:SetText("Release to dock")
+    p:Hide()
+    Activity.preview = p
+
+    Activity.paintTabs()
+end
+
+-- The Activity button, just inside Inventory's right edge in a gutter the list leaves free.
+function Activity.buildButton()
+    local host = inv()
+    if Activity.button or not host then return end
+    local b = CreateFrame("Button", "GoingForASongActivityButton", host)
+    b:SetSize(BTN, BTN)
+    b:SetPoint("TOPRIGHT", host, "TOPRIGHT", -4, -(TOP_H + 4))
+    b:SetFrameLevel((host:GetFrameLevel() or 1) + 10)
+    b.bg = Skin.tex(b, "BACKGROUND", "header")
+    b.bg:SetAllPoints()
+    b.active = Skin.tex(b, "BORDER", "tabOn")
+    b.active:SetAllPoints()
+    b.active:Hide()
+    Skin.border(b)
+    b.icon = b:CreateTexture(nil, "OVERLAY")
+    b.icon:SetSize(24, 24)
+    b.icon:SetPoint("CENTER")
+    b.icon:SetTexture(ICON)
+    b:SetScript("OnClick", function() Activity.toggle() end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
+        GameTooltip:AddLine("Activity", 1, 1, 1)
+        GameTooltip:AddLine("Your bank, vendor, auctions and mail, where you are or as last seen.", 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:Hide()
+    Activity.button = b
+end
+
+function Activity.sync()
+    local on = Activity.enabled() and inv() ~= nil
+    if ns.bags and ns.bags.setGutter then ns.bags.setGutter(on and Activity.GUTTER or 0) end
+    if not on then
+        if Activity.button then Activity.button:Hide() end
+        if Activity.frame then Activity.frame:Hide() end
+        return
+    end
+    Activity.buildButton()
+    Activity.build()
+    local s = Activity.state()
+    Activity.button:Show()
+    Activity.button.active:SetShown(s.open and true or false)
+    if s.open then
+        Activity.apply()
+        Activity.paintTabs()
+        Activity.frame:Show()
+    else
+        Activity.frame:Hide()
+    end
+end
+
+function Activity.toggle()
+    local s = Activity.state()
+    s.open = not s.open
+    Activity.sync()
+end
+
+function Activity.setEnabled(on)
+    db().opts.newDesign = on and true or nil
+    Activity.sync()
+end
+
+function Activity.debug()
+    local s = Activity.state()
+    local f = Activity.frame
+    local r = f and rect(f)
+    local parts = { "enabled=" .. tostring(Activity.enabled()), "open=" .. tostring(s.open and true or false),
+        "docked=" .. tostring(s.docked), "side=" .. tostring(s.side), "view=" .. tostring(s.view),
+        "section=" .. tostring(s.sections[s.view]), "shown=" .. tostring(f and f:IsShown() or false) }
+    if r then parts[#parts + 1] = ("at=%d,%d size=%dx%d"):format(r.left, r.top, r.width, r.height) end
+    print("|cff66ccffGoing for a Song:|r activity " .. table.concat(parts, ", "))
+end

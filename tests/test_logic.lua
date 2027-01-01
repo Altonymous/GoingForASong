@@ -762,5 +762,31 @@ do
     eq(L.ruleDefaults().priceHist, nil, "a new market has no price table")
 end
 
+do
+    assert(loadfile("Dock.lua"))("GoingForASong", ns)
+    local D = ns.Dock
+    local inv = { left = 100, top = 700, width = 1020, height = 600 }
+    local function at(l, t, w, h) return { left = l, top = t, width = w or 800, height = h or 600 } end
+    eq(D.snapSide(at(1130, 700), inv), "right", "a panel within 20 units of Inventory's right edge joins on the right")
+    eq(D.snapSide(at(1141, 700), inv), nil, "21 units off it does not")
+    eq(D.snapSide(at(-710, 650), inv), "left", "the left edge joins the same way")
+    eq(D.snapSide(at(1130, 90), inv), nil, "facing edges that do not overlap along their length do not join")
+    eq(D.snapSide(at(150, 1310), inv, 20, 1440), "top", "above, when both fit the screen's height")
+    eq(D.snapSide(at(150, 1310), inv, 20, 1000), nil, "and never above or below when they do not")
+    eq(D.snapSide(at(150, 95), inv, 20, 1440), "bottom", "below the same way")
+    local r = D.place("right", inv, 800, 600)
+    eq(r.left .. "," .. r.top, "1120,700", "docked on the right it touches flush, lined up at the top")
+    r = D.place("left", inv, 800, 500)
+    eq(r.left .. "," .. r.top, "-700,700", "on the left its own width sits before Inventory")
+    r = D.place("top", inv, 800, 500)
+    eq(r.left .. "," .. r.top, "100,1200", "above, lined up at the left")
+    r = D.place("bottom", inv, 800, 500)
+    eq(r.left .. "," .. r.top, "100,100", "below, under Inventory's bottom edge")
+    eq(D.firstSide(inv, 800, 600, 2560, 1440), "right", "the first time it opens on the right where it fits")
+    eq(D.firstSide(at(1500, 700, 1020), 800, 600, 2560, 1440), "left", "else on the left")
+    eq(D.firstSide(at(300, 700, 1020), 800, 600, 1365, 768), nil, "and separated when neither fits")
+    eq(D.opposite.left, "right", "a side's opposite, for Inventory joining the panel")
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

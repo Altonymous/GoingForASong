@@ -25,6 +25,8 @@ Core.lua
 Skin.lua
 SidePanel.lua
 Bags.lua
+Dock.lua
+Activity.lua
 TopBar.lua
 Drop.lua
 Split.lua

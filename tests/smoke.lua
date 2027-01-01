@@ -404,7 +404,7 @@ TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) tipHooks[kind] 
 Enum = Enum or {}
 Enum.TooltipDataType = { Item = 0 }
 Enum.TooltipDataLineType = { SellPrice = 11 }
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "SidePanel.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua", "Crafting.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "SidePanel.lua", "Bags.lua", "Dock.lua", "Activity.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua", "Crafting.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -3399,6 +3399,54 @@ do
     check(C.shown == nil, "and none when the setting is off")
     ns.db().opts.craftCost = nil
     ProfessionsFrame, C_TradeSkillUI = nil, nil
+end
+
+do
+    local A, B = ns.activity, ns.bags
+    local f = B.frame
+    check(A and not A.enabled() and not (A.button and A.button:IsShown()), "with the new design off, Inventory has no Activity button")
+    local gutterWas = B.gutter or 0
+    f.GetLeft = function() return 100 end
+    f.GetTop = function() return 700 end
+    f.w, f.h = 1020, 600
+    local screenWas = { UIParent.w, UIParent.h }
+    UIParent.w, UIParent.h = 2560, 1440
+    A.setEnabled(true)
+    check(A.button and A.button:IsShown() and B.gutter == A.GUTTER, "turned on, the Activity button shows on Inventory's right edge in its own strip")
+    A.toggle()
+    local s = A.state()
+    local anchor = A.frame.anchors and A.frame.anchors[1]
+    check(A.frame:IsShown() and s.docked and s.side == "right" and anchor and anchor.point == "TOPLEFT" and anchor.rel == f and anchor.relPoint == "TOPRIGHT",
+        "the button opens the Activity panel docked on the right of Inventory the first time")
+    check(A.button.active:IsShown(), "and shows pressed while it is open")
+    A.frame.GetLeft = function() return 1400 end
+    A.frame.GetTop = function() return 900 end
+    A.frame.w, A.frame.h = 800, 600
+    local top = A.frame.anchors and nil
+    for _, child in ipairs(frames) do if child.parent == A.frame and child.scripts.OnDragStart then top = child end end
+    top.scripts.OnDragStart(top, "RightButton")
+    check(not s.docked and A.moving == "activity", "a right-drag on its title separates the panel")
+    top.scripts.OnDragStop(top)
+    check(not s.docked and s.pos and s.pos.left == 1400, "let go away from Inventory, it stays separated where it was put")
+    top.scripts.OnDragStart(top, "LeftButton")
+    A.frame.GetLeft = function() return 1130 end
+    A.frame.GetTop = function() return 700 end
+    top.scripts.OnDragStop(top)
+    check(s.docked and s.side == "right", "brought within 20 units of Inventory's edge, it snaps back docked")
+    A.toggle()
+    check(not A.frame:IsShown() and not A.button.active:IsShown(), "the button closes it again")
+    A.state().view = "auction"
+    A.toggle()
+    check(A.bodyTitle.text == "Auction: Buy" and A.secRow:IsShown(), "each view has its section tabs")
+    A.state().view = "bank"
+    A.toggle(); A.toggle()
+    check(A.bodyTitle.text == "Bank" and not A.secRow:IsShown(), "and the bank has none")
+    A.toggle()
+    A.setEnabled(false)
+    check(not A.button:IsShown() and (B.gutter or 0) == gutterWas, "turned off, the button and its strip go")
+    f.GetLeft, f.GetTop = nil, nil
+    UIParent.w, UIParent.h = screenWas[1], screenWas[2]
+    ns.db().activity = nil
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))

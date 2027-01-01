@@ -2723,6 +2723,16 @@ local function defaultPos(scale)
     return { left = (UIParent:GetWidth() - 40) / scale - (size and size.w or W), top = 90 / scale + (size and size.h or H) }
 end
 
+function bags.savePlace() if bags.frame then savePlace(bags.frame) end end
+
+function bags.moveTo(left, top)
+    local f = bags.frame
+    if not f then return end
+    state().pos = { left = left, top = top }
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+end
+
 local function place(f)
     local s = state()
     local scale = db().opts.bagScale or 1
@@ -2758,9 +2768,23 @@ function bags.build()
     top:SetPoint("TOPRIGHT", -1, -1)
     top:SetHeight(TOP_H)
     top:EnableMouse(true)
-    top:RegisterForDrag("LeftButton")
-    top:SetScript("OnDragStart", function() if not state().locked then f:StartMoving() end end)
-    top:SetScript("OnDragStop", function() f:StopMovingOrSizing(); savePlace(f) end)
+    -- the right button only matters to the Activity panel, which decides whether Inventory moves
+    top:RegisterForDrag("LeftButton", "RightButton")
+    top:SetScript("OnDragStart", function(_, button)
+        if state().locked then return end
+        local act = hasActs and ns.activity
+        if act and not act.invDragStart(button) then return end
+        if not act and button == "RightButton" then return end
+        f:StartMoving()
+        bags.moving = true
+    end)
+    top:SetScript("OnDragStop", function()
+        if not bags.moving then return end
+        bags.moving = nil
+        f:StopMovingOrSizing()
+        savePlace(f)
+        if hasActs and ns.activity then ns.activity.invDragStop() end
+    end)
     local line = Skin.tex(top, "BORDER", "border")
     line:SetPoint("BOTTOMLEFT")
     line:SetPoint("BOTTOMRIGHT")
@@ -2955,6 +2979,13 @@ function bags.build()
     local main = CreateFrame("Frame", nil, f)
     main:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0)
     main:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, FOOT_H + 1)
+    -- a strip down the right edge kept free for the Activity button
+    function bags.setGutter(w)
+        if (bags.gutter or 0) == w then return end
+        bags.gutter = w
+        main:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1 - w, FOOT_H + 1)
+        bags.update()
+    end
     -- Queued for Auction stays under the column headers while the list scrolls under it
     local strip = CreateFrame("Button", nil, main)
     strip:SetHeight(GROUP_H)
@@ -3225,6 +3256,7 @@ function bags.build()
     end)
     f:SetScript("OnShow", function()
         bags.update()
+        if hasActs and ns.activity then ns.activity.sync() end
         if not isBank and ns.updateDrop then ns.updateDrop() end
     end)
     f:SetScript("OnHide", function()

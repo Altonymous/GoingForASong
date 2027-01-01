@@ -9,7 +9,7 @@ ns.session = tostring(time()) .. "-" .. tostring(math.random(1000, 9999))
 ns.stat = { scans = 0, sold = 0 }
 
 -- Settings, the ignore, auto-sell and warning lists belong to the character. History and prices are shared.
-local PROFILE_KEYS = { opts = true, auto = true, queue = true, queueAmt = true, keep = true, sold = true, bags = true, bank = true, guild = true, noGray = true, override = true, parked = true, mailFor = true, professions = true, makeRoomIgnore = true }
+local PROFILE_KEYS = { opts = true, auto = true, queue = true, queueAmt = true, keep = true, sold = true, bags = true, bank = true, guild = true, noGray = true, override = true, parked = true, mailFor = true, professions = true, makeRoomIgnore = true, activity = true }
 local RULE_KEYS = { mailLog = true, auctionLog = true, auctionSeen = true, known = true, lastScan = true, priceHist = true }
 
 -- The mail library owns the ruleset words, so every addon files a market the same way.
@@ -864,6 +864,10 @@ SlashCmdList.GOINGFORASONG = function(input)
         o.linkPreview = not o.linkPreview
         print("|cff66ccffGoing for a Song:|r Ctrl+Shift+click " .. (o.linkPreview
             and "opens the chat box with the link, to check before sending." or "sends the link at once."))
+    elseif (input or ""):match("^%s*newdesign") then
+        ns.activity.setEnabled(not ns.activity.enabled())
+        print("|cff66ccffGoing for a Song:|r new design " .. (ns.activity.enabled() and "on: the Activity button is on Inventory's right edge." or "off."))
+    elseif (input or ""):match("^%s*debug%s+activity") then ns.activity.debug()
     elseif (input or ""):match("^%s*debug%s+gameguild") then ns.guildGameOnly()
     elseif (input or ""):match("^%s*debug%s+guild") then ns.debugGuild()
     elseif (input or ""):match("^%s*debug%s+repair") then ns.debugRepair()
