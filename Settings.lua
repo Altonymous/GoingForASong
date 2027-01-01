@@ -72,6 +72,14 @@ local SECTIONS = {
             tip = "After the cut: what the sale paid you. Above vendor: that less what the vendor would have paid." },
         { text = "Mailed history is kept by the mail library." },
     } },
+    { title = "Item tooltips", rows = {
+        { check = "tipVendor", label = "Show the vendor price" },
+        { check = "tipAuction", label = "Show the auction price" },
+        { check = "tipDisenchant", label = "Show what disenchanting it is worth" },
+        { box = function(o) return o.tipDisenchant ~= false end, rows = {
+            { check = "tipMaterials", label = "List the materials it can give" },
+        } },
+    } },
     { title = "Window", rows = {
         -- the minimap setting is account-wide, outside the character's opts
         { check = "minimapHide", account = true, invert = true, label = "Show the minimap icon" },

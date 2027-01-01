@@ -397,7 +397,11 @@ GetCursorInfo = function() return nil end
 lockedGear = {}
 IsInventoryItemLocked = function(slot) return lockedGear[slot] end
 C_Item.GetItemInfoInstant = function(id) return id, nil, nil, id == 1 and "INVTYPE_HEAD" or "" end
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua" }) do
+local tipHooks = {}
+TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) tipHooks[kind] = fn end }
+Enum = Enum or {}
+Enum.TooltipDataType = { Item = 0 }
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -3236,6 +3240,47 @@ do
     if ns.mailPick:IsShown() then ns.mailPick:Hide() end
     C_Item.GetItemInfoInstant, C_Item.GetItemInfo = realInstant, realInfo
     SaibaSelloutDB.profiles.Kaz = nil
+end
+
+do
+    local T = ns.Tooltip
+    check(tipHooks[0] == T.onItem, "every item tooltip, on any tooltip frame, gets Going for a Song's lines")
+    local now = time()
+    local prices = { [10] = { 48, now - 3 * 86400 }, [20] = { 150, now } }
+    local look = { now = now,
+        price = function(_, id) local got = prices[id]; if got then return got[1], got[2] end end,
+        disenchant = function(_, id)
+            if id ~= 30 then return nil end
+            return { results = {
+                { materialItemId = 20, materialName = "Strange Dust", chancePercent = 80, minQuantity = 1, maxQuantity = 2, averageQuantity = 1.5 },
+                { materialItemId = 21, materialName = "Lesser Magic Essence", chancePercent = 20, minQuantity = 1, maxQuantity = 1, averageQuantity = 1 },
+            } }
+        end }
+    local function plain(text) return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+    local lines = T.lines({ itemID = 10, count = 20, vendor = 13 }, {}, look)
+    check(#lines == 2 and lines[1][1] == "Vendor" and plain(lines[1][2]) == "13c each, 2s 60c for 20",
+        "a stack's tooltip shows the vendor price each and for the stack")
+    check(lines[2][1]:find("^Auction, seen 3d") and plain(lines[2][2]) == "48c each, 9s 60c for 20",
+        "and the auction price, with its age once it is older than a day")
+    lines = T.lines({ itemID = 30, count = 1, vendor = 0 }, {}, look)
+    check(#lines == 3 and lines[1][1] == "Disenchant" and plain(lines[1][2]) == "at least 1s 80c",
+        "gear shows what disenchanting is expected to give, a floor while a material has no price")
+    check(lines[2][1] == "   Strange Dust x1-2, 80%" and plain(lines[2][2]) == "1s 50c each",
+        "then each material with its quantity, chance and price")
+    check(lines[3][1] == "   Lesser Magic Essence x1, 20%" and lines[3][2] == "", "an unpriced material is still listed")
+    check(#T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipMaterials = false }, look) == 1, "the materials can be turned off")
+    check(#T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipDisenchant = false }, look) == 0, "and the disenchant block")
+    check(#T.lines({ itemID = 10, count = 1, vendor = 13 }, { tipVendor = false, tipAuction = false }, look) == 0,
+        "and the vendor and auction lines")
+    local id = bagItems[0][1].itemID
+    local added = {}
+    local addWas = GameTooltip.AddDoubleLine
+    GameTooltip.AddDoubleLine = function(_, left, right) added[#added + 1] = left end
+    T.onItem(GameTooltip, { id = id })
+    T.onItem(GameTooltip, nil)
+    T.onItem(GameTooltip, { id = "secret" })
+    GameTooltip.AddDoubleLine = addWas
+    check(added[1] == "Vendor", "a bag item's tooltip gets its vendor line; tooltips without a usable item id are left alone")
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))
