@@ -1,4 +1,5 @@
 local ns = {}
+assert(loadfile("tests/ssd_names.lua"))()
 assert(loadfile("Logic.lua"))("GoingForASong", ns)
 assert(loadfile("BagLogic.lua"))("GoingForASong", ns)
 local B = ns.BagLogic

@@ -220,7 +220,6 @@ GetBuybackItemInfo = function(i) return "x", 1, 0, buybackList[i].qty end
 
 -- Signed, Sealed, Delivered stands in as a recording fake: its own tests cover the send loop itself
 ssd = { open = false, runs = {}, sent = {}, attached = {}, checks = {}, callbacks = {}, imported = false }
-local function plainName(n) return (tostring(n or ""):lower():gsub("%-.*$", ""):gsub("%s", "")) end
 function ssd.fire(event, ...)
     for _, fn in ipairs(ssd.callbacks[event] or {}) do fn(...) end
 end
@@ -266,12 +265,13 @@ SignedSealedDelivered = { API = {
         local first, surname = (UnitNameUnmodified or UnitName)(unit or "player")
         return surname and surname ~= "" and (first .. " " .. surname) or first
     end,
-    SameName = function(a, b) return plainName(a) ~= "" and plainName(a) == plainName(b) end,
-    IsSelf = function(n) return plainName(n) == "tester" end,
+    IsSelf = function(n) return SignedSealedDelivered.API.NameKey(n) == "tester" end,
     GetRuleset = function() return "PvE" end,
     HasImported = function() return ssd.imported end,
     OfferImport = function(name, rows, onDone) ssd.offered = rows; ssd.imported = true; onDone(#rows); return true end,
 } }
+
+assert(loadfile("tests/ssd_names.lua"))()
 
 -- Going Rate stands in as a fake driven by the C_AuctionHouse stubs below: its own tests cover its queue and bait rule.
 -- Items are keyed by item ID alone, as Going Rate keys everything but gear.

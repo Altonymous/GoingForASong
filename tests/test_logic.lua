@@ -1,4 +1,5 @@
 local ns = {}
+assert(loadfile("tests/ssd_names.lua"))()
 assert(loadfile("Logic.lua"))("GoingForASong", ns)
 local L = ns.Logic
 local fails = 0
@@ -690,6 +691,9 @@ do
     eq(#hc.auctionLog .. ":" .. hc.auctionLog[1].t, "1:4", "and the old auction log")
     eq(rs["PvE Horde"].mailLog[1].t, 6, "a key in the library's words is left alone")
 end
+
+eq(L.sameName("Crawler\194\160Christ-RPPvP", "crawler christ"), true, "names match through the mail library's rule, no-break space too")
+eq(L.sameName("", ""), false, "an empty name matches nobody")
 
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

@@ -1065,10 +1065,8 @@ function Logic.dropLosers(db, entries, opts)
     return out
 end
 
-local function sameName(a, b)
-    local function bare(n) return (n or ""):gsub("%-.*$", ""):gsub("%s", ""):lower() end
-    return bare(a) == bare(b)
-end
+-- the mail library owns name matching, so a surname, a -Ruleset suffix or a no-break space reads the same everywhere
+local function sameName(a, b) return SignedSealedDelivered.API.SameName(a, b) end
 Logic.sameName = sameName
 
 -- Who an item is mailed to, in the order they were picked: { name, amount (nil is all of it), once }. A once pick
