@@ -3336,10 +3336,33 @@ function bags.build()
     place(f)
 end
 
+-- GF-10: a bag key in combat sometimes leaves the window shut; this records what each toggle did, for checks to read.
+local toggles = { count = 0 }
+
 function bags.toggle()
     bags.build()
     local f = bags.frame
     if f:IsShown() then f:Hide() else f:Show() end
+    if kind == "bags" then
+        toggles.count, toggles.lastAt = toggles.count + 1, time()
+        toggles.lastResult = f:IsShown() and "shown" or "hidden"
+        toggles.lastInCombat = InCombatLockdown() and true or false
+    end
+end
+
+GoingForASongDebug = GoingForASongDebug or {}
+if kind == "bags" then
+    function GoingForASongDebug.bagToggles()
+        return { count = toggles.count, lastAt = toggles.lastAt, lastResult = toggles.lastResult, lastInCombat = toggles.lastInCombat }
+    end
+
+    -- How Make room values the stack in one bag slot, line by line, for checking the numbers against the game.
+    function GoingForASongDebug.worthOf(bag, slot)
+        if type(bag) ~= "number" or type(slot) ~= "number" then return nil end
+        local e = ns.readSlot(bag, slot)
+        if not e then return nil end
+        return BagLogic.worthLines(e, db().opts, ns.ahAge(e), Logic.plainMoney)
+    end
 end
 
 -- the saved spot is in the window's own scale, so it is converted to keep the top-left corner where it was

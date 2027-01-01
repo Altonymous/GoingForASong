@@ -2413,6 +2413,20 @@ do
         settle(p)
         check(not p:IsShown(), "a second click slides it back in")
     end
+    do
+        local before = GoingForASongDebug.bagToggles()
+        local wasShown = ns.bags.frame:IsShown()
+        ns.toggleBags()
+        local after = GoingForASongDebug.bagToggles()
+        check(after.count == before.count + 1 and after.lastResult == (wasShown and "hidden" or "shown") and after.lastInCombat == false,
+            "the debug global counts each bag toggle and what it did")
+        after.count = 99
+        check(GoingForASongDebug.bagToggles().count == before.count + 1, "and hands out a copy, so checks cannot change it")
+        ns.toggleBags()
+        local lines = GoingForASongDebug.worthOf(0, 1)
+        check(lines and lines[#lines]:find("^Worth: "), "the debug global explains one slot's Worth")
+        check(GoingForASongDebug.worthOf("0", 1) == nil, "and returns nil for anything but bag and slot numbers")
+    end
     check(ns.bags.bankBtn, "the bags window has a Bank icon")
     -- the Hearthstone is protected and anchored along the divider's chain; a bare texture there breaks the build
     check(rawget(ns.bags.topDivider, "line"), "the top bar divider is a frame, not a texture")
