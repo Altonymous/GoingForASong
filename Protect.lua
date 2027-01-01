@@ -113,12 +113,20 @@ local function onDelete()
     ns.alert("Protected")
 end
 
+-- a grey protected only by an amount counts too: Sell All Junk sells the whole stack, kept ones and all
 local function protectedGreys()
-    local links = {}
+    local links, named = {}, {}
+    local keep = ns.db().keep or {}
     for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
         for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
             local info = C_Container.GetContainerItemInfo(bag, slot)
-            if info and info.quality == 0 and isProtected(info.itemID) then links[#links + 1] = info.hyperlink or "a grey" end
+            local id = info and info.quality == 0 and info.itemID
+            if id and isProtected(id) then
+                links[#links + 1] = info.hyperlink or "a grey"
+            elseif id and (keep[id] or 0) > 0 and not named[id] then
+                named[id] = true
+                links[#links + 1] = (info.hyperlink or "a grey") .. " (Keep: " .. keep[id] .. ")"
+            end
         end
     end
     return links

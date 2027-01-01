@@ -560,6 +560,15 @@ do
     ns.Logic.setIgnored(ns.db(), 3, false)
     ns.bags.update()
     check(b.enabled == true, "unprotecting the grey turns the button back on")
+    ns.Logic.setKeep(ns.db(), 3, 1)
+    ns.bags.update()
+    check(b.enabled == false, "a grey protected by an amount greys out Sell All Junk too")
+    tipLines = {}
+    b.scripts.OnEnter(b)
+    check(tipLines[2] == "item:3 (Keep: 1)", "and the tooltip names it with the amount kept")
+    ns.Logic.setKeep(ns.db(), 3, 0)
+    ns.bags.update()
+    check(b.enabled == true, "clearing the amount turns the button back on")
     MerchantSellAllJunkButton = nil
 end
 
