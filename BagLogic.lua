@@ -235,6 +235,11 @@ local function recRank(e)
 end
 BagLogic.recRank = recRank
 
+-- only gear has an item level worth showing; trade goods carry one too, but it means nothing to the gamer
+function BagLogic.gearLevel(e)
+    if (e.classID == 2 or e.classID == 4) and (e.ilvl or 0) > 0 then return e.ilvl end
+end
+
 local function sortItems(list, sortKey, descending)
     table.sort(list, function(a, b)
         local av, bv
@@ -247,6 +252,11 @@ local function sortItems(list, sortKey, descending)
         elseif sortKey == "actions" then
             -- negated, so the first click (most first) puts the best recommendation at the top
             av, bv = -recRank(a), -recRank(b)
+        elseif sortKey == "tags" then
+            local d = ns.db and ns.db()
+            av, bv = d and table.concat(ns.Logic.tags(d, a), ",") or "", d and table.concat(ns.Logic.tags(d, b), ",") or ""
+        elseif sortKey == "ilvl" then av, bv = BagLogic.gearLevel(a) or 0, BagLogic.gearLevel(b) or 0
+        elseif sortKey == "req" then av, bv = a.reqLevel or 0, b.reqLevel or 0
         elseif sortKey == "vendor" then av, bv = (a.vendorUnit or 0) * (a.count or 1), (b.vendorUnit or 0) * (b.count or 1)
         elseif sortKey == "ah" then av, bv = (ns.Logic.unitPrice(a) or 0) * (a.count or 1), (ns.Logic.unitPrice(b) or 0) * (b.count or 1)
         end

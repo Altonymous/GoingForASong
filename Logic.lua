@@ -928,6 +928,23 @@ function Logic.queueOf(db, itemID, e)
     return act, rest == ":always"
 end
 
+local ACT_NAME = { vendor = "Vendor", auction = "Auction", mail = "Mail", bank = "Bank" }
+
+-- The Tags column: what rules and queues hold an item, most binding first.
+function Logic.tags(db, e)
+    local id, out = e.itemID, {}
+    if db.ignore[id] ~= nil then out[#out + 1] = "Protected"
+    elseif db.keep and (db.keep[id] or 0) > 0 then out[#out + 1] = "Keep " .. db.keep[id] end
+    if db.auto[id] then
+        out[#out + 1] = "Auto-Sell"
+    else
+        local act, always = Logic.queueOf(db, id, e)
+        if act then out[#out + 1] = (ACT_NAME[act] or act) .. (always and " always" or " once") end
+    end
+    if db.override and db.override[id] then out[#out + 1] = "Pass" end
+    return out
+end
+
 function Logic.mailAlways(db, itemID)
     local act, always = Logic.queueOf(db, itemID)
     return act == "mail" and always == true

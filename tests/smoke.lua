@@ -2764,12 +2764,19 @@ do
     for _, h in ipairs(B.headButtons) do if h.key == "vendor" then vendorHead = h end end
     vendorHead:GetScript("OnClick")(vendorHead, "RightButton")
     local m = B.colMenu
-    check(m and m:IsShown() and m.checks[2]:GetChecked(), "right-clicking a header lists the columns, shown ones ticked")
-    m.checks[2]:SetChecked(false)
-    m.checks[2]:GetScript("OnClick")(m.checks[2])
+    local V, R = 5, 3
+    check(m and m:IsShown() and m.checks[V]:GetChecked(), "right-clicking a header lists the columns, shown ones ticked")
+    check(not m.checks[R]:GetChecked() and B.colHidden("req") and not B.colHidden("tags") and not B.colHidden("ilvl"),
+        "Tags and iLvl show at first, Required level does not")
+    check(B.colW({ "tags", "Tags", 110, true }, true) == 0, "History and the logs have no Tags, iLvl or Required level")
+    m.checks[R]:SetChecked(true)
+    m.checks[R]:GetScript("OnClick")(m.checks[R])
+    check(not B.colHidden("req"), "ticking Required level shows it")
+    m.checks[V]:SetChecked(false)
+    m.checks[V]:GetScript("OnClick")(m.checks[V])
     check(B.state().hiddenCols.vendor and B.colW({ "vendor", "Vendor", 96 }) == 0 and not vendorHead:IsShown(), "unticking hides the column")
     m.reset:GetScript("OnClick")(m.reset)
-    check(B.state().hiddenCols == nil and vendorHead:IsShown(), "Reset Columns shows every column again")
+    check(B.state().hiddenCols == nil and vendorHead:IsShown() and B.colHidden("req"), "Reset Columns puts every column back as it started")
     ns.setBagsShown(false)
 end
 

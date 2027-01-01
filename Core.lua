@@ -314,7 +314,7 @@ function ns.readSlot(bag, slot)
     local C = C_Container
     local info = C.GetContainerItemInfo(bag, slot)
     if not (info and info.itemID) then return nil end
-    local name, link, quality, ilvl, _, _, _, _, _, icon, sellPrice, classID, _, bindType =
+    local name, link, quality, ilvl, reqLevel, _, _, _, _, icon, sellPrice, classID, _, bindType =
         C_Item.GetItemInfo(info.hyperlink or info.itemID)
     if info.hasNoValue and sellPrice ~= nil then sellPrice = 0 end
     local inSet, setList
@@ -324,7 +324,7 @@ function ns.readSlot(bag, slot)
     local e = {
         bag = bag, slot = slot, itemID = info.itemID,
         link = link or info.hyperlink, name = name, quality = quality or info.quality or 1,
-        icon = info.iconFileID or icon, count = info.stackCount or 1, ilvl = ilvl, classID = classID,
+        icon = info.iconFileID or icon, count = info.stackCount or 1, ilvl = ilvl, reqLevel = reqLevel, classID = classID,
         vendorUnit = sellPrice, ahUnit = ahUnitPrice(info.hyperlink or link, info.itemID),
         bound = bound,
         boe = (bindType == 2 and not bound) and true or false,

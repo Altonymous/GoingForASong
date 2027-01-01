@@ -92,6 +92,21 @@ do
     eq(r[5].e.name, "Aaa", "then nothing recommended")
     ns.recommendation = nil
 end
+do
+    local tags = { Potion = { "Auction always" }, Bandage = { "Vendor once" } }
+    ns.db = function() return {} end
+    ns.Logic = ns.Logic or {}
+    local realTags = ns.Logic.tags
+    ns.Logic.tags = function(_, e) return tags[e.name] or {} end
+    local three = { { itemID = 1, category = "supplies", name = "Potion", count = 1, classID = 4, ilvl = 20 },
+        { itemID = 2, category = "supplies", name = "Bandage", count = 1, classID = 7, ilvl = 50 },
+        { itemID = 3, category = "supplies", name = "Aaa", count = 1, classID = 2, ilvl = 30 } }
+    local r = B.rows(three, tree, "supplies", nil, { sortKey = "tags" })
+    eq(r[3].e.name .. r[4].e.name .. r[5].e.name, "AaaPotionBandage", "sort by tags: untagged first, then by tag")
+    r = B.rows(three, tree, "supplies", nil, { sortKey = "ilvl", descending = true })
+    eq(r[3].e.name .. r[4].e.name .. r[5].e.name, "AaaPotionBandage", "sort by item level counts only gear")
+    ns.Logic.tags, ns.db = realTags, nil
+end
 rows = B.rows(entries, tree, "field_kit", nil, { hideEmpty = false })
 eq(#rows, 6, "nothing empty there to show")
 rows = B.rows({}, tree, nil, nil, { hideEmpty = false })

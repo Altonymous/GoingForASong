@@ -121,7 +121,10 @@ local function paintCooldown(r, e)
     if start and dur and dur > 1.5 and on ~= 0 and on ~= false then cd:SetCooldown(start, dur) else cd:Clear() end
 end
 local ACT_W = #BagLogic.ACTIONS * (ACT_SIZE + ACT_GAP) + 10
-local COLS = { { "count", "#", 50 }, { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 } }
+-- the fourth field marks a column of the item lists only: History and the logs have no use for it
+local COLS = { { "tags", "Tags", 110, true }, { "ilvl", "iLvl", 44, true }, { "req", "Req", 44, true }, { "count", "#", 50 },
+    { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 } }
+local HIDDEN_AT_FIRST = { req = true }
 -- nothing can be done to an item while it is in the bank, so the bank has no Actions column
 if hasActs then COLS[#COLS + 1] = { "actions", "Actions", ACT_W } end
 
@@ -144,9 +147,18 @@ end
 local COL_MIN, COL_MAX = 30, 240
 local function resizable(col) return col[1] ~= "actions" end
 -- all: History and the logs use every column, as their columns mean other things there
+local function colHidden(key)
+    local s = state()
+    local h = s.hiddenCols and s.hiddenCols[key]
+    if h == nil then return HIDDEN_AT_FIRST[key] or false end
+    return h
+end
+bags.colHidden = colHidden
+
 local function colW(col, all)
     local s = state()
-    if not all and s.hiddenCols and s.hiddenCols[col[1]] then return 0 end
+    if all and col[4] then return 0 end
+    if not all and colHidden(col[1]) then return 0 end
     local saved = resizable(col) and s.colWidths and s.colWidths[col[1]]
     return saved or col[3]
 end
@@ -200,6 +212,12 @@ local function cell(e, key)
         local stacks = e.stacks and #e.stacks or 1
         return count > 1 and tostring(count) or "", stacks > 1 and (stacks .. " stacks") or ""
     end
+    if key == "tags" then
+        local t = Logic.tags(db(), e)
+        return t[1] and ("|cffc8c0a8" .. t[1] .. "|r") or "", t[2] and table.concat(t, ", ", 2) or ""
+    end
+    if key == "ilvl" then return tostring(BagLogic.gearLevel(e) or ""), "" end
+    if key == "req" then return (e.reqLevel or 0) > 1 and tostring(e.reqLevel) or "", "" end
     if key == "vendor" then
         -- the repair is paid before posting, so it sits under the vendor price that profit is measured against
         local repair = e.damaged and e.repair and not e.bound and ("|cffff9933repair|r " .. Logic.money(e.repair)) or nil
@@ -1058,7 +1076,7 @@ local function fillRow(r, rec, width)
         if col[1] == "actions" then
             local n = 0
             for _, b in ipairs(r.acts) do
-                local shown = isItem and not (rec.stack and wholeOnly(b.key))
+                local shown = isItem and not hidden and not (rec.stack and wholeOnly(b.key))
                 if shown then n = n + 1 end
                 b:ClearAllPoints()
                 b:SetPoint("LEFT", r, "LEFT", x + 4 + (n - 1) * (ACT_SIZE + ACT_GAP), 0)
@@ -1640,7 +1658,9 @@ local function historyGroupOf(mode)
 end
 
 -- Right-click a column header: show or hide the value columns, or put every column back as it started
-local HIDEABLE = { { "count", "#" }, { "vendor", "Vendor" }, { "ah", "Auction" }, { "profit", "Profit" } }
+local HIDEABLE = { { "tags", "Tags" }, { "ilvl", "iLvl" }, { "req", "Required level" }, { "count", "#" }, { "vendor", "Vendor" },
+    { "ah", "Auction" }, { "profit", "Profit" } }
+if hasActs then HIDEABLE[#HIDEABLE + 1] = { "actions", "Actions" } end
 function bags.columnMenu(anchor)
     local m = bags.colMenu
     if not m then
@@ -1663,7 +1683,7 @@ function bags.columnMenu(anchor)
             c:SetScript("OnClick", function(self)
                 local s = state()
                 s.hiddenCols = s.hiddenCols or {}
-                s.hiddenCols[h[1]] = not self:GetChecked() or nil
+                s.hiddenCols[h[1]] = not self:GetChecked()
                 if s.sortKey == h[1] and s.hiddenCols[h[1]] then s.sortKey, s.descending = nil, nil end
                 bags.update()
             end)
@@ -1679,7 +1699,7 @@ function bags.columnMenu(anchor)
         end)
         m:SetScript("OnShow", function(self)
             local s = state()
-            for i, h in ipairs(HIDEABLE) do self.checks[i]:SetChecked(not (s.hiddenCols and s.hiddenCols[h[1]])) end
+            for i, h in ipairs(HIDEABLE) do self.checks[i]:SetChecked(not colHidden(h[1])) end
         end)
         m:Hide()
         bags.colMenu = m

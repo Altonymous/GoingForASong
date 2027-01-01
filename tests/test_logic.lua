@@ -651,5 +651,19 @@ do
     eq(L.mailAlways(d, 3), false, "auction every visit is not mail")
 end
 
+do
+    local d = L.fillDefaults({})
+    local e = { itemID = 9, count = 1 }
+    eq(#L.tags(d, e), 0, "an item with no rule has no tags")
+    d.queue[9] = "mail:always"
+    d.keep[9] = 3
+    eq(table.concat(L.tags(d, e), ","), "Keep 3,Mail always", "tags list the amount kept and the queue")
+    d.ignore[9], d.auto[9], d.override = { by = "t" }, true, { [9] = "auction" }
+    eq(table.concat(L.tags(d, e), ","), "Protected,Auto-Sell,Pass", "protection, Auto-Sell and a pass")
+    d.ignore[9], d.auto[9], d.keep[9], d.override = nil, nil, nil, nil
+    d.queue[9] = "vendor"
+    eq(table.concat(L.tags(d, e), ","), "Vendor once", "a queue once says once")
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)
