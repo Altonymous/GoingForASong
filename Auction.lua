@@ -121,8 +121,8 @@ end
 
 local FRESH_SECS = 120
 
--- Going Rate keys gear by item id, level and suffix from the link, and commodities by item id
-local function grItem(e) return isCommodity(e) and e.itemID or (e.link or e.itemID) end
+-- Going Rate keys gear by item level and suffix from the link and drops them for everything else
+local function grItem(e) return e.link or e.itemID end
 
 local function baitOptions()
     local o = db().opts
@@ -133,31 +133,38 @@ end
 -- the answer is read several times per redraw, so it is kept until Going Rate reports a change
 local looks = {}
 
-local function look(e)
-    local k = keyOf(e)
-    local l = looks[k]
+-- Going Rate's answer for an item in the shape the post panel draws, with the cheapest listing to follow
+function ns.listings(item)
+    local l = looks[item]
     if l then return l end
-    local got = GR.GetLatestListings(grItem(e), { bait = baitOptions() }) or { state = "unchecked" }
+    local got = GR.GetLatestListings(item, { bait = baitOptions() }) or { state = "unchecked" }
     local tiers, lowest = {}, nil
     for _, t in ipairs(got.tiers or {}) do
         tiers[#tiers + 1] = { price = t.unitPrice, qty = t.quantity or 1, mine = t.isMine and true or false, bait = t.isBait or nil }
-        if not lowest and not t.isMine and not t.isBait then lowest = t.unitPrice end
+        if not lowest and not t.isMine and not t.isBait and (t.unitPrice or 0) > 0 then lowest = t.unitPrice end
     end
-    l = { state = got.state, attempt = got.attempt, tiers = #tiers > 0 and tiers or nil, lowest = lowest, at = got.observedAt }
-    looks[k] = l
+    l = { state = got.state, attempt = got.attempt, tiers = #tiers > 0 and tiers or nil, lowest = lowest, at = got.observedAt,
+        source = got.source }
+    looks[item] = l
     return l
 end
 
+local function look(e) return ns.listings(grItem(e)) end
+
 local function changed() if ns.priceChanged then ns.priceChanged() end end
 
--- one redraw for a burst of answers, as a scan changes many items at once
-local redrawSoon
--- Going Rate's item keys are its own, so any change drops every kept answer
-GR.AddListener(function()
+-- The item posting next is redrawn at once; a scan's many answers wait until it has been quiet for a moment,
+-- as every redraw reads the bags again.
+local quiet = 0
+GR.AddListener(function(_, itemId)
     looks = {}
-    if redrawSoon then return end
-    redrawSoon = true
-    C_Timer.After(0.1, function() redrawSoon = false; changed() end)
+    if ns.watchedE and itemId == ns.watchedE.itemID then
+        C_Timer.After(0.1, changed)
+        return
+    end
+    quiet = quiet + 1
+    local mine = quiet
+    C_Timer.After(2, function() if mine == quiet then changed() end end)
 end)
 
 function ns.priceAttempt(e) return look(e).attempt end
@@ -213,7 +220,7 @@ function ns.checkPrice(e, force)
     local state = ns.priceState(e)
     if state and not force and state ~= "failed" and state ~= "none" then return end
     GR.CheckItems(grItem(e), { urgent = force or nil, force = true })
-    looks[keyOf(e)] = nil
+    looks[grItem(e)] = nil
     changed()
 end
 
@@ -397,6 +404,27 @@ function ns.scanInbox()
     if added then
         d.auctionLog = Logic.pruneLog(d.auctionLog, now, d.opts, "auction")
         end
+end
+
+-- The prices this addon saw before Going Rate go over to it once per market, after the player says yes there;
+-- they are cleared only once Going Rate has taken them.
+local IMPORT_SOURCE = "GoingForASong"
+function ns.offerPriceImport()
+    for market, rules in pairs(SaibaSelloutDB.rulesets or {}) do
+        local hist = rules.priceHist
+        -- a ruleset key from before the ruleset was known names no market
+        if hist and next(hist) and not market:match("^Unknown ") then
+            local list = {}
+            for item, seen in pairs(hist) do
+                local prices = {}
+                for _, r in ipairs(seen) do prices[#prices + 1] = { seenAt = r.t, unitPrice = r.p } end
+                if #prices > 0 then list[#list + 1] = { item = item, prices = prices } end
+            end
+            pcall(GR.AddPrices, IMPORT_SOURCE, market, list, function(count)
+                if count then rules.priceHist = {} end
+            end)
+        end
+    end
 end
 
 function ns.vendorPriceFor(name, itemID)

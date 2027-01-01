@@ -133,46 +133,11 @@ local function migrate()
     end
 end
 
-local CALLER = "GoingForASong"
-
-local function auctionator()
-    local a = Auctionator and Auctionator.API and Auctionator.API.v1
-    if a and a.GetAuctionPriceByItemID then return a end
-end
-ns.hasAuctionator = function() return auctionator() ~= nil end
-
-local function ahLookup(byLink, byID, link, itemID)
-    local api = auctionator()
-    if not api then return nil end
-    if link and api[byLink] then
-        local ok, v = pcall(api[byLink], CALLER, link)
-        if ok and type(v) == "number" then return v end
-    end
-    if api[byID] then
-        local ok, v = pcall(api[byID], CALLER, itemID)
-        if ok and type(v) == "number" then return v end
-    end
-end
-
--- Auctionator keeps the age of a price in whole days; the time of its last scan fills in the hours and minutes.
-local function scanAge(link, itemID)
-    local days = ahLookup("GetAuctionAgeByItemLink", "GetAuctionAgeByItemID", link, itemID)
-    if days == nil then return nil end
-    if days >= 1 then return days * 86400 end
-    local scanned = db().lastScan
-    return scanned and math.max(0, time() - scanned) or 0
-end
-
--- The one auction price of an item away from a live check: Auctionator's scan or this addon's own last check,
--- whichever is newer. Returns price, "scan" or "own", and when it was seen.
--- Gear is priced per item level and suffix; the item ID lookup returns a different, lower row.
+-- The one auction price of an item away from a live check: the cheapest listing that is neither yours nor bait
+-- at Going Rate's last look. Returns price, where that look came from, and when it was seen.
 function ns.marketPrice(link, itemID)
-    local scan = ahLookup("GetAuctionPriceByItemLink", "GetAuctionPriceByItemID", link, itemID)
-    if not (scan and scan > 0) then scan = nil end
-    local age = scan and scanAge(link, itemID)
-    local hist = db().priceHist or {}
-    local own = (link and hist[link]) or hist[itemID]
-    return Logic.newerPrice(scan, age and (time() - age), own and own[#own])
+    local l = ns.listings and ns.listings(link or itemID)
+    if l and l.lowest then return l.lowest, l.source, l.at end
 end
 
 local function ahUnitPrice(link, itemID) return (ns.marketPrice(link, itemID)) end
@@ -742,32 +707,6 @@ function ns.releaseOldKey()
     end
 end
 
--- Auctionator fires its price update many times during a scan, so the list is read again once the scan reports
--- it has finished, or once the updates have been quiet for a few seconds.
-local function registerScanHook()
-    local api = auctionator()
-    if not (api and api.RegisterForDBUpdate) then return end
-    local generation = 0
-    local function refreshAfter(seconds)
-        generation = generation + 1
-        local mine = generation
-        C_Timer.After(seconds, function()
-            if mine ~= generation then return end
-            db().lastScan = time()
-            ns.refresh()
-        end)
-    end
-    pcall(api.RegisterForDBUpdate, CALLER, function() refreshAfter(4) end)
-    local bus, A = _G.Auctionator and _G.Auctionator.EventBus, _G.Auctionator
-    local done = {}
-    for _, group in ipairs({ A and A.IncrementalScan, A and A.FullScan }) do
-        if group and group.Events and group.Events.ScanComplete then done[#done + 1] = group.Events.ScanComplete end
-    end
-    if bus and bus.Register and #done > 0 then
-        pcall(bus.Register, bus, { ReceiveEvent = function() refreshAfter(1) end }, done)
-    end
-end
-
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
@@ -814,7 +753,6 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
         ns.me = UnitName("player") or "Unknown"
         migrate()
     elseif event == "PLAYER_LOGIN" then
-        registerScanHook()
         if ns.buildMinimap then ns.buildMinimap() end
         ns.releaseOldKey()
         hookBuyback()
@@ -822,6 +760,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
         startCategories()
         if ns.followBags then ns.followBags() end
         C_Timer.After(5, function() if ns.offerMailImport then ns.offerMailImport() end end)
+        C_Timer.After(6, function() if ns.offerPriceImport then ns.offerPriceImport() end end)
     elseif event == "MERCHANT_SHOW" then
         ns.merchantOpen, ns.openedAt.vendor = true, GetTime()
         snapshotBuyback()

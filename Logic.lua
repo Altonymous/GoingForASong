@@ -301,7 +301,7 @@ function Logic.depositEa(vendorUnit)
 end
 
 -- The one auction price everything reads: what posting it now would list at, once the live auction house has been
--- checked for it (or a price typed or picked), else Auctionator's last scan.
+-- checked for it (or a price typed or picked), else the last price seen.
 function Logic.unitPrice(e)
     return e.liveUnit or e.ahUnit
 end
@@ -326,7 +326,7 @@ function Logic.needPct(e, opts)
     return math.floor(100 * d / (p + d) + 0.5)
 end
 
--- "vendor", "auction", "scan" (it can be listed but Auctionator has no usable price) or "" (it cannot be sold on the AH).
+-- "vendor", "auction", "scan" (it can be listed but there is no usable price) or "" (it cannot be sold on the AH).
 Logic.STALE_UNITS = { minutes = 60, hours = 3600, days = 86400, weeks = 604800 }
 
 function Logic.staleSeconds(o)
@@ -390,7 +390,7 @@ function Logic.failLines(e, db)
     return lines
 end
 
--- ageSecs: how long ago Auctionator saw this item's price (nil when unknown)
+-- ageSecs: how long ago this item's price was seen (nil when unknown)
 -- ignoreRecord: leave out what the item's past listings did
 function Logic.recommend(e, db, ageSecs, ignoreRecord)
     local o = db.opts
@@ -911,29 +911,6 @@ function Logic.toRepair(entries, db, opts, ageOf)
     return fresh, stale
 end
 
--- What an auction house price is compared with: the lowest prices seen on earlier visits, newest last.
-Logic.HIST_KEEP, Logic.HIST_GAP = 20, 6 * 3600
-
-function Logic.recordPrice(hist, key, price, now)
-    if not key or not price or price <= 0 then return end
-    local list = hist[key] or {}
-    hist[key] = list
-    local last = list[#list]
-    if last and now - last.t < Logic.HIST_GAP then
-        last.t, last.p = now, price
-    else
-        list[#list + 1] = { t = now, p = price }
-    end
-    while #list > Logic.HIST_KEEP do table.remove(list, 1) end
-end
-
--- scan: Auctionator's price and the time it was seen; own: this addon's last { t, p }
-function Logic.newerPrice(scan, scanT, own)
-    if own and own.p and own.p > 0 and (not scan or not scanT or own.t > scanT) then return own.p, "own", own.t end
-    if scan then return scan, "scan", scanT end
-    return nil
-end
-
 function Logic.batches(list, size)
     local out = {}
     for i, v in ipairs(list) do
@@ -1051,7 +1028,7 @@ function Logic.explain(e, db, ageSecs)
     if rec == "" then
         lines[1] = "Soulbound items cannot be sold on the AH."
     elseif rec == "scan" then
-        lines[1] = (e.ahUnit and e.ahUnit > 0) and "The AH price is old. Scan the AH to refresh it." or "Auctionator has no price for this item yet. Scan the AH to get one."
+        lines[1] = (e.ahUnit and e.ahUnit > 0) and "The AH price is old. Scan the AH to refresh it." or "No auction house price for this item yet. Scan the AH to get one."
     else
         local p = Logic.profitEa(e, o)
         local cut = o.cutOn and " after the 5% cut" or ""

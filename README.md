@@ -6,7 +6,7 @@ A WoW Forever bag window that sorts every item under its category and shows what
 |---|---|
 | Status | in development: the bag window has taken the Advisor's place; posting and mailing from the Actions column come next |
 | Works with | WoW Forever, client 1.60.1, Interface 16001 |
-| Depends on | Songbook 1.3 or later, for item categories; Syndicator, for your bank, guild bank and other characters away from them; Signed, Sealed, Delivered, for sending mail and the mail history; Auctionator is optional and gives the auction prices, EllesmereUI or ElvUI set the look |
+| Depends on | Songbook 1.3 or later, for item categories; Syndicator, for your bank, guild bank and other characters away from them; Signed, Sealed, Delivered, for sending mail and the mail history; Going Rate, for auction prices, price checks and posting; EllesmereUI or ElvUI set the look |
 | License | All rights reserved, see LICENSE.txt (free to download and use from the official CurseForge page) |
 
 ## Quick start
@@ -20,7 +20,7 @@ The bag window opens beside them: pick a category on the left, or search.
 
 | Step | Do this |
 |---|---|
-| 1 | Install Going for a Song from CurseForge; the app installs Songbook, Syndicator and Signed, Sealed, Delivered with it (add Auctionator for auction prices). |
+| 1 | Install Going for a Song from CurseForge; the app installs Songbook, Syndicator, Signed, Sealed, Delivered and Going Rate with it. |
 | 2 | Type `/reload` in game, or log in. |
 | 3 | Open your bags, type `/gfas bags`, or click the minimap icon. To make this your only bag window, turn off EllesmereUI Bags (`/gfas takeover` asks). |
 
@@ -77,7 +77,7 @@ The bag window's settings panel is planned; until then these defaults apply.
 
 | Situation | What happens |
 |---|---|
-| Auctionator missing | No auction prices, so items show the vendor price only |
+| An item never seen at the auction house | No auction price, so it shows the vendor price only until the auction house is checked |
 | An item's data is still loading | It sits under Loading until the game sends it |
 | Selling | No confirmation; the vendor's buyback tab covers a mistake |
 | Settings and history | Settings and the window's place and size are kept per character; mail and auction history per ruleset and faction |

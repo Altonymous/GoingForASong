@@ -84,7 +84,7 @@ local function howWorkedOut(e, price, tiers, at)
     if ns.sale(e).price then return "Typed by you" end
     if ns.usingHistory(e) then
         local _, from = ns.marketPrice(e.link, e.itemID)
-        return from == "scan" and "From your last Auctionator scan" or "From the last price this addon saw"
+        return (from == "full" or from == "browse") and "From your last auction house scan" or "From the last price seen"
     end
     local t = at and tiers[at]
     if not (t and price) then return "" end

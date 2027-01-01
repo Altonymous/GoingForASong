@@ -147,11 +147,6 @@ C_Item = {
         return it.name, "|cffffffff|Hitem:" .. id .. "|h[" .. it.name .. "]|h|r", it.quality, 1, 1, "T", "S", 20, "", 100 + id, it.price, 0, 0, it.boe and 2 or 0
     end,
 }
-Auctionator = { API = { v1 = {
-    GetAuctionPriceByItemID = function(_, id) return byId[id] and byId[id].ah end,
-    GetAuctionAgeByItemID = function(_, id) return 1 end,
-    RegisterForDBUpdate = function(_, fn) _G.scanFire = fn end,
-} } }
 C_EquipmentSet = {
     GetEquipmentSetIDs = function() return { 7 } end,
     GetEquipmentSetInfo = function(id) return "Feral", 132115 end,
@@ -269,8 +264,10 @@ SignedSealedDelivered = { API = {
     OfferImport = function(name, rows, onDone) ssd.offered = rows; ssd.imported = true; onDone(#rows); return true end,
 } }
 
--- Going Rate stands in as a fake driven by the C_AuctionHouse stubs below: its own tests cover its queue and bait rule
-gr = { looks = {}, listeners = {} }
+-- Going Rate stands in as a fake driven by the C_AuctionHouse stubs below: its own tests cover its queue and bait rule.
+-- Items are keyed by item ID alone, as Going Rate keys everything but gear.
+gr = { looks = {}, listeners = {}, stored = {} }
+for _, it in ipairs(bagItems[0]) do gr.stored[it.itemID] = it.ah end
 local function grID(item) return tonumber(item) or tonumber(tostring(item):match("item:(%d+)")) end
 local function grNotify() for _, fn in ipairs(gr.listeners) do fn() end end
 gr.notify = grNotify
@@ -315,7 +312,7 @@ GoingRate = { API = {
     CheckItems = function(item, options)
         gr.checks = gr.checks or {}
         gr.checks[#gr.checks + 1] = { item = item, options = options }
-        local k = tostring(item)
+        local k = tostring(grID(item))
         local l = gr.looks[k] or { itemID = grID(item) }
         gr.looks[k] = l
         l.attempt = 0
@@ -324,20 +321,32 @@ GoingRate = { API = {
         return 1
     end,
     -- stand-in bait rule: a single listing under half the next price that is not yours
+    -- the stored look from before this visit stands until a check finds listings
     GetLatestListings = function(item, options)
-        local l = gr.looks[tostring(item)]
-        if not l then return { state = "unchecked" } end
+        gr.lastBait = options and options.bait
+        local id = grID(item)
+        local l = gr.looks[tostring(id)] or {}
+        local found, at, source = l.tiers, l.observedAt, "check"
+        if not found and gr.stored[id] then
+            found, at, source = { { unitPrice = gr.stored[id], quantity = 10, isMine = false } }, time() - 60, "full"
+        end
         local tiers = {}
-        for i, t in ipairs(l.tiers or {}) do
+        for i, t in ipairs(found or {}) do
             local nextOther
-            for j = i + 1, #l.tiers do if not l.tiers[j].isMine then nextOther = l.tiers[j] break end end
+            for j = i + 1, #found do if not found[j].isMine then nextOther = found[j] break end end
             tiers[i] = { unitPrice = t.unitPrice, quantity = t.quantity, isMine = t.isMine,
                 isBait = not t.isMine and t.quantity <= 1 and nextOther ~= nil and t.unitPrice * 2 < nextOther.unitPrice }
         end
-        gr.lastBait = options and options.bait
-        return { state = l.state, attempt = l.attempt, maxAttempts = 3, tiers = l.tiers and tiers, observedAt = l.observedAt }
+        return { state = l.state or "unchecked", attempt = l.attempt, maxAttempts = 3, tiers = tiers, observedAt = found and at,
+            source = found and source }
     end,
     AddListener = function(fn) gr.listeners[#gr.listeners + 1] = fn end,
+    AddPrices = function(source, market, list, done)
+        gr.imports = gr.imports or {}
+        gr.imports[#gr.imports + 1] = { source = source, market = market, list = list }
+        if gr.refuseImport then done(nil, "the player said no") else done(#list) end
+        return true
+    end,
     CanAct = function()
         if not gr.open then return false, "Open the auction house first.", "closed" end
         local A = C_AuctionHouse
@@ -407,7 +416,6 @@ check(popups[1] == "GOINGFORASONG_TAKEOVER", "it offers once to turn off Ellesme
 StaticPopupDialogs.GOINGFORASONG_TAKEOVER.OnCancel()
 check(SaibaSelloutDB.takeoverAsked == true, "Not now is remembered")
 check(#catListeners == 1, "listens to Songbook")
-check(ns.db().lastScan ~= nil, "scan hook records the time for this ruleset")
 do
     local savedEnum, savedRules = Enum, C_GameRules
     Enum = { GameRule = { PvPRuleset = 1, RPRuleset = 2, HardcoreRuleset = 3 } }
@@ -640,7 +648,7 @@ check(#posted == 0 and ns.postBlock(E()) ~= nil, "no posting before the live pri
 do
     ns.checkPrice(E(), true)
     check(#searched == 1 and searched[1] == 5, "a price check searches the live price of that item")
-    check(gr.checks[1].item == 5 and gr.checks[1].options.urgent and gr.checks[1].options.force, "a commodity is asked for by item ID, first in line")
+    check(grID(gr.checks[1].item) == 5 and gr.checks[1].options.urgent and gr.checks[1].options.force, "the item is asked for first in line")
     local b = gr.lastBait
     check(b and b.maxListings == 15 and b.outlierMultiple == 3 and b.minJumpPercent == 5 and b.slopePercent == 50,
         "the bait settings go to Going Rate")
@@ -706,17 +714,33 @@ do
     gr.confirming = nil
 end
 
--- away from the auction house the newer of Auctionator's scan and this addon's own check is the price
+-- away from the auction house the price is Going Rate's last look, whatever state the check is in
 do
     local L = entry("Linen Cloth")
-    local key = L.link or L.itemID
-    local d0 = ns.db()
-    local saved = d0.priceHist[key]
-    d0.priceHist[key] = { { t = time(), p = 77 } }
-    check(ns.ahUnitPrice(L.link, L.itemID) == 77, "a check newer than the scan is the price")
-    d0.priceHist[key] = { { t = time() - 3 * 86400, p = 77 } }
-    check(ns.ahUnitPrice(L.link, L.itemID) == 15, "an older check gives way to the scan")
-    d0.priceHist[key] = saved
+    check(ns.ahUnitPrice(L.link, L.itemID) == 15, "an item never checked this visit has Going Rate's stored price")
+    local price, from, at = ns.marketPrice(L.link, L.itemID)
+    check(from == "full" and at and time() - at == 60, "and says where and when it was seen")
+end
+
+-- the prices this addon saw before go over to Going Rate once, and are cleared only when it takes them
+do
+    local rs = SaibaSelloutDB.rulesets
+    local wasPvE = rs["PvE Horde"].priceHist
+    rs["PvE Horde"].priceHist = { [5] = { { t = 1000, p = 70 }, { t = 2000, p = 80 } } }
+    rs["Unknown Horde"] = { priceHist = { [5] = { { t = 1000, p = 1 } } } }
+    gr.imports = {}
+    gr.refuseImport = true
+    ns.offerPriceImport()
+    check(#gr.imports == 1 and gr.imports[1].market == "PvE Horde" and next(rs["PvE Horde"].priceHist),
+        "a market with no name is not offered, and a no keeps the prices")
+    gr.refuseImport, gr.imports = nil, {}
+    ns.offerPriceImport()
+    local row = gr.imports[1] and gr.imports[1].list[1]
+    check(row and row.item == 5 and #row.prices == 2 and row.prices[2].seenAt == 2000 and row.prices[2].unitPrice == 80
+        and gr.imports[1].source == "GoingForASong", "each price goes over with when it was seen")
+    check(next(rs["PvE Horde"].priceHist) == nil, "and a yes clears them")
+    rs["Unknown Horde"] = nil
+    rs["PvE Horde"].priceHist = wasPvE
 end
 
 -- an item (not a commodity) listing's buyout is a price each, both read and posted
@@ -981,8 +1005,7 @@ do
     check(#d.sold > 0 and B.data[1] and B.data[1].kind == "log" and B.data[1].how == "Sold", "History lists what was sold")
     check(B.headButtons[#B.headButtons].label:GetText() == "Item", "and its header reads Item")
     d.bags.area = "gfas:protected"
-    -- the prices below are Auctionator's; the live checks made earlier would be newer and win
-    for k in pairs(d.priceHist) do d.priceHist[k] = nil end
+    -- the prices below are the stored ones; the live checks made earlier would be newer and win
     gr.looks = {}
     gr.notify()
     fire("AUCTION_HOUSE_SHOW")

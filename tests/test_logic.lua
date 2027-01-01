@@ -352,18 +352,6 @@ do
     eq(#L.auctionItems(stacks, d), 2, "a once item ignores the keep amount")
 end
 do
-    local hist = {}
-    L.recordPrice(hist, 5, 100, 1000)
-    L.recordPrice(hist, 5, 90, 1000 + 3600)
-    eq(#hist[5], 1, "two checks within six hours are one record")
-    eq(hist[5][1].p, 90, "the newer check replaces the older")
-    L.recordPrice(hist, 5, 120, 1000 + 7 * 3600)
-    eq(#hist[5], 2, "a check six hours later is a new record")
-    for i = 1, 30 do L.recordPrice(hist, 5, 100 + i, 100000 + i * 7 * 3600) end
-    eq(#hist[5], L.HIST_KEEP, "history is capped")
-    eq(L.newerPrice(nil, nil, nil), nil, "no history gives no price")
-end
-do
     local list = { { itemID = 1, name = "A", vendorUnit = 0, count = 1, bag = 0, slot = 1 }, { itemID = 2, name = "B", vendorUnit = 5, count = 1, bag = 0, slot = 2 } }
     L.sortByValue(list)
     eq(list[1].itemID, 2, "items with no vendor price sort last without error")
@@ -469,15 +457,6 @@ do
     eq(d.keep[5], 3, "a keep amount is saved")
     L.setKeep(d, 5, 0)
     eq(d.keep[5], nil, "0 clears it")
-end
-
-do
-    local N = L.newerPrice
-    eq(N(500, 100, { t = 200, p = 60 }), 60, "this addon's newer check wins over an older scan")
-    eq(N(500, 300, { t = 200, p = 60 }), 500, "a newer scan wins over an older check")
-    eq(N(nil, nil, { t = 200, p = 60 }), 60, "no scan: the check")
-    eq(N(500, 100, nil), 500, "no check: the scan")
-    local _, from = N(500, 300, { t = 200, p = 60 }); eq(from, "scan", "and says where it came from")
 end
 
 do
