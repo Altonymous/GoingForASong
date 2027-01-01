@@ -631,6 +631,14 @@ do
     local d3 = { mailFor = {} }
     L.addMailRecipient(d3, 9, "Kaz", nil, true, nil, true)
     eq(L.mailLine(L.mailRecipients(d3, 9), 1), "Disenchant: mail to Kaz (Enchanter)", "the line says it goes to be disenchanted")
+    local data = { { class = 4, quality = 2, minLevel = 5, maxLevel = 15, skill = 1, results = {
+        { itemID = 10940, chance = 80, minQuantity = 1, maxQuantity = 2 }, { itemID = 10938, chance = 20, minQuantity = 1, maxQuantity = 2 } } } }
+    local prices = { [10940] = 100, [10938] = 500 }
+    local value, skill = L.disenchantValue(data, 4, 2, 10, function(id) return prices[id] end)
+    eq(value, 270, "disenchant value: chance times the average amount times the price, summed")
+    eq(skill, 1, "with the Enchanting skill it needs")
+    eq(L.disenchantValue(data, 4, 2, 30, function(id) return prices[id] end), nil, "no bracket, no value")
+    eq(L.disenchantValue(data, 4, 2, 10, function(id) return id == 10940 and 100 or nil end), nil, "nor with a material unpriced")
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))

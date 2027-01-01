@@ -460,6 +460,22 @@ function Logic.disenchanter(db, set, me, canMail)
     return found, found ~= nil
 end
 
+-- What disenchanting an item is worth on average, from the generated table and a price for each material.
+-- nil when no bracket covers it or a material has no price.
+function Logic.disenchantValue(data, classID, quality, itemLevel, priceOf)
+    for _, b in ipairs(data or {}) do
+        if b.class == classID and b.quality == quality and itemLevel >= b.minLevel and itemLevel <= b.maxLevel then
+            local value = 0
+            for _, r in ipairs(b.results) do
+                local price = priceOf(r.itemID)
+                if not price then return nil end
+                value = value + r.chance / 100 * (r.minQuantity + r.maxQuantity) / 2 * price
+            end
+            return math.floor(value + 0.5), b.skill
+        end
+    end
+end
+
 function Logic.characterNames(db, me)
     local names, seen = {}, {}
     for name in pairs(db.profiles or {}) do names[#names + 1] = name; seen[name] = true end

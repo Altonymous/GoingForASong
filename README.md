@@ -115,6 +115,7 @@ Click the cog on the top bar to change these in the Settings panel beside the wi
 |---|---|
 | Run tests | `luajit tests/test_logic.lua && luajit tests/test_bags.lua && luajit tests/smoke.lua` (LuaJIT speaks Lua 5.1, as the game does) |
 | Install locally | none: this folder is the installed copy |
+| Disenchant data | `python3 -I tools/gen_disenchant.py ~/Projects/personal/wow-data > DisenchantData.lua`, from ItemDisenchantLoot.1.60.1.71091.csv (wago.tools) and DisenchantResults.csv; `python3 -I -m unittest discover -s tests -p "test_gen_*.py"` tests it |
 | Release | Bump `## Version` in the toc and CHANGELOG.md, tag `vX.Y`, push; CurseForge packages it with `.pkgmeta` |
 
 ## Changelog
