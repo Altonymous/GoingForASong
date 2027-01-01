@@ -110,22 +110,61 @@ local function onDelete()
     ns.alert("Protected")
 end
 
--- The game's Sell All Junk button sells every grey on the server and cannot be stopped without taint, so the
--- protected greys it is about to sell are named first.
-local function onSellAllJunk()
+local function protectedGreys()
+    local links = {}
     for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
         for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
             local info = C_Container.GetContainerItemInfo(bag, slot)
-            if info and info.quality == 0 and isProtected(info.itemID) then
-                ns.alert(("Sell All Junk sells %s even though it is protected."):format(info.hyperlink or "a grey"))
-            end
+            if info and info.quality == 0 and isProtected(info.itemID) then links[#links + 1] = info.hyperlink or "a grey" end
         end
+    end
+    return links
+end
+
+-- The game's Sell All Junk sells every grey on the server and cannot be stopped once clicked, so while a protected
+-- grey is in the bags its button is greyed out; Going for a Song's own Sell All Junk still sells the rest. The game
+-- turns the button back on whenever it redraws the merchant, so it is turned off again after each.
+local junkHeld = {}
+local junkHooked = false
+
+local function junkButton() return _G.MerchantSellAllJunkButton end
+
+local function holdJunkButton()
+    local b = junkButton()
+    if not b then return end
+    junkHeld = ns.where() == "vendor" and protectedGreys() or {}
+    if #junkHeld > 0 then b:Disable() elseif ns.where() == "vendor" then b:Enable() end
+end
+
+local function hookJunkButton()
+    local b = junkButton()
+    if junkHooked or not (b and b.HookScript) then return end
+    junkHooked = true
+    hooksecurefunc(b, "Enable", function(self) if #junkHeld > 0 then self:Disable() end end)
+    hooksecurefunc(b, "SetEnabled", function(self, on) if on and #junkHeld > 0 then self:Disable() end end)
+    b:HookScript("OnEnter", function(self)
+        if #junkHeld == 0 then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Protected in Going for a Song", 1, 0.82, 0)
+        for _, link in ipairs(junkHeld) do GameTooltip:AddLine(link) end
+        GameTooltip:AddLine("Sell All Junk would sell these too. Going for a Song's own Sell All Junk sells the rest.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+ns.holdJunkButton = holdJunkButton
+
+-- Reached only if the button was pressed anyway; the protected greys it sells are named.
+local function onSellAllJunk()
+    for _, link in ipairs(protectedGreys()) do
+        ns.alert(("Sell All Junk sells %s even though it is protected."):format(link))
     end
 end
 
 local watch = CreateFrame("Frame")
 for _, ev in ipairs({ "MERCHANT_SHOW", "MERCHANT_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "TRADE_SHOW",
-    "TRADE_CLOSED", "MAIL_SHOW", "MAIL_CLOSED", "CURRENT_SPELL_CAST_CHANGED", "DELETE_ITEM_CONFIRM" }) do
+    "TRADE_CLOSED", "MAIL_SHOW", "MAIL_CLOSED", "CURRENT_SPELL_CAST_CHANGED", "DELETE_ITEM_CONFIRM", "BAG_UPDATE_DELAYED" }) do
     pcall(watch.RegisterEvent, watch, ev)
 end
 -- the Send tab can open without any event, so the guards follow its window
@@ -139,6 +178,9 @@ end
 
 watch:SetScript("OnEvent", function(_, event)
     if event == "DELETE_ITEM_CONFIRM" then return onDelete() end
+    if event == "MERCHANT_SHOW" then hookJunkButton() end
+    if event == "BAG_UPDATE_DELAYED" then return holdJunkButton() end
+    if event == "MERCHANT_SHOW" then C_Timer.After(0, holdJunkButton) end
     if event == "MAIL_SHOW" then hookSend() end
     -- the windows show a moment after their events
     C_Timer.After(0, redraw)

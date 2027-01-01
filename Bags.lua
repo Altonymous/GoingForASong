@@ -1706,6 +1706,8 @@ function bags.paintBuyback()
 end
 
 function bags.update()
+    -- protecting or unprotecting a grey at a merchant changes whether the game's Sell All Junk may be pressed
+    if ns.holdJunkButton then ns.holdJunkButton() end
     local f = bags.frame
     if not (f and f:IsShown()) then return end
     bags.lastUpdate = time()

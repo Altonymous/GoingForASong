@@ -530,6 +530,28 @@ ns.db().ignore = {}; ns.db().auto = {}
 ns.db().opts.grayOn = false
 fire("MERCHANT_SHOW")
 
+-- a protected grey in the bags greys out the game's Sell All Junk, and it comes back once the grey is not protected
+do
+    local b = Frame.new()
+    b.enabled = true
+    function b:Enable() self.enabled = true; if hooked.Enable then hooked.Enable(self) end end
+    function b:Disable() self.enabled = false end
+    MerchantSellAllJunkButton = b
+    ns.Logic.setIgnored(ns.db(), 3, true)
+    fire("MERCHANT_CLOSED")
+    fire("MERCHANT_SHOW")
+    check(b.enabled == false, "a protected grey greys out the game's Sell All Junk")
+    b:Enable()
+    check(b.enabled == false, "and it stays greyed when the game turns it back on")
+    tipLines = {}
+    b.scripts.OnEnter(b)
+    check(tipLines[2] == "item:3", "its tooltip names the protected grey")
+    ns.Logic.setIgnored(ns.db(), 3, false)
+    ns.bags.update()
+    check(b.enabled == true, "unprotecting the grey turns the button back on")
+    MerchantSellAllJunkButton = nil
+end
+
 -- the mailbox: Auction items are mailed in one mail, and the history records them
 fire("MERCHANT_CLOSED")
 ns.db().ignore = {}
