@@ -863,10 +863,15 @@ end
 do
     SaibaSelloutDB.mailImported = nil
     ns.db().mailLog = { { t = 100, from = "Tester", to = "Alt", itemID = 7, link = "|Hitem:7|h[y]|h", count = 3 } }
+    SaibaSelloutDB.rulesets["RPPvP Alliance"] = { mailLog = { { t = 90, from = "Other", to = "Alt", itemID = 7, count = 1 } } }
     ns.offerMailImport()
-    local row = ssd.offered and ssd.offered[1]
+    local row, other
+    for _, r in ipairs(ssd.offered or {}) do if r.sentAt == 100 then row = r else other = r end end
     check(row and row.recipientName == "Alt" and row.quantity == 3 and row.ruleset == "PvE" and row.faction == "Horde"
         and row.senderCharacterFullName == "Tester-PvE", "the old mail log is offered to the library with its ruleset")
+    check(other and other.ruleset == "RPPvP" and other.faction == "Alliance" and other.senderCharacterFullName == "Other-RPPvP",
+        "another ruleset's key is read as the library's word and faction")
+    SaibaSelloutDB.rulesets["RPPvP Alliance"] = nil
     check(SaibaSelloutDB.mailImported, "and after a yes it is no longer read from the old log")
     ns.db().mailLog = {}
 end

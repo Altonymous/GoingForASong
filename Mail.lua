@@ -5,16 +5,12 @@ local db = ns.db
 local SSD = SignedSealedDelivered.API
 local ADDON = "GoingForASong"
 
--- GFAS keys its per-ruleset data by its own names; the mail library uses Syndicator's words, and for the current
--- ruleset its own reading, so a realm with two rules is filed the same way on both sides
-local RULESET_WORD = { ["RP PvE"] = "RP", ["RP PvP"] = "RPPvP", Hardcore = "HC" }
-
 local function rulesetFilter(key)
     if not key or key == ns.ruleKey() then
         return { ruleset = SSD.GetRuleset(), faction = UnitFactionGroup and UnitFactionGroup("player") or nil }
     end
-    local name, faction = key:match("^(.-) (%a*)$")
-    return { ruleset = RULESET_WORD[name] or name, faction = faction ~= "" and faction or nil }
+    local ruleset, faction = key:match("^(%S+) (%a*)$")
+    return { ruleset = ruleset, faction = faction ~= "" and faction or nil }
 end
 
 -- why this item itself cannot be mailed right now, whoever gets it, or nil
