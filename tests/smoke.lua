@@ -672,6 +672,17 @@ do
     p.codBtn:GetScript("OnClick")(p.codBtn)
     p.coins[2]:SetText("50")
     check(p.cod and ns.mailCoins(p) == 5000, "COD takes a price in the coin boxes")
+    p.coins[3].up:GetScript("OnClick")(p.coins[3].up)
+    check(ns.mailCoins(p) == 5001 and p.coins[3]:GetText() == "1", "copper up adds a copper")
+    p.coins[3]:GetScript("OnMouseWheel")(p.coins[3], -1)
+    p.coins[3]:GetScript("OnMouseWheel")(p.coins[3], -1)
+    check(ns.mailCoins(p) == 4999 and p.coins[2]:GetText() == "49" and p.coins[3]:GetText() == "99",
+        "the wheel steps copper down, borrowing a silver")
+    p.coins[2].up:GetScript("OnClick")(p.coins[2].up)
+    check(ns.mailCoins(p) == 5099, "silver up adds a silver")
+    for _ = 1, 3 do p.coins[1].down:GetScript("OnClick")(p.coins[1].down) end
+    check(ns.mailCoins(p) == 0 and p.coins[2]:GetText() == "", "gold down stops at nothing")
+    p.coins[2]:SetText("50")
     local held5 = 0
     for _, e in ipairs(ns.entries) do if e.itemID == 5 then held5 = held5 + e.count end end
     p.send:GetScript("OnClick")(p.send)
@@ -1241,6 +1252,11 @@ do
     check(d.queue[5] == "mail" and not pick:IsShown(), "with someone picked, Mail just queues again")
     local kit = { itemID = 99, name = "Kit", count = 7 }
     ns.openMailPick(kit, nil, false, 7)
+    pick.how.up:GetScript("OnClick")(pick.how.up)
+    check(pick.how:GetText() == "7", "How many never steps past what is free")
+    pick.how.down:GetScript("OnClick")(pick.how.down)
+    pick.how:GetScript("OnMouseWheel")(pick.how, -1)
+    check(pick.how:GetText() == "5", "its down button and the wheel step it down")
     pick.how:SetText("4")
     pick.search:SetText("Mira")
     pick.search:GetScript("OnEnterPressed")(pick.search)

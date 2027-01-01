@@ -90,15 +90,27 @@ local function panel()
     p.moneyBtn:SetScript("OnClick", function() p.cod = false; ns.paintMailPanel() end)
     p.codBtn:SetScript("OnClick", function() if p.codAllowed then p.cod = true; ns.paintMailPanel() end end)
     p.coins = {}
-    for i, unit in ipairs({ "g", "s", "c" }) do
-        local eb = Skin.editBox(p, i == 1 and 60 or 44, i == 1 and 6 or 2, 22)
-        eb:SetPoint("TOPLEFT", p.moneyBtn, "BOTTOMLEFT", (i - 1) * 76, -8)
+    local x = 0
+    -- a coin's step moves the whole amount, so copper past 99 adds a silver
+    for i, coin in ipairs({ { "g", 60, 6, 10000 }, { "s", 36, 2, 100 }, { "c", 36, 2, 1 } }) do
+        local eb = Skin.editBox(p, coin[2], coin[3], 22)
+        eb:SetPoint("TOPLEFT", p.moneyBtn, "BOTTOMLEFT", x, -8)
         eb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
         eb:SetScript("OnTextChanged", function() ns.paintMailPanel() end)
+        local up = Skin.steps(eb, function(d)
+            local total = math.max(0, math.min(ns.mailCoins(p) + d * coin[4], 999999 * 10000 + 9999))
+            local g, sv, c = Logic.splitCopper(total)
+            for j, n in ipairs({ g, sv, c }) do
+                p.coins[j]:ClearFocus()
+                p.coins[j]:SetText(n > 0 and tostring(n) or "")
+            end
+            ns.paintMailPanel()
+        end)
         local u = Skin.fs(p, 12, "dim", "LEFT")
-        u:SetPoint("LEFT", eb, "RIGHT", 4, 0)
-        u:SetText(unit)
+        u:SetPoint("LEFT", up, "RIGHT", 4, 0)
+        u:SetText(coin[1])
         p.coins[i] = eb
+        x = x + coin[2] + 16 + 18
     end
     p.moneyNote = Skin.fs(p, 11, "dim", "LEFT")
     p.moneyNote:SetPoint("TOPLEFT", p.coins[1], "BOTTOMLEFT", 0, -6)
