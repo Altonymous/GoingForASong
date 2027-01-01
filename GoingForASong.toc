@@ -16,8 +16,8 @@
 ## Category-zhCN: 物品栏
 ## Category-zhTW: 物品欄
 ## SavedVariables: SaibaSelloutDB
-## Dependencies: Songbook, Syndicator, SignedSealedDelivered
-## OptionalDeps: Auctionator, EllesmereUI, EllesmereUIBags, EllesmereUIBlizzardSkin, ElvUI
+## Dependencies: Songbook, Syndicator, SignedSealedDelivered, GoingRate
+## OptionalDeps: EllesmereUI, EllesmereUIBags, EllesmereUIBlizzardSkin, ElvUI
 
 Logic.lua
 BagLogic.lua
