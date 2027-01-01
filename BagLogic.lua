@@ -227,10 +227,26 @@ end
 
 function BagLogic.stackKey(e) return e.link or e.itemID end
 
+-- Actions sorts by what is recommended: auction first, then vendor, then scan, then nothing
+local REC_RANK = { auction = 1, vendor = 2, scan = 3 }
+local function recRank(e)
+    local r = ns.recommendation and not e.bound and ns.recommendation(e)
+    return REC_RANK[r] or 4
+end
+BagLogic.recRank = recRank
+
 local function sortItems(list, sortKey, descending)
     table.sort(list, function(a, b)
         local av, bv
         if sortKey == "count" then av, bv = a.count or 1, b.count or 1
+        elseif sortKey == "profit" then
+            local o = ns.db and ns.db().opts or {}
+            local pa = a.vendorUnit and ns.Logic.profitEa(a, o)
+            local pb = b.vendorUnit and ns.Logic.profitEa(b, o)
+            av, bv = (pa or -math.huge) * (pa and (a.count or 1) or 1), (pb or -math.huge) * (pb and (b.count or 1) or 1)
+        elseif sortKey == "actions" then
+            -- negated, so the first click (most first) puts the best recommendation at the top
+            av, bv = -recRank(a), -recRank(b)
         elseif sortKey == "vendor" then av, bv = (a.vendorUnit or 0) * (a.count or 1), (b.vendorUnit or 0) * (b.count or 1)
         elseif sortKey == "ah" then av, bv = (ns.Logic.unitPrice(a) or 0) * (a.count or 1), (ns.Logic.unitPrice(b) or 0) * (b.count or 1)
         end

@@ -2639,6 +2639,18 @@ do
         "the cycler wraps, and an unknown value starts at the first choice")
     B.settingsBtn:GetScript("OnClick")(B.settingsBtn)
     check(not p:IsShown(), "the cog closes it again")
+    ns.db().bags.area = nil
+    ns.updateBags()
+    local vendorHead
+    for _, h in ipairs(B.headButtons) do if h.key == "vendor" then vendorHead = h end end
+    vendorHead:GetScript("OnClick")(vendorHead, "RightButton")
+    local m = B.colMenu
+    check(m and m:IsShown() and m.checks[2]:GetChecked(), "right-clicking a header lists the columns, shown ones ticked")
+    m.checks[2]:SetChecked(false)
+    m.checks[2]:GetScript("OnClick")(m.checks[2])
+    check(B.state().hiddenCols.vendor and B.colW({ "vendor", "Vendor", 96 }) == 0 and not vendorHead:IsShown(), "unticking hides the column")
+    m.reset:GetScript("OnClick")(m.reset)
+    check(B.state().hiddenCols == nil and vendorHead:IsShown(), "Reset Columns shows every column again")
     ns.setBagsShown(false)
 end
 

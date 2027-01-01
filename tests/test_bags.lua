@@ -82,6 +82,16 @@ rows = B.rows(entries, tree, nil, nil, { hideEmpty = true, collapsed = { field_k
 eq(rows[2].node.key, "professions", "a collapsed header hides what is under it")
 rows = B.rows(entries, tree, "supplies", nil, { sortKey = "count", descending = true })
 eq(rows[3].e.name, "Potion", "sort by count, most first")
+do
+    local recs = { Potion = "vendor", Bandage = "auction" }
+    ns.recommendation = function(e) return recs[e.name] end
+    local two = { { itemID = 1, category = "supplies", name = "Potion", count = 1 }, { itemID = 2, category = "supplies", name = "Bandage", count = 1 },
+        { itemID = 3, category = "supplies", name = "Aaa", count = 1 } }
+    local r = B.rows(two, tree, "supplies", nil, { sortKey = "actions", descending = true })
+    eq(r[3].e.name, "Bandage", "sort by recommendation: auction first"); eq(r[4].e.name, "Potion", "then vendor")
+    eq(r[5].e.name, "Aaa", "then nothing recommended")
+    ns.recommendation = nil
+end
 rows = B.rows(entries, tree, "field_kit", nil, { hideEmpty = false })
 eq(#rows, 6, "nothing empty there to show")
 rows = B.rows({}, tree, nil, nil, { hideEmpty = false })

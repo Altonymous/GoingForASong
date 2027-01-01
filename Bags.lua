@@ -143,10 +143,14 @@ end
 -- Actions is as wide as its buttons, so only the value columns resize; Name takes whatever is left.
 local COL_MIN, COL_MAX = 30, 240
 local function resizable(col) return col[1] ~= "actions" end
-local function colW(col)
-    local saved = resizable(col) and state().colWidths and state().colWidths[col[1]]
+-- all: History and the logs use every column, as their columns mean other things there
+local function colW(col, all)
+    local s = state()
+    if not all and s.hiddenCols and s.hiddenCols[col[1]] then return 0 end
+    local saved = resizable(col) and s.colWidths and s.colWidths[col[1]]
     return saved or col[3]
 end
+bags.colW = colW
 
 function bags.readBank()
     bags.offline = ns.where() ~= "bank"
@@ -984,11 +988,11 @@ local function fillLog(r, rec, width)
     local x = width
     for c = #COLS, 1, -1 do
         local col, cl = COLS[c], r.cells[c]
-        x = x - colW(col)
+        x = x - colW(col, true)
         cl.main:ClearAllPoints()
         cl.sub:ClearAllPoints()
         cl.main:SetAlpha(1)
-        cl.main:SetWidth(colW(col) - 8)
+        cl.main:SetWidth(colW(col, true) - 8)
         cl.main:SetPoint("LEFT", r, "LEFT", x, 0)
         cl.main:SetText(logCell(rec, col[1]))
         cl.sub:SetText("")
@@ -1040,8 +1044,11 @@ local function fillRow(r, rec, width)
         x = x - colW(col)
         cl.main:ClearAllPoints()
         cl.sub:ClearAllPoints()
-        cl.main:SetWidth(colW(col) - 8)
-        cl.sub:SetWidth(colW(col) - 8)
+        local hidden = colW(col) == 0
+        cl.main:SetShown(not hidden)
+        cl.sub:SetShown(not hidden)
+        cl.main:SetWidth(math.max(1, colW(col) - 8))
+        cl.sub:SetWidth(math.max(1, colW(col) - 8))
         if col[1] == "actions" then
             local n = 0
             for _, b in ipairs(r.acts) do
@@ -1586,6 +1593,57 @@ local function historyGroupOf(mode)
     end
 end
 
+-- Right-click a column header: show or hide the value columns, or put every column back as it started
+local HIDEABLE = { { "count", "#" }, { "vendor", "Vendor" }, { "ah", "Auction" }, { "profit", "Profit" } }
+function bags.columnMenu(anchor)
+    local m = bags.colMenu
+    if not m then
+        m = CreateFrame("Frame", nil, bags.frame)
+        m:SetFrameStrata("DIALOG")
+        m:SetSize(150, #HIDEABLE * 22 + 44)
+        m:EnableMouse(true)
+        local bg = Skin.tex(m, "BACKGROUND", "bg")
+        bg:SetAllPoints()
+        Skin.border(m)
+        m.checks = {}
+        for i, h in ipairs(HIDEABLE) do
+            local c = CreateFrame("CheckButton", nil, m, "UICheckButtonTemplate")
+            c:SetSize(22, 22)
+            c:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 22)
+            Skin.widget("check", c)
+            local l = Skin.fs(m, 12, "text", "LEFT")
+            l:SetPoint("LEFT", c, "RIGHT", 4, 0)
+            l:SetText(h[2])
+            c:SetScript("OnClick", function(self)
+                local s = state()
+                s.hiddenCols = s.hiddenCols or {}
+                s.hiddenCols[h[1]] = not self:GetChecked() or nil
+                if s.sortKey == h[1] and s.hiddenCols[h[1]] then s.sortKey, s.descending = nil, nil end
+                bags.update()
+            end)
+            m.checks[i] = c
+        end
+        m.reset = Skin.button(m, "Reset Columns", 138, 20, 11)
+        m.reset:SetPoint("BOTTOMLEFT", 6, 8)
+        m.reset:SetScript("OnClick", function()
+            local s = state()
+            s.hiddenCols, s.colWidths = nil, nil
+            m:Hide()
+            bags.update()
+        end)
+        m:SetScript("OnShow", function(self)
+            local s = state()
+            for i, h in ipairs(HIDEABLE) do self.checks[i]:SetChecked(not (s.hiddenCols and s.hiddenCols[h[1]])) end
+        end)
+        m:Hide()
+        bags.colMenu = m
+    end
+    if inHistory() then return end
+    m:ClearAllPoints()
+    m:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+    if m:IsShown() then m:Hide() else m:Show() end
+end
+
 local HIST_GROUPS = { { "day", "Day" }, { "category", "Category" }, { "none", "None" } }
 
 -- Vendored history is this addon's own; auction and mail history belong to their libraries and stay
@@ -1661,9 +1719,10 @@ local function paintHeader()
         local arrow = on and (desc and " v" or " ^") or ""
         h.label:SetText((hist and HISTORY_HEAD[h.key] or h.text) .. arrow)
         Skin.font(h.label, 12, on and "text" or "dim")
-        h:SetEnabled(h.key ~= "actions")
+        h:SetEnabled(not (hist and h.key == "actions"))
     end
     if bags.histTools then bags.histTools.paint() end
+    if bags.layoutHead then bags.layoutHead() end
 end
 
 function bags.drawList()
@@ -2575,7 +2634,9 @@ function bags.build()
         b.label = Skin.fs(b, 12, "dim", key == "name" and "LEFT" or "RIGHT")
         b.label:SetPoint("LEFT", 4, 0)
         b.label:SetPoint("RIGHT", -8, 0)
-        b:SetScript("OnClick", function(self)
+        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        b:SetScript("OnClick", function(self, button)
+            if button == "RightButton" then return bags.columnMenu(self) end
             local s = state()
             -- History keeps its own sort: its columns mean other things
             local kf, df = "sortKey", "descending"
@@ -2593,12 +2654,15 @@ function bags.build()
     local nameHead
     local function layoutHead()
         local x = 0
+        local all = inHistory()
         for c = #COLS, 1, -1 do
             local b = colHeads[c]
+            local w = colW(COLS[c], all)
             b:ClearAllPoints()
-            b:SetWidth(colW(COLS[c]))
+            b:SetWidth(math.max(1, w))
+            b:SetShown(w > 0)
             b:SetPoint("TOPRIGHT", head, "TOPRIGHT", -x, 0)
-            x = x + colW(COLS[c])
+            x = x + w
         end
         nameHead:ClearAllPoints()
         nameHead:SetPoint("TOPLEFT", head, "TOPLEFT", 10, 0)
@@ -2656,10 +2720,7 @@ function bags.build()
     for c = #COLS, 1, -1 do
         local col = COLS[c]
         local b = headButton(col[1], col[2])
-        if col[1] == "actions" then
-            b:SetScript("OnClick", nil)
-            bags.histTools = historyTools(b)
-        end
+        if col[1] == "actions" then bags.histTools = historyTools(b) end
         if resizable(col) then grip(b, col) end
         colHeads[c] = b
     end
