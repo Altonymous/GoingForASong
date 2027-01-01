@@ -338,6 +338,7 @@ function ns.buildTopBar(top, search)
 
     ns.buildSwitch(top, bags, "bags", place)
 
+    local beforeGuild = right
     -- achievement_guildperk_bountifulbags, by file ID
     local guildBtn = iconButton(top, 413571, "Guild Bank", function()
         if not ns.guildOpen and IsInGuild and IsInGuild() then ns.guild.toggle() end
@@ -385,6 +386,13 @@ function ns.buildTopBar(top, search)
     bags.bankBtn = bankBtn
     place(bankBtn)
     bags.hearthDivider = divider()
+    -- the new design reaches the bank and guild bank through the Activity panel, so their buttons leave the bar
+    function bags.topBarNewDesign(on)
+        guildBtn:SetShown(not on)
+        bankBtn:SetShown(not on)
+        bags.hearthDivider:ClearAllPoints()
+        bags.hearthDivider:SetPoint("RIGHT", on and beforeGuild or bankBtn, "LEFT", -10, 0)
+    end
 
     local spot = CreateFrame("Frame", nil, top)
     spot:SetSize(ICON, ICON)

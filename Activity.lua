@@ -55,6 +55,8 @@ function Activity.apply()
     local f, host = Activity.frame, inv()
     if not (f and host) then return end
     local s = Activity.state()
+    -- compact beside a compact Inventory, so both fit a 1365 x 768 screen docked
+    if not s.size and ns.bags.compactOpen then s.size = { w = 720, h = 560 } end
     local w, h = sizeOf(s)
     f:SetSize(w, h)
     if s.docked and not s.side then
@@ -360,7 +362,10 @@ end
 
 function Activity.sync()
     local on = Activity.enabled() and inv() ~= nil
-    if ns.bags and ns.bags.setGutter then ns.bags.setGutter(on and Activity.GUTTER or 0) end
+    if ns.bags and ns.bags.applyNewDesign and Activity.applied ~= on then
+        Activity.applied = on
+        ns.bags.applyNewDesign(on, Activity.GUTTER)
+    end
     if not on then
         if Activity.button then Activity.button:Hide() end
         if Activity.frame then Activity.frame:Hide() end
@@ -397,7 +402,8 @@ function Activity.debug()
     local r = f and rect(f)
     local parts = { "enabled=" .. tostring(Activity.enabled()), "open=" .. tostring(s.open and true or false),
         "docked=" .. tostring(s.docked), "side=" .. tostring(s.side), "view=" .. tostring(s.view),
-        "section=" .. tostring(s.sections[s.view]), "shown=" .. tostring(f and f:IsShown() or false) }
+        "section=" .. tostring(s.sections[s.view]), "shown=" .. tostring(f and f:IsShown() or false),
+        "inventoryView=" .. tostring(ns.bags and ns.bags.state and ns.bags.state().area or "all") }
     if r then parts[#parts + 1] = ("at=%d,%d size=%dx%d"):format(r.left, r.top, r.width, r.height) end
     print("|cff66ccffGoing for a Song:|r activity " .. table.concat(parts, ", "))
 end

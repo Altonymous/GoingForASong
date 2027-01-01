@@ -53,8 +53,13 @@ function SidePanel.new(o)
 
     local p = CreateFrame("Frame", o.panelName, o.host)
     p:SetWidth(1)
-    p:SetPoint("TOPLEFT", o.host, "TOPRIGHT", 2 * GAP + BTN, 0)
-    p:SetPoint("BOTTOMLEFT", o.host, "BOTTOMRIGHT", 2 * GAP + BTN, 0)
+    -- also puts back a panel another view borrowed
+    function sp.anchor()
+        p:ClearAllPoints()
+        p:SetPoint("TOPLEFT", o.host, "TOPRIGHT", 2 * GAP + BTN, 0)
+        p:SetPoint("BOTTOMLEFT", o.host, "BOTTOMRIGHT", 2 * GAP + BTN, 0)
+    end
+    sp.anchor()
     p:SetClipsChildren(true)
     p:EnableMouse(true)
     p:Hide()

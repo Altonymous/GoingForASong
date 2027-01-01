@@ -136,8 +136,15 @@ local HIDDEN_AT_FIRST = { req = true }
 if hasActs then COLS[#COLS + 1] = { "actions", "Actions", ACT_W } end
 
 local function db() return ns.db() end
+-- the new design's Inventory, behind the same switch as the Activity panel
+local function newDesign() return hasActs and ns.activity ~= nil and ns.activity.enabled() end
+bags.newDesign = newDesign
+local sideArea
+local VIEW_LIST = { [false] = true, ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:cheapest"] = true }
+-- until the places move into the Activity panel, each place's area stays in the sidebar while you are there
+local PLACE_AREA = { ["gfas:auction"] = "auction", ["gfas:vendor"] = "vendor", ["gfas:inbox"] = "mail", ["gfas:mail"] = "mail" }
 
-local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:autosell"] = true, ["gfas:scan"] = true, ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:history"] = true, ["gfas:mail"] = true, ["gfas:inbox"] = true,
+local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:cheapest"] = true, ["gfas:autosell"] = true, ["gfas:scan"] = true, ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:history"] = true, ["gfas:mail"] = true, ["gfas:inbox"] = true,
     ["gfas:guildlog"] = true, ["gfas:moneylog"] = true, ["gfas:guildinfo"] = true }
 
 local function state()
@@ -1598,8 +1605,18 @@ function bags.drawSide()
         chev:SetPoint("TOPRIGHT", side, "TOPRIGHT", -8, -4)
     end
     bags.sideTitle:SetShown(not rail)
-    local items = { { key = nil, name = "All Items", icon = "Interface\\Icons\\INV_Misc_Bag_10", total = bags.counts and bags.counts.all or 0,
-        depth = 0, isArea = true } }
+    local picker = newDesign() and not rail
+    -- with the View pick list, its four views leave the rows; the rail keeps them as icons
+    function sideArea(key)
+        if not newDesign() then return true end
+        if PLACE_AREA[key] then return ns.where() == PLACE_AREA[key] end
+        return not picker and VIEW_LIST[key or false] or false
+    end
+    local items = {}
+    if sideArea(nil) then
+        items[1] = { key = nil, name = "All Items", icon = "Interface\\Icons\\INV_Misc_Bag_10", total = bags.counts and bags.counts.all or 0,
+            depth = 0, isArea = true }
+    end
     -- while an item is held every category shows, empty ones too, so any of them can take the drop
     local dragging = hasActs and filingDrag()
     local hideEmpty = db().opts.bagsHideEmpty and not dragging
@@ -1614,6 +1631,7 @@ function bags.drawSide()
         for _, c in ipairs(n.children) do
             if not (hideEmpty and (counts and counts[c.key] or 0) == 0) then kids = kids + 1 end
         end
+        if n.pinned and not sideArea(n.key) then return end
         items[#items + 1] = { key = n.key, name = n.name, icon = n.icon, depth = depth, total = n.noCount and "" or total,
             kids = kids > 0, folded = folds[n.key], isArea = n.pinned }
         if kids > 0 and folds[n.key] then return end
@@ -1622,7 +1640,7 @@ function bags.drawSide()
     local ruled = false
     for _, n in ipairs(bags.tree or {}) do
         if not n.pinned and not ruled then
-            items[#items].rule = true
+            if items[#items] then items[#items].rule = true end
             if not rail then items[#items + 1] = { heading = "Categories", depth = 0, name = "Categories", total = "" } end
             if dragging then
                 items[#items + 1] = { key = RESET_KEY, name = "Reset Category", icon = RESET_ICON, depth = 0, total = "" }
@@ -1631,7 +1649,9 @@ function bags.drawSide()
         end
         add(n, 0)
     end
-    local fit = math.floor((side:GetHeight() - 30) / SIDE_ROW_H)
+    local lead = picker and SIDE_ROW_H or 0
+    bags.paintViewPick(picker)
+    local fit = math.floor((side:GetHeight() - 30 - lead) / SIDE_ROW_H)
     bags.sideOffset = math.max(0, math.min(bags.sideOffset or 0, #items - fit))
     bags.sideCount = #items
     bags.sideButtons = bags.sideButtons or {}
@@ -1643,8 +1663,8 @@ function bags.drawSide()
             b = b or sideButton(i)
             bags.sideButtons[i] = b
             b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", side, "TOPLEFT", 0, -28 - (i - 1) * SIDE_ROW_H)
-            b:SetPoint("TOPRIGHT", side, "TOPRIGHT", 0, -28 - (i - 1) * SIDE_ROW_H)
+            b:SetPoint("TOPLEFT", side, "TOPLEFT", 0, -28 - lead - (i - 1) * SIDE_ROW_H)
+            b:SetPoint("TOPRIGHT", side, "TOPRIGHT", 0, -28 - lead - (i - 1) * SIDE_ROW_H)
             b.key, b.name, b.total, b.isArea, b.isHeading = it.key, it.name, it.total, it.isArea or false, it.heading and true or false
             local on
             if it.heading then on = false
@@ -1674,6 +1694,7 @@ function bags.drawSide()
             b.fold:SetShown(it.kids and not rail or false)
             if it.kids then paintFold(b.fold, not it.folded) end
             b.rule:SetShown(it.rule and not rail or false)
+            if it.heading and picker then bags.paintFoldAll(b) end
             b:Show()
         elseif b then
             b:Hide()
@@ -1681,6 +1702,68 @@ function bags.drawSide()
     end
     bags.sideUp:SetShown(bags.sideOffset > 0)
     bags.sideDown:SetShown(bags.sideOffset + fit < #items)
+    if bags.foldAll and not (picker and bags.foldAll.row and bags.foldAll.row:IsShown() and bags.foldAll.row.isHeading) then bags.foldAll:Hide() end
+end
+
+local VIEW_CHOICES = { { "all", "All Items" }, { "gfas:recent", "Recent Items" }, { "gfas:protected", "Protected" }, { "gfas:cheapest", "Cheapest" } }
+function bags.paintViewPick(on)
+    if not on then
+        if bags.viewPick then bags.viewPick:Hide() end
+        return
+    end
+    if not bags.viewPick then
+        bags.viewPick = Skin.dropdown(bags.side, SIDE_W - 16, VIEW_CHOICES, function(v)
+            local s = state()
+            s.area = v ~= "all" and v or nil
+            if not db().opts.keepFilter then s.selected = nil end
+            bags.offset = 0
+            bags.update()
+        end)
+        bags.viewPick:SetPoint("TOPLEFT", bags.side, "TOPLEFT", 8, -28 - 4)
+    end
+    local area = state().area
+    bags.viewPick:SetValue(area or "all")
+    local name
+    for _, c in ipairs(VIEW_CHOICES) do if c[1] == (area or "all") then name = c[2] end end
+    -- a place's own area shows by name, though the pick list does not offer it
+    if not name then for _, n in ipairs(bags.tree or {}) do if n.key == area then name = n.name end end end
+    bags.viewPick.text:SetText("View: " .. (name or "All Items"))
+    bags.viewPick:Show()
+end
+
+-- one toggle for every category with sub-categories: Collapse all while any is open, else Expand all
+local function parents()
+    local out = {}
+    local function walk(list)
+        for _, n in ipairs(list or {}) do
+            if not n.pinned and n.children and #n.children > 0 then out[#out + 1] = n.key; walk(n.children) end
+        end
+    end
+    walk(bags.tree)
+    return out
+end
+function bags.paintFoldAll(row)
+    if not bags.foldAll then
+        local b = Skin.button(bags.side, "", 90, 18, 10)
+        b:SetScript("OnClick", function()
+            local folds = state().sideFold
+            local anyOpen = false
+            for _, key in ipairs(parents()) do if not folds[key] then anyOpen = true end end
+            for _, key in ipairs(parents()) do folds[key] = anyOpen or nil end
+            bags.drawSide()
+        end)
+        bags.foldAll = b
+    end
+    local b = bags.foldAll
+    local folds = state().sideFold
+    local anyOpen = false
+    for _, key in ipairs(parents()) do if not folds[key] then anyOpen = true end end
+    b.text:SetText(anyOpen and "Collapse all" or "Expand all")
+    b:ClearAllPoints()
+    b:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+    b:SetFrameLevel((row:GetFrameLevel() or 1) + 2)
+    b.row = row
+    b:Show()
 end
 
 local HISTORY_HEAD = { name = "Item", count = "Count", vendor = "How", ah = "When", profit = "Gold", actions = "" }
@@ -2097,10 +2180,15 @@ local function pinnedViews(entries)
         { key = "gfas:recent", name = "Recent Items", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
             items = BagLogic.idSet(state().recent or {}) },
         protectedView,
+    }
+    if newDesign() then
+        views[#views + 1] = { key = "gfas:cheapest", name = "Cheapest", icon = "Interface\\Icons\\INV_Misc_Coin_02", items = {}, noCount = true }
+    end
+    for _, v in ipairs({
         { key = "gfas:autosell", name = "Auto-Sell", icon = 133784, items = autoSold },
         { key = "gfas:scan", name = "Needs a Scan", icon = "Interface\\Icons\\INV_Misc_Spyglass_03", items = needScan },
         { key = "gfas:history", name = "History", icon = "Interface\\Icons\\INV_Scroll_03", items = {}, noCount = true },
-    }
+    }) do views[#views + 1] = v end
     -- both stay in the sidebar away from the auction house and the vendor, so the recommendations can be read anywhere;
     -- fully protected items are listed too, dimmed and behind the confirm, so one just bought back does not vanish
     if not bags.offline then
@@ -2454,14 +2542,14 @@ local function makeRoomPanel()
     p:SetScript("OnMouseWheel", function(_, delta) bags.scrollMakeRoom(-delta) end)
     p.count = Skin.fs(p, 12, "dim", "RIGHT")
     p.count:SetPoint("TOPLEFT", BB_PAD + 150, -BB_PAD)
-    p.count:SetWidth(MR_W - 2 * BB_PAD - 150 - 30)
+    p.count:SetPoint("TOPRIGHT", -(BB_PAD + 30), -BB_PAD)
     p.empty = Skin.fs(p, 11, "dim", "LEFT")
     p.empty:SetPoint("TOPLEFT", BB_PAD, -(MR_HEAD + 4))
-    p.empty:SetWidth(MR_W - 2 * BB_PAD)
+    p.empty:SetPoint("TOPRIGHT", -BB_PAD, -(MR_HEAD + 4))
     p.bar = CreateFrame("Slider", nil, p)
     p.bar:SetOrientation("VERTICAL")
     p.bar:SetWidth(8)
-    p.bar:SetPoint("TOPLEFT", p, "TOPLEFT", MR_W - 11, -MR_HEAD)
+    p.bar:SetPoint("TOPRIGHT", p, "TOPRIGHT", -3, -MR_HEAD)
     p.bar:SetPoint("BOTTOM", p, "BOTTOM", 0, MR_FOOT)
     local track = p.bar:CreateTexture(nil, "BACKGROUND")
     track:SetAllPoints()
@@ -2478,15 +2566,15 @@ local function makeRoomPanel()
     end)
     p.foot = Skin.fs(p, 11, "dim", "LEFT")
     p.foot:SetPoint("BOTTOMLEFT", BB_PAD, 12)
-    p.foot:SetWidth(MR_W - 2 * BB_PAD - 110)
+    p.foot:SetPoint("BOTTOMRIGHT", -(BB_PAD + 110), 12)
     p.ignoredBtn = Skin.button(p, "Ignored", 100, 20, 11)
-    p.ignoredBtn:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", MR_W - BB_PAD - 100, 8)
+    p.ignoredBtn:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -BB_PAD, 8)
     p.ignoredBtn:SetScript("OnClick", function()
         bags.makeRoomIgnored, bags.makeRoomOffset = true, 0
         bags.paintMakeRoom()
     end)
     p.backBtn = Skin.button(p, "Back to the list", 100, 20, 11)
-    p.backBtn:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", MR_W - BB_PAD - 100, 8)
+    p.backBtn:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -BB_PAD, 8)
     p.backBtn:SetScript("OnClick", function()
         bags.makeRoomIgnored, bags.makeRoomOffset = false, 0
         bags.paintMakeRoom()
@@ -2506,16 +2594,42 @@ function bags.scrollMakeRoom(step)
     bags.paintMakeRoom()
 end
 
+-- the new design's Cheapest view is Make room's list laid over the item list, as a View of Inventory
+local function cheapestOn()
+    return newDesign() and state().area == "gfas:cheapest" and not bags.offline and not bags.viewing and bags.frame and bags.frame:IsShown()
+end
+local function lendPanel(p, lend)
+    if lend then
+        p.side.button:Hide()
+        p:SetScript("OnUpdate", nil)
+        p:ClearAllPoints()
+        p:SetAllPoints(bags.main)
+        p:SetFrameLevel((bags.main:GetFrameLevel() or 1) + 10)
+        p.close:Hide()
+        p:Show()
+        p.lent = true
+    elseif p.lent then
+        p.lent = nil
+        p.close:Show()
+        p.side.anchor()
+        p.side.hide()
+    end
+end
 function bags.paintMakeRoom()
-    local on = makeRoomOn()
+    local cheap = cheapestOn()
+    local on = cheap or (makeRoomOn() and not newDesign())
     if not on then
-        if bags.makeRoomPanel then bags.makeRoomPanel.side.hide() end
+        if bags.makeRoomPanel then lendPanel(bags.makeRoomPanel, false); bags.makeRoomPanel.side.hide() end
         return
     end
-    makeRoomHandle()
     local p = makeRoomPanel()
-    p.side.sync(bags.makeRoomOpen)
-    if not bags.makeRoomOpen then return end
+    lendPanel(p, cheap)
+    if not cheap then
+        makeRoomHandle()
+        p.side.sync(bags.makeRoomOpen)
+        if not bags.makeRoomOpen then return end
+    end
+    local here = cheap and "Cheapest" or "Make room"
     local showIgnored = bags.makeRoomIgnored
     local list = showIgnored and ignoredList() or makeRoomList()
     local ignoredCount = 0
@@ -2524,7 +2638,7 @@ function bags.paintMakeRoom()
     local maxOff = math.max(0, #list - fits)
     local off = math.max(0, math.min(bags.makeRoomOffset or 0, maxOff))
     bags.makeRoomOffset = off
-    p.title:SetText(showIgnored and "Ignored here" or "Make room")
+    p.title:SetText(showIgnored and "Ignored here" or here)
     local noun = showIgnored and "item" or "stack"
     p.count:SetText(#list .. " " .. noun .. (#list == 1 and "" or "s"))
     local n = 0
@@ -2558,7 +2672,7 @@ function bags.paintMakeRoom()
     if math.floor((p.bar:GetValue() or 0) + 0.5) ~= off then p.bar:SetValue(off) end
     if showIgnored then
         p.empty:SetText(#list == 0 and "Nothing is ignored on this character." or "")
-        p.foot:SetText("Ignored items are left out of Make room on this character only.")
+        p.foot:SetText("Ignored items are left out of " .. here .. " on this character only.")
     else
         p.empty:SetText(#list == 0 and "Nothing to offer: every stack is protected, ignored, a quest item or in a set." or "")
         p.foot:SetText("Point at a row to see how its Worth is worked out.")
@@ -2707,6 +2821,7 @@ function bags.update()
     end
     bags.paintBuyback()
     bags.paintMakeRoom()
+    if bags.historyBtn then bags.historyBtn.on:SetShown(state().area == "gfas:history") end
     if ns.paintMailPanel then ns.paintMailPanel() end
     if ns.paintInboxPanel then ns.paintInboxPanel() end
 end
@@ -2977,6 +3092,7 @@ function bags.build()
     bags.sideUp, bags.sideDown = hint(true), hint(false)
 
     local main = CreateFrame("Frame", nil, f)
+    bags.main = main
     main:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0)
     main:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, FOOT_H + 1)
     -- a strip down the right edge kept free for the Activity button
@@ -2984,7 +3100,6 @@ function bags.build()
         if (bags.gutter or 0) == w then return end
         bags.gutter = w
         main:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1 - w, FOOT_H + 1)
-        bags.update()
     end
     -- Queued for Auction stays under the column headers while the list scrolls under it
     local strip = CreateFrame("Button", nil, main)
@@ -3178,6 +3293,22 @@ function bags.build()
     lock:SetScript("OnEnter", lockTip)
     lock:SetScript("OnLeave", function() GameTooltip:Hide() end)
     paintLock()
+    if hasActs then
+        -- the new design's way to History, which leaves the sidebar
+        local hist = Skin.button(foot, "History", 64, 22, 12)
+        hist:SetPoint("RIGHT", foot, "RIGHT", -24, 0)
+        hist.on = Skin.tex(hist, "BORDER", "tabOn")
+        hist.on:SetAllPoints()
+        hist.on:Hide()
+        hist:SetScript("OnClick", function()
+            local s = state()
+            s.area = s.area ~= "gfas:history" and "gfas:history" or nil
+            bags.offset = 0
+            bags.update()
+        end)
+        hist:Hide()
+        bags.historyBtn, bags.lockBtn, bags.footFrame = hist, lock, foot
+    end
     bags.money = Skin.fs(foot, 13, "text", "RIGHT")
     bags.money:SetPoint("RIGHT", lock, "LEFT", -8, 0)
     if isBank or isGuild then
@@ -3361,6 +3492,37 @@ function bags.applyScale()
     local pos = s.pos or defaultPos(old)
     s.pos = { left = pos.left * old / new, top = pos.top * old / new }
     place(f)
+end
+
+
+local SMALL_W = 1860
+-- The new design's Inventory parts, turned on or off together. The first time on a screen too narrow for both panels
+-- at full size, Inventory opens compact: 600 x 560, the sidebar as a rail, only Item, Vendor, Auction and Actions.
+function bags.applyNewDesign(on, gutter)
+    local f = bags.frame
+    if not (hasActs and f) then return end
+    local s = state()
+    if on and not s.newDesignOpened then
+        s.newDesignOpened = true
+        local ratio = (UIParent:GetEffectiveScale() or 1) / (f:GetEffectiveScale() or 1)
+        if not s.size and UIParent:GetWidth() * ratio < SMALL_W then
+            s.size, s.rail = { w = 600, h = 560 }, true
+            s.hiddenCols = s.hiddenCols or {}
+            for _, key in ipairs({ "tags", "ilvl", "count", "profit" }) do s.hiddenCols[key] = true end
+            place(f)
+            bags.compactOpen = true
+        end
+    end
+    if not on and s.area == "gfas:cheapest" then s.area = nil end
+    if bags.topBarNewDesign then bags.topBarNewDesign(on) end
+    if bags.historyBtn then
+        bags.historyBtn:SetShown(on)
+        bags.lockBtn:ClearAllPoints()
+        if on then bags.lockBtn:SetPoint("RIGHT", bags.historyBtn, "LEFT", -8, 0)
+        else bags.lockBtn:SetPoint("RIGHT", bags.footFrame, "RIGHT", -24, 0) end
+    end
+    bags.setGutter(on and gutter or 0)
+    bags.update()
 end
 
 function bags.setShown(shown)

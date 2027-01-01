@@ -6,7 +6,7 @@ local Logic = ns.Logic
 
 -- The sidebar's own order for Songbook's top-level categories; Songbook's order says where items land, not
 -- where they are drawn.
-BagLogic.TOP_ORDER = { "gfas:recent", "gfas:protected", "gfas:autosell", "gfas:scan", "gfas:auction", "gfas:vendor", "gfas:inbox", "gfas:mail", "gfas:history", "field_kit", "fishing", "professions", "equipment", "gfas:sets", "quests", "reputation",
+BagLogic.TOP_ORDER = { "gfas:recent", "gfas:protected", "gfas:cheapest", "gfas:autosell", "gfas:scan", "gfas:auction", "gfas:vendor", "gfas:inbox", "gfas:mail", "gfas:history", "field_kit", "fishing", "professions", "equipment", "gfas:sets", "quests", "reputation",
     "containers", "keys", "junk", "miscellaneous", "gfas:guildlog", "gfas:moneylog", "gfas:guildinfo" }
 
 -- categories: Songbook's list ({ key, name, icon, parent }). sets: the character's equipment sets

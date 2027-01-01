@@ -3442,8 +3442,53 @@ do
     A.toggle(); A.toggle()
     check(A.bodyTitle.text == "Bank" and not A.secRow:IsShown(), "and the bank has none")
     A.toggle()
+    local shownWas = f:IsShown()
+    f:Show()
+    B.update()
+    check(B.viewPick and B.viewPick:IsShown() and B.viewPick.text.text == "View: All Items", "Inventory's sidebar starts with the View pick list")
+    local rowNames = {}
+    for _, b in ipairs(B.sideButtons or {}) do if b:IsShown() then rowNames[b.name] = true end end
+    check(not rowNames["All Items"] and not rowNames["Recent Items"] and not rowNames["Auto-Sell"] and not rowNames["History"] and rowNames["Categories"],
+        "its views and the old pinned areas leave the rows; Categories follow")
+    check(not B.bankBtn:IsShown() and not B.guildBtn:IsShown() and B.historyBtn:IsShown(),
+        "the top bar loses Bank and Guild Bank, and the footer gains History")
+    for _, it in ipairs(B.viewPick.items) do if it.text.text == "Cheapest" then it.scripts.OnClick(it) end end
+    local mr = B.makeRoomPanel
+    check(B.state().area == "gfas:cheapest" and mr and rawget(mr, "lent") and mr:IsShown() and mr.title.text == "Cheapest" and not mr.side.button:IsShown(),
+        "Cheapest is a View: the destroy-first list fills the item list, with no side button")
+    B.historyBtn.scripts.OnClick(B.historyBtn)
+    check(B.state().area == "gfas:history" and B.historyBtn.on:IsShown() and not rawget(mr, "lent"), "the footer's History opens History and Cheapest gives its list back")
+    B.historyBtn.scripts.OnClick(B.historyBtn)
+    if B.foldAll and B.foldAll:IsShown() then
+        local label = B.foldAll.text.text
+        B.foldAll.scripts.OnClick(B.foldAll)
+        check(B.foldAll.text.text ~= label, "one toggle collapses or expands every category with sub-categories")
+        B.foldAll.scripts.OnClick(B.foldAll)
+    end
+    B.state().area = "gfas:cheapest"
     A.setEnabled(false)
     check(not A.button:IsShown() and (B.gutter or 0) == gutterWas, "turned off, the button and its strip go")
+    check(B.bankBtn:IsShown() and B.guildBtn:IsShown() and not B.historyBtn:IsShown() and B.state().area == nil and not (B.viewPick and B.viewPick:IsShown()),
+        "and Inventory is as it was, off a view that only the new design has")
+    do
+        local st = B.state()
+        local keep = { size = st.size, rail = st.rail, hidden = st.hiddenCols, opened = st.newDesignOpened }
+        st.size, st.rail, st.hiddenCols, st.newDesignOpened = nil, nil, nil, nil
+        UIParent.w = 1365
+        ns.db().activity = nil
+        A.applied = nil
+        A.setEnabled(true)
+        A.toggle()
+        check(st.size and st.size.w == 600 and st.size.h == 560 and st.rail and st.hiddenCols.tags and st.hiddenCols.profit and not st.hiddenCols.vendor,
+            "the first time on a screen too narrow for both at full size, Inventory opens compact with the sidebar as a rail")
+        check(A.state().size and A.state().size.w == 720 and A.state().size.h == 560, "and the Activity panel beside it at 720 x 560")
+        A.toggle()
+        A.setEnabled(false)
+        st.size, st.rail, st.hiddenCols, st.newDesignOpened = keep.size, keep.rail, keep.hidden, keep.opened
+        B.compactOpen = nil
+        UIParent.w = 2560
+    end
+    if not shownWas then f:Hide() end
     f.GetLeft, f.GetTop = nil, nil
     UIParent.w, UIParent.h = screenWas[1], screenWas[2]
     ns.db().activity = nil
