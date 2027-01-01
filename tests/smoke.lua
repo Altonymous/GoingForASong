@@ -1321,8 +1321,15 @@ do
     ns.updateBags()
     local kept
     for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.name == "Smoldering Rune" then kept = r end end
+    check(kept and rawget(kept.icon, "alpha") == 1 and not kept.name:GetText():find("|cff8a8a8a", 1, true),
+        "away from a vendor, auction house or mailbox a protected item is not dimmed")
+    local wasMerchant = ns.merchantOpen
+    ns.merchantOpen = true
+    ns.updateBags()
+    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.name == "Smoldering Rune" then kept = r end end
     check(kept and rawget(kept.icon, "alpha") == 0.5 and kept.name:GetText():find("|cff8a8a8a", 1, true),
-        "a protected item with nothing spare is dimmed to half, its name grey")
+        "at a vendor a protected item with nothing spare is dimmed to half, its name grey")
+    ns.merchantOpen = wasMerchant
     local wasArea = d.bags.area
     d.bags.area = "gfas:auction"
     ns.Logic.setOverride(d, 5, "auction")

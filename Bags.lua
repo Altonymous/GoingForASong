@@ -1071,8 +1071,10 @@ local function fillRow(r, rec, width)
     local moved = isItem and bags.footFilter and BagLogic.footMoved(bags.footFilter, rec.e, ctx)
     local noFit = isItem and ns.dropSlot and ns.dropSlot()
         and not BagLogic.slotTakes(ns.dropSlot(), select(4, C_Item.GetItemInfoInstant(rec.e.itemID)))
-    -- an item with nothing spare above its protected amount is dimmed a little; its buttons still work, after a confirm
-    local allKept = isItem and hasActs and (ctx.protected or (ctx.partProtect or 0) >= (ctx.held or 1))
+    -- an item with nothing spare above its protected amount is dimmed a little, but only where it could be sold,
+    -- posted or mailed: out in the world protection stops nothing, so a dimmed row would only look broken
+    local canAct = ns.merchantOpen or ns.ahOpen or SignedSealedDelivered.API.IsMailboxOpen()
+    local allKept = isItem and hasActs and canAct and (ctx.protected or (ctx.partProtect or 0) >= (ctx.held or 1))
     -- a pass through protection, said yes to, makes the item this view's to act on until the pass ends
     local passed = isItem and ctx.override ~= nil and ("gfas:" .. ctx.override) == state().area
     if passed then allKept = false end
@@ -1156,10 +1158,9 @@ local function fillRow(r, rec, width)
             return info and info.isLocked
         end)
         r.icon.held = at.locked
-        -- how it binds and how many are protected go under the name, on one line
+        -- how it binds goes under the name; protection is in the Tags column
         local shown = hasActs and not rec.stack
-        local under = BagLogic.underLine(e, shown and BagLogic.protectedText(db().ignore[e.itemID] ~= nil,
-            Logic.partProtect(db(), e.itemID), e.count, state().area == "gfas:protected") or nil)
+        local under = BagLogic.underLine(e)
         local mailTo = shown and Logic.queueOf(db(), e.itemID) == "mail"
             and Logic.mailLine(Logic.mailRecipients(db(), e.itemID), mailFree(e))
         if mailTo then under = (under and (under .. "  ") or "") .. "|cffc9a0ff" .. mailTo .. "|r" end

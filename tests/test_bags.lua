@@ -373,17 +373,11 @@ do
     e1.damaged = nil
 end
 do
-    eq(B.underLine({ boe = true }, nil), "|cff4cff6aBinds when equipped|r", "an unbound BoE item says so under its name")
-    eq(B.underLine({ bound = true }, nil), "|cffa8a8a8Soulbound|r", "a bound item says Soulbound")
-    eq(B.underLine({ bound = true, bindText = "Account Bound" }, nil), "|cffa8a8a8Account Bound|r",
+    eq(B.underLine({ boe = true }), "|cff4cff6aBinds when equipped|r", "an unbound BoE item says so under its name")
+    eq(B.underLine({ bound = true }), "|cffa8a8a8Soulbound|r", "a bound item says Soulbound")
+    eq(B.underLine({ bound = true, bindText = "Account Bound" }), "|cffa8a8a8Account Bound|r",
         "in the tooltip's own words")
-    eq(B.underLine({ bound = true }, "Protected 2"), "|cffa8a8a8Soulbound|r  Protected 2", "beside a protected amount")
-    eq(B.underLine({}, nil), nil, "nothing for an item that does not bind")
-    eq(B.protectedText(true, nil, 4, false), "Protected", "a fully protected item says Protected")
-    eq(B.protectedText(true, nil, 4, true), "Protected", "a fully protected stack says Protected in the Protected view too")
-    eq(B.protectedText(false, 2, 5, false), "Protected 2", "a protected amount")
-    eq(B.protectedText(false, 2, 5, true), "Protected 2 of 5", "the Protected view shows the total")
-    eq(B.protectedText(false, nil, 5, false), nil, "nothing when unprotected")
+    eq(B.underLine({}), nil, "nothing for an item that does not bind")
 end
 if fails == 0 then print("ok") else
 print(fails .. " failures") os.exit(1) end

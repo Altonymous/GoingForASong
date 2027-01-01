@@ -613,11 +613,6 @@ end
 
 -- The small line under an item's name: how it binds, then any protected amount (left in the line's own color).
 -- full: the whole item is protected; keep: how many of it are; inView: the Protected view, which shows the total
-function BagLogic.protectedText(full, keep, count, inView)
-    if full then return "Protected" end
-    if keep then return "Protected " .. keep .. (inView and (" of " .. (count or 1)) or "") end
-end
-
 -- Items on the Protected or Auto-Sell list that are not in the bags, under a header of their own, as history-style
 -- rows: the only place such an item can be seen or taken off the list.
 function BagLogic.ruleRows(rule, db, carried, query, collapsed)
@@ -654,12 +649,9 @@ function BagLogic.ruleRows(rule, db, carried, query, collapsed)
     return out
 end
 
-function BagLogic.underLine(e, protectedText)
-    local bind
-    if e.boe then bind = "|cff4cff6aBinds when equipped|r"
-    elseif e.bound then bind = "|cffa8a8a8" .. (e.bindText or "Soulbound") .. "|r" end
-    if bind and protectedText then return bind .. "  " .. protectedText end
-    return bind or protectedText
+function BagLogic.underLine(e)
+    if e.boe then return "|cff4cff6aBinds when equipped|r" end
+    if e.bound then return "|cffa8a8a8" .. (e.bindText or "Soulbound") .. "|r" end
 end
 
 return BagLogic
