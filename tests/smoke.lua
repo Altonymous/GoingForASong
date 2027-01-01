@@ -2270,7 +2270,7 @@ do
     SaibaSelloutDB.profiles.Alt = ns.Logic.fillProfile({})
     B.onAction(krow, "protect", "LeftButton")
     box.whereBtn:GetScript("OnClick")(box.whereBtn, "RightButton")
-    check(box.whereBtn.text:GetText() == "Some characters" and box.whoBtn.text:GetText() == "None chosen",
+    check(box.whereBtn.text:GetText() == "Some characters..." and box.whoBtn.text:GetText() == "None chosen",
         "Where reaches Some characters, with nobody chosen yet")
     box.all:GetScript("OnClick")(box.all)
     check(box:IsShown() and d.ignore[id] == nil, "All with nobody chosen waits for a choice")
@@ -2284,9 +2284,14 @@ do
     check(SaibaSelloutDB.profiles.Alt.ignore[id] == true and d.ignore[id] == nil and not box.pick:IsShown(),
         "All protects it on the chosen characters only")
     B.onAction(krow, "protect", "LeftButton")
-    check(box.whereBtn.text:GetText() == "Some characters" and box.whoBtn.text:GetText() == "Alt",
+    check(box.whereBtn.text:GetText() == "Some characters..." and box.whoBtn.text:GetText() == "Alt",
         "reopening shows who it is protected for")
     box:Hide()
+    tipLines = {}
+    for _, b in ipairs(krow.acts) do if b.key == "protect" then b:GetScript("OnEnter")(b) end end
+    said = false
+    for _, l in ipairs(tipLines) do if l == "Protected on: Alt" then said = true end end
+    check(said, "the Protect tooltip names the other characters it is protected on")
     ns.Logic.setIgnoreScope(d, id, "none", d.charName)
     SaibaSelloutDB.profiles.Alt = nil
     C_Item.GetItemMaxStackSizeByID = function() return 1 end

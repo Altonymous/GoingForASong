@@ -382,8 +382,10 @@ local function actionTip(b)
         local v = d.ignore[e.itemID]
         if v ~= nil then
             local left = Logic.ignoreLeft(v, time())
-            GameTooltip:AddLine("Protected: " .. Logic.ignoreScope(d, e.itemID, d.charName) .. (left and (", " .. left) or ""),
+            GameTooltip:AddLine("Protected: " .. Logic.ignoreScope(d, e.itemID, d.charName, 3) .. (left and (", " .. left) or ""),
                 0.47, 0.82, 0.53)
+        elseif type(Logic.protectedWhere(d, e.itemID)) == "table" then
+            GameTooltip:AddLine("Protected on: " .. Logic.ignoreScope(d, e.itemID, d.charName, 3), 0.6, 0.6, 0.6)
         end
         if stackable(e) and not row.stack then
             GameTooltip:AddLine("Click: protect an amount, or All for here or every character, for a time", 0.6, 0.6, 0.6)
@@ -797,7 +799,7 @@ local function protectBox()
         return b
     end
     local WHERE = { "here", "all", "some" }
-    local WHERE_LABEL = { here = "This character", all = "All characters", some = "Some characters" }
+    local WHERE_LABEL = { here = "This character", all = "All characters", some = "Some characters..." }
     local function chosenNames()
         local names = {}
         for _, name in ipairs(f.names) do if f.some[name] then names[#names + 1] = name end end

@@ -217,6 +217,7 @@ do
     L.protectWhole(d, 12, { Alt = true, Me = true }, { days = 7 }, 0, 1)
     eq(tostring(d.ignoreOwn[12].untilT) .. tostring(d.profiles.Alt.ignore[12].untilT), '604800604800', 'some characters, each for 7 days')
     eq(L.ignoreScope(d, 12, 'Me'), 'Alt, This character', 'the scope names them')
+    eq(L.ignoreScope(d, 12, 'Me', 1), '2 characters', 'past the most names it gives a count')
     local w = L.protectedWhere(d, 12)
     eq(type(w) == 'table' and tostring(w.Alt) .. tostring(w.Me), 'truetrue', 'the box opens on those characters')
     L.protectWhole(d, 12, 'here', 'keep', 0, 1)

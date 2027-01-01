@@ -267,7 +267,8 @@ function Logic.expireIgnores(db, now, level)
     end
 end
 
-function Logic.ignoreScope(db, id, me)
+-- most: past that many names, a count stands in for them, as a tooltip line has no room for a long list
+function Logic.ignoreScope(db, id, me, most)
     if db.ignoreAll and db.ignoreAll[id] then
         local ex = {}
         for name in pairs(db.ignoreExcept and db.ignoreExcept[id] or {}) do ex[#ex + 1] = (name == me) and "this character" or name end
@@ -281,6 +282,7 @@ function Logic.ignoreScope(db, id, me)
     end
     table.sort(names)
     if #names == 0 or (#names == 1 and names[1] == "This character") then return "This character" end
+    if most and #names > most then return #names .. " characters" end
     return table.concat(names, ", ")
 end
 
