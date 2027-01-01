@@ -572,6 +572,15 @@ do
     eq(#L.mailRecipients(d, 2), 1, 'a remembered pick stays')
     L.removeMailRecipient(d, 2, 'Mira')
     eq(d.mailFor[2], nil, 'the last one off clears the item')
+    L.addMailRecipient(d, 2, 'Mira', 4, true)
+    L.addMailRecipient(d, 2, 'Bob', 4, true)
+    L.setQueue(d, 1, 'mail'); L.setQueue(d, 2, 'mail'); L.setQueue(d, 3, 'mail')
+    local rows = { { itemID = 1, count = 20 }, { itemID = 2, count = 7 }, { itemID = 3, count = 1 }, { itemID = 4, count = 2 } }
+    local g = L.mailGroups(d, rows, function(r) return r.count end)
+    local names = {}
+    for _, x in ipairs(g) do names[#names + 1] = tostring(x.name) .. '=' .. x.count end
+    eq(table.concat(names, ','), 'Bob=23,Mira=4,nil=0', 'one group per recipient, nobody picked last in its own')
+    eq(g[1].items[2].give .. ',' .. g[1].items[2].short, '3,1', 'a split item goes in each group with its share')
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))

@@ -747,7 +747,14 @@ local function refreshSoon()
     end)
 end
 
-SignedSealedDelivered.API.RegisterCallback("MailboxClosed", function() if ns.mailClosed then ns.mailClosed() end end)
+SignedSealedDelivered.API.RegisterCallback("MailboxOpened", function()
+    if ns.bags and ns.bags.mailArea then ns.bags.mailArea(true) end
+    refreshSoon()
+end)
+SignedSealedDelivered.API.RegisterCallback("MailboxClosed", function()
+    if ns.bags and ns.bags.mailArea then ns.bags.mailArea(false) end
+    refreshSoon()
+end)
 
 local function categoriesChanged()
     refreshSoon()

@@ -984,6 +984,38 @@ function Logic.mailSent(db, itemID, name, n)
     end
 end
 
+-- What the Mail view and Send panel work from: every item queued for Mail, one group per recipient in the order
+-- they first appear, each entry with how many that person gets now and what is short. rows are one per item
+-- ({ itemID, count, ... }); freeOf(row) is what can be mailed of it. Items with nobody picked share a group of
+-- their own (name nil), as Mail on them still has to ask.
+function Logic.mailGroups(db, rows, freeOf)
+    local groups, byName = {}, {}
+    local function group(name)
+        local key = name and (name:gsub("%-.*$", "")):lower() or false
+        if not byName[key] then
+            byName[key] = { name = name, items = {}, count = 0 }
+            groups[#groups + 1] = byName[key]
+        end
+        return byName[key]
+    end
+    for _, row in ipairs(rows) do
+        if Logic.queueOf(db, row.itemID) == "mail" then
+            local list = Logic.mailRecipients(db, row.itemID)
+            if #list == 0 then
+                local g = group(nil)
+                g.items[#g.items + 1] = { row = row, give = freeOf(row), short = 0 }
+            else
+                for _, share in ipairs(Logic.mailShares(list, freeOf(row))) do
+                    local g = group(share.name)
+                    g.items[#g.items + 1] = { row = row, give = share.give, short = share.short }
+                    g.count = g.count + share.give
+                end
+            end
+        end
+    end
+    return groups
+end
+
 function Logic.clearOnce(db, itemID, act)
     local cur, always = Logic.queueOf(db, itemID)
     if cur == act and not always then Logic.setQueue(db, itemID, nil) end

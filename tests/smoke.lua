@@ -380,7 +380,7 @@ GetCursorInfo = function() return nil end
 lockedGear = {}
 IsInventoryItemLocked = function(slot) return lockedGear[slot] end
 C_Item.GetItemInfoInstant = function(id) return id, nil, nil, id == 1 and "INVTYPE_HEAD" or "" end
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "Auction.lua", "Post.lua", "Minimap.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Auction.lua", "Post.lua", "Minimap.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -578,8 +578,10 @@ end
 fire("MERCHANT_CLOSED")
 ns.db().ignore = {}
 used = {}
-ns.db().opts.mailTo = "Kyun"
-ns.db().queue[5] = "once"
+ns.Logic.addMailRecipient(ns.db(), 5, "Kyun", nil, false)
+ns.db().queue[5] = "mail"
+local bagsWereShown = ns.bags.frame:IsShown()
+if not bagsWereShown then ns.toggleBags() end
 fire("MAIL_SHOW")
 check(ns.where() == "mail", "mailbox open")
 AuctionHouseFrame = Frame.new(); AuctionHouseFrame:Hide()
@@ -587,20 +589,33 @@ ns.ahOpen = true
 check(ns.where() == "mail", "a stale auction house flag is ignored once its frame is gone")
 ns.ahOpen = false
 ns.refresh()
-check(#ns.mailCandidates() == 1 and ns.mailCandidates()[1].itemID == 5, "the queued item is ready to mail")
+ns.updateBags()
 do
+    local B = ns.bags
+    check(B.state().area == "gfas:mail", "the mailbox opens the Mail view")
+    local g = B.mailGroups and B.mailGroups[1]
+    check(g and g.name == "Kyun" and g.items[1].row.itemID == 5, "queued mail is grouped under who gets it")
+    local head = false
+    for _, rec in ipairs(B.data) do if rec.kind == "parent" and rec.node.name == "To Kyun" then head = true end end
+    check(head, "with a To Kyun header")
+    local p = ns.mailPanel
+    check(p and p:IsShown() and p.to:GetText() == "Kyun", "the Send panel fills in who it goes to")
     local held5 = 0
     for _, e in ipairs(ns.entries) do if e.itemID == 5 then held5 = held5 + e.count end end
-    local runId = ns.mailItems(ns.mailCandidates())
-    local run = ssd.runs[runId]
+    p.send:GetScript("OnClick")(p.send)
+    local runId = ns.mailSending
+    local run = runId and ssd.runs[runId]
     check(run and run.to == "Kyun" and run.options.requestedByAddon == "GoingForASong" and run.items[1].quantity > 0,
-        "the library is asked to send it to the chosen character")
+        "Send asks the library to send it to them")
     run.mails[1] = { attachments = { { itemId = 5, quantity = held5, itemLink = "|Hitem:5|h[x]|h" } } }
     ssd.fire("MailSent", runId, 1)
-    check(ns.db().queue[5] == nil, "a Once item leaves the queue once all of it has been mailed")
+    check(ns.db().queue[5] == nil and #ns.Logic.mailRecipients(ns.db(), 5) == 0,
+        "a Once item and a one-off pick go once all of it has been mailed")
     ssd.fire("RunFinished", runId, "done")
+    check(ns.mailSending == nil, "and Send is ready for the next")
 end
-for _, e in ipairs(ns.entries) do if e.bound then check(ns.mailBlock(e) ~= nil, "bound items cannot be mailed") end end
+if not bagsWereShown then ns.setBagsShown(false) end
+for _, e in ipairs(ns.entries) do if e.bound then check(ns.mailItemBlock(e) ~= nil, "bound items cannot be mailed") end end
 ssd.sent = { { state = "sent", senderCharacterFullName = "Tester-PvE", recipientName = "Kyun", sentAt = time(),
     attachments = { { itemId = 5, itemLink = "|Hitem:5|h[x]|h", quantity = 2 } } },
     { state = "failed", senderCharacterFullName = "Tester-PvE", recipientName = "Kyun", sentAt = time(),
@@ -661,9 +676,8 @@ do
     gr.sales = sales
     gr.notify()
 end
-ns.mailOverride = "Someone"
 fire("MAIL_CLOSED")
-check(ns.where() == nil and ns.mailOverride == nil, "mailbox closed, and the picked recipient with it")
+check(ns.where() == nil, "mailbox closed")
 fire("MAIL_SHOW")
 check(ns.where() == "mail", "mailbox reopened")
 fire("MAIL_CLOSED")

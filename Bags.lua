@@ -127,7 +127,7 @@ if hasActs then COLS[#COLS + 1] = { "actions", "Actions", ACT_W } end
 
 local function db() return ns.db() end
 
-local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:history"] = true,
+local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:history"] = true, ["gfas:mail"] = true,
     ["gfas:guildlog"] = true, ["gfas:moneylog"] = true, ["gfas:guildinfo"] = true }
 
 local function state()
@@ -404,7 +404,7 @@ local function actionTip(b)
     elseif ctx.part and ctx.part[b.key] and ctx.queued ~= b.key then
         GameTooltip:AddLine(ctx.part[b.key] .. " of " .. (e.count or 1) .. " queued", 0.47, 0.82, 0.53)
     elseif queued then GameTooltip:AddLine(queued == "always" and "Queued every visit" or "Queued once", 0.47, 0.82, 0.53) end
-    if b.key == "mail" and not row.stack and ns.where() ~= "mail" then
+    if b.key == "mail" and not row.stack then
         local line = Logic.mailLine(Logic.mailRecipients(db(), e.itemID), mailFree(e))
         if line then
             GameTooltip:AddLine(line:gsub("^Mail to", "Goes to"), 1, 1, 1)
@@ -1244,7 +1244,7 @@ function bags.onAction(row, act, button, from)
     end
     local ctx = actionContext(e, rec)
     if not BagLogic.actionState(e, act, ctx) then return end
-    if act == "mail" and not rec.stack and ns.where() ~= "mail" and Logic.queueOf(d, e.itemID) ~= "mail"
+    if act == "mail" and not rec.stack and Logic.queueOf(d, e.itemID) ~= "mail"
         and #Logic.mailRecipients(d, e.itemID) == 0 and not BagLogic.needsConfirm(act, ctx) then
         return ns.openMailPick(e, from or row, button == "RightButton", mailFree(e))
     end
@@ -1819,6 +1819,14 @@ local function pinnedViews(entries)
         end
         views[#views + 1] = { key = "gfas:vendor", name = "Vendor", icon = 133785, items = sellable }
     end
+    -- the Mail view is for a mailbox visit only, as sending needs the mailbox open
+    if not bags.offline and hasActs and ns.where() == "mail" then
+        local mailable = {}
+        for _, e in ipairs(entries) do
+            if not e.bound then mailable[e.itemID] = true end
+        end
+        views[#views + 1] = { key = "gfas:mail", name = "Mail", icon = "Interface\\Icons\\INV_Letter_15", items = mailable }
+    end
     return views
 end
 
@@ -1851,6 +1859,34 @@ local function vendorDefs(repairKeys)
     }
 end
 
+local function mailDefs(groups)
+    local defs = {}
+    for i, g in ipairs(groups) do
+        local inGroup = {}
+        for _, it in ipairs(g.items) do inGroup[it.row.itemID] = true end
+        defs[#defs + 1] = { key = "gfas:sec:mail" .. i, name = g.name and ("To " .. g.name) or "Queued, nobody picked yet",
+            has = function(e) return inGroup[e.itemID] or false end }
+    end
+    defs[#defs + 1] = { key = "gfas:sec:mother", name = "Other Mailable Items", has = function(e) return not e.bound end }
+    return defs
+end
+
+-- what can be mailed of an item, one row for all its stacks, above any protected amount
+function bags.mailRows()
+    local rows, seen = {}, {}
+    for _, e in ipairs(ns.entries or {}) do
+        if not seen[e.itemID] then
+            seen[e.itemID] = true
+            rows[#rows + 1] = ns.stackedRow(e)
+        end
+    end
+    return rows
+end
+
+function bags.mailFree(row)
+    return math.max(0, (row.count or 1) - (Logic.partProtect(db(), row.itemID) or 0))
+end
+
 -- Opening the auction house or a merchant takes the window to its view, and closing it goes back to where you were.
 local function placeArea(key, open)
     if not hasActs then return end
@@ -1873,6 +1909,10 @@ function bags.auctionArea(open)
 end
 
 function bags.vendorArea(open) placeArea("gfas:vendor", open) end
+
+function bags.mailArea(open) placeArea("gfas:mail", open) end
+
+function bags.state() return state() end
 
 -- The merchant's buyback list in a panel beside the window, where the post panel sits at the auction house.
 local BB_ROW, BB_PAD = 34, 10
@@ -2045,6 +2085,10 @@ function bags.update()
         for _, e in ipairs(stale) do keys[BagLogic.stackKey(e)] = true; bags.repairStale[BagLogic.stackKey(e)] = true end
         bags.data = BagLogic.sections(entries, bags.tree, s.selected, matches,
             { hideEmpty = true, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending }, vendorDefs(keys))
+    elseif s.area == "gfas:mail" then
+        bags.mailGroups = Logic.mailGroups(db(), bags.mailRows(), bags.mailFree)
+        bags.data = BagLogic.sections(entries, bags.tree, s.selected, matches,
+            { hideEmpty = true, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending }, mailDefs(bags.mailGroups))
     else
         bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
             { hideEmpty = (act or s.area) and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending })
@@ -2081,6 +2125,7 @@ function bags.update()
         ns.postRefresh()
     end
     bags.paintBuyback()
+    if ns.paintMailPanel then ns.paintMailPanel() end
 end
 
 local function savePlace(f)

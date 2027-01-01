@@ -17,35 +17,12 @@ local function rulesetFilter(key)
     return { ruleset = RULESET_WORD[name] or name, faction = faction ~= "" and faction or nil }
 end
 
--- A recipient picked while the mailbox is open stands until it closes; otherwise the default set in Options.
-function ns.mailTarget(over)
-    if over and over ~= "" then return over end
-    if ns.mailOverride and ns.mailOverride ~= "" then return ns.mailOverride end
-    local t = db().opts.mailTo
-    if t and t ~= "" then return t end
-end
-
-function ns.mailsToSelf(over)
-    local to = ns.mailTarget(over)
-    return to ~= nil and SSD.IsSelf(to)
-end
-
 -- why this item itself cannot be mailed right now, whoever gets it, or nil
 function ns.mailItemBlock(e)
     if ns.where() ~= "mail" then return "Open the mailbox to mail this item." end
     local ok, why = SSD.CanSend()
     if not ok then return why end
     if e.bound then return "This item is soulbound, so it cannot be mailed." end
-    return nil
-end
-
--- why an item cannot be mailed to the default or chosen recipient right now, or nil
-function ns.mailBlock(e, over)
-    local why = ns.mailItemBlock(e)
-    if why then return why end
-    local to = ns.mailTarget(over)
-    if not to then return "Set a default mail target in Options." end
-    if ns.mailsToSelf(over) then return "You are playing the character who would get the mail. Choose another." end
     return nil
 end
 
@@ -115,14 +92,32 @@ end)
 -- what each of this addon's runs held when it started: a Once item leaves the queue only once all of it has gone
 local runs = {}
 
-function ns.mailItems(list, over)
-    local to = ns.mailTarget(over)
-    if #list == 0 or not to or ns.mailsToSelf(over) then return end
+-- One recipient's share of everything queued for Mail, sent as one run: the library splits part stacks and fills
+-- 12 to a mail. to may differ from the group's name, for this mail only.
+function ns.sendGroup(group, to)
+    to = to or group.name
+    if not to or to == "" then return nil, "Choose who gets this mail." end
+    if SSD.IsSelf(to) then return nil, "You are playing the character who would get the mail. Choose another." end
+    local list = {}
+    for _, it in ipairs(group.items) do
+        if it.give > 0 then
+            for _, s in ipairs(ns.mailPlan(it.row, it.give)) do list[#list + 1] = s end
+        end
+    end
+    if #list == 0 then return nil, "Nothing for " .. to .. " is in your bags." end
     local have = {}
     for _, o in ipairs(ns.entries) do have[o.itemID] = (have[o.itemID] or 0) + o.count end
-    local sendRunId = SSD.SendItems(to, asItems(list), { subject = "Going for a Song", requestedByAddon = ADDON })
-    if sendRunId then runs[sendRunId] = { have = have, sent = {} } end
-    return sendRunId
+    local sendRunId, why = SSD.SendItems(to, asItems(list), { subject = ns.mailSubject(group), requestedByAddon = ADDON })
+    if sendRunId then runs[sendRunId] = { have = have, sent = {}, to = group.name or to } end
+    return sendRunId, why
+end
+
+function ns.mailSubject(group)
+    local first = group.items[1]
+    local name = first and (first.row.name or (first.row.link and first.row.link:match("%[(.-)%]")))
+    if not name then return "Going for a Song" end
+    if #group.items == 1 then return name .. (first.give > 1 and (" x" .. first.give) or "") end
+    return name .. " and " .. (#group.items - 1) .. " more"
 end
 
 SSD.RegisterCallback("MailSent", function(sendRunId, sentMailId)
@@ -135,10 +130,16 @@ SSD.RegisterCallback("MailSent", function(sendRunId, sentMailId)
         if id then
             run.sent[id] = (run.sent[id] or 0) + (a.quantity or 1)
             mailQty[id] = nil
+            if run.to then Logic.mailSent(db(), id, run.to, a.quantity or 1) end
         end
     end
+    -- a Once item leaves the queue when all of it has gone; a shortfall someone is still owed keeps it queued
     for id, n in pairs(run.sent) do
-        if n >= (run.have[id] or 0) then Logic.clearOnce(db(), id, "auction") end
+        if n >= (run.have[id] or 0) then
+            local owed = false
+            for _, r in ipairs(Logic.mailRecipients(db(), id)) do if r.once then owed = true end end
+            if not owed then Logic.clearOnce(db(), id, "mail") end
+        end
     end
 end)
 
@@ -148,10 +149,6 @@ SSD.RegisterCallback("RunFinished", function(sendRunId)
     runs[sendRunId] = nil
     ns.refresh()
 end)
-
-function ns.mailClosed()
-    ns.mailOverride = nil
-end
 
 -- This character's mail history on this ruleset, in the History view's row shape. Until the old log has been
 -- copied into the mail library, its rows are shown too.
@@ -218,12 +215,4 @@ function ns.mailPlan(row, qty)
         left = left - take
     end
     return plan
-end
-
-function ns.mailCandidates()
-    local out = {}
-    for _, e in ipairs(Logic.auctionItems(ns.entries, db())) do
-        if not ns.mailBlock(e) then out[#out + 1] = e end
-    end
-    return out
 end

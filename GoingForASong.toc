@@ -34,6 +34,7 @@ Chars.lua
 Guild.lua
 Mail.lua
 MailPick.lua
+MailSend.lua
 Auction.lua
 Post.lua
 Minimap.lua
