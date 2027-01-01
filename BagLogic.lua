@@ -176,6 +176,30 @@ function BagLogic.splitTargets(srcBag, itemFamily, bagList)
     return out
 end
 
+-- Only plain bags count as free: the game says the bags are full when they are, whatever the reagent bag or a
+-- profession bag still has room for.
+-- bagList: { free = n, family, reagent = true for the reagent bag }.
+function BagLogic.freeCounts(bagList)
+    local c = { general = 0, reagent = 0, profession = 0, hasReagent = false, hasProfession = false }
+    for _, b in ipairs(bagList) do
+        if b.reagent then
+            c.reagent, c.hasReagent = c.reagent + (b.free or 0), true
+        elseif (b.family or 0) ~= 0 then
+            c.profession, c.hasProfession = c.profession + (b.free or 0), true
+        else
+            c.general = c.general + (b.free or 0)
+        end
+    end
+    return c
+end
+
+function BagLogic.freeLabel(c)
+    local s = c.general .. " Slots Free"
+    if c.hasReagent then s = s .. " + " .. c.reagent .. " reagent" end
+    if c.hasProfession then s = s .. " + " .. c.profession .. " profession" end
+    return s
+end
+
 function BagLogic.splitTarget(srcBag, itemFamily, bagList)
     local t = BagLogic.splitTargets(srcBag, itemFamily, bagList)[1]
     if t then return t.bag, t.slot end

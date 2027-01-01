@@ -255,7 +255,7 @@ local function readOther()
     local items, free, total = ns.characterItems(bags.viewing, kind)
     if not items then bags.viewing = nil; return bags.read() end
     bags.offline = true
-    bags.free, bags.total = free, total
+    bags.free, bags.total, bags.freeCounts = free, total, nil
     bags.entries = BagLogic.merge(items)
     return bags.entries
 end
@@ -270,16 +270,22 @@ function bags.read()
         return bags.entries
     end
     bags.offline = false
-    local out, free = {}, 0
+    local out, space = {}, {}
     local first, last = ns.bagRange()
     for bag = first, last do
-        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+        local n = C_Container.GetContainerNumSlots(bag) or 0
+        for slot = 1, n do
             local e = ns.readSlot(bag, slot)
             -- the Hearthstone has its own button in the top bar
             if e and not (bags.hearthBtn and e.itemID == ns.hearthID()) then out[#out + 1] = e end
         end
-        free = free + (C_Container.GetContainerNumFreeSlots and C_Container.GetContainerNumFreeSlots(bag) or 0)
+        if n > 0 then
+            local free, family = C_Container.GetContainerNumFreeSlots(bag)
+            space[#space + 1] = { free = free or 0, family = family or 0, reagent = bag > (NUM_BAG_SLOTS or 4) }
+        end
     end
+    bags.freeCounts = BagLogic.freeCounts(space)
+    local free = bags.freeCounts.general
     if ns.keyringShown and ns.keyringShown() then
         local keyring = ns.keyringBag()
         for slot = 1, C_Container.GetContainerNumSlots(keyring) or 0 do
@@ -2419,7 +2425,7 @@ function bags.update()
         if bags.offline and bags.bagBar then bags.bagBar:Hide() end
     else
         bags.titleText:SetText(bags.ownerName() .. "'s Inventory")
-        bags.freeText:SetText(bags.free .. " Slots Free")
+        bags.freeText:SetText(bags.freeCounts and BagLogic.freeLabel(bags.freeCounts) or (bags.free .. " Slots Free"))
         -- these work on your own bags, not the ones being looked at
         for _, b in ipairs({ bags.sortBtn or false, bags.bagBtn or false, bags.keyBtn or false }) do
             if b then ns.restButton(b, bags.offline) end

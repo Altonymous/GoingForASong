@@ -379,5 +379,15 @@ do
         "in the tooltip's own words")
     eq(B.underLine({}), nil, "nothing for an item that does not bind")
 end
+do
+    local full = B.freeCounts({ { free = 0, family = 0 }, { free = 0, family = 0 }, { free = 8, family = 0, reagent = true } })
+    eq(full.general, 0, "a full backpack with an empty reagent bag has no free slots")
+    eq(full.reagent, 8, "the reagent bag's room is counted on its own")
+    eq(B.freeLabel(full), "0 Slots Free + 8 reagent", "the title keeps the reagent bag apart")
+    local mixed = B.freeCounts({ { free = 12, family = 0 }, { free = 4, family = 8 } })
+    eq(mixed.general, 12, "a profession bag's room is not free space")
+    eq(B.freeLabel(mixed), "12 Slots Free + 4 profession", "a profession bag shows apart")
+    eq(B.freeLabel(B.freeCounts({ { free = 5, family = 0 } })), "5 Slots Free", "plain bags alone read as before")
+end
 if fails == 0 then print("ok") else
 print(fails .. " failures") os.exit(1) end
