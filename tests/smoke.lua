@@ -2769,7 +2769,7 @@ do
         for _, sec in ipairs(ns.SETTINGS) do
             for _, it in ipairs(sec.widgets) do
                 local r = it.row
-                if r.check == key or (r.cycle and r.cycle.key == key) or r.num == key then return it end
+                if r.check == key or (r.choice and r.choice.key == key) or r.num == key then return it end
             end
         end
     end
@@ -2789,16 +2789,24 @@ do
     check(ns.db().minimapHide == true and o.minimapHide == nil, "unticking it hides the icon for the account")
     ns.db().minimapHide = nil
     local rule = find("postRule")
-    rule.w.cycle:GetScript("OnClick")(rule.w.cycle, "LeftButton")
-    check(o.postRule == "lowest", "a click steps the cycler to the next choice")
+    local function pick(it, n)
+        local d = it.w.choice
+        d:GetScript("OnClick")(d, "LeftButton")
+        check(d.menu:IsShown(), "a click opens the choice list")
+        d.items[n]:GetScript("OnClick")(d.items[n], "LeftButton")
+        check(not d.menu:IsShown(), "a pick closes it")
+    end
+    check(rawget(rule.w, "cycle") == nil and #rule.w.choice.items == 2, "Price is a list of its two choices, not a cycler")
+    pick(rule, 1)
+    check(o.postRule == "lowest" and rule.w.choice.text:GetText() == "Lowest found", "picking Lowest found saves it and shows it")
     local under = find("postUndercutNum")
     check(under.w.check == nil and under.box ~= nil, "the undercut amount sits in a box under Price")
-    check(under.w.cycle.enabled == false, "the box is faded while Price is Lowest found")
-    rule.w.cycle:GetScript("OnClick")(rule.w.cycle, "RightButton")
-    check(o.postRule == "undercut" and under.w.cycle.enabled == true, "a right-click steps back, and the box wakes")
+    check(under.w.choice.enabled == false and under.w.num.on == false, "the box is faded while Price is Lowest found")
+    pick(rule, 2)
+    check(o.postRule == "undercut" and under.w.choice.enabled == true and under.w.num.on == true, "picking Undercut wakes the box")
     local scale = find("bagScale")
     B.state().pos = { left = 100, top = 800 }
-    scale.w.cycle:GetScript("OnClick")(scale.w.cycle, "LeftButton")
+    pick(scale, 3)
     check(o.bagScale == 1.15 and B.frame:GetScale() == 1.15, "Window scale resizes the window at once")
     check(math.abs(B.state().pos.left * 1.15 - 100) < 0.01, "keeping its corner where it was")
     o.bagScale = 1
@@ -2816,23 +2824,31 @@ do
     ns.applyScale()
     B.state().pos, B.state().size = nil, sizeWas
     local prof = find("auctionProfit")
-    prof.w.cycle:GetScript("OnClick")(prof.w.cycle, "LeftButton")
-    check(o.auctionProfit == "gain" and prof.w.cycle.text:GetText() == "Above vendor", "Auction sales show steps to Above vendor")
+    pick(prof, 2)
+    check(o.auctionProfit == "gain" and prof.w.choice.text:GetText() == "Above vendor", "Auction sales show picks Above vendor")
     o.auctionProfit = "received"
     local stale = find("staleNum")
-    stale.w.num:SetText("0")
-    stale.w.num:GetScript("OnEnterPressed")(stale.w.num)
-    check(o.staleNum == 3, "a number under its least is refused")
-    stale.w.num:SetText("5")
-    stale.w.num:GetScript("OnEnterPressed")(stale.w.num)
-    check(o.staleNum == 5, "a number box saves on Enter")
+    local sn = stale.w.num
+    check(sn.up and sn.down and sn.eb:GetText() == "3", "a number box has up and down buttons and shows its setting")
+    sn.up:GetScript("OnClick")(sn.up)
+    check(o.staleNum == 4, "up adds one and saves it")
+    sn.eb:GetScript("OnMouseWheel")(sn.eb, -1)
+    check(o.staleNum == 3, "the wheel over the box steps it down")
+    sn.eb:SetText("0")
+    sn.eb:GetScript("OnEditFocusLost")(sn.eb)
+    check(o.staleNum == 1 and sn.eb:GetText() == "1", "a number under its least is raised to it")
+    sn.eb:SetText("500")
+    sn.eb:GetScript("OnEditFocusLost")(sn.eb)
+    check(o.staleNum == 99, "and one over its most is lowered to it")
     o.staleNum = 3
     local limit
     for _, sec in ipairs(ns.SETTINGS) do
-        for _, it in ipairs(sec.widgets) do if it.row.cycle and it.row.cycle.key == "limitMode" then limit = it end end
+        for _, it in ipairs(sec.widgets) do if it.row.choice and it.row.choice.key == "limitMode" then limit = it end end
     end
-    limit.w.cycle:GetScript("OnClick")(limit.w.cycle, "LeftButton")
-    check(o.limitMode == "amount" and limit.w.num:GetText() == tostring(o.limitCopper), "the limit box follows Percent or Amount")
+    check(limit.w.num.hi == 1000, "a percent limit goes up to 1000")
+    pick(limit, 2)
+    check(o.limitMode == "amount" and limit.w.num.eb:GetText() == tostring(o.limitCopper) and limit.w.num.hi == 999999,
+        "the limit box follows Percent or Amount, range and all")
     o.limitMode = "percent"
     local who
     for _, sec in ipairs(ns.SETTINGS) do
@@ -2842,8 +2858,11 @@ do
     who.w.name:GetScript("OnEnterPressed")(who.w.name)
     check(o.mailTo == "Alt", "the auction character box saves the name, trimmed")
     o.mailTo = ""
-    check(ns.settingsStep({ { 2 }, { 8 }, { 24 } }, 24, 1) == 2 and ns.settingsStep({ { 2 }, { 8 }, { 24 } }, 2, -1) == 24 and ns.settingsStep({ { 2 }, { 8 } }, nil, 1) == 2,
-        "the cycler wraps, and an unknown value starts at the first choice")
+    for _, sec in ipairs(ns.SETTINGS) do
+        for _, it in ipairs(sec.widgets) do
+            check(it.row.num == nil or it.row.max ~= nil, "every number row has a most: " .. tostring(it.row.label))
+        end
+    end
     B.settingsBtn:GetScript("OnClick")(B.settingsBtn)
     check(not p:IsShown(), "the cog closes it again")
     ns.db().bags.area = nil

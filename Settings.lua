@@ -2,12 +2,12 @@ local _, ns = ...
 local Skin = ns.Skin
 
 local PAD, W, ROW, HEAD = 12, 340, 26, 24
-local NUM_W, CYCLE_W = 52, 96
+local NUM_W, CHOICE_W = 52, 96
 
 local TIME_UNITS = { { "minutes", "minutes" }, { "hours", "hours" }, { "days", "days" }, { "weeks", "weeks" } }
 local KEEP_UNITS = { { "hours", "hours" }, { "days", "days" }, { "weeks", "weeks" }, { "months", "months" } }
 
--- A row may carry a check, a number box and a cycler; box rows sit indented in a border under the row before them,
+-- A row may carry a check, a number box and a choice list; box rows sit indented in a border under the row before them,
 -- faded while `when` is false so nothing moves.
 local SECTIONS = {
     { title = "Selling", rows = {
@@ -18,31 +18,32 @@ local SECTIONS = {
         { text = "Vendor wins when the auction house earns less than:" },
         { label = "More than vendor by",
             num = function(o) return o.limitMode == "amount" and "limitCopper" or "limitPercent" end,
-            cycle = { key = "limitMode", { "percent", "percent" }, { "amount", "copper" } } },
+            max = function(o) return o.limitMode == "amount" and 999999 or 1000 end,
+            choice = { key = "limitMode", { "percent", "percent" }, { "amount", "copper" } } },
         { box = function(o) return o.limitMode == "amount" end, rows = {
-            { label = "Count the amount per", cycle = { key = "basis", { "item", "item" }, { "stack", "stack" } } },
+            { label = "Count the amount per", choice = { key = "basis", { "item", "item" }, { "stack", "stack" } } },
         } },
         { check = "cutOn", label = "Subtract the 5% auction house cut" },
         { check = "safety", label = "Count one lost deposit as a cost",
             tip = "As if the listing fails once and the deposit is lost." },
         { check = "staleOn", label = "Say Scan when the price is old" },
         { box = function(o) return o.staleOn end, rows = {
-            { label = "Older than", num = "staleNum", min = 1, cycle = { key = "staleUnit", unpack(TIME_UNITS) } },
+            { label = "Older than", num = "staleNum", min = 1, max = 99, choice = { key = "staleUnit", unpack(TIME_UNITS) } },
         } },
     } },
     { title = "Posting", rows = {
-        { label = "Price", cycle = { key = "postRule", wide = true, { "lowest", "Lowest found" }, { "undercut", "Undercut" } } },
+        { label = "Price", choice = { key = "postRule", wide = true, { "lowest", "Lowest found" }, { "undercut", "Undercut" } } },
         { box = function(o) return o.postRule == "undercut" end, rows = {
-            { label = "Undercut by", num = "postUndercutNum", min = 1,
-                cycle = { key = "postUndercutUnit", { "copper", "copper" }, { "silver", "silver" }, { "gold", "gold" }, { "percent", "percent" } } },
+            { label = "Undercut by", num = "postUndercutNum", min = 1, max = 999,
+                choice = { key = "postUndercutUnit", { "copper", "copper" }, { "silver", "silver" }, { "gold", "gold" }, { "percent", "percent" } } },
         } },
-        { label = "Listings last", cycle = { key = "postHours", { 2, "2 hours" }, { 8, "8 hours" }, { 24, "24 hours" } } },
+        { label = "Listings last", choice = { key = "postHours", { 2, "2 hours" }, { 8, "8 hours" }, { 24, "24 hours" } } },
         { text = "A low listing is left out as bait when:" },
-        { label = "Listings looked at", num = "baitListings", min = 1 },
-        { label = "Below the usual price, times", num = "baitOutlier", min = 1 },
-        { label = "Below the next price, percent", num = "baitJump" },
-        { label = "Price slope, percent", num = "baitSlope" },
-        { label = "Repair prices last, minutes", num = "repairFreshMins", min = 1 },
+        { label = "Listings looked at", num = "baitListings", min = 1, max = 100 },
+        { label = "Below the usual price, times", num = "baitOutlier", min = 1, max = 20 },
+        { label = "Below the next price, percent", num = "baitJump", max = 100 },
+        { label = "Price slope, percent", num = "baitSlope", max = 100 },
+        { label = "Repair prices last, minutes", num = "repairFreshMins", min = 1, max = 120 },
     } },
     { title = "Mail", rows = {
         { label = "Auction character", name = "mailTo",
@@ -61,20 +62,20 @@ local SECTIONS = {
     { title = "History", rows = {
         { check = "keepForever", label = "Keep Vendored history forever" },
         { box = function(o) return not o.keepForever end, rows = {
-            { label = "Keep for", num = "keepNum", min = 1, cycle = { key = "keepUnit", unpack(KEEP_UNITS) } },
+            { label = "Keep for", num = "keepNum", min = 1, max = 999, choice = { key = "keepUnit", unpack(KEEP_UNITS) } },
         } },
         { check = "auctionHistForever", label = "Keep Auctioned history forever" },
         { box = function(o) return not o.auctionHistForever end, rows = {
-            { label = "Keep for", num = "auctionHistNum", min = 1, cycle = { key = "auctionHistUnit", unpack(KEEP_UNITS) } },
+            { label = "Keep for", num = "auctionHistNum", min = 1, max = 999, choice = { key = "auctionHistUnit", unpack(KEEP_UNITS) } },
         } },
-        { label = "Auction sales show", cycle = { key = "auctionProfit", wide = true, { "received", "After the cut" }, { "gain", "Above vendor" } },
+        { label = "Auction sales show", choice = { key = "auctionProfit", wide = true, { "received", "After the cut" }, { "gain", "Above vendor" } },
             tip = "After the cut: what the sale paid you. Above vendor: that less what the vendor would have paid." },
         { text = "Mailed history is kept by the mail library." },
     } },
     { title = "Window", rows = {
         -- the minimap setting is account-wide, outside the character's opts
         { check = "minimapHide", account = true, invert = true, label = "Show the minimap icon" },
-        { label = "Window scale", cycle = { key = "bagScale", { 0.9, "90%" }, { 1, "100%" }, { 1.15, "115%" }, { 1.3, "130%" } },
+        { label = "Window scale", choice = { key = "bagScale", { 0.9, "90%" }, { 1, "100%" }, { 1.15, "115%" }, { 1.3, "130%" } },
             tip = "The size of text and icons in the bag, bank and guild bank windows. Drag a window's corner to change its area." },
         { check = "bagsHideEmpty", label = "Hide empty categories" },
         { check = "keepFilter", label = "Keep the category filter between views" },
@@ -104,22 +105,12 @@ local function tipOn(w, title, tip)
     w:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
-local function stepChoice(cycle, cur, step)
-    local n = #cycle
-    for i, c in ipairs(cycle) do
-        if c[1] == cur then return cycle[(i - 1 + step) % n + 1][1] end
-    end
-    return cycle[1][1]
-end
-ns.settingsStep = stepChoice
-
-local function labelOf(cycle, cur)
-    for _, c in ipairs(cycle) do if c[1] == cur then return c[2] end end
-    return cycle[1][2]
-end
-
 local function numKey(row, o)
     return type(row.num) == "function" and row.num(o) or row.num
+end
+
+local function numMax(row, o)
+    return type(row.max) == "function" and row.max(o) or row.max
 end
 
 -- builds one row's widgets in parent at y; returns the painter for it
@@ -154,18 +145,16 @@ local function buildRow(parent, row, y, width)
     l:SetText(row.label)
     w.label = l
     local right = -8
-    if row.cycle then
-        local b = Skin.button(parent, "", row.cycle.wide and 110 or CYCLE_W, 22, 11)
-        b:SetPoint("TOPRIGHT", parent, "TOPRIGHT", right, y - 1)
-        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        b:SetScript("OnClick", function(_, button)
-            local o = store(row)
-            o[row.cycle.key] = stepChoice(row.cycle, o[row.cycle.key], button == "RightButton" and -1 or 1)
+    if row.choice then
+        local cw = row.choice.wide and 110 or CHOICE_W
+        local d = Skin.dropdown(parent, cw, row.choice, function(v)
+            store(row)[row.choice.key] = v
             changed()
         end)
-        tipOn(b, row.label, "Click: next choice. Right-click: previous.")
-        w.cycle = b
-        right = right - (row.cycle.wide and 110 or CYCLE_W) - 6
+        d:SetPoint("TOPRIGHT", parent, "TOPRIGHT", right, y - 1)
+        tipOn(d, row.label, row.tip)
+        w.choice = d
+        right = right - cw - 6
     end
     if row.name then
         local eb = Skin.textBox(parent, 130, 40, 22)
@@ -180,20 +169,16 @@ local function buildRow(parent, row, y, width)
         w.name = eb
     end
     if row.num then
-        local eb = Skin.editBox(parent, NUM_W, 6, 22)
-        eb:SetPoint("TOPRIGHT", parent, "TOPRIGHT", right, y - 1)
-        local function save(self)
-            local o = store(row)
-            local key = numKey(row, o)
-            local n = tonumber(self:GetText())
-            if n and n >= (row.min or 0) then o[key] = n end
+        local o = store(row)
+        local st = Skin.stepper(parent, NUM_W, row.min or 0, numMax(row, o), function(n)
+            local s2 = store(row)
+            s2[numKey(row, s2)] = n
             changed()
-        end
-        eb:SetScript("OnEnterPressed", function(self) save(self); self:ClearFocus() end)
-        eb:SetScript("OnEditFocusLost", save)
-        w.num = eb
+        end)
+        st:SetPoint("TOPRIGHT", parent, "TOPRIGHT", right, y - 1)
+        w.num = st
     end
-    local stop = w.num or w.name or w.cycle
+    local stop = w.num or w.name or w.choice
     l:SetPoint("RIGHT", stop or parent, stop and "LEFT" or "RIGHT", -6, 0)
     l:SetWordWrap(false)
     local function paint(o, on)
@@ -204,17 +189,18 @@ local function buildRow(parent, row, y, width)
             w.check:SetChecked(v)
             w.check:SetEnabled(on)
         end
-        if w.cycle then
-            w.cycle.text:SetText(labelOf(row.cycle, s[row.cycle.key]))
-            w.cycle:SetEnabled(on)
+        if w.choice then
+            w.choice:SetValue(s[row.choice.key])
+            w.choice:SetOn(on)
         end
         if w.name and not (w.name.HasFocus and w.name:HasFocus()) then
             w.name:SetText(s[row.name] or "")
             w.name:EnableMouse(on)
         end
-        if w.num and not (w.num.HasFocus and w.num:HasFocus()) then
-            w.num:SetText(tostring(s[numKey(row, s)] or ""))
-            w.num:EnableMouse(on)
+        if w.num then
+            w.num:SetRange(row.min or 0, numMax(row, s))
+            if not (w.num.eb.HasFocus and w.num.eb:HasFocus()) then w.num:SetValue(s[numKey(row, s)], true) end
+            w.num:SetOn(on)
         end
         l:SetAlpha(on and 1 or 0.4)
     end

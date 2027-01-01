@@ -87,11 +87,12 @@ end
 
 -- A number box with up and down buttons; the mouse wheel steps it while the pointer is over any part of it.
 -- onChange(n) runs on every change, typed or stepped. Off, it fades and takes no input, keeping its place.
+-- SetValue(n, true) shows n without running onChange, for painting a stored value.
 function Skin.stepper(parent, w, lo, hi, onChange)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(w + 16, 22)
     f.lo, f.hi = lo, hi
-    f.eb = Skin.editBox(f, w, 3, 22)
+    f.eb = Skin.editBox(f, w, #tostring(hi), 22)
     f.eb:SetPoint("LEFT")
     f.up = Skin.button(f, "+", 16, 11, 9)
     f.up:SetPoint("TOPLEFT", f.eb, "TOPRIGHT", 0, 0)
@@ -100,12 +101,15 @@ function Skin.stepper(parent, w, lo, hi, onChange)
     function f.GetValue()
         return math.max(f.lo, math.min(f.hi, tonumber(f.eb:GetText()) or f.lo))
     end
-    function f.SetValue(_, n)
+    function f.SetValue(_, n, quiet)
         n = math.max(f.lo, math.min(f.hi, math.floor(tonumber(n) or f.lo)))
         f.eb:SetText(tostring(n))
-        if onChange then onChange(n) end
+        if onChange and not quiet then onChange(n) end
     end
-    function f.SetRange(_, a, b) f.lo, f.hi = a, b end
+    function f.SetRange(_, a, b)
+        f.lo, f.hi = a, b
+        f.eb:SetMaxLetters(#tostring(b))
+    end
     function f.SetOn(_, on)
         f.on = on
         f:SetAlpha(on and 1 or 0.4)
@@ -124,6 +128,63 @@ function Skin.stepper(parent, w, lo, hi, onChange)
     end)
     f.eb:SetScript("OnEditFocusLost", function() f:SetValue(f.GetValue()) end)
     return f
+end
+
+-- A button showing the picked choice; a click opens the list of choices under it and a pick closes it.
+-- choices are { value, label } pairs.
+function Skin.dropdown(parent, w, choices, onPick)
+    local ITEM = 20
+    local b = Skin.button(parent, "", w, 22, 11)
+    b.text:ClearAllPoints()
+    b.text:SetPoint("LEFT", 6, 0)
+    b.text:SetPoint("RIGHT", -16, 0)
+    b.text:SetJustifyH("LEFT")
+    b.arrow = Skin.fs(b, 10, "dim", "RIGHT")
+    b.arrow:SetPoint("RIGHT", -6, 0)
+    b.arrow:SetText("v")
+    local menu = CreateFrame("Frame", nil, b)
+    menu:SetFrameStrata("DIALOG")
+    menu:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -1)
+    menu:SetSize(w, #choices * ITEM + 2)
+    menu:EnableMouse(true)
+    local bg = Skin.tex(menu, "BACKGROUND", "bg")
+    bg:SetAllPoints()
+    Skin.border(menu)
+    b.menu, b.items, b.choices = menu, {}, choices
+    for i, c in ipairs(choices) do
+        local it = CreateFrame("Button", nil, menu)
+        it:SetSize(w - 2, ITEM)
+        it:SetPoint("TOPLEFT", 1, -1 - (i - 1) * ITEM)
+        it.hl = Skin.tex(it, "BACKGROUND", "hover")
+        it.hl:SetAllPoints()
+        it.hl:Hide()
+        it.text = Skin.fs(it, 11, "text", "LEFT")
+        it.text:SetPoint("LEFT", 6, 0)
+        it.text:SetText(c[2])
+        it:SetScript("OnEnter", function() it.hl:Show() end)
+        it:SetScript("OnLeave", function() it.hl:Hide() end)
+        it:SetScript("OnClick", function()
+            menu:Hide()
+            b:SetValue(c[1])
+            if onPick then onPick(c[1]) end
+        end)
+        b.items[i] = it
+    end
+    menu:Hide()
+    b:SetScript("OnClick", function() menu:SetShown(not menu:IsShown()) end)
+    b:SetScript("OnHide", function() menu:Hide() end)
+    function b.SetValue(_, v)
+        b.value = v
+        local label = choices[1] and choices[1][2] or ""
+        for _, c in ipairs(choices) do if c[1] == v then label = c[2] end end
+        b.text:SetText(label)
+    end
+    function b.GetValue() return b.value end
+    function b.SetOn(_, on)
+        b:SetEnabled(on)
+        if not on then menu:Hide() end
+    end
+    return b
 end
 
 -- One choice of a group: a round mark and its label. Skin.radioGroup keeps one of them picked.
