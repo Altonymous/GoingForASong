@@ -410,7 +410,7 @@ function Logic.professionNames(profs)
 end
 local TRADE_GOODS = {
     [1] = { SKILL.engineering }, [2] = { SKILL.engineering }, [3] = { SKILL.engineering },
-    [4] = { SKILL.jewelcrafting }, [5] = { SKILL.tailoring, SKILL.firstAid }, [6] = { SKILL.leatherworking },
+    [4] = { SKILL.jewelcrafting }, [5] = { SKILL.tailoring }, [6] = { SKILL.leatherworking },
     [7] = { SKILL.blacksmithing, SKILL.engineering, SKILL.jewelcrafting }, [8] = { SKILL.cooking },
     [9] = { SKILL.alchemy, SKILL.inscription }, [12] = { SKILL.enchanting }, [16] = { SKILL.inscription },
 }

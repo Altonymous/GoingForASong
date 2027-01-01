@@ -608,6 +608,9 @@ do
     local db = { profiles = { Me = { professions = { [S.tailoring] = 100 } }, Alt = { professions = { [S.tailoring] = 50 } },
         Smith = { professions = { [S.blacksmithing] = 80 } }, Miner = { professions = { [S.engineering] = 10 } } } }
     eq(L.professionGuess(db, 7, 5, "Me"), "Alt", "cloth goes to the one other tailor")
+    db.profiles.Medic = { professions = { [S.firstAid] = 100 } }
+    eq(L.professionGuess(db, 7, 5, "Me"), "Alt", "First Aid does not make a cloth user: the tailor is still the only one")
+    db.profiles.Medic = nil
     eq(L.professionGuess(db, 7, 7, "Me"), nil, "metal has two users here, so no guess")
     eq(L.professionGuess(db, 7, 7, "Me", function(n) return n ~= "Miner" end), "Smith", "one that cannot get your mail does not count")
     eq(L.professionGuess(db, 2, 0, "Me"), nil, "gear is never guessed")
