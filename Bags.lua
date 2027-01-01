@@ -1572,6 +1572,81 @@ local HISTORY_HEAD = { name = "Item", count = "Count", vendor = "How", ah = "Whe
 local LOG_VIEWS = { ["gfas:history"] = true, ["gfas:guildlog"] = true, ["gfas:moneylog"] = true, ["gfas:inbox"] = true }
 local function inHistory() return LOG_VIEWS[state().area] or false end
 
+local function historyGroupOf(mode)
+    if mode == "category" then
+        return function(rec)
+            local key, name = ns.categoryOf(rec.link or rec.itemID)
+            return key or "other", name or "Other"
+        end
+    end
+    local today, yesterday = date("%Y-%m-%d", time()), date("%Y-%m-%d", time() - 86400)
+    return function(rec)
+        local key = date("%Y-%m-%d", rec.t or 0)
+        return key, key == today and "Today" or key == yesterday and "Yesterday" or date("%A %d %B", rec.t or 0)
+    end
+end
+
+local HIST_GROUPS = { { "day", "Day" }, { "category", "Category" }, { "none", "None" } }
+
+-- Vendored history is this addon's own; auction and mail history belong to their libraries and stay
+function bags.clearHistory()
+    local d = db()
+    for i = #d.sold, 1, -1 do d.sold[i] = nil end
+end
+
+-- Group and Clear sit over the Actions header, which History leaves empty
+local function historyTools(head)
+    local t = CreateFrame("Frame", nil, head)
+    t:SetAllPoints()
+    t.group = Skin.button(t, "", 74, 18, 11)
+    t.group:SetPoint("LEFT", 4, 0)
+    t.group:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    t.group:SetScript("OnClick", function(_, button)
+        local s = state()
+        local cur, n = s.histGroup or "day", #HIST_GROUPS
+        for i, g in ipairs(HIST_GROUPS) do
+            if g[1] == cur then s.histGroup = HIST_GROUPS[(i - 1 + (button == "RightButton" and -1 or 1)) % n + 1][1] break end
+        end
+        bags.offset = 0
+        bags.update()
+    end)
+    t.clear = Skin.button(t, "Clear history", 96, 18, 11)
+    t.clear:SetPoint("LEFT", t.group, "RIGHT", 4, 0)
+    local armedAt
+    t.clear:SetScript("OnClick", function(self)
+        if armedAt and GetTime() - armedAt < 3 then
+            armedAt = nil
+            self.text:SetText("Clear history")
+            bags.clearHistory()
+            bags.update()
+        else
+            local mine = GetTime()
+            armedAt = mine
+            self.text:SetText("Click again")
+            C_Timer.After(3, function()
+                if armedAt == mine then armedAt = nil; self.text:SetText("Clear history") end
+            end)
+        end
+    end)
+    t.clear:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Clear history")
+        GameTooltip:AddLine("Clears what you sold to vendors on this character. Auctioned and Mailed history stay: their libraries keep them.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    t.clear:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    function t.paint()
+        local on = state().area == "gfas:history"
+        t:SetShown(on)
+        if on then
+            local cur = state().histGroup or "day"
+            for _, g in ipairs(HIST_GROUPS) do if g[1] == cur then t.group.text:SetText("Group: " .. g[2]) end end
+        end
+    end
+    t:Hide()
+    return t
+end
+
 local function paintHeader()
     local s = state()
     local hist = inHistory()
@@ -1588,6 +1663,7 @@ local function paintHeader()
         Skin.font(h.label, 12, on and "text" or "dim")
         h:SetEnabled(h.key ~= "actions")
     end
+    if bags.histTools then bags.histTools.paint() end
 end
 
 function bags.drawList()
@@ -2129,9 +2205,13 @@ function bags.update()
             d.opts.auctionProfit, ns.vendorPriceFor)
             or ns.guildLog(s.area)
         for _, rec in ipairs(log) do
-            if query == "" or Logic.matches(query, rec.name or "", "") then bags.data[#bags.data + 1] = rec end
+            -- how it left is searched too, so a name finds what was mailed to them
+            if query == "" or Logic.matches(query, rec.name or "", rec.how or "") then bags.data[#bags.data + 1] = rec end
         end
         BagLogic.sortHistory(bags.data, s.histSort, s.histDesc)
+        if s.area == "gfas:history" then
+            bags.data = BagLogic.historyGroups(bags.data, s.histGroup or "day", s.collapsed, historyGroupOf(s.histGroup or "day"))
+        end
     elseif s.area == "gfas:auction" then
         bags.data = auctionData
     elseif s.area == "gfas:vendor" then
@@ -2563,7 +2643,10 @@ function bags.build()
     for c = #COLS, 1, -1 do
         local col = COLS[c]
         local b = headButton(col[1], col[2])
-        if col[1] == "actions" then b:SetScript("OnClick", nil) end
+        if col[1] == "actions" then
+            b:SetScript("OnClick", nil)
+            bags.histTools = historyTools(b)
+        end
         if resizable(col) then grip(b, col) end
         colHeads[c] = b
     end

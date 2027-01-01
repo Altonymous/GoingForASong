@@ -1261,11 +1261,34 @@ do
     ns.Logic.setIgnored(d, 5, false)
     d.bags.area = "gfas:history"
     ns.updateBags()
-    check(#d.sold > 0 and B.data[1] and B.data[1].kind == "log" and B.data[1].how == "Sold", "History lists what was sold")
+    check(B.data[1] and B.data[1].kind == "parent" and B.data[1].node.name == "Today", "History groups by day, today first")
+    check(#d.sold > 0 and B.data[2] and B.data[2].kind == "log" and B.data[2].how == "Sold", "History lists what was sold")
+    local tools = B.histTools
+    check(tools:IsShown() and tools.group.text:GetText() == "Group: Day", "History shows its Group button over Actions")
+    tools.group:GetScript("OnClick")(tools.group, "RightButton")
+    check(d.bags.histGroup == "none" and B.data[1].kind == "log", "Group steps back to None, the flat list")
+    B.query = "auction"
+    ns.updateBags()
+    local allAuction = #B.data > 0
+    for _, rec in ipairs(B.data) do if not rec.how:find("auction", 1, true) then allAuction = false end end
+    check(allAuction, "the History search matches how an item left, such as who it was mailed to")
+    B.query = ""
+    ns.updateBags()
     check(B.headButtons[#B.headButtons].label:GetText() == "Item", "and its header reads Item")
     local atAuction
     for _, rec in ipairs(B.data) do if rec.how == "Sold at auction" and rec.gold == 5225 and rec.itemID == 4 then atAuction = true end end
     check(atAuction, "and what sold at auction, from Going Rate")
+    local soldWas = {}
+    for i, r in ipairs(d.sold) do soldWas[i] = r end
+    local realAfter = C_Timer.After
+    C_Timer.After = function() end
+    tools.clear:GetScript("OnClick")(tools.clear)
+    check(#d.sold > 0 and tools.clear.text:GetText() == "Click again", "Clear history asks for a second click")
+    tools.clear:GetScript("OnClick")(tools.clear)
+    check(#d.sold == 0, "and the second clears Vendored history")
+    C_Timer.After = realAfter
+    for i, r in ipairs(soldWas) do d.sold[i] = r end
+    d.bags.histGroup = nil
     d.bags.area = "gfas:protected"
     -- the prices below are the stored ones; the live checks made earlier would be newer and win
     gr.looks = {}

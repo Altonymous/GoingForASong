@@ -236,6 +236,17 @@ do
         function(name, id) return id == 9 and 100 or nil end)
     eq(g[1].gold, 300, "above vendor takes off what the vendor pays for each")
     eq(g[2].gold, nil, "and shows nothing when the vendor price is unknown")
+    local list = { { t = 300, name = "A", cat = "Cloth" }, { t = 200, name = "B", cat = "Ore" }, { t = 100, name = "C", cat = "Cloth" } }
+    local function byDay(r) return r.t >= 200 and "2026-12-31" or "2026-12-30", r.t >= 200 and "Today" or "Yesterday" end
+    local rows = B.historyGroups(list, "day", {}, byDay)
+    eq(#rows, 5, "a header for each day above its rows")
+    eq(rows[1].node.name, "Today", "newest day first"); eq(rows[1].count, 2, "counting its rows")
+    eq(rows[4].node.name, "Yesterday", "then older days")
+    rows = B.historyGroups(list, "day", { ["gfas:hist:2026-12-31"] = true }, byDay)
+    eq(#rows, 3, "a folded day hides its rows")
+    rows = B.historyGroups(list, "category", {}, function(r) return r.cat, r.cat end)
+    eq(rows[1].node.name, "Cloth", "categories by name"); eq(rows[2].name, "A", "keeping the sort inside")
+    eq(B.historyGroups(list, "none", {}, byDay), list, "None keeps the flat list")
 end
 
 do

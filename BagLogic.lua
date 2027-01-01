@@ -525,6 +525,36 @@ end
 local HIST_FIELD = { name = "name", count = "count", vendor = "how", ah = "t", profit = "gold" }
 
 -- History by a column (the item list's keys); with none, newest first. Ties stay newest first.
+-- History under headers, keeping the list's own sort inside each: by day (newest first) or by category (by name).
+-- groupOf(rec) gives a group's key and title; a day key must sort as text in date order.
+function BagLogic.historyGroups(list, mode, collapsed, groupOf)
+    if mode ~= "day" and mode ~= "category" then return list end
+    local groups, byKey = {}, {}
+    for _, rec in ipairs(list) do
+        local key, title = groupOf(rec)
+        local g = byKey[key]
+        if not g then
+            g = { key = key, title = title, items = {} }
+            byKey[key] = g
+            groups[#groups + 1] = g
+        end
+        g.items[#g.items + 1] = rec
+    end
+    table.sort(groups, function(a, b)
+        if mode == "day" then return a.key > b.key end
+        return a.title:lower() < b.title:lower()
+    end)
+    local out = {}
+    for _, g in ipairs(groups) do
+        local node = { key = "gfas:hist:" .. g.key, name = g.title, children = {} }
+        out[#out + 1] = { kind = "parent", node = node, count = #g.items, depth = 0, section = true }
+        if not (collapsed and collapsed[node.key]) then
+            for _, rec in ipairs(g.items) do out[#out + 1] = rec end
+        end
+    end
+    return out
+end
+
 function BagLogic.sortHistory(list, key, descending)
     local field = HIST_FIELD[key]
     if not field then return list end
