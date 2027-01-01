@@ -354,6 +354,7 @@ GoingRate = { API = {
     GetPosts = function(item, since, options) gr.lastSeenBy = options and options.seenBy; return gr.postLog end,
     GetSales = function(item, since, options) return gr.sales end,
     AddPrices = function(source, market, list, done)
+        if gr.syncRefuse then return false, gr.syncRefuse end
         gr.imports = gr.imports or {}
         gr.imports[#gr.imports + 1] = { source = source, market = market, list = list }
         if gr.refuseImport then done(nil, "the player said no") else done(#list) end
@@ -1038,6 +1039,17 @@ do
     check(row and row.item == 5 and #row.prices == 2 and row.prices[2].seenAt == 2000 and row.prices[2].unitPrice == 80
         and gr.imports[1].source == "GoingForASong", "each price goes over with when it was seen")
     check(next(rs["PvE Horde"].priceHist) == nil, "and a yes clears them")
+    rs["PvE Horde"].priceHist = { [5] = { { t = 1000, p = 70 } } }
+    gr.syncRefuse = "already brought over from GoingForASong for US:PvE:Horde"
+    ns.offerPriceImport()
+    gr.syncRefuse = nil
+    local said = {}
+    local realPrint = print
+    print = function(...) said[#said + 1] = table.concat({ ... }, " ") end
+    SlashCmdList.GOINGFORASONG("debug")
+    print = realPrint
+    check(said[1] and said[1]:find("PvE Horde: already brought over", 1, true), "/gfas debug shows why Going Rate said no")
+    check(next(rs["PvE Horde"].priceHist), "and a no kept the prices")
     rs["Unknown Horde"] = nil
     rs["PvE Horde"].priceHist = wasPvE
 end

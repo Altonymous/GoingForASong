@@ -73,6 +73,7 @@
 - Protecting a whole item sets its queues and Auto-Sell entry aside instead of dropping them, and Unprotect brings them back, on every character the protection covers; Unprotect on an item protected for all characters asks whether to lift it on this character (every other character, later ones too, stays protected) or on all characters.
 - Selling never asks for confirmation; the vendor's buyback tab covers a mistake.
 - Bind-on-pickup, quest and account-bound items always count as bound, so they are never sent to the auction house.
+- Each market is filed under the ruleset word Signed, Sealed, Delivered uses (RPPvP, RP, HC), so Going for a Song, Going Rate and the mail library name it the same way; saved history moves over once on login. /gfas debug shows the market and why Going Rate last took or turned down the old prices.
 
 **Removed**
 - Mail and auction history saved before it recorded which character it belonged to.

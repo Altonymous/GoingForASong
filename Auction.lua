@@ -400,9 +400,15 @@ function ns.offerPriceImport()
                 for _, r in ipairs(seen) do prices[#prices + 1] = { seenAt = r.t, unitPrice = r.p } end
                 if #prices > 0 then list[#list + 1] = { item = item, prices = prices } end
             end
-            pcall(GR.AddPrices, IMPORT_SOURCE, market, list, function(count)
+            local called, taken, why = pcall(GR.AddPrices, IMPORT_SOURCE, market, list, function(count, refused)
                 if count then rules.priceHist = {} end
+                ns.lastPriceImport = { market = market, result = count and (count .. " taken") or (refused or "refused") }
             end)
+            if not called or taken == false then
+                ns.lastPriceImport = { market = market, result = tostring(called and why or taken) }
+            elseif not ns.lastPriceImport or ns.lastPriceImport.market ~= market then
+                ns.lastPriceImport = { market = market, result = "waiting for the player's answer" }
+            end
         end
     end
 end

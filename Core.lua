@@ -850,7 +850,14 @@ SlashCmdList.GOINGFORASONG = function(input)
     elseif (input or ""):match("^%s*debug%s+repair") then ns.debugRepair()
     elseif (input or ""):match("^%s*debug%s+click") then ns.bags.debugClicks()
     elseif (input or ""):match("^%s*debug%s+combat") then ns.debugCombat()
-    elseif (input or ""):match("^%s*debug%s+view") then ns.debugView((input or ""):match("^%s*debug%s+view%s*(.-)%s*$")) end
+    elseif (input or ""):match("^%s*debug%s+view") then ns.debugView((input or ""):match("^%s*debug%s+view%s*(.-)%s*$"))
+    elseif (input or ""):match("^%s*debug%s*$") then ns.debugStatus() end
+end
+
+function ns.debugStatus()
+    local last = ns.lastPriceImport
+    print("|cff66ccffGoing for a Song:|r market " .. ns.ruleKey() .. "; last price import: "
+        .. (last and (last.market .. ": " .. last.result) or "none this session"))
 end
 
 -- why the bag window will not open in combat: any secure frame inside it, or pinned to it, locks it
