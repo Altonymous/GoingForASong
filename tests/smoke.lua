@@ -255,6 +255,7 @@ SignedSealedDelivered = { API = {
     end,
     GetOwnRecipients = function() return ssd.own or {} end,
     GetInbox = function() return ssd.inbox or {} end,
+    SendMoney = function(to, copper) ssd.money = { to = to, copper = copper }; return 99 end,
     FullName = function(unit)
         local first, surname = (UnitNameUnmodified or UnitName)(unit or "player")
         return surname and surname ~= "" and (first .. " " .. surname) or first
@@ -601,9 +602,33 @@ do
     check(head, "with a To Kyun header")
     local p = ns.mailPanel
     check(p and p:IsShown() and p.to:GetText() == "Kyun", "the Send panel fills in who it goes to")
+    ssd.own = { "Crawlersmith" }
+    SaibaSelloutDB.profiles.Pvpalt = ns.Logic.fillProfile({})
+    p.to:SetText("Pvpalt"); ns.paintMailPanel()
+    check(not p.send:IsEnabled() and p.status:GetText():match("another ruleset or faction"), "a character that cannot get your mail is named in red and Send stays off")
+    p.to:SetText("Crawlersmith"); ns.paintMailPanel()
+    p.codBtn:GetScript("OnClick")(p.codBtn)
+    check(not p.cod, "COD is off for your own characters")
+    p.to:GetScript("OnTextChanged")(p.to, true)
+    p.to:SetText("Cra"); p.to:GetScript("OnTextChanged")(p.to, true)
+    check(p.suggest:IsShown() and p.suggest.rows[1].name == "Crawlersmith" and p.suggest.rows[1].why:GetText() == "your character",
+        "typing a name suggests who it could be, saying why")
+    p.suggest.rows[1]:GetScript("OnClick")(p.suggest.rows[1])
+    SaibaSelloutDB.profiles.Pvpalt = nil
+    p.to:SetText("Kyun"); ns.paintMailPanel()
+    p.codBtn:GetScript("OnClick")(p.codBtn)
+    p.coins[2]:SetText("50")
+    check(p.cod and ns.mailCoins(p) == 5000, "COD takes a price in the coin boxes")
     local held5 = 0
     for _, e in ipairs(ns.entries) do if e.itemID == 5 then held5 = held5 + e.count end end
     p.send:GetScript("OnClick")(p.send)
+    check(ssd.runs[ns.mailSending].options.codCopper == 5000, "and the mail goes cash on delivery")
+    local codRun = ns.mailSending
+    ssd.fire("RunFinished", codRun, "stopped")
+    p.cod = false
+    p.coins[1]:SetText("1")
+    p.send:GetScript("OnClick")(p.send)
+    check(ssd.money and ssd.money.to == "Kyun" and ssd.money.copper == 10000, "money goes to them with the send")
     local runId = ns.mailSending
     local run = runId and ssd.runs[runId]
     check(run and run.to == "Kyun" and run.options.requestedByAddon == "GoingForASong" and run.items[1].quantity > 0,

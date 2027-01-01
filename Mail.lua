@@ -94,7 +94,7 @@ local runs = {}
 
 -- One recipient's share of everything queued for Mail, sent as one run: the library splits part stacks and fills
 -- 12 to a mail. to may differ from the group's name, for this mail only.
-function ns.sendGroup(group, to)
+function ns.sendGroup(group, to, codCopper)
     to = to or group.name
     if not to or to == "" then return nil, "Choose who gets this mail." end
     if SSD.IsSelf(to) then return nil, "You are playing the character who would get the mail. Choose another." end
@@ -107,7 +107,8 @@ function ns.sendGroup(group, to)
     if #list == 0 then return nil, "Nothing for " .. to .. " is in your bags." end
     local have = {}
     for _, o in ipairs(ns.entries) do have[o.itemID] = (have[o.itemID] or 0) + o.count end
-    local sendRunId, why = SSD.SendItems(to, asItems(list), { subject = ns.mailSubject(group), requestedByAddon = ADDON })
+    local sendRunId, why = SSD.SendItems(to, asItems(list), { subject = ns.mailSubject(group), requestedByAddon = ADDON,
+        codCopper = (codCopper or 0) > 0 and codCopper or nil })
     if sendRunId then runs[sendRunId] = { have = have, sent = {}, to = group.name or to } end
     return sendRunId, why
 end
