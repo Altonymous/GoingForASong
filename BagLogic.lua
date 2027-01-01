@@ -280,10 +280,9 @@ function BagLogic.gearLevel(e)
     if (e.classID == 2 or e.classID == 4) and (e.ilvl or 0) > 0 then return e.ilvl end
 end
 
--- The most a whole row would bring, for choosing what to destroy. Rows that should not be destroyed carry a reason
--- in place of a value; so does a row with no price, which is unknown rather than worthless.
+-- The most a whole stack would bring, for choosing what to destroy. A stack that should not be destroyed carries a
+-- reason in place of a value; so does one with no price, which is unknown rather than worthless.
 local QUEST_CLASS = 12
-local KEEP_RANK = { ["no price"] = 1, quest = 2, ["in a set"] = 3, protected = 4 }
 function BagLogic.worth(e, opts, protected)
     if protected then return nil, "protected" end
     if e.classID == QUEST_CLASS then return nil, "quest" end
@@ -297,28 +296,28 @@ function BagLogic.worth(e, opts, protected)
     return nil, "no price"
 end
 
-local function worthOf(e)
-    local d = ns.db and ns.db()
-    return BagLogic.worth(e, d and d.opts, d and d.ignore and d.ignore[e.itemID] ~= nil)
-end
-
--- Priced rows come first in either direction, so the cheapest to destroy is always at the top of an ascending sort.
-local function worthBefore(a, b, descending)
-    local av, ar = worthOf(a)
-    local bv, br = worthOf(b)
-    if av and bv then
-        if av ~= bv then if descending then return av > bv end return av < bv end
-    elseif av or bv then return av ~= nil
-    elseif ar ~= br then return KEEP_RANK[ar] < KEEP_RANK[br] end
+-- The Make room list: one row per stack, the one to destroy first on top. Protected, quest and equipment-set
+-- stacks are never offered; stacks with no price follow every priced one.
+function BagLogic.makeRoom(stacks, opts, isProtected)
+    local out = {}
+    for _, e in ipairs(stacks) do
+        local v, why = BagLogic.worth(e, opts, isProtected and isProtected(e.itemID))
+        if v or why == "no price" then out[#out + 1] = { e = e, worth = v, won = why } end
+    end
+    table.sort(out, function(a, b)
+        if (a.worth ~= nil) ~= (b.worth ~= nil) then return a.worth ~= nil end
+        if a.worth and a.worth ~= b.worth then return a.worth < b.worth end
+        local an, bn = a.e.name or "", b.e.name or ""
+        if an ~= bn then return an < bn end
+        if a.e.bag ~= b.e.bag then return (a.e.bag or 0) < (b.e.bag or 0) end
+        return (a.e.slot or 0) < (b.e.slot or 0)
+    end)
+    return out
 end
 
 local function sortItems(list, sortKey, descending)
     table.sort(list, function(a, b)
         local av, bv
-        if sortKey == "worth" then
-            local before = worthBefore(a, b, descending)
-            if before ~= nil then return before end
-        end
         if sortKey == "count" then av, bv = a.count or 1, b.count or 1
         elseif sortKey == "profit" then
             local o = ns.db and ns.db().opts or {}
@@ -368,10 +367,6 @@ end
 -- nothing under them.
 function BagLogic.rows(entries, tree, selected, matches, opts)
     opts = opts or {}
-    if opts.sortKey == "worth" then
-        local all = BagLogic.rows(entries, tree, selected, matches, { hideEmpty = true })
-        return BagLogic.destroyOrder(all, opts)
-    end
     if songbookPick(selected) then entries = picked(entries, selected) end
     local by = {}
     local loading = {}
@@ -441,27 +436,6 @@ function BagLogic.rows(entries, tree, selected, matches, opts)
     if not selected and #loading > 0 then
         out[#out + 1] = { kind = "category", node = { key = "gfas:loading", name = "Loading", children = {} }, count = #loading, depth = 0 }
         for _, e in ipairs(loading) do out[#out + 1] = { kind = "item", e = e, depth = 0 } end
-    end
-    return out
-end
-
--- Sorted by Worth, the rows drop their categories: what to destroy first is one list across every category.
-function BagLogic.destroyOrder(rows, opts)
-    local items = {}
-    for _, r in ipairs(rows) do
-        if r.kind == "item" and not r.stack then items[#items + 1] = r.e end
-    end
-    sortItems(items, "worth", opts.descending)
-    local out = { { kind = "category", node = { key = "gfas:worth", name = "By worth, cheapest first", children = {} },
-        count = #items, depth = 0 } }
-    if opts.descending then out[1].node.name = "By worth, dearest first" end
-    for _, e in ipairs(items) do
-        out[#out + 1] = { kind = "item", e = e, depth = 0 }
-        if e.stacks and #e.stacks > 1 and opts.openStacks and opts.openStacks[BagLogic.stackKey(e)] then
-            for i, st in ipairs(e.stacks) do
-                out[#out + 1] = { kind = "item", e = st, depth = 0, stack = true, parent = e, index = i }
-            end
-        end
     end
     return out
 end

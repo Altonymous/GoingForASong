@@ -130,7 +130,7 @@ end
 local ACT_W = #BagLogic.ACTIONS * (ACT_SIZE + ACT_GAP) + 10
 -- the fourth field marks a column of the item lists only: History and the logs have no use for it
 local COLS = { { "tags", "Tags", 110, true }, { "ilvl", "iLvl", 44, true }, { "req", "Req", 44, true }, { "count", "#", 50 },
-    { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 }, { "worth", "Worth", 90, true } }
+    { "vendor", "Vendor", 96 }, { "ah", "Auction", 96 }, { "profit", "Profit", 90 } }
 local HIDDEN_AT_FIRST = { req = true }
 -- nothing can be done to an item while it is in the bank, so the bank has no Actions column
 if hasActs then COLS[#COLS + 1] = { "actions", "Actions", ACT_W } end
@@ -220,11 +220,6 @@ end
 
 local function cell(e, key)
     local count = e.count or 1
-    if key == "worth" then
-        local v, why = BagLogic.worth(e, db().opts, db().ignore[e.itemID] ~= nil)
-        if not v then return "|cff8898a8" .. why .. "|r", "" end
-        return Logic.money(v), why
-    end
     if key == "count" then
         local stacks = e.stacks and #e.stacks or 1
         return count > 1 and tostring(count) or "", stacks > 1 and (stacks .. " stacks") or ""
@@ -1703,7 +1698,7 @@ end
 
 -- Right-click a column header: show or hide the value columns, or put every column back as it started
 local HIDEABLE = { { "tags", "Tags" }, { "ilvl", "iLvl" }, { "req", "Required level" }, { "count", "#" }, { "vendor", "Vendor" },
-    { "ah", "Auction" }, { "profit", "Profit" }, { "worth", "Worth" } }
+    { "ah", "Auction" }, { "profit", "Profit" } }
 if hasActs then HIDEABLE[#HIDEABLE + 1] = { "actions", "Actions" } end
 function bags.columnMenu(anchor)
     local m = bags.colMenu
@@ -2327,6 +2322,128 @@ function bags.paintBuyback()
     p:Show()
 end
 
+-- Away from every activity spot, Make room sits where the Buyback panel does: the bag stacks to destroy first, top
+-- row first. Only plain bags, since destroying from the reagent bag or a profession bag frees none of the room you need.
+local MR_W = 280
+
+local function makeRoomOn()
+    return hasActs and not bags.offline and not bags.viewing and ns.where() == nil and bags.frame and bags.frame:IsShown()
+end
+
+local function plainStacks()
+    local plain = {}
+    for bag = 0, NUM_BAG_SLOTS or 4 do
+        local _, family = C_Container.GetContainerNumFreeSlots(bag)
+        plain[bag] = (family or 0) == 0
+    end
+    local out = {}
+    for _, e in ipairs(bags.entries or {}) do
+        for _, st in ipairs(e.stacks or { e }) do
+            if st.bag and plain[st.bag] then out[#out + 1] = st end
+        end
+    end
+    return out
+end
+
+local function makeRoomPanel()
+    if bags.makeRoomPanel then return bags.makeRoomPanel end
+    local p = CreateFrame("Frame", "GoingForASongMakeRoomPanel", bags.frame)
+    p:SetWidth(MR_W)
+    p:SetPoint("TOPLEFT", bags.frame, "TOPRIGHT", 4, 0)
+    p:EnableMouse(true)
+    local bg = Skin.tex(p, "BACKGROUND", "bg")
+    bg:SetAllPoints()
+    Skin.border(p)
+    local topLine = Skin.tex(p, "BORDER", "accent")
+    topLine:SetPoint("TOPLEFT")
+    topLine:SetPoint("TOPRIGHT")
+    topLine:SetHeight(2)
+    topLine:SetAlpha(0.6)
+    p.title = Skin.fs(p, 13, "text", "LEFT")
+    p.title:SetPoint("TOPLEFT", BB_PAD, -BB_PAD)
+    p.title:SetText("Make room")
+    p.count = Skin.fs(p, 12, "dim", "RIGHT")
+    p.count:SetPoint("TOPRIGHT", -BB_PAD, -BB_PAD)
+    p.hint = Skin.fs(p, 11, "dim", "LEFT")
+    p.hint:SetWidth(MR_W - 2 * BB_PAD)
+    p.rows = {}
+    bags.makeRoomPanel = p
+    return p
+end
+
+local function makeRoomRow(p, i)
+    local r = p.rows[i]
+    if r then return r end
+    r = CreateFrame("Button", nil, p)
+    r:SetHeight(BB_ROW)
+    r:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -(BB_PAD + 22 + (i - 1) * BB_ROW))
+    r:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+    local hl = r:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.08)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(26, 26)
+    r.icon:SetPoint("LEFT", BB_PAD, 0)
+    r.worth = Skin.fs(r, 12, "text", "RIGHT")
+    r.worth:SetPoint("TOPRIGHT", -BB_PAD, -4)
+    r.won = Skin.fs(r, 10, "dim", "RIGHT")
+    r.won:SetPoint("BOTTOMRIGHT", -BB_PAD, 4)
+    r.name = Skin.fs(r, 12, "text", "LEFT")
+    r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
+    r.name:SetPoint("RIGHT", r, "RIGHT", -96, 0)
+    r.name:SetWordWrap(false)
+    r:SetScript("OnClick", function(self)
+        if self.e and linkClick() then linkToChat(self.e.link) end
+    end)
+    r:SetScript("OnEnter", function(self)
+        if not self.e then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if self.e.link then GameTooltip:SetHyperlink(self.e.link) else GameTooltip:AddLine(self.e.name or "?") end
+        GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    p.rows[i] = r
+    return r
+end
+
+function bags.paintMakeRoom()
+    if bags.makeRoomBtn then bags.makeRoomBtn:SetShown(makeRoomOn() and true or false) end
+    if not (bags.makeRoomOpen and makeRoomOn()) then
+        if bags.makeRoomPanel then bags.makeRoomPanel:Hide() end
+        return
+    end
+    local p = makeRoomPanel()
+    p:SetHeight(bags.frame:GetHeight())
+    local d = db()
+    local list = BagLogic.makeRoom(plainStacks(), d.opts, function(id) return d.ignore[id] ~= nil end)
+    p.count:SetText(#list == 1 and "1 stack" or (#list .. " stacks"))
+    local fits = math.max(0, math.floor((bags.frame:GetHeight() - BB_PAD - 22 - 40) / BB_ROW))
+    local n = math.min(#list, fits)
+    for i = 1, n do
+        local it, r = list[i], makeRoomRow(p, i)
+        local e = it.e
+        local q = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[e.quality or 1]
+        r.e = e
+        r.icon:SetTexture(e.icon)
+        r.name:SetText((q and q.hex or "|cffffffff") .. (e.name or "?") .. "|r" .. ((e.count or 1) > 1 and ("  |cff8898a8x" .. e.count .. "|r") or ""))
+        r.worth:SetText(it.worth and Logic.money(it.worth) or "|cff8898a8no price|r")
+        r.won:SetText(it.worth and it.won or "")
+        r:Show()
+    end
+    for i = n + 1, #p.rows do p.rows[i].e = nil; p.rows[i]:Hide() end
+    p.hint:ClearAllPoints()
+    p.hint:SetPoint("TOPLEFT", p, "TOPLEFT", BB_PAD, -(BB_PAD + 22 + n * BB_ROW + 8))
+    if #list == 0 then p.hint:SetText("Nothing to offer: every stack is protected, a quest item or in a set.")
+    elseif #list > n then p.hint:SetText("Destroy the top row first. " .. (#list - n) .. " more not shown, each worth more or unpriced.")
+    else p.hint:SetText("Destroy the top row first. Protected, quest and set items are left out.") end
+    p:Show()
+end
+
+function bags.toggleMakeRoom()
+    bags.makeRoomOpen = not bags.makeRoomOpen
+    bags.paintMakeRoom()
+end
+
 function bags.update()
     -- protecting or unprotecting a grey at a merchant changes whether the game's Sell All Junk may be pressed
     if ns.holdJunkButton then ns.holdJunkButton() end
@@ -2460,6 +2577,7 @@ function bags.update()
         ns.postRefresh()
     end
     bags.paintBuyback()
+    bags.paintMakeRoom()
     if ns.paintMailPanel then ns.paintMailPanel() end
     if ns.paintInboxPanel then ns.paintInboxPanel() end
 end
@@ -2523,6 +2641,12 @@ function bags.build()
     bags.titleText:SetPoint("LEFT", top, "LEFT", 10, 0)
     bags.freeText = Skin.fs(top, 16, "dim", "LEFT")
     bags.freeText:SetPoint("LEFT", bags.titleText, "RIGHT", 10, 0)
+    if hasActs then
+        bags.makeRoomBtn = Skin.button(top, "Make room", 90, 22, 11)
+        bags.makeRoomBtn:SetPoint("LEFT", bags.freeText, "RIGHT", 12, 0)
+        bags.makeRoomBtn:SetScript("OnClick", function() bags.toggleMakeRoom() end)
+        bags.makeRoomBtn:Hide()
+    end
 
     local close = CreateFrame("Button", nil, top)
     close:SetPoint("RIGHT", top, "RIGHT", -12, 0)
@@ -2763,8 +2887,7 @@ function bags.build()
             -- History keeps its own sort: its columns mean other things
             local kf, df = "sortKey", "descending"
             if inHistory() then kf, df = "histSort", "histDesc" end
-            -- Worth is for finding what to destroy, so its first click puts the cheapest at the top
-            local textCol = self.key == "name" or (kf == "histSort" and self.key == "vendor") or self.key == "worth"
+            local textCol = self.key == "name" or (kf == "histSort" and self.key == "vendor")
             if s[kf] ~= self.key then s[kf], s[df] = self.key, not textCol
             elseif s[df] == (not textCol) then s[df] = not s[df]
             else s[kf], s[df] = nil, nil end

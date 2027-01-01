@@ -2363,9 +2363,25 @@ do
     bagItems[6] = nil
     Enum, C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots = savedEnum, slots, free
 
-    check(ns.bags.itemCell({ itemID = 99, count = 1, vendorUnit = 0 }, "worth"):find("no price", 1, true),
-        "Worth says no price, not zero, for an item with neither price")
-    check(ns.bags.itemCell({ itemID = 98, count = 3, vendorUnit = 7 }, "worth") ~= "", "and a vendor total for one with a price")
+    do
+        local B = ns.bags
+        if not B.frame:IsShown() then ns.toggleBags() end
+        B.update()
+        check(B.makeRoomBtn:IsShown(), "away from every spot the bags offer Make room")
+        B.makeRoomBtn:GetScript("OnClick")(B.makeRoomBtn)
+        local p = B.makeRoomPanel
+        local shown, set = 0, false
+        for _, r in ipairs(p and p.rows or {}) do
+            if r:IsShown() then
+                shown = shown + 1
+                if r.e.itemID == 2 then set = true end
+            end
+        end
+        check(p and p:IsShown() and shown > 0, "and it opens a list of stacks")
+        check(not set, "leaving out gear in an equipment set")
+        B.makeRoomBtn:GetScript("OnClick")(B.makeRoomBtn)
+        check(not p:IsShown(), "a second click closes it")
+    end
     check(ns.bags.bankBtn, "the bags window has a Bank icon")
     -- the Hearthstone is protected and anchored along the divider's chain; a bare texture there breaks the build
     check(rawget(ns.bags.topDivider, "line"), "the top bar divider is a frame, not a texture")

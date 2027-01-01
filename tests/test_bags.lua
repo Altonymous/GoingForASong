@@ -324,22 +324,21 @@ do
     eq(select(2, B.worth({ count = 1, vendorUnit = 10, inSet = true }, o)), "in a set", "gear in a set is kept out")
     eq(select(2, B.worth({ count = 1, vendorUnit = 10 }, o, true)), "protected", "a protected item is kept out")
 
-    ns.db = function() return { opts = o, ignore = { [7] = 0 } } end
-    local bag = { { itemID = 1, name = "Linen", category = "materials", count = 20, vendorUnit = 1 },
-        { itemID = 2, name = "Tent", category = "camp", count = 1, vendorUnit = 500 },
-        { itemID = 3, name = "Mystery", category = "supplies", count = 1, vendorUnit = 0 },
-        { itemID = 4, name = "Bread", category = "supplies", count = 5, vendorUnit = 1, ahUnit = 10 },
-        { itemID = 5, name = "Letter", category = "supplies", count = 1, vendorUnit = 0, classID = 12 },
-        { itemID = 7, name = "Lucky Charm", category = "camp", count = 1, vendorUnit = 1 } }
-    local r = B.rows(bag, tree, nil, nil, { sortKey = "worth", collapsed = { supplies = true } })
-    eq(r[1].node.name, "By worth, cheapest first", "one list across every category")
+    local bag = { { itemID = 1, name = "Linen", count = 20, vendorUnit = 1, bag = 0, slot = 1 },
+        { itemID = 1, name = "Linen", count = 2, vendorUnit = 1, bag = 1, slot = 4 },
+        { itemID = 2, name = "Tent", count = 1, vendorUnit = 500 },
+        { itemID = 3, name = "Mystery", count = 1, vendorUnit = 0 },
+        { itemID = 4, name = "Bread", count = 5, vendorUnit = 1, ahUnit = 10 },
+        { itemID = 5, name = "Letter", count = 1, vendorUnit = 0, classID = 12 },
+        { itemID = 6, name = "Set Boots", count = 1, vendorUnit = 2, inSet = true },
+        { itemID = 7, name = "Lucky Charm", count = 1, vendorUnit = 1 } }
+    local list = B.makeRoom(bag, o, function(id) return id == 7 end)
     local order = {}
-    for i = 2, #r do order[#order + 1] = r[i].e.name end
-    eq(table.concat(order, ","), "Linen,Bread,Tent,Mystery,Letter,Lucky Charm",
-        "cheapest whole stack first, then no price, quest and protected, even from a collapsed category")
-    r = B.rows(bag, tree, nil, nil, { sortKey = "worth", descending = true })
-    eq(r[2].e.name .. "," .. r[5].e.name, "Tent,Mystery", "dearest first still puts the unpriced after the priced")
-    ns.db = nil
+    for _, r in ipairs(list) do order[#order + 1] = r.e.name .. (r.worth and (":" .. r.worth) or "") end
+    eq(table.concat(order, ","), "Linen:2,Linen:20,Bread:47,Tent:500,Mystery",
+        "one row per stack, cheapest first, no price after; protected, quest and set gear left out")
+    eq(list[3].won, "auction", "each row says which price won")
+    eq(list[5].won, "no price", "and an unpriced stack says so")
 end
 eq(B.slotTakes(5, "INVTYPE_ROBE"), true, "a robe swaps with a chest piece")
 eq(B.slotTakes(16, "INVTYPE_2HWEAPON"), true, "a two-hander takes the main hand")
