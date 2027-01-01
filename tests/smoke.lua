@@ -2891,6 +2891,36 @@ do
     local names = {}
     for _, c in ipairs(ns.nameCandidates()) do names[c.name] = c.why end
     check(names.Mira == "Battle.net friend, Tailoring", "and so do the names suggested as you type")
+    local function setting(key)
+        for _, sec in ipairs(ns.SETTINGS) do
+            for _, it in ipairs(sec.widgets or {}) do if it.row.check == key then return it.w.check end end
+        end
+    end
+    local realTell, tells = ns.tellFriends, 0
+    ns.tellFriends = function() tells = tells + 1 end
+    local grey, share = setting("grayOn"), setting("shareProfessions")
+    local greyWas = ns.db().opts.grayOn
+    grey:SetChecked(not greyWas)
+    grey:GetScript("OnClick")(grey)
+    check(tells == 0, "changing another setting tells no one")
+    ns.db().opts.grayOn = greyWas
+    SaibaSelloutDB.shareProfessions = false
+    share:SetChecked(true)
+    share:GetScript("OnClick")(share)
+    check(tells == 1 and SaibaSelloutDB.shareProfessions == true, "turning sharing on tells friends")
+    ns.tellFriends = realTell
+    local before = #sent
+    local profsWas = ns.db().professions
+    GetProfessions = function() return 1 end
+    GetProfessionInfo = function() return "Tailoring", nil, 50, 300, 0, 0, 197 end
+    ns.db().professions = { [197] = 50 }
+    ns.recordProfessions()
+    check(#sent == before, "friends are not told again while the professions are the same")
+    GetProfessionInfo = function() return "Mining", nil, 50, 300, 0, 0, 186 end
+    ns.recordProfessions()
+    check(#sent == before + 1 and sent[#sent][3] == "P1:186", "a change of professions tells friends again")
+    GetProfessions, GetProfessionInfo = nil, nil
+    ns.db().professions = profsWas
     BNGetNumFriends, BNSendGameData = nil, nil
     SaibaSelloutDB.friendProfessions, SaibaSelloutDB.shareProfessions = {}, nil
 end

@@ -53,6 +53,7 @@ local SECTIONS = {
                 tip = "The mailbox is used from this window's Mail and Inbox views. Turn off to see the game's own window too." },
         } },
         { check = "shareProfessions", account = true, label = "Share professions with Battle.net friends",
+            onChange = function(on) if on and ns.tellFriends then ns.tellFriends() end end,
             tip = "Tells Battle.net friends who use Going for a Song which professions your characters have, so their Mail to can suggest you. What friends share is shown either way." },
         { label = "Disenchanter", name = "disenchanter", account = true,
             tip = "Who you mail gear to for disenchanting, for every character. Left empty, it is your one other character who is an Enchanter, if there is exactly one." },
@@ -89,7 +90,6 @@ local function changed()
     if ns.applyMinimap then ns.applyMinimap() end
     if ns.applyScale then ns.applyScale() end
     if ns.applyGameMail then ns.applyGameMail() end
-    if SaibaSelloutDB.shareProfessions and ns.tellFriends then ns.tellFriends() end
     if ns.bags.frame and ns.bags.frame:IsShown() then ns.updateBags() end
     if ns.settingsPanel then ns.settingsPanel.paint() end
 end
@@ -143,6 +143,7 @@ local function buildRow(parent, row, y, width)
             if row.invert then on = not on end
             store(row)[row.check] = on
             changed()
+            if row.onChange then row.onChange(on) end
         end)
         tipOn(c, row.label, row.tip)
         w.check = c

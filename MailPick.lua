@@ -39,6 +39,8 @@ local function suggestions(itemID)
 end
 
 -- What this character can do, kept in its profile so the others can guess who uses an item
+local told = {}
+
 function ns.recordProfessions()
     if not (GetProfessions and GetProfessionInfo) then return end
     local got = {}
@@ -51,7 +53,13 @@ function ns.recordProfessions()
             if skillLine then got[skillLine] = level or 1 end
         end
     end
+    local changed = Logic.encodeProfessions(got) ~= Logic.encodeProfessions(db().professions)
     db().professions = got
+    -- friends already told hear again only when the professions themselves change
+    if changed and next(told) then
+        told = {}
+        ns.tellFriends()
+    end
 end
 
 function ns.disenchanterFor()
@@ -93,7 +101,6 @@ end
 
 -- Each friend's game account hears this character's professions once a session, and answers once in turn. It is a
 -- sync, so nothing goes out until the gamer says yes (shareProfessions nil is not asked yet).
-local told = {}
 local function tell(gameAccountID)
     if SaibaSelloutDB.shareProfessions ~= true then return end
     if told[gameAccountID] or not BNSendGameData then return end
