@@ -19,10 +19,6 @@ local function threat()
         and C_Spell.IsCurrentSpell(DISENCHANT) then return "disenchanted" end
 end
 
-local function say(link, what, part)
-    local whose = part and (part .. " of it are protected") or "is protected"
-    print(("|cffffd100Going for a Song|r: %s %s: it is not %s."):format(link or "That item", whose, what))
-end
 
 -- how many of a partly protected row's item are held back, by guard
 local partOf = setmetatable({}, { __mode = "k" })
@@ -66,11 +62,11 @@ local function guardFor(r)
         -- a right-click that would sell or post asks first, the same as the row's Vendor or Auction button
         local act = ({ vendor = "vendor", auction = "auction" })[ns.where()]
         if act and button == "RightButton" and ns.onProtectedClick then return ns.onProtectedClick(r, act) end
-        say(e.link, threat() or "sold", partOf[g])
+        ns.alert("Protected")
     end)
     g:SetScript("OnDragStart", function()
         local e = r.rec and r.rec.e
-        if e then say(e.link, threat() or "sold", partOf[g]) end
+        if e then ns.alert("Protected") end
     end)
     -- the guard hides the game's sell cursor, so it is shown again where a right-click still sells some
     g:SetScript("OnEnter", function()
@@ -111,7 +107,7 @@ local function onDelete()
     local kind, itemID, link = GetCursorInfo()
     if kind ~= "item" or not isProtected(itemID) then return end
     ClearCursor()
-    say(link, "destroyed")
+    ns.alert("Protected")
 end
 
 -- The game's Sell All Junk button sells every grey on the server and cannot be stopped without taint, so the
@@ -121,7 +117,7 @@ local function onSellAllJunk()
         for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and info.quality == 0 and isProtected(info.itemID) then
-                print(("|cffffd100Going for a Song|r: Sell All Junk sells %s even though it is protected."):format(info.hyperlink or "a grey"))
+                ns.alert(("Sell All Junk sells %s even though it is protected."):format(info.hyperlink or "a grey"))
             end
         end
     end

@@ -23,7 +23,7 @@ function ns.bankBags()
     return out
 end
 
-local function say(msg) print("|cff66ccffGoing for a Song:|r " .. msg) end
+local function say(msg) ns.alert("Going for a Song: " .. msg) end
 
 local function sortBank()
     if InCombatLockdown() then return say("the bank cannot be sorted in combat.") end

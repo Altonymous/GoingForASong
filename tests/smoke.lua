@@ -1274,11 +1274,13 @@ do
     MerchantFrame:Show(); ns.merchantOpen = true
     ns.updateBags()
     check(r.guard and r.guard:IsShown(), "at a vendor a guard takes its clicks")
-    local said
+    local said, chat
     local p = print
-    print = function(m) said = m end
+    print = function(m) chat = m end
+    UIErrorsFrame = { AddMessage = function(_, m) said = m end }
     r.guard:GetScript("OnClick")(r.guard, "LeftButton")
-    check(said and said:find("not sold", 1, true), "and a left-click says it is not sold")
+    check(said == "Protected" and chat == nil, "and a left-click says Protected at the top of the screen, not in chat")
+    UIErrorsFrame = nil
     r.guard:GetScript("OnClick")(r.guard, "RightButton")
     print = p
     check(ns.protectConfirm and ns.protectConfirm:IsShown(), "a right-click asks before selling it")

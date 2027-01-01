@@ -39,7 +39,7 @@ local function iconButton(parent, icon, label, onClick, sub)
     return b
 end
 
-local function say(msg) print("|cff66ccffGoing for a Song:|r " .. msg) end
+local function say(msg) ns.alert("Going for a Song: " .. msg) end
 
 function ns.sortBags()
     if InCombatLockdown() then return say("bags cannot be sorted in combat.") end

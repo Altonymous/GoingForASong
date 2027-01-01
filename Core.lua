@@ -88,6 +88,11 @@ local view = setmetatable({}, {
 local function db() return view end
 ns.db = db
 
+-- the game's own red line at the top of the screen, where "Inventory is full" shows, so nothing goes to chat
+function ns.alert(msg)
+    if UIErrorsFrame then UIErrorsFrame:AddMessage(msg, 1, 0.1, 0.1) end
+end
+
 -- Saved data from before settings were per character belongs to the character that first loads it;
 -- the old ignore list stays hidden on every character until the gamer narrows it.
 local function migrate()
@@ -616,19 +621,13 @@ local function itemName(e) return e.name or ("item " .. e.itemID) end
 -- Repair All would also pay for gear that is going to a vendor, so only what still profits at auction is offered.
 local function repairNow(list)
     if not ns.merchantOpen or InCombatLockdown() then return end
-    local done, spent = {}, 0
     for _, e in ipairs(list) do
         local still = C_Container.GetContainerItemID(e.bag, e.slot) == e.itemID
         if still and GetMoney() >= e.repair then
             ShowRepairCursor()
             C_Container.PickupContainerItem(e.bag, e.slot)
             HideRepairCursor()
-            spent = spent + e.repair
-            done[#done + 1] = itemName(e)
         end
-    end
-    if #done > 0 then
-        print("|cff66ccffGoing for a Song:|r repaired for auction (" .. Logic.money(spent) .. "): " .. table.concat(done, ", "))
     end
     ns.refresh()
 end
@@ -672,7 +671,7 @@ function ns.buyBack(rec)
             return
         end
     end
-    print("|cff66ccffGoing for a Song:|r " .. (sale.name or "that item") .. " is no longer in the merchant's buyback list.")
+    ns.alert("Going for a Song: " .. (sale.name or "that item") .. " is no longer in the merchant's buyback list.")
 end
 
 local lastWhisper
@@ -726,10 +725,7 @@ end
 function ns.refresh()
     ns.lastRescan = time()
     ns.scan()
-    local dropped = Logic.dropLosers(db(), ns.entries or {}, db().opts)
-    if #dropped > 0 then
-        print("|cff66ccffGoing for a Song:|r off the auction queue, a vendor pays more now: " .. table.concat(dropped, ", "))
-    end
+    Logic.dropLosers(db(), ns.entries or {}, db().opts)
     ns.updateBags()
 end
 

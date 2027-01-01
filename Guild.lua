@@ -331,7 +331,7 @@ end
 
 local function popup(which)
     if StaticPopupDialogs and StaticPopupDialogs[which] then StaticPopup_Show(which)
-    else say("this client has no guild bank money window.") end
+    else ns.alert("Going for a Song: this client has no guild bank money window.") end
 end
 
 function ns.buildGuildFoot(foot, w)
@@ -401,7 +401,7 @@ function ns.guildGameOnly()
         gb:EnableMouse(true)
     end
     if guild.frame then guild.frame:Hide() end
-    say("the game's own guild bank is back until you reload; /gfas debug guild still records its events.")
+    ns.alert("Going for a Song: the game's own guild bank is back until you reload.")
 end
 
 local closing, closed
