@@ -2370,9 +2370,18 @@ do
         local h = B.makeRoomHandle
         check(h and h:IsShown(), "away from every spot the bags have a Make room handle on the right")
         local function settle(panel) local step = panel:GetScript("OnUpdate"); if step then step(panel, 1) end end
+        check(h.text and h.text:GetText() == ">", "closed, the handle is only the sidebar's chevron, pointing out")
+        check(type(h.label) ~= "table" and h:GetHeight() < 40, "with no Make room lettering on it")
+        local handleTip = {}
+        local addTip = GameTooltip.AddLine
+        GameTooltip.AddLine = function(_, line) handleTip[#handleTip + 1] = line end
+        h:GetScript("OnEnter")(h)
+        GameTooltip.AddLine = addTip
+        check(handleTip[1] == "Make room", "pointing at it names it Make room")
         h:GetScript("OnClick")(h)
         local p = B.makeRoomPanel
         settle(p)
+        check(h.text and h.text:GetText() == "<", "open, the handle's chevron points back in")
         local shown, set = 0, false
         for _, r in ipairs(p and p.rows or {}) do
             if r:IsShown() then

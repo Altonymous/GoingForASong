@@ -672,6 +672,31 @@ local function euiArrow() return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOn
 -- the art points left: a half turn points it right (folded), a quarter turn down (open)
 local function turnArrow(t, open) t:SetRotation(open and math.pi / 2 or math.pi) end
 
+-- The sidebar's fold chevron; the Make room handle reuses it so both read as one control.
+local function chevron(btn, size, tip)
+    btn.arrow, btn.text = false, false
+    if euiArrow() then
+        btn.arrow = btn:CreateTexture(nil, "OVERLAY")
+        btn.arrow:SetSize(size, size)
+        btn.arrow:SetPoint("CENTER")
+        btn.arrow:SetTexture(EUI_ARROW)
+        btn.arrow:SetAlpha(0.4)
+    else
+        btn.text = Skin.fs(btn, 13, "dim", "CENTER")
+        btn.text:SetAllPoints()
+    end
+    btn:SetScript("OnEnter", function(self)
+        if self.arrow then self.arrow:SetAlpha(0.9) end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        tip(self)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function(self)
+        if self.arrow then self.arrow:SetAlpha(0.4) end
+        GameTooltip:Hide()
+    end)
+end
+
 local function headArrow(r)
     if r.hdrArrow then return r.hdrArrow end
     local t = r:CreateTexture(nil, "OVERLAY")
@@ -1516,31 +1541,13 @@ local function sideButton(i)
     b.fold = CreateFrame("Button", nil, b)
     b.fold:SetSize(16, SIDE_ROW_H)
     b.fold:SetPoint("RIGHT", b, "RIGHT", -4, 0)
-    b.fold.arrow, b.fold.text = false, false
-    if euiArrow() then
-        b.fold.arrow = b.fold:CreateTexture(nil, "OVERLAY")
-        b.fold.arrow:SetSize(10, 10)
-        b.fold.arrow:SetPoint("CENTER")
-        b.fold.arrow:SetTexture(EUI_ARROW)
-        b.fold.arrow:SetAlpha(0.4)
-    else
-        b.fold.text = Skin.fs(b.fold, 13, "dim", "CENTER")
-        b.fold.text:SetAllPoints()
-    end
+    chevron(b.fold, 10, function()
+        GameTooltip:SetText(state().sideFold[b.key] and "Show its sub-categories" or "Hide its sub-categories")
+    end)
     b.fold:SetScript("OnClick", function()
         local folds = state().sideFold
         folds[b.key] = not folds[b.key] or nil
         bags.drawSide()
-    end)
-    b.fold:SetScript("OnEnter", function(self)
-        if self.arrow then self.arrow:SetAlpha(0.9) end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(state().sideFold[b.key] and "Show its sub-categories" or "Hide its sub-categories")
-        GameTooltip:Show()
-    end)
-    b.fold:SetScript("OnLeave", function(self)
-        if self.arrow then self.arrow:SetAlpha(0.4) end
-        GameTooltip:Hide()
     end)
     b.fold:SetScript("OnMouseWheel", function(_, delta) bags.scrollSide(-delta) end)
     b:SetScript("OnReceiveDrag", function(self) bags.fileDropped(self) end)
@@ -2505,26 +2512,21 @@ local function makeRoomHandle()
     if bags.makeRoomHandle then return bags.makeRoomHandle end
     local p = makeRoomPanel()
     local h = CreateFrame("Button", "GoingForASongMakeRoomHandle", bags.frame)
-    h:SetSize(22, 120)
+    h:SetSize(16, SIDE_ROW_H)
     h:SetPoint("TOPLEFT", p, "TOPRIGHT", 0, -60)
-    local bg = Skin.tex(h, "BACKGROUND", "bg")
-    bg:SetAllPoints()
-    Skin.border(h)
-    h.arrow = Skin.fs(h, 12, "accent", "CENTER")
-    h.arrow:SetPoint("TOP", 0, -6)
-    h.label = Skin.fs(h, 10, "text", "CENTER")
-    h.label:SetPoint("TOP", h.arrow, "BOTTOM", 0, -4)
-    h.label:SetText(("MAKE ROOM"):gsub("(.)", "%1\n"):sub(1, -2))
-    h:SetScript("OnClick", function() bags.toggleMakeRoom() end)
-    h:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    chevron(h, 10, function()
         GameTooltip:AddLine("Make room")
         GameTooltip:AddLine("The stacks to destroy first, cheapest on top.", 0.8, 0.8, 0.8, true)
-        GameTooltip:Show()
     end)
-    h:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    h:SetScript("OnClick", function() bags.toggleMakeRoom() end)
     bags.makeRoomHandle = h
     return h
+end
+
+-- The art points left: untouched it points back in (open), a half turn points out (closed).
+local function paintHandle(h, open)
+    if h.arrow then h.arrow:SetRotation(open and 0 or math.pi)
+    else h.text:SetText(open and "<" or ">") end
 end
 
 local function slide(p, open)
@@ -2556,7 +2558,7 @@ function bags.paintMakeRoom()
     end
     local h, p = makeRoomHandle(), makeRoomPanel()
     h:Show()
-    h.arrow:SetText(bags.makeRoomOpen and "<" or ">")
+    paintHandle(h, bags.makeRoomOpen)
     if not bags.makeRoomOpen then
         if p:IsShown() and p.target ~= 1 then slide(p, false) end
         return
