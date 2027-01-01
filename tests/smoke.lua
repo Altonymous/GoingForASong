@@ -47,6 +47,12 @@ end
 function Frame.SetParent(self, p) self.parent = p end
 function Frame.SetID(self, id) self.id = id end
 function Frame.SetAlpha(self, a) self.alpha = a end
+function Frame.SetPoint(self, point, rel, relPoint, x, y)
+    local list = rawget(self, "anchors") or {}
+    list[#list + 1] = { point = point, rel = rel, relPoint = relPoint, x = x, y = y }
+    self.anchors = list
+end
+function Frame.ClearAllPoints(self) self.anchors = nil end
 function Frame.GetID(self) return rawget(self, "id") or 0 end
 
 function CreateFrame(kind, name, parent, template)
@@ -863,7 +869,7 @@ do
         StaticPopup_Show = realShow
         check(shown == "GOINGFORASONG_POST_LOSS" and #posted == postedBefore, "a price under the vendor's asks before posting")
         ns.postRefresh()
-        check(P.status:GetText():find("Below vendor price", 1, true), "and warns in the panel")
+        check(P.note:GetText():find("Below vendor price", 1, true), "and warns in the panel")
         e.vendorUnit = vendor
     end
     GoingForASong_Post()
@@ -871,13 +877,43 @@ do
     local logged = #d.auctionLog
     fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED")
     check(B.postNextE.itemID == wasNext and #d.auctionLog == logged, "a dropped post stays queued and is not logged")
-    check(P.status:GetText():find("Not posted", 1, true), "and says it was not posted")
+    check(P.note:GetText():find("Not posted", 1, true) and P.note:IsShown(), "and says so in the price list")
+    check(P.noteRows > 0, "which gives up its bottom listings to the note instead of covering them")
+    -- how far a row's bottom sits above the Post button; text without a set height grows as real text would
+    local function abovePost(r)
+        for _, a in ipairs(rawget(r, "anchors") or {}) do
+            if a.point:find("BOTTOM") then
+                if a.rel == P.post then return a.y or 0 end
+                local h = a.relPoint:find("TOP") and (rawget(a.rel, "h") or (a.rel:GetText() ~= "" and 28 or 0)) or 0
+                return abovePost(a.rel) + h + (a.y or 0)
+            end
+        end
+    end
+    local function rowsAt()
+        return table.concat({ abovePost(P.profitL), abovePost(P.vals.profit), abovePost(P.vals.get), abovePost(P.vals.deposit) }, ",")
+    end
+    local noteRows = rowsAt()
+    check(rawget(P, "status") == nil, "there is no notice line above Post")
+    -- a clock behind the real one, so the hold has long ended when the real clock is put back
+    local realAfter, realTime, later, now = C_Timer.After, GetTime, {}, -10
+    C_Timer.After = function(_, fn) later[#later + 1] = fn end
+    GetTime = function() return now end
     C_AuctionHouse.IsThrottledMessageSystemReady = function() return false end
     ns.postRefresh()
-    check(P.status:GetText():find("busy", 1, true), "a busy auction house holds Post back")
+    check(P.post.text:GetText() == "Scanning..." and P.post.enabled == false, "a scan greys Post and it reads Scanning...")
+    check(not P.note:IsShown() and P.noteRows == 0, "with no scan notice in the price list")
+    check(rowsAt() == noteRows, "the Profit, You get and Deposit rows stay put")
     GoingForASong_Post()
     check(#posted == postedBefore + 1, "and nothing is posted while it is busy")
     C_AuctionHouse.IsThrottledMessageSystemReady = nil
+    now = now + 0.5
+    ns.postRefresh()
+    check(P.post.text:GetText() == "Scanning...", "it stays Scanning... in the gap between a scan's queries")
+    now = now + 0.2
+    for _, fn in ipairs(later) do fn() end
+    check(P.post.text:GetText() == "Post" and P.post.enabled, "and goes back to Post once the scan has ended")
+    check(not P.note:IsShown(), "pressing Post mid-scan leaves no notice behind")
+    C_Timer.After, GetTime = realAfter, realTime
     GoingForASong_Post()
     fire("AUCTION_HOUSE_AUCTION_CREATED")
     check(#posted == postedBefore + 2 and B.postNextE and B.postNextE.itemID ~= wasNext, "Post posts it and moves on to the next")

@@ -13,6 +13,11 @@ local offset, pool = 0, {}
 -- why the last Post failed, kept only while the same item is up
 local failure, failureFor
 
+-- passing states show on the Post button itself, so nothing appears and vanishes above it
+local function busyLabel(block)
+    return ({ [ns.AH_BUSY] = "Scanning...", [ns.AH_POSTING] = "Posting...", [ns.AH_CHECKING] = "Checking..." })[block or false]
+end
+
 local function coins(n)
     if not n then return "-" end
     if GetMoneyString then
@@ -92,11 +97,11 @@ local function paintTiers(e)
     local tiers = ns.priceTiers(e) or {}
     local state = ns.priceState(e)
     local at = followed(e, tiers)
-    local max = #panel.tiers
+    local max = math.max(1, #panel.tiers - (panel.noteRows or 0))
     offset = math.max(0, math.min(offset, #tiers - max))
     for i, row in ipairs(panel.tiers) do
         local n = i + offset
-        local t = tiers[n]
+        local t = i <= max and tiers[n] or nil
         row.tier = t
         if t then
             local yours = t.mine and "  |cff8898a8yours|r" or ""
@@ -163,6 +168,15 @@ function ns.postRefresh()
     local price = e.liveUnit
     local typing = panel.gold:HasFocus() or panel.silver:HasFocus() or panel.copper:HasFocus()
     if not typing then showPrice(price) end
+    local block = ns.postBlock(e)
+    local busy = busyLabel(block)
+    if failureFor ~= e.itemID then failure = nil end
+    local warn = not (failure or block) and belowVendor(e) and ("|cffffcc00Below vendor price (" .. coins(e.vendorUnit) .. " each): vendoring pays more.|r") or nil
+    local note = not busy and (block or failure or warn) or nil
+    panel.note:SetText(note or "")
+    panel.note:SetShown(note ~= nil)
+    -- the note takes the bottom of the price list, so the listings under it are left out rather than covered
+    panel.noteRows = note and math.ceil((panel.note:GetStringHeight() + 10) / TIER_H) or 0
     local tiers, at = paintTiers(e)
     panel.how:SetText(howWorkedOut(e, price, tiers, at))
     ns.postAge()
@@ -176,10 +190,7 @@ function ns.postRefresh()
     local profit = ea and math.floor(ea * qty + 0.5)
     panel.vals.profit:SetText(profit and ((profit >= 0 and "+" or "-") .. coins(math.abs(profit))) or "-")
     if profit and profit < 0 then panel.vals.profit:SetTextColor(1, 0.4, 0.4) else panel.vals.profit:SetTextColor(0.4, 0.85, 0.4) end
-    local block = ns.postBlock(e)
-    if failureFor ~= e.itemID then failure = nil end
-    local warn = not (failure or block) and belowVendor(e) and ("|cffffcc00Below vendor price (" .. coins(e.vendorUnit) .. " each): vendoring pays more.|r") or nil
-    panel.status:SetText(block or failure or warn or "")
+    panel.post.text:SetText(busy or "Post")
     panel.post:SetEnabled(block == nil)
     panel.post.text:SetTextColor(unpack(block and Skin.style.dim or Skin.style.accent))
 end
@@ -211,7 +222,8 @@ local function postNow()
     elseif res then
         done(true)
     else
-        failure, failureFor = ns.postFailure, e.itemID
+        -- a block is redrawn live and clears itself; kept as a failure it would outlast the scan that caused it
+        failure, failureFor = ns.postBlock(e) == nil and ns.postFailure or nil, e.itemID
         ns.postRefresh()
     end
 end
@@ -344,7 +356,7 @@ local function build()
     p.how:SetPoint("TOPLEFT", p.gold, "BOTTOMLEFT", 0, -4)
     p.how:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
 
-    -- bottom up: Skip, Post, the reason Post cannot run, then the profit block
+    -- bottom up: Skip, Post, then the profit block
     local third = (inner - 12) / 3
     p.skip = button(p, "Skip", third, BOX_H)
     p.skip:SetPoint("BOTTOMLEFT", PAD, PAD)
@@ -362,9 +374,6 @@ local function build()
     p.post:SetPoint("BOTTOMLEFT", p.skip, "TOPLEFT", 0, 6)
     p.post:SetScript("OnClick", GoingForASong_Post)
     tip(p.post, "Post", "Put this item up at the price and quantity above.", "GOINGFORASONG_POST")
-    p.status = label(p, "", 11)
-    p.status:SetPoint("BOTTOMLEFT", p.post, "TOPLEFT", 0, 6)
-    p.status:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
 
     p.vals = {}
     local function valRow(key, text, size, role, below, gap)
@@ -376,7 +385,7 @@ local function build()
         p.vals[key] = v
         return l
     end
-    local dep = valRow("deposit", "Deposit", 12, "dim", p.status, 8)
+    local dep = valRow("deposit", "Deposit", 12, "dim", p.post, 12)
     local get = valRow("get", "You get", 12, "dim", dep, 4)
     local profitL = valRow("profit", "Profit over vendor", 13, "text", get, 8)
     profitL:SetTextColor(0.85, 0.72, 0.29)
@@ -419,6 +428,9 @@ local function build()
     p.age:SetPoint("RIGHT", p.recheck, "LEFT", -6, 0)
     p.more = label(list, "", 11)
     p.more:SetPoint("BOTTOMLEFT", 10, 7)
+    p.note = label(list, "", 11)
+    p.note:SetPoint("BOTTOMLEFT", 10, FOOT_H + 6)
+    p.note:SetPoint("RIGHT", list, "RIGHT", -10, 0)
     p.empty = Skin.fs(list, 13, "dim", "CENTER")
     p.empty:SetPoint("TOPLEFT", 0, -HEAD_H - 14)
     p.empty:SetPoint("TOPRIGHT", 0, -HEAD_H - 14)

@@ -428,6 +428,34 @@ function ns.sellRow(e)
     return ns.stackedRow(e)
 end
 
+-- A scan is many queries and the system reads ready for a moment between each, so busy is held a little past
+-- the last not-ready reading: the notice and the greyed Post stay put for the whole scan instead of blinking.
+local BUSY_HOLD = 0.6
+local busyUntil, busyTimer = 0, false
+
+local function endBusySoon()
+    if busyTimer then return end
+    busyTimer = true
+    C_Timer.After(busyUntil - GetTime() + 0.05, function()
+        busyTimer = false
+        if GetTime() < busyUntil then return endBusySoon() end
+        if ns.postRefresh then ns.postRefresh() end
+    end)
+end
+
+local function ahBusy()
+    local a = ah()
+    if a.IsThrottledMessageSystemReady and not a.IsThrottledMessageSystemReady() then
+        busyUntil = GetTime() + BUSY_HOLD
+        endBusySoon()
+    end
+    return GetTime() < busyUntil
+end
+
+ns.AH_BUSY = "The auction house is busy (a scan may be running). Try again in a moment."
+ns.AH_POSTING = "Posting... waiting for the auction house to confirm it."
+ns.AH_CHECKING = "Checking the current auction house price..."
+
 -- why an item cannot be posted right now, or nil
 function ns.postBlock(e)
     if not atAH() then return "Open the auction house to post this item." end
@@ -437,15 +465,15 @@ function ns.postBlock(e)
     end
     if ns.available(e) <= 0 then return "You asked to keep all of this item, so nothing is above the keep amount." end
     if not (modern() or legacy()) then return "This game version gives this addon no way to post items." end
-    if pending then return "Posting... waiting for the auction house to confirm it." end
-    if modern() and ah().IsThrottledMessageSystemReady and not ah().IsThrottledMessageSystemReady() then
-        return "The auction house is busy (a scan may be running). Try again in a moment."
+    if pending then return ns.AH_POSTING end
+    if modern() and ahBusy() then
+        return ns.AH_BUSY
     end
     if modern() then
         local state, price = ns.priceState(e)
         price = picked[keyOf(e)] or price
         if sale[keyOf(e)] and sale[keyOf(e)].price then return nil end
-        if state == "checking" and not price then return "Checking the current auction house price..." end
+        if state == "checking" and not price then return ns.AH_CHECKING end
         if noLivePrice(state) and Logic.listingPrice(ns.historyPrice(e), db().opts) then return nil end
         if state == "none" then return "Nobody is selling this on the auction house and there is no earlier price, so there is nothing to follow. Click Check to look again." end
         if (state ~= "ready" and state ~= "checking") or not Logic.listingPrice(price, db().opts) then return "The auction house price has not been checked yet. Click Check." end
