@@ -155,7 +155,7 @@ do
     local d = L.fillAccount(L.fillProfile({}))
     d.profiles = { Me = L.fillProfile({}), Alt = L.fillProfile({}) }
     d.ignoreOwn = d.profiles.Me.ignore
-    d.ignore = setmetatable({}, { __index = function(_, id) return d.ignoreOwn[id] or d.ignoreAll[id] end })
+    d.ignore = setmetatable({}, { __index = function(_, id) return d.ignoreOwn[id] or L.everywhereFor(d, id, d.charName) end })
     L.setIgnored(d, 5, true)
     eq(L.ignoreScope(d, 5, 'Me'), 'This character', 'ignored here only')
     L.setIgnoreScope(d, 5, 'all', 'Me')
@@ -164,10 +164,20 @@ do
     L.setIgnoreScope(d, 5, { Alt = true }, 'Me')
     eq(L.ignoreScope(d, 5, 'Me'), 'Alt', 'ignored on Alt only')
     eq(#L.ignoreList(d), 0, 'not on this character list')
+    d.charName = 'Me'
+    local function everywhere(id, name) return L.everywhereFor(d, id, name) ~= nil end
     L.setIgnoreScope(d, 6, 'all', 'Me')
     L.setIgnored(d, 6, false)
     eq(d.ignore[6], nil, 'unprotecting an everywhere item lifts it on this character')
-    eq(d.profiles.Alt.ignore[6], true, 'and the other characters keep it')
+    eq(tostring(everywhere(6, 'Alt')) .. tostring(everywhere(6, 'NewAlt')), 'truetrue', 'and every other character, later ones too, keeps it')
+    eq(d.profiles.Alt.ignore[6], nil, 'kept everywhere, not copied to each character')
+    eq(L.ignoreScope(d, 6, 'Me'), 'All characters except this character', 'the scope names who it was lifted on')
+    eq(#L.ignoreList(d), 0, 'it leaves this character list')
+    L.setIgnored(d, 6, true)
+    eq(d.ignoreExcept[6], nil, 'protecting it again here takes this character off the exceptions')
+    L.setIgnored(d, 6, false)
+    L.setIgnoreScope(d, 6, 'none', 'Me')
+    eq(tostring(everywhere(6, 'Alt')) .. tostring(d.ignoreExcept[6]), 'falsenil', 'unprotecting for all characters clears both')
     d.profiles.Alt.ignore[7] = true
     L.setIgnored(d, 7, true)
     L.setIgnored(d, 7, false)

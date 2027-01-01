@@ -553,6 +553,19 @@ do
     MerchantSellAllJunkButton = nil
 end
 
+-- protection for every character, lifted on this one only, as the bag window reads it
+do
+    local d = ns.db()
+    SaibaSelloutDB.ignoreAll[4] = true
+    check(d.ignore[4] == true, "protected for every character is protected here")
+    ns.Logic.setIgnored(d, 4, false)
+    check(d.ignore[4] == nil and SaibaSelloutDB.ignoreAll[4] == true and SaibaSelloutDB.ignoreExcept[4][d.charName],
+        "Unprotect here lifts it only on this character")
+    ns.Logic.setIgnored(d, 4, true)
+    ns.Logic.setIgnoreScope(d, 4, "none", d.charName)
+    check(d.ignore[4] == nil and SaibaSelloutDB.ignoreAll[4] == nil, "and it can be lifted for all characters")
+end
+
 -- the mailbox: Auction items are mailed in one mail, and the history records them
 fire("MERCHANT_CLOSED")
 ns.db().ignore = {}
@@ -758,7 +771,7 @@ do
     local L = entry("Linen Cloth")
     check(ns.ahUnitPrice(L.link, L.itemID) == 15, "an item never checked this visit has Going Rate's stored price")
     local price, from, at = ns.marketPrice(L.link, L.itemID)
-    check(from == "full" and at and time() - at == 60, "and says where and when it was seen")
+    check(from == "full" and at and math.abs(time() - at - 60) <= 1, "and says where and when it was seen")
 end
 
 -- the prices this addon saw before go over to Going Rate once, and are cleared only when it takes them

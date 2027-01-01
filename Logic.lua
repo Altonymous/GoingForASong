@@ -7,7 +7,7 @@ Logic.AH_CUT = 0.05
 Logic.DEPOSIT_RATE = 0.2
 
 function Logic.accountDefaults()
-    return { chars = {}, profiles = {}, ignoreAll = {}, rulesets = {} }
+    return { chars = {}, profiles = {}, ignoreAll = {}, ignoreExcept = {}, rulesets = {} }
 end
 
 -- shared by the characters of one ruleset and faction, such as PvE and Horde: they share an auction house and mail
@@ -179,11 +179,24 @@ end
 
 local function ownIgnore(db) return db.ignoreOwn or db.ignore end
 
+-- Protection for every character, with the characters it was lifted on; the rest, later ones too, stay protected.
+local function excepted(db, id, name)
+    local ex = db.ignoreExcept and db.ignoreExcept[id]
+    return ex ~= nil and name ~= nil and ex[name] == true
+end
+
+function Logic.everywhereFor(db, id, name)
+    local v = db.ignoreAll and db.ignoreAll[id]
+    if v == nil or excepted(db, id, name) then return nil end
+    return v
+end
+
 function Logic.ignoreList(db)
     local ids, seen = {}, {}
     for _, t in ipairs({ ownIgnore(db), db.ignoreAll or {} }) do
         for id in pairs(t) do
-            if not seen[id] then seen[id] = true; ids[#ids + 1] = id end
+            local here = t ~= db.ignoreAll or not excepted(db, id, db.charName)
+            if here and not seen[id] then seen[id] = true; ids[#ids + 1] = id end
         end
     end
     table.sort(ids)
@@ -199,19 +212,21 @@ end
 -- rule: nil ignores for good, { days = n } until then, { levels = n } until the character gains n levels.
 -- It applies to this character only.
 function Logic.setIgnored(db, itemID, on, rule, now, level)
+    local ex = db.ignoreExcept and db.ignoreExcept[itemID]
     if not on then
-        local own = ownIgnore(db)
-        own[itemID] = nil
+        ownIgnore(db)[itemID] = nil
         Logic.unpark(db, itemID)
-        -- protection for every character is lifted only here: the other characters keep it
-        local all = db.ignoreAll and db.ignoreAll[itemID]
-        if all ~= nil then
-            db.ignoreAll[itemID] = nil
-            for _, p in pairs(db.profiles or {}) do
-                if p.ignore and p.ignore ~= own then p.ignore[itemID] = all end
-            end
+        -- protection for every character is lifted only on this one
+        if db.ignoreAll and db.ignoreAll[itemID] ~= nil and db.charName then
+            db.ignoreExcept = db.ignoreExcept or {}
+            db.ignoreExcept[itemID] = ex or {}
+            db.ignoreExcept[itemID][db.charName] = true
         end
         return
+    end
+    if ex and db.charName then
+        ex[db.charName] = nil
+        if next(ex) == nil then db.ignoreExcept[itemID] = nil end
     end
     ownIgnore(db)[itemID] = ignoreValue(rule, now, level)
     Logic.unqueueRisky(db, itemID)
@@ -239,6 +254,7 @@ function Logic.expireIgnores(db, now, level)
         for id, v in pairs(t) do
             if expired(v, now, level) then
                 t[id] = nil
+                if t == db.ignoreAll and db.ignoreExcept then db.ignoreExcept[id] = nil end
                 Logic.unpark(db, id)
             end
         end
@@ -246,7 +262,13 @@ function Logic.expireIgnores(db, now, level)
 end
 
 function Logic.ignoreScope(db, id, me)
-    if db.ignoreAll and db.ignoreAll[id] then return "All characters" end
+    if db.ignoreAll and db.ignoreAll[id] then
+        local ex = {}
+        for name in pairs(db.ignoreExcept and db.ignoreExcept[id] or {}) do ex[#ex + 1] = (name == me) and "this character" or name end
+        table.sort(ex)
+        if #ex == 0 then return "All characters" end
+        return "All characters except " .. table.concat(ex, ", ")
+    end
     local names = {}
     for name, p in pairs(db.profiles or {}) do
         if p.ignore[id] then names[#names + 1] = (name == me) and "This character" or name end
@@ -260,12 +282,12 @@ function Logic.ignoreSet(db, id, names)
     local set = {}
     for _, n in ipairs(names) do
         local p = db.profiles and db.profiles[n]
-        if (db.ignoreAll and db.ignoreAll[id]) or (p and p.ignore[id]) then set[n] = true end
+        if Logic.everywhereFor(db, id, n) or (p and p.ignore[id]) then set[n] = true end
     end
     return set
 end
 
--- scope: "me", "all", or a set of character names
+-- scope: "me", "all", "none" (unprotected on every character), or a set of character names
 function Logic.setIgnoreScope(db, id, scope, me)
     local own = ownIgnore(db)
     local v = (db.ignoreAll and db.ignoreAll[id]) or own[id]
@@ -276,6 +298,8 @@ function Logic.setIgnoreScope(db, id, scope, me)
     v = v or true
     own[id] = nil
     if db.ignoreAll then db.ignoreAll[id] = nil end
+    if db.ignoreExcept then db.ignoreExcept[id] = nil end
+    if scope == "none" then return end
     if scope == "all" then
         db.ignoreAll[id] = v
     elseif scope == "me" then

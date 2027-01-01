@@ -63,7 +63,7 @@ local ignoreView = setmetatable({}, {
     __index = function(_, id)
         local v = profile().ignore[id]
         if v ~= nil then return v end
-        return SaibaSelloutDB.ignoreAll[id]
+        return Logic.everywhereFor(SaibaSelloutDB, id, ns.me or UnitName("player"))
     end,
     __newindex = function(_, id, v) profile().ignore[id] = v end,
 })
@@ -72,6 +72,7 @@ local view = setmetatable({}, {
     __index = function(_, k)
         if k == "ignore" then return ignoreView end
         if k == "ignoreOwn" then return profile().ignore end
+        if k == "charName" then return ns.me or UnitName("player") or "Unknown" end
         if PROFILE_KEYS[k] then return profile()[k] end
         if RULE_KEYS[k] then return rules()[k] end
         return SaibaSelloutDB[k]
