@@ -814,7 +814,7 @@ local function fillRow(r, rec, width)
         and not BagLogic.slotTakes(ns.dropSlot(), select(4, C_Item.GetItemInfoInstant(rec.e.itemID)))
     -- an item with nothing spare above its protected amount is dimmed a little; its buttons still work, after a confirm
     local allKept = isItem and hasActs and (ctx.protected or (ctx.partProtect or 0) >= (ctx.held or 1))
-    local fade = (moved or noFit) and 0.35 or allKept and 0.8 or 1
+    local fade = (moved or noFit) and 0.35 or allKept and 0.5 or 1
     r.icon:SetAlpha(fade)
     r.name:SetAlpha(fade)
     for _, cl in ipairs(r.cells) do cl.main:SetAlpha(fade); cl.sub:SetAlpha(fade) end
@@ -913,7 +913,8 @@ local function fillRow(r, rec, width)
         elseif state().area == "gfas:vendor" and bags.repairStale and bags.repairStale[BagLogic.stackKey(e)] then
             tag = "  |cffffe14dprice over " .. (db().opts.repairFreshMins or 15) .. " min old: scan the auction house|r"
         end
-        r.name:SetText(qualityHex(e.quality) .. label .. "|r" .. tag)
+        -- nothing spare to act on: the name goes grey as well, as dimming alone is easy to miss
+        r.name:SetText((allKept and "|cff8a8a8a" or qualityHex(e.quality)) .. label .. "|r" .. tag)
         paintHeld(r.icon)
         if ns.placeGuard then ns.placeGuard(r, x, ctx.protected, ctx.partProtect) end
         rec.pick = hasActs and state().area == "gfas:auction" or false

@@ -957,6 +957,15 @@ do
     local faded
     for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.name == "Smoldering Rune" then faded = r.name.alpha end end
     check(faded and faded < 1, "and dims it")
+    local wasQ, wasIgnore, wasFilter = d.queue[5], d.ignore[5], B.footFilter
+    d.queue[5], d.ignore[5], B.footFilter = nil, true, nil
+    ns.updateBags()
+    local kept
+    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.name == "Smoldering Rune" then kept = r end end
+    check(kept and rawget(kept.icon, "alpha") == 0.5 and kept.name:GetText():find("|cff8a8a8a", 1, true),
+        "a protected item with nothing spare is dimmed to half, its name grey")
+    d.queue[5], d.ignore[5], B.footFilter = wasQ, wasIgnore, wasFilter
+    ns.updateBags()
     mail:GetScript("OnClick")(mail)
     check(#B.data > 2, "clicking again shows everything")
     B.moneyHit:GetScript("OnEnter")(B.moneyHit)
@@ -1430,7 +1439,8 @@ do
             if r.rec.e.itemID == 1 then headRow = r else other = other or r end
         end
     end
-    check(headRow and rawget(headRow.icon, "alpha") > 0.5, "a helm stays lit")
+    -- lit here means not faded for the held item (0.35); a protected item's own dim is 0.5
+    check(headRow and rawget(headRow.icon, "alpha") > 0.35, "a helm stays lit")
     check(other and (rawget(other.icon, "alpha") or 1) < 1, "the rest dim")
     check(B.dropWin and B.dropWin:IsShown(), "a Drop here window shows")
     local placed
