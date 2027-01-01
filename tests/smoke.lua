@@ -622,6 +622,20 @@ do
     check(head, "with a To Kyun header")
     local p = ns.mailPanel
     check(p and p:IsShown() and p.to:GetText() == "Kyun", "the Send panel fills in who it goes to")
+    do
+        local sentWas = ssd.sent
+        ssd.own, ssd.sent = { "Crawler Christ" }, { { recipientName = "CrawlerChrist-RPPvP" } }
+        local n = 0
+        for _, c in ipairs(ns.nameCandidates()) do if c.name:lower():find("^crawler") then n = n + 1 end end
+        check(n == 1, "a name is suggested once however its spaces and suffix are written")
+        ssd.sent = { { recipientName = "CrawlerChrist-RPPvP", attachments = { { itemId = 7 } } } }
+        ns.openMailPick({ itemID = 7, name = "Thing", count = 1 }, nil, false)
+        n = 0
+        for _, r in ipairs(ns.mailPick.rows) do if r:IsShown() and r.name and r.name:lower():find("^crawler") then n = n + 1 end end
+        check(n == 1, "and Mail to lists them once")
+        ns.mailPick:Hide()
+        ssd.sent = sentWas
+    end
     ssd.own = { "Crawlersmith" }
     ssd.cantMail = { Pvpalt = "That is your character on another ruleset; mail does not cross rulesets." }
     p.to:SetText("Pvpalt"); ns.paintMailPanel()
@@ -2910,6 +2924,8 @@ do
     ns.heardFriend("GFAS", "P1:197", 42)
     check(#sent == 1, "once a session")
     check(ns.bnetWhy("Mira") == "Battle.net friend, Tailoring", "what a friend shared shows beside their name")
+    check(SaibaSelloutDB.friendProfessions.mira and ns.bnetWhy("MIRA-RPPvP") == "Battle.net friend, Tailoring",
+        "a friend's share is keyed by the mail library's name form")
     ns.openMailPick(entry("Linen Cloth"), nil, false)
     local found
     for _, r in ipairs(ns.mailPick.rows) do if r:IsShown() and r.name == "Mira" then found = r.why:GetText() end end

@@ -137,7 +137,7 @@ end
 -- For this visit only: items taken out of a person's mail, and items right-clicked into it, by the group's key
 ns.mailOut, ns.mailExtra = {}, {}
 local function groupKey(g)
-    return (g.forPost and "post:" or g.reply and "reply:" or "") .. (g.name or ""):gsub("%-.*$", ""):lower()
+    return (g.forPost and "post:" or g.reply and "reply:" or "") .. SSD.NameKey(g.name)
 end
 
 -- the group as it will be sent: without what was taken out, with what was right-clicked in
@@ -332,7 +332,7 @@ local function candidates()
     local out, seen = {}, {}
     local function add(name, why)
         if not name or name == "" or SSD.IsSelf(name) then return end
-        local key = (name:gsub("%-.*$", "")):lower()
+        local key = SSD.NameKey(name)
         if seen[key] then return end
         seen[key] = true
         out[#out + 1] = { name = name, why = why }

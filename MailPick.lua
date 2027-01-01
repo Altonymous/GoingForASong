@@ -11,7 +11,7 @@ local function suggestions(itemID)
     local out, seen = {}, {}
     local function add(name, why, disenchant)
         if not name or name == "" or SSD.IsSelf(name) then return end
-        local key = (name:gsub("%-.*$", "")):lower()
+        local key = SSD.NameKey(name)
         if seen[key] then return end
         seen[key] = true
         out[#out + 1] = { name = name, why = why, disenchant = disenchant }
@@ -95,7 +95,7 @@ function ns.bnetCharacters()
 end
 
 function ns.bnetWhy(name)
-    local profs = SaibaSelloutDB.friendProfessions and SaibaSelloutDB.friendProfessions[(name:gsub("%-.*$", "")):lower()]
+    local profs = SaibaSelloutDB.friendProfessions and SaibaSelloutDB.friendProfessions[SSD.NameKey(name)]
     local known = profs and Logic.professionNames(profs.skills) or ""
     return known ~= "" and ("Battle.net friend, " .. known) or "Battle.net friend"
 end
@@ -144,7 +144,7 @@ function ns.heardFriend(prefix, text, senderID)
     for _, c in ipairs(ns.bnetCharacters()) do if c.gameAccountID == senderID then name = c.name end end
     if not name then return end
     SaibaSelloutDB.friendProfessions = SaibaSelloutDB.friendProfessions or {}
-    SaibaSelloutDB.friendProfessions[(name:gsub("%-.*$", "")):lower()] = { skills = skills, at = time() }
+    SaibaSelloutDB.friendProfessions[SSD.NameKey(name)] = { skills = skills, at = time() }
     tell(senderID)
 end
 

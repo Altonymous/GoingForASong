@@ -1145,7 +1145,7 @@ end
 function Logic.mailGroups(db, rows, freeOf, postTo)
     local groups, byName = {}, {}
     local function group(name, forPost)
-        local key = name and ((forPost and "post:" or "") .. (name:gsub("%-.*$", "")):lower()) or false
+        local key = name and ((forPost and "post:" or "") .. SignedSealedDelivered.API.NameKey(name)) or false
         if not byName[key] then
             byName[key] = { name = name, items = {}, count = 0, forPost = forPost or nil }
             groups[#groups + 1] = byName[key]

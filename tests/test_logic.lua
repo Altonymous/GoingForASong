@@ -582,6 +582,12 @@ do
     for _, x in ipairs(g) do names[#names + 1] = tostring(x.name) .. '=' .. x.count end
     eq(table.concat(names, ','), 'Bob=23,Mira=4,nil=0', 'one group per recipient, nobody picked last in its own')
     eq(g[1].items[2].give .. ',' .. g[1].items[2].short, '3,1', 'a split item goes in each group with its share')
+    local d2 = L.fillDefaults({})
+    L.addMailRecipient(d2, 5, 'Crawler Christ', 1, true)
+    L.addMailRecipient(d2, 6, 'CrawlerChrist-RPPvP', 1, true)
+    L.setQueue(d2, 5, 'mail'); L.setQueue(d2, 6, 'mail')
+    eq(#L.mailGroups(d2, { { itemID = 5, count = 1 }, { itemID = 6, count = 1 } }, function(r) return r.count end), 1,
+        'one group for a name however its spaces and suffix are written')
 end
 
 
