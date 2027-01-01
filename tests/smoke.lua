@@ -226,6 +226,48 @@ GetNumBuybackItems = function() return #buybackList end
 GetBuybackItemLink = function(i) return "|Hitem:" .. buybackList[i].id .. "|h[x]|h" end
 GetBuybackItemInfo = function(i) return "x", 1, 0, buybackList[i].qty end
 
+-- Signed, Sealed, Delivered stands in as a recording fake: its own tests cover the send loop itself
+ssd = { open = false, runs = {}, sent = {}, attached = {}, checks = {}, callbacks = {}, imported = false }
+local function plainName(n) return (tostring(n or ""):lower():gsub("%-.*$", ""):gsub("%s", "")) end
+function ssd.fire(event, ...)
+    for _, fn in ipairs(ssd.callbacks[event] or {}) do fn(...) end
+end
+SignedSealedDelivered = { API = {
+    IsMailboxOpen = function() return ssd.open and MailFrame:IsShown() end,
+    IsSendShown = function() return SendMailFrame ~= nil and SendMailFrame:IsShown() end,
+    CanSend = function() if not ssd.open then return false, "Open the mailbox first." end return true end,
+    SendItems = function(to, items, options)
+        local id = #ssd.runs + 1
+        ssd.runs[id] = { to = to, items = items, options = options, mails = {} }
+        return id
+    end,
+    AttachItems = function(items, onDone, options)
+        for _, item in ipairs(items) do
+            local ok = true
+            for _, fn in pairs(ssd.checks) do
+                local answer = fn({ bag = item.bag, slot = item.slot, quantity = item.quantity, itemID = item.itemID or item.id,
+                    requestedByAddon = options and options.requestedByAddon })
+                if answer == false then ok = false end
+            end
+            if ok then ssd.attached[#ssd.attached + 1] = item end
+        end
+        if onDone then onDone(#ssd.attached) end
+        return true
+    end,
+    RegisterSendCheck = function(name, fn) ssd.checks[name] = fn end,
+    RegisterCallback = function(event, fn) ssd.callbacks[event] = ssd.callbacks[event] or {}; table.insert(ssd.callbacks[event], fn) end,
+    GetRun = function(id) return ssd.runs[id] end,
+    GetSent = function() return ssd.sent end,
+    FullName = function(unit)
+        local first, surname = (UnitNameUnmodified or UnitName)(unit or "player")
+        return surname and surname ~= "" and (first .. " " .. surname) or first
+    end,
+    SameName = function(a, b) return plainName(a) ~= "" and plainName(a) == plainName(b) end,
+    IsSelf = function(n) return plainName(n) == "tester" end,
+    HasImported = function() return ssd.imported end,
+    OfferImport = function(name, rows, onDone) ssd.offered = rows; ssd.imported = true; onDone(#rows); return true end,
+} }
+
 local ns = {}
 GetCursorInfo = function() return nil end
 lockedGear = {}
@@ -245,6 +287,8 @@ local function fire(event, arg)
         _G[shows[event]]:Show()
     end
     if hides[event] and _G[hides[event]] then _G[hides[event]]:Hide() end
+    if event == "MAIL_SHOW" then ssd.open = true; ssd.fire("MailboxOpened") end
+    if event == "MAIL_CLOSED" then ssd.open = false; ssd.fire("MailboxClosed", "event") end
     for _, fr in ipairs(events[event] or {}) do
         if fr.scripts.OnEvent then fr.scripts.OnEvent(fr, event, arg) end
     end
@@ -394,19 +438,60 @@ used = {}
 ns.db().opts.mailTo = "Kyun"
 ns.db().queue[5] = "once"
 fire("MAIL_SHOW")
-check(ns.mailOpen and ns.where() == "mail", "mailbox open")
+check(ns.where() == "mail", "mailbox open")
 AuctionHouseFrame = Frame.new(); AuctionHouseFrame:Hide()
 ns.ahOpen = true
 check(ns.where() == "mail", "a stale auction house flag is ignored once its frame is gone")
 ns.ahOpen = false
--- the game raises a mail event from inside ClearSendMail, before the run has sent anything
-ClearSendMail = function() fire("MAIL_SEND_SUCCESS") end
 ns.refresh()
 check(#ns.mailCandidates() == 1 and ns.mailCandidates()[1].itemID == 5, "the queued item is ready to mail")
-ns.mailItems(ns.mailCandidates()); fire("MAIL_SEND_SUCCESS")
-check(#sentMails == 1 and sentMails[1].to == "Kyun", "one mail sent to the chosen character")
-check(#ns.db().mailLog >= 1, "mail history recorded")
+do
+    local held5 = 0
+    for _, e in ipairs(ns.entries) do if e.itemID == 5 then held5 = held5 + e.count end end
+    local runId = ns.mailItems(ns.mailCandidates())
+    local run = ssd.runs[runId]
+    check(run and run.to == "Kyun" and run.options.requestedByAddon == "GoingForASong" and run.items[1].quantity > 0,
+        "the library is asked to send it to the chosen character")
+    run.mails[1] = { attachments = { { itemId = 5, quantity = held5, itemLink = "|Hitem:5|h[x]|h" } } }
+    ssd.fire("MailSent", runId, 1)
+    check(ns.db().queue[5] == nil, "a Once item leaves the queue once all of it has been mailed")
+    ssd.fire("RunFinished", runId, "done")
+end
 for _, e in ipairs(ns.entries) do if e.bound then check(ns.mailBlock(e) ~= nil, "bound items cannot be mailed") end end
+ssd.sent = { { state = "sent", senderCharacterFullName = "Tester-PvE", recipientName = "Kyun", sentAt = time(),
+    attachments = { { itemId = 5, itemLink = "|Hitem:5|h[x]|h", quantity = 2 } } },
+    { state = "failed", senderCharacterFullName = "Tester-PvE", recipientName = "Kyun", sentAt = time(),
+    attachments = { { itemId = 5, itemLink = "|Hitem:5|h[x]|h", quantity = 9 } } } }
+do
+    local h = ns.mailHistory()
+    local found
+    for _, r in ipairs(h) do if r.to == "Kyun" and r.itemID == 5 then found = (found or 0) + r.count end end
+    check(found == 2, "mail history comes from the library, sent mail only")
+end
+do
+    local check5 = ssd.checks.GoingForASong
+    check(check5, "protection is registered as a send check")
+    ns.db().ignore[5] = { by = "test" }
+    check(check5({ itemID = 5, quantity = 1, sendRunId = 40 }) == false, "a fully protected item is held back from any send")
+    ns.db().ignore[5] = nil
+    local total = 0
+    for _, e in ipairs(ns.entries) do if e.itemID == 5 then total = total + e.count end end
+    ns.db().keep[5] = total - 1
+    local first = check5({ itemID = 5, quantity = 1, sendRunId = 41 })
+    local second = check5({ itemID = 5, quantity = 1, sendRunId = 41 })
+    check(first == true and second == false, "a partly protected item lets only what is above its amount go, across stacks")
+    ns.db().keep[5] = nil
+end
+do
+    SaibaSelloutDB.mailImported = nil
+    ns.db().mailLog = { { t = 100, from = "Tester", to = "Alt", itemID = 7, link = "|Hitem:7|h[y]|h", count = 3 } }
+    ns.offerMailImport()
+    local row = ssd.offered and ssd.offered[1]
+    check(row and row.recipientName == "Alt" and row.quantity == 3 and row.ruleset == "PvE" and row.faction == "Horde"
+        and row.senderCharacterFullName == "Tester-PvE", "the old mail log is offered to the library with its ruleset")
+    check(SaibaSelloutDB.mailImported, "and after a yes it is no longer read from the old log")
+    ns.db().mailLog = {}
+end
 
 -- auction mails fill the Auction tab once, however often the mailbox opens
 inbox = { { subject = "Auction successful: Silk Robe (1)", money = 5400, price = 5500, cut = 275 },
@@ -414,17 +499,12 @@ inbox = { { subject = "Auction successful: Silk Robe (1)", money = 5400, price =
 fire("MAIL_INBOX_UPDATE"); fire("MAIL_INBOX_UPDATE")
 check(#ns.db().auctionLog == 2, "each auction mail counted once")
 check(ns.db().auctionLog[1].received == 5225, "gold received is the sale minus the cut")
+ns.mailOverride = "Someone"
 fire("MAIL_CLOSED")
-check(not ns.mailOpen, "mailbox closed")
+check(ns.where() == nil and ns.mailOverride == nil, "mailbox closed, and the picked recipient with it")
 fire("MAIL_SHOW")
-check(ns.mailOpen and ns.where() == "mail", "mailbox reopened")
-MailFrame:Hide()
-flush()
-check(not ns.mailOpen and ns.where() == nil, "the mail window closing counts even when MAIL_CLOSED never arrives")
-
-ns.db().chars = { Other = { full = "Other Person", rule = ns.ruleKey() }, Far = { full = "Far Away", rule = "Other realm Alliance" }, Old = {} }
-local mailable = ns.mailCharacters()
-check(#mailable == 1 and mailable[1] == "Other Person", "recipients are full names from this ruleset and faction only")
+check(ns.where() == "mail", "mailbox reopened")
+fire("MAIL_CLOSED")
 
 do
     local row = { itemID = 99, count = 31, stacks = { { itemID = 99, count = 11, bag = 0, slot = 1 }, { itemID = 99, count = 20, bag = 0, slot = 2 } } }

@@ -14,7 +14,7 @@ local function threat()
     if where == "vendor" or where == "auction" then return "sold" end
     if shown(ScrappingMachineFrame) then return "scrapped" end
     if shown(TradeFrame) then return "traded" end
-    if shown(SendMailFrame) then return "mailed" end
+    if SignedSealedDelivered.API.IsSendShown() then return "mailed" end
     if SpellIsTargeting and SpellIsTargeting() and C_Spell and C_Spell.IsCurrentSpell
         and C_Spell.IsCurrentSpell(DISENCHANT) then return "disenchanted" end
 end
@@ -34,7 +34,7 @@ local function mailProtected(r, g)
             Logic.setKeep(ns.db(), e.itemID, 0)
             Logic.setIgnored(ns.db(), e.itemID, false)
         end
-        ns.attachToMail(whole, held)
+        ns.attachToMail(whole, held, true)
     end)
 end
 

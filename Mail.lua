@@ -2,35 +2,15 @@ local _, ns = ...
 local Logic = ns.Logic
 local db = ns.db
 
-local MAX_ATTACH = ATTACHMENTS_MAX_SEND or 12
-local function mailApi(name) return _G[name] or (C_Mail and C_Mail[name]) end
-local function sendMailFn(...) return mailApi("SendMail")(...) end
-local function clickAttach(...) return mailApi("ClickSendMailItemButton")(...) end
+local SSD = SignedSealedDelivered.API
+local ADDON = "GoingForASong"
 
--- Forever names have a surname; UnitName gives the first name alone, which is what profiles are keyed by.
-function ns.fullName()
-    local first, surname = (UnitNameUnmodified or UnitName)("player")
-    if not first then return nil end
-    if surname and surname ~= "" then return first .. " " .. surname end
-    return first
-end
+-- GFAS keys its per-ruleset data by its own names; the mail library uses Syndicator's words
+local RULESET_WORD = { PvE = "PvE", PvP = "PvP", ["RP PvE"] = "RP", ["RP PvP"] = "RPPvP", Hardcore = "HC" }
 
-function ns.rememberCharacter()
-    local name = UnitName("player")
-    if not name then return end
-    local _, class = UnitClass("player")
-    db().chars = db().chars or {}
-    db().chars[name] = { class = class, level = UnitLevel("player"), t = time(), full = ns.fullName(), rule = ns.ruleKey() }
-end
-
-function ns.mailCharacters()
-    local out, me = {}, ns.fullName()
-    for key, c in pairs(db().chars or {}) do
-        local full = c.full or key
-        if c.rule == ns.ruleKey() and full ~= me then out[#out + 1] = full end
-    end
-    table.sort(out)
-    return out
+local function rulesetFilter(key)
+    local name, faction = (key or ns.ruleKey()):match("^(.-) (%a*)$")
+    return { ruleset = RULESET_WORD[name] or name, faction = faction ~= "" and faction or nil }
 end
 
 -- A recipient picked while the mailbox is open stands until it closes; otherwise the default set in Options.
@@ -41,30 +21,16 @@ function ns.mailTarget(over)
     if t and t ~= "" then return t end
 end
 
--- Names compare without realm, case or any kind of space, since Forever names can hold spaces.
-local function plain(name)
-    return (tostring(name or ""):lower():gsub("%-.*$", ""):gsub("[%s\194\160]", ""))
-end
-
-local function sameName(a, b)
-    return plain(a) ~= "" and plain(a) == plain(b)
-end
-
-function ns.isSelf(name)
-    return sameName(name, UnitName("player")) or sameName(name, ns.me) or sameName(name, ns.fullName())
-end
-
 function ns.mailsToSelf(over)
     local to = ns.mailTarget(over)
-    return to ~= nil and ns.isSelf(to)
+    return to ~= nil and SSD.IsSelf(to)
 end
 
 -- why this item itself cannot be mailed right now, whoever gets it, or nil
 function ns.mailItemBlock(e)
     if ns.where() ~= "mail" then return "Open the mailbox to mail this item." end
-    if not (mailApi("SendMail") and mailApi("ClickSendMailItemButton")) then
-        return "This game version gives this addon no way to mail items."
-    end
+    local ok, why = SSD.CanSend()
+    if not ok then return why end
     if e.bound then return "This item is soulbound, so it cannot be mailed." end
     return nil
 end
@@ -79,193 +45,146 @@ function ns.mailBlock(e, over)
     return nil
 end
 
-local sending
 local mailQty = {}
 
--- items left in the mail window by an earlier try stay locked in the bags until it is emptied
-local function clearSendMail()
-    local clear = mailApi("ClearSendMail")
-    if clear then clear() end
-end
-
--- the first empty attachment slot: the mail window may close gaps, so counting items is not enough
-local function freeSlot()
-    local get = mailApi("GetSendMailItem")
-    if not get then return nil end
-    for i = 1, MAX_ATTACH do
-        if not get(i) then return i end
+local function held(itemID)
+    local n = 0
+    for _, o in ipairs(ns.entries or {}) do
+        if o.itemID == itemID then n = n + o.count end
     end
+    return n
 end
 
-local function finish()
-    sending = nil
-    db().mailLog = Logic.pruneLog(db().mailLog, time(), db().opts, "mail")
-    ns.refresh()
+local function asItems(list)
+    local items = {}
+    for _, e in ipairs(list) do items[#items + 1] = { bag = e.bag, slot = e.slot, quantity = e.take or e.count } end
+    return items
 end
 
--- Sends the items in groups of 12, the most a mail holds, one mail at a time until the list is done.
--- The game attaches a whole stack to a mail whatever is on the cursor, so a part of a stack is split into a
--- free bag slot first and that new stack is attached.
-local function freeBagSlot(reserved)
-    local last = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
-    for bag = 0, last do
-        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
-            local key = bag .. ":" .. slot
-            if not reserved[key] and not C_Container.GetContainerItemInfo(bag, slot) then
-                reserved[key] = true
-                return bag, slot
-            end
-        end
+-- Protection covers every addon's sends: the library asks before each stack goes. The protected amount is for the
+-- whole item, so within one send it is counted down stack by stack, in the order the library asks.
+local allowOnce = {}
+local sendLeft = {}
+
+local function protectCheck(item)
+    local d, id = db(), item.itemID
+    if item.requestedByAddon == ADDON and allowOnce[id] then return true end
+    if d.ignore[id] ~= nil then return false, "Protected in Going for a Song." end
+    local keep = Logic.partProtect(d, id)
+    if not keep then return true end
+    -- AttachItems has no send id; its checks all run in the one call, so the frame's time tells them apart
+    local key = item.sendRunId or ("attach" .. GetTime())
+    if not item.sendRunId then
+        for k in pairs(sendLeft) do if type(k) == "string" and k ~= key then sendLeft[k] = nil end end
     end
+    sendLeft[key] = sendLeft[key] or {}
+    local left = sendLeft[key][id]
+    if left == nil then left = math.max(0, held(id) - keep) end
+    local n = math.min(left, item.quantity)
+    sendLeft[key][id] = left - n
+    if n >= item.quantity then return true end
+    local why = keep .. " are protected in Going for a Song."
+    if n == 0 then return false, why end
+    return n, why
 end
-
-local function splitStacks(list, done)
-    local out, reserved, i = {}, {}, 0
-    local function step()
-        i = i + 1
-        local e = list[i]
-        if not e then return done(out) end
-        if not (e.take and e.take < e.count) then
-            out[#out + 1] = e
-            return step()
-        end
-        local bag, slot = freeBagSlot(reserved)
-        if not bag then
-            return step()
-        end
-        ClearCursor()
-        C_Container.SplitContainerItem(e.bag, e.slot, e.take)
-        C_Container.PickupContainerItem(bag, slot)
-        -- the new stack shows up in its slot a moment after the move, so look for it for a short while
-        local tries = 0
-        local function look()
-            tries = tries + 1
-            local info = C_Container.GetContainerItemInfo(bag, slot)
-            if info and info.itemID == e.itemID and info.stackCount == e.take and not info.isLocked then
-                out[#out + 1] = setmetatable({ bag = bag, slot = slot, count = e.take, take = false }, { __index = e })
-                return step()
-            end
-            if tries >= 12 then
-                return step()
-            end
-            C_Timer.After(0.2, look)
-        end
-        C_Timer.After(0.2, look)
-    end
-    step()
-end
+SSD.RegisterSendCheck(ADDON, protectCheck)
 
 -- Puts qty of the item into the open Send Mail window, splitting a part off first, without sending it.
-function ns.attachToMail(row, qty)
-    if not (mailApi("ClickSendMailItemButton") and ns.where() == "mail") then return end
-    splitStacks(ns.mailPlan(row, qty), function(prepared)
-        for _, e in ipairs(prepared) do
-            local slot = freeSlot()
-            if not slot then return end
-            if ns.stillThere(e) then
-                ClearCursor()
-                C_Container.PickupContainerItem(e.bag, e.slot)
-                clickAttach(slot)
-                if CursorHasItem and CursorHasItem() then ClearCursor() end
-            end
-        end
-    end)
+-- confirmed is set after the gamer said yes to mailing protected ones.
+function ns.attachToMail(row, qty, confirmed)
+    if ns.where() ~= "mail" then return end
+    if confirmed then allowOnce[row.itemID] = true end
+    SSD.AttachItems(asItems(ns.mailPlan(row, qty)), nil, { requestedByAddon = ADDON })
+    allowOnce[row.itemID] = nil
 end
+
+-- what each of this addon's runs held when it started: a Once item leaves the queue only once all of it has gone
+local runs = {}
 
 function ns.mailItems(list, over)
-    if sending then return end
     local to = ns.mailTarget(over)
     if #list == 0 or not to or ns.mailsToSelf(over) then return end
-    local batches = Logic.batches(list, MAX_ATTACH)
-    local idx = 0
-    local have, sentBy = {}, {}
-    for _, o in ipairs(ns.entries) do
-        have[o.itemID] = (have[o.itemID] or 0) + o.count
-    end
-    local run = {}
-    sending = run
-
-    local function nextBatch()
-        -- the run may have ended (mailbox closed, send failed) while this call was waiting on a timer
-        if sending ~= run then return end
-        idx = idx + 1
-        local batch = batches[idx]
-        if not batch then return finish() end
-        local used = {}
-        for _, e in ipairs(batch) do
-            if ns.stillThere(e) then
-                ClearCursor()
-                C_Container.PickupContainerItem(e.bag, e.slot)
-                local slot = freeSlot() or (#used + 1)
-                clickAttach(slot)
-                local get = mailApi("GetSendMailItem")
-                local attached = not (get and not get(slot))
-                local want = e.take or e.count
-                local got = get and select(4, get(slot))
-                if (CursorHasItem and CursorHasItem()) or not attached then
-                    ClearCursor()
-                elseif got and got ~= want then
-                    clickAttach(slot, true)
-                    ClearCursor()
-                else
-                    used[#used + 1] = e
-                end
-            end
-        end
-        if #used == 0 then return nextBatch() end
-        run.batch = used
-        run.token = {}
-        local token = run.token
-        sendMailFn(to, "Going for a Song", "")
-        C_Timer.After(10, function()
-            if sending == run and run.token == token then finish() end
-        end)
-    end
-
-    run.onResult = function(ok)
-        -- emptying the mail window raises a mail event of its own, before any mail of this run has gone out
-        if sending ~= run or not run.token then return end
-        local used = run.batch
-        run.token = nil
-        if not ok then return finish() end
-        local now = time()
-        for _, e in ipairs(used) do
-            local n = e.take or e.count
-            db().mailLog[#db().mailLog + 1] = { t = now, session = ns.session, from = ns.me, itemID = e.itemID, name = e.name, icon = e.icon,
-                quality = e.quality, link = e.link, count = n, to = to }
-            sentBy[e.itemID] = (sentBy[e.itemID] or 0) + n
-        end
-        for id in pairs(sentBy) do mailQty[id] = nil end
-        for id, n in pairs(sentBy) do
-            -- a Once item leaves the queue when everything of it has gone; a part of it keeps it there
-            if n >= (have[id] or 0) then Logic.clearOnce(db(), id, "auction") end
-        end
-        C_Timer.After(0.4, nextBatch)
-    end
-    clearSendMail()
-    splitStacks(list, function(prepared)
-        batches = Logic.batches(prepared, MAX_ATTACH)
-        C_Timer.After(0.3, nextBatch)
-    end)
+    local have = {}
+    for _, o in ipairs(ns.entries) do have[o.itemID] = (have[o.itemID] or 0) + o.count end
+    local sendRunId = SSD.SendItems(to, asItems(list), { subject = "Going for a Song", requestedByAddon = ADDON })
+    if sendRunId then runs[sendRunId] = { have = have, sent = {} } end
+    return sendRunId
 end
 
-local f = CreateFrame("Frame")
-f:RegisterEvent("MAIL_SEND_SUCCESS")
-f:RegisterEvent("MAIL_FAILED")
-f:RegisterEvent("MAIL_INBOX_UPDATE")
-f:SetScript("OnEvent", function(_, event)
-    if event == "MAIL_SEND_SUCCESS" then
-        if sending and sending.onResult then sending.onResult(true) end
-    elseif event == "MAIL_FAILED" then
-        if sending and sending.onResult then sending.onResult(false) end
-    elseif event == "MAIL_INBOX_UPDATE" then
-        if ns.scanInbox then ns.scanInbox() end
+SSD.RegisterCallback("MailSent", function(sendRunId, sentMailId)
+    local run = runs[sendRunId]
+    if not run then return end
+    local info = SSD.GetRun(sendRunId)
+    local mail = info and info.mails and info.mails[sentMailId]
+    for _, a in ipairs(mail and mail.attachments or {}) do
+        local id = a.itemId or (a.itemLink and C_Item.GetItemInfoInstant(a.itemLink))
+        if id then
+            run.sent[id] = (run.sent[id] or 0) + (a.quantity or 1)
+            mailQty[id] = nil
+        end
+    end
+    for id, n in pairs(run.sent) do
+        if n >= (run.have[id] or 0) then Logic.clearOnce(db(), id, "auction") end
     end
 end)
 
+SSD.RegisterCallback("RunFinished", function(sendRunId)
+    sendLeft[sendRunId] = nil
+    if not runs[sendRunId] then return end
+    runs[sendRunId] = nil
+    ns.refresh()
+end)
+
+-- sold-auction mail is read here until that moves to Going Rate
+local inbox = CreateFrame("Frame")
+inbox:RegisterEvent("MAIL_INBOX_UPDATE")
+inbox:SetScript("OnEvent", function() if ns.scanInbox then ns.scanInbox() end end)
+
 function ns.mailClosed()
     ns.mailOverride = nil
-    if sending then sending = nil end
+end
+
+-- This character's mail history on this ruleset, in the History view's row shape. Until the old log has been
+-- copied into the mail library, its rows are shown too.
+function ns.mailHistory()
+    local out, me, full = {}, ns.me, SSD.FullName("player")
+    local filter = rulesetFilter()
+    filter.requestedByAddon = ADDON
+    for _, m in ipairs(SSD.GetSent(filter)) do
+        local sender = (m.senderCharacterFullName or ""):gsub("%-[^%-]*$", "")
+        if (m.state == nil or m.state == "sent") and (SSD.SameName(sender, full) or SSD.SameName(sender, me)) then
+            for _, a in ipairs(m.attachments or {}) do
+                local id = a.itemId or (a.itemLink and C_Item.GetItemInfoInstant(a.itemLink))
+                local name, _, quality, _, _, _, _, _, _, icon = C_Item.GetItemInfo(a.itemLink or id or 0)
+                out[#out + 1] = { t = m.sentAt, from = me, to = m.recipientName, itemID = id, link = a.itemLink,
+                    name = name, icon = icon, quality = quality, count = a.quantity or 1 }
+            end
+        end
+    end
+    if not SaibaSelloutDB.mailImported then
+        for _, r in ipairs(db().mailLog or {}) do out[#out + 1] = r end
+    end
+    return out
+end
+
+-- The mail this addon logged before the library existed is offered to the library once, for every ruleset.
+function ns.offerMailImport()
+    if SSD.HasImported(ADDON) then return end
+    local rows = {}
+    for key, r in pairs(SaibaSelloutDB.rulesets or {}) do
+        local where = rulesetFilter(key)
+        for _, m in ipairs(r.mailLog or {}) do
+            if m.t and m.to and (m.link or m.itemID) then
+                rows[#rows + 1] = { sentAt = m.t, senderCharacterFullName = (m.from or "?") .. "-" .. where.ruleset,
+                    recipientName = m.to, itemLink = m.link or ("item:" .. m.itemID), quantity = m.count or 1,
+                    subject = "Going for a Song", ruleset = where.ruleset, faction = where.faction }
+            end
+        end
+    end
+    if #rows == 0 then return end
+    SSD.OfferImport(ADDON, rows, function(copied)
+        if copied then SaibaSelloutDB.mailImported = true end
+    end)
 end
 
 function ns.mailQtyFor(row)

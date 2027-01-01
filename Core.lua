@@ -3,7 +3,6 @@ local Logic = ns.Logic
 
 ns.entries = {}
 ns.merchantOpen = false
-ns.mailOpen = false
 ns.ahOpen = false
 ns.session = tostring(time()) .. "-" .. tostring(math.random(1000, 9999))
 ns.stat = { scans = 0, sold = 0 }
@@ -414,7 +413,7 @@ end
 
 function ns.where()
     if onScreen("auction", ns.ahOpen, "AuctionHouseFrame", "AuctionFrame") then return "auction" end
-    if onScreen("mail", ns.mailOpen, "MailFrame", "ForeverMailMainFrame") then return "mail" end
+    if SignedSealedDelivered.API.IsMailboxOpen() then return "mail" end
     if onScreen("vendor", ns.merchantOpen, "MerchantFrame") then return "vendor" end
     if onScreen("bank", ns.bankOpen, "BankFrame") then return "bank" end
     return nil
@@ -777,8 +776,6 @@ frame:RegisterEvent("MERCHANT_CLOSED")
 frame:RegisterEvent("MERCHANT_UPDATE")
 frame:RegisterEvent("CHAT_MSG_WHISPER")
 frame:RegisterEvent("CHAT_MSG_WHISPER_INFORM")
-frame:RegisterEvent("MAIL_SHOW")
-frame:RegisterEvent("MAIL_CLOSED")
 frame:RegisterEvent("AUCTION_HOUSE_SHOW")
 frame:RegisterEvent("AUCTION_HOUSE_CLOSED")
 frame:RegisterEvent("BANKFRAME_OPENED")
@@ -786,53 +783,6 @@ frame:RegisterEvent("BANKFRAME_CLOSED")
 frame:RegisterEvent("BAG_UPDATE_DELAYED")
 frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 frame:RegisterEvent("EQUIPMENT_SETS_CHANGED")
-
--- The game may close the mailbox without MAIL_CLOSED reaching this addon, so the mail window hiding also counts.
-local MAIL_FRAMES = { "MailFrame", "ForeverMailMainFrame" }
-local mailHooked = {}
-local mailTicker
-
-local function mailShowing()
-    for _, name in ipairs(MAIL_FRAMES) do
-        local fr = _G[name]
-        if fr and fr.IsShown and fr:IsShown() then return true end
-    end
-    return false
-end
-
-local function mailGone()
-    ns.mailOpen = false
-    if ns.mailClosed then ns.mailClosed() end
-end
-
-local function watchMail()
-    for _, name in ipairs(MAIL_FRAMES) do
-        local fr = _G[name]
-        if fr and fr.HookScript and not mailHooked[name] then
-            mailHooked[name] = true
-            fr:HookScript("OnHide", function()
-                C_Timer.After(0.2, function() if ns.mailOpen and not mailShowing() then mailGone() end end)
-            end)
-        end
-    end
-    if mailTicker then mailTicker:Cancel() end
-    local ticks, hidden, seen = 0, 0, false
-    local ticker
-    ticker = C_Timer.NewTicker(1, function()
-        ticks = ticks + 1
-        if not ns.mailOpen then return ticker:Cancel() end
-        if mailShowing() then
-            seen, hidden = true, 0
-        else
-            hidden = hidden + 1
-            if hidden >= 3 and (seen or ticks >= 5) then
-                ticker:Cancel()
-                mailGone()
-            end
-        end
-    end)
-    mailTicker = ticker
-end
 
 local refreshPending = false
 local function refreshSoon()
@@ -844,6 +794,8 @@ local function refreshSoon()
         ns.refresh()
     end)
 end
+
+SignedSealedDelivered.API.RegisterCallback("MailboxClosed", function() if ns.mailClosed then ns.mailClosed() end end)
 
 local function categoriesChanged()
     refreshSoon()
@@ -863,13 +815,13 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
         migrate()
     elseif event == "PLAYER_LOGIN" then
         registerScanHook()
-        if ns.rememberCharacter then ns.rememberCharacter() end
         if ns.buildMinimap then ns.buildMinimap() end
         ns.releaseOldKey()
         hookBuyback()
         Logic.pruneSold(db(), time())
         startCategories()
         if ns.followBags then ns.followBags() end
+        C_Timer.After(5, function() if ns.offerMailImport then ns.offerMailImport() end end)
     elseif event == "MERCHANT_SHOW" then
         ns.merchantOpen, ns.openedAt.vendor = true, GetTime()
         snapshotBuyback()
@@ -884,11 +836,6 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
         if StaticPopup_Hide then StaticPopup_Hide("GOINGFORASONG_REPAIR") end
         ns.bags.vendorArea(false)
         refreshSoon()
-    elseif event == "MAIL_SHOW" then
-        ns.mailOpen, ns.openedAt.mail = true, GetTime()
-        watchMail()
-    elseif event == "MAIL_CLOSED" then
-        mailGone()
     elseif event == "AUCTION_HOUSE_SHOW" then
         ns.ahOpen, ns.openedAt.auction = true, GetTime()
         ns.ahShown()
