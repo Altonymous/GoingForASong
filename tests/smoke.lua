@@ -3273,23 +3273,40 @@ do
         end }
     local function plain(text) return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
     local lines = T.lines({ itemID = 10, count = 20, vendor = 13 }, {}, look)
-    check(#lines == 4 and lines[1][1] == "Vendor" and lines[1][2] == "13c" and lines[2][1] == "Vendor x20" and lines[2][2] == "2s 60c",
-        "a stack's tooltip shows the vendor price each, then for the stack, one value per line")
-    check(plain(lines[3][1]) == "Auction  3 days old" and lines[3][2] == "48c" and lines[4][1] == "Auction x20" and lines[4][2] == "9s 60c",
-        "and the auction price the same way, its age on the label once it is older than a day")
-    check(#T.lines({ itemID = 10, count = 20, vendor = 13, gameSellPrice = true }, { tipAuction = false }, look) == 1,
-        "where the game's own Sell Price line still shows, the vendor stack total is left out so it never shows twice")
+    check(#lines == 2 and lines[1][1] == "Vendor" and lines[1][2] == "13c" and plain(lines[2][1]) == "Auction  3 days old" and lines[2][2] == "48c",
+        "a stack's tooltip shows one line per source with the price each, the auction age on its label once older than a day")
+    lines = T.lines({ itemID = 10, count = 20, vendor = 13, shift = true }, {}, look)
+    check(#lines == 2 and lines[1][1] == "Vendor x20" and lines[1][2] == "2s 60c" and plain(lines[2][1]) == "Auction x20  3 days old" and lines[2][2] == "9s 60c",
+        "with Shift held the same lines show the stack total and the label gains the count, no extra lines")
+    check(T.lines({ itemID = 10, count = 1, vendor = 13, shift = true }, {}, look)[1][1] == "Vendor",
+        "Shift changes nothing where there is no stack")
     check(T.lines({ itemID = 20, count = 1, vendor = 13 }, { tipVendor = false }, look)[1][1] == "Auction",
         "a price seen within the day carries no age")
+    local digit = 10
+    local function gaps(text) local n = 0; for w in text:gmatch("media\\blank:1:(%d+)|t") do n = n + tonumber(w) end; return n end
+    local function icons(text) local got = {}; for name in text:gmatch("UI%-(%a+)Icon") do got[#got + 1] = name end; return table.concat(got, " ") end
+    local function digits(text) return (text:gsub("|T.-|t", ""):gsub(" ", "")) end
+    check(gaps(T.column(9, digit)) == 10 and gaps(T.column(26, digit)) == 0 and digits(T.column(9, digit)) == "9" and icons(T.column(26, digit)) == "Copper",
+        "a one-digit value is padded by one digit's width, so 9c and 26c take the same room")
+    check(digits(T.column(400, digit)) == "400" and icons(T.column(400, digit)) == "Silver Copper" and gaps(T.column(400, digit)) == 10,
+        "below the first part every field is two digits, zero-filled: 4s 00c")
+    check(digits(T.column(1234505, digit)) == "1234505" and icons(T.column(1234505, digit)) == "Gold Silver Copper" and gaps(T.column(1234505, digit)) == 0,
+        "gold, silver and copper each take their own field")
+    check(T.column(-15, digit):find("^%-15") ~= nil and T.column(-5, digit):find("|t%-5") ~= nil,
+        "a loss keeps its minus beside its digits, after the padding")
     lines = T.lines({ itemID = 40, count = 1, vendor = 0 }, {}, look)
     check(#lines == 2 and lines[1][2] == "does not buy it" and lines[1][3] == "unknown" and lines[2][2] == "no price seen" and lines[2][3] == "unknown",
         "with their toggles on, the vendor and auction lines show even when the value is unknown, greyed")
     lines = T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false }, look)
     check(#lines == 3 and lines[1][1] == "Disenchant" and plain(lines[1][2]) == "at least 1s 80c",
         "gear shows what disenchanting is expected to give, a floor while a material has no price")
-    check(lines[2][1] == "   Strange Dust x1-2" and lines[2][2] == "80%" and lines[2][3] == "material",
-        "then each material indented with its quantity, its chance on the right")
-    check(lines[3][1] == "   Lesser Magic Essence x1" and lines[3][2] == "20%", "an unpriced material is still listed")
+    check(lines[2][1] == "   (80%) Strange Dust x1-2" and lines[2][2] == "1s 50c" and lines[2][3] == "material",
+        "then each material with its chance before its name and its auction price each on the right")
+    check(lines[3][1] == "   (20%) Lesser Magic Essence x1" and lines[3][2] == "no price seen" and lines[3][3] == "material unknown",
+        "an unpriced material is still listed and says so")
+    check(gaps(T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false },
+        { price = look.price, disenchant = look.disenchant, money = ns.Logic.plainMoney, chance = function(p) return "[" .. p .. "]" end })[2][1]) == 0,
+        "the chance field comes from the look, so the game pads it to a fixed width")
     local off = { tipVendor = false, tipAuction = false }
     check(#T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false, tipMaterials = false }, look) == 1,
         "the materials can be turned off")
@@ -3321,6 +3338,13 @@ do
     GameTooltip.AddDoubleLine, GameTooltip.AddLine = addWas, addLineWas
     check(added[1] == " " and added[2] == "Vendor",
         "a bag item's tooltip gets a gap, then its vendor line; tooltips without a usable item id are left alone")
+    local refreshed = 0
+    local tip = { IsShown = function() return true end, RefreshData = function() refreshed = refreshed + 1 end }
+    T.stackTip = tip
+    T.onModifier("LSHIFT"); T.onModifier("LALT")
+    T.stackTip = nil
+    T.onModifier("RSHIFT")
+    check(refreshed == 1, "pressing or letting go of Shift redraws a stack's tooltip while it is up, and nothing else")
 end
 
 do

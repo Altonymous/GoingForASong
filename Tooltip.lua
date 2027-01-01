@@ -19,6 +19,36 @@ function Tooltip.coins(n)
     return Logic.plainMoney(n)
 end
 
+local BLANK = "Interface\\AddOns\\GoingForASong\\media\\blank"
+local ICON = { "Interface\\MoneyFrame\\UI-GoldIcon", "Interface\\MoneyFrame\\UI-SilverIcon", "Interface\\MoneyFrame\\UI-CopperIcon" }
+
+-- An invisible texture as wide as n digits: tooltip fonts are proportional, so spaces cannot pad a number.
+function Tooltip.gap(digits, digit)
+    if digits <= 0 then return "" end
+    return ("|T%s:1:%d|t"):format(BLANK, math.max(1, math.floor(digits * (digit or 7) + 0.5)))
+end
+
+-- Right-aligned money in fixed-width fields: every part two digits wide (the first padded, the rest zero-filled),
+-- so 9c and 26c take the same room and gold, silver and copper line up down a column.
+function Tooltip.column(n, digit)
+    n = math.floor(n)
+    local sign = n < 0 and "-" or ""
+    local parts = { Logic.splitCopper(math.abs(n)) }
+    local first = parts[1] > 0 and 1 or (parts[2] > 0 and 2 or 3)
+    local out = {}
+    for k = first, 3 do
+        local text = k == first and tostring(parts[k]) or ("%02d"):format(parts[k])
+        local pad = k == first and Tooltip.gap(2 - #text, digit) or ""
+        out[#out + 1] = pad .. (k == first and sign or "") .. text .. "|T" .. ICON[k] .. ":0:0:2:0|t"
+    end
+    return table.concat(out, " ")
+end
+
+local function chance(percent, digit)
+    local text = tostring(math.floor(percent + 0.5))
+    return Tooltip.gap(3 - #text, digit) .. "(" .. text .. "%)"
+end
+
 local function range(r)
     if r.minQuantity == r.maxQuantity then return "x" .. r.minQuantity end
     return "x" .. r.minQuantity .. "-" .. r.maxQuantity
@@ -29,29 +59,27 @@ local function days(seconds)
     return d == 1 and "1 day old" or (d .. " days old")
 end
 
--- One value per line: { label, value, style } where style is "unknown" (grey value) or "material" (indented, softer).
--- item: { link, itemID, count, vendor }; look: { price(link, itemID) -> unit, seenAt; disenchant(link, itemID) -> results; now; money }
+-- One line per source: { label, value, style } where style holds "unknown" (grey value) and/or "material" (softer label).
+-- Prices are each; with item.shift on a stack, the same lines show the stack total and the label gains the count.
+-- item: { link, itemID, count, vendor, shift }; look: { price(link, itemID) -> unit, seenAt; disenchant(link, itemID) -> results; now; money; chance }
 function Tooltip.lines(item, opts, look)
     local out = {}
     local money = look.money or Tooltip.coins
+    local pct = look.chance or function(p) return "(" .. math.floor(p + 0.5) .. "%)" end
     local count = math.max(1, item.count or 1)
+    local times = (item.shift and count > 1) and count or 1
+    local suffix = times > 1 and (" x" .. times) or ""
     local function add(label, value, style) out[#out + 1] = { label, value, style } end
     -- the toggle alone decides whether a line shows; an unknown value reads plainly instead of hiding it
     if on(opts, "tipVendor") then
-        if (item.vendor or 0) > 0 then
-            add("Vendor", money(item.vendor))
-            -- where the game's own Sell Price line still shows the stack total, a second total would show twice
-            if count > 1 and not item.gameSellPrice then add("Vendor x" .. count, money(item.vendor * count)) end
-        else
-            add("Vendor", "does not buy it", "unknown")
-        end
+        if (item.vendor or 0) > 0 then add("Vendor" .. suffix, money(item.vendor * times))
+        else add("Vendor", "does not buy it", "unknown") end
     end
     if on(opts, "tipAuction") and look.price then
         local unit, at = look.price(item.link, item.itemID)
         if unit and unit > 0 then
             local age = at and look.now and look.now - at
-            add("Auction" .. (age and age > DAY and ("  " .. GREY .. days(age) .. "|r") or ""), money(unit))
-            if count > 1 then add("Auction x" .. count, money(unit * count)) end
+            add("Auction" .. suffix .. (age and age > DAY and ("  " .. GREY .. days(age) .. "|r") or ""), money(unit * times))
         else
             add("Auction", "no price seen", "unknown")
         end
@@ -59,18 +87,22 @@ function Tooltip.lines(item, opts, look)
     local wantValue = on(opts, "tipDisenchant")
     local de = wantValue and look.disenchant and look.disenchant(item.link, item.itemID)
     if de and de.results and #de.results > 0 then
-        local value, unpriced = 0, 0
-        for _, r in ipairs(de.results) do
+        local value, unpriced, units = 0, 0, {}
+        for k, r in ipairs(de.results) do
             local unit = look.price and look.price(nil, r.materialItemId)
-            if unit and unit > 0 then value = value + (r.chancePercent / 100) * r.averageQuantity * unit
+            if unit and unit > 0 then
+                units[k] = unit
+                value = value + (r.chancePercent / 100) * r.averageQuantity * unit
             else unpriced = unpriced + 1 end
         end
         if unpriced == #de.results then add("Disenchant", "no material prices seen", "unknown")
-        elseif unpriced > 0 then add("Disenchant", GREY .. "at least|r " .. money(value))
-        else add("Disenchant", money(value)) end
+        elseif unpriced > 0 then add("Disenchant" .. suffix, GREY .. "at least|r " .. money(value * times))
+        else add("Disenchant" .. suffix, money(value * times)) end
         if on(opts, "tipMaterials") then
-            for _, r in ipairs(de.results) do
-                add("   " .. (r.materialName or ("item " .. r.materialItemId)) .. " " .. range(r), r.chancePercent .. "%", "material")
+            for k, r in ipairs(de.results) do
+                local label = "   " .. pct(r.chancePercent) .. " " .. (r.materialName or ("item " .. r.materialItemId)) .. " " .. range(r)
+                if units[k] then add(label, money(units[k]), "material")
+                else add(label, "no price seen", "material unknown") end
             end
         end
     end
@@ -113,29 +145,67 @@ local function countOf(tooltip)
     return 1
 end
 
+local measure
+-- Widest digit in the tooltip's right-hand font, cached per font, so a padded field is exactly one digit wide.
+local digitCache = {}
+local function digitWidth(tooltip)
+    local name = tooltip.GetName and tooltip:GetName()
+    local fs = name and _G[name .. "TextRight2"]
+    local font, size, flags
+    if fs and fs.GetFont then font, size, flags = fs:GetFont() end
+    if not font and GameTooltipText and GameTooltipText.GetFont then font, size, flags = GameTooltipText:GetFont() end
+    if not font then return 7 end
+    local key = font .. ":" .. tostring(size) .. ":" .. tostring(flags)
+    if digitCache[key] then return digitCache[key] end
+    if not measure then measure = UIParent:CreateFontString(nil, "OVERLAY"); measure:Hide() end
+    measure:SetFont(font, size, flags)
+    local widest = 0
+    for d = 0, 9 do
+        measure:SetText(tostring(d))
+        widest = math.max(widest, measure:GetStringWidth() or 0)
+    end
+    if widest <= 0 then widest = (size or 12) * 0.6 end
+    digitCache[key] = widest
+    return widest
+end
+
 function Tooltip.onItem(tooltip, data)
     if type(data) ~= "table" or not usable(data.id) or type(data.id) ~= "number" then return end
     if not (tooltip and tooltip.AddDoubleLine) then return end
     local link = usable(data.hyperlink) and type(data.hyperlink) == "string" and data.hyperlink or nil
     local vendor = select(11, C_Item.GetItemInfo(link or data.id))
     local opts = ns.db and ns.db() and ns.db().opts
-    local lines = Tooltip.lines({ link = link, itemID = data.id, count = countOf(tooltip), vendor = type(vendor) == "number" and vendor or 0,
-        gameSellPrice = not Tooltip.sellPriceHidden },
-        opts, { price = price, disenchant = disenchant, now = time() })
+    local count = countOf(tooltip)
+    local digit = digitWidth(tooltip)
+    local lines = Tooltip.lines({ link = link, itemID = data.id, count = count, vendor = type(vendor) == "number" and vendor or 0,
+        shift = IsShiftKeyDown and IsShiftKeyDown() or false },
+        opts, { price = price, disenchant = disenchant, now = time(),
+            money = function(n) return Tooltip.column(n, digit) end,
+            chance = function(p) return chance(p, digit) end })
     if #lines == 0 then return end
+    -- only a stack reacts to Shift, so only then is the tooltip redrawn when Shift changes
+    Tooltip.stackTip = count > 1 and tooltip or nil
     -- a gap first, so the block reads as one group under the game's lines
     tooltip:AddLine(" ")
     local label = NORMAL_FONT_COLOR or { r = 1, g = 0.82, b = 0 }
     for _, l in ipairs(lines) do
-        local soft = l[3] == "material"
-        local grey = l[3] == "unknown"
+        local soft = l[3] and l[3]:find("material")
+        local grey = l[3] and l[3]:find("unknown")
         tooltip:AddDoubleLine(l[1], l[2], soft and 0.8 or label.r, soft and 0.8 or label.g, soft and 0.8 or label.b,
             grey and 0.62 or 1, grey and 0.62 or 1, grey and 0.62 or 1)
     end
 end
 
+function Tooltip.onModifier(key)
+    if type(key) ~= "string" or not key:find("SHIFT") then return end
+    local tip = Tooltip.stackTip
+    if not (tip and tip.IsShown and tip:IsShown() and tip.RefreshData) then return end
+    pcall(tip.RefreshData, tip)
+end
+
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
+f:RegisterEvent("MODIFIER_STATE_CHANGED")
 -- With the Vendor lines on, the game's Sell Price line is skipped, as the Vendor lines carry the same number.
 -- A line pre-call that returns true stops the game drawing that line, with no frame touched and no taint.
 function Tooltip.skipSellPrice()
@@ -143,7 +213,8 @@ function Tooltip.skipSellPrice()
     return on(opts, "tipVendor")
 end
 
-f:SetScript("OnEvent", function()
+f:SetScript("OnEvent", function(_, event, key)
+    if event == "MODIFIER_STATE_CHANGED" then return Tooltip.onModifier(key) end
     if not (TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType) then return end
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, Tooltip.onItem)
     Tooltip.hooked = true
