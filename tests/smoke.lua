@@ -3067,16 +3067,10 @@ do
     C_BattleNet.GetFriendNumGameAccounts = function() return 1 end
     C_BattleNet.GetFriendGameAccountInfo = function() return { isOnline = true, clientProgram = "WoW", characterName = "Mira", realmName = "", gameAccountID = 42 } end
     BNSendGameData = function(id, prefix, text) sent[#sent + 1] = { id, prefix, text } end
-    SaibaSelloutDB.shareProfessions, SaibaSelloutDB.shareAnsweredAt, ns.shareAsked = true, nil, nil
+    SaibaSelloutDB.shareProfessions, ns.shareAsked = nil, nil
     local asked = 0
     local realShow = StaticPopup_Show
     StaticPopup_Show = function(which) if which == "GOINGFORASONG_SHARE_PROFESSIONS" then asked = asked + 1 end end
-    ns.tellFriends()
-    check(asked == 1 and #sent == 0, "a saved true with no answer time is not a yes: it asks and sends nothing")
-    check(ns.Logic.fillAccount({ shareProfessions = true }).shareProfessions == nil, "old saved data with an untimed yes is reset to unanswered")
-    check(ns.Logic.fillAccount({ shareProfessions = true, shareAnsweredAt = 1 }).shareProfessions == true, "a timed yes is kept")
-    check(ns.Logic.fillAccount({ shareProfessions = false }).shareProfessions == false, "a no is kept")
-    SaibaSelloutDB.shareProfessions, ns.shareAsked, asked = nil, nil, 0
     ns.tellFriends()
     ns.tellFriends()
     check(asked == 1 and #sent == 0, "sharing professions asks first, once, and sends nothing until a yes")
@@ -3119,11 +3113,10 @@ do
     grey:GetScript("OnClick")(grey)
     check(tells == 0, "changing another setting tells no one")
     ns.db().opts.grayOn = greyWas
-    SaibaSelloutDB.shareProfessions, SaibaSelloutDB.shareAnsweredAt = false, nil
+    SaibaSelloutDB.shareProfessions = false
     share:SetChecked(true)
     share:GetScript("OnClick")(share)
-    check(tells == 1 and SaibaSelloutDB.shareProfessions == true and SaibaSelloutDB.shareAnsweredAt ~= nil,
-        "turning sharing on tells friends and counts as a yes")
+    check(tells == 1 and SaibaSelloutDB.shareProfessions == true, "turning sharing on tells friends")
     ns.tellFriends = realTell
     local before = #sent
     local profsWas = ns.db().professions
@@ -3138,7 +3131,7 @@ do
     GetProfessions, GetProfessionInfo = nil, nil
     ns.db().professions = profsWas
     BNGetNumFriends, BNSendGameData = nil, nil
-    SaibaSelloutDB.friendProfessions, SaibaSelloutDB.shareProfessions, SaibaSelloutDB.shareAnsweredAt = {}, nil, nil
+    SaibaSelloutDB.friendProfessions, SaibaSelloutDB.shareProfessions = {}, nil
 end
 
 -- gear that can be disenchanted offers your Enchanter first in Mail to

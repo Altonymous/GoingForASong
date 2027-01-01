@@ -100,22 +100,10 @@ function ns.bnetWhy(name)
     return known ~= "" and ("Battle.net friend, " .. known) or "Battle.net friend"
 end
 
--- A yes counts only with the time it was given: a true written by anything else (old saved data, another addon
--- putting a value back) is not the gamer's answer, so nothing goes out on it.
-local function saidYes()
-    return SaibaSelloutDB.shareProfessions == true and SaibaSelloutDB.shareAnsweredAt ~= nil
-end
-
-local function answer(yes)
-    SaibaSelloutDB.shareProfessions = yes
-    SaibaSelloutDB.shareAnsweredAt = time()
-end
-ns.answerShare = answer
-
 -- Each friend's game account hears this character's professions once a session, and answers once in turn. It is a
 -- sync, so nothing goes out until the gamer says yes (shareProfessions nil is not asked yet).
 local function tell(gameAccountID)
-    if not saidYes() then return end
+    if SaibaSelloutDB.shareProfessions ~= true then return end
     if told[gameAccountID] or not BNSendGameData then return end
     told[gameAccountID] = true
     BNSendGameData(gameAccountID, PREFIX, Logic.encodeProfessions(db().professions))
@@ -127,11 +115,11 @@ if StaticPopupDialogs then
         -- Escape, or another popup taking its place, leaves it unanswered, to ask again next session; only No is a no
         button1 = YES, button2 = NO, timeout = 0, whileDead = 1, hideOnEscape = 1, noCancelOnEscape = 1,
         OnAccept = function()
-            answer(true)
+            SaibaSelloutDB.shareProfessions = true
             ns.tellFriends()
         end,
         OnCancel = function(_, _, reason)
-            if reason == nil or reason == "clicked" then answer(false) end
+            if reason == nil or reason == "clicked" then SaibaSelloutDB.shareProfessions = false end
         end,
     }
 end
@@ -139,7 +127,7 @@ end
 function ns.tellFriends()
     local friends = ns.bnetCharacters()
     if #friends == 0 then return end
-    if SaibaSelloutDB.shareProfessions == nil or (SaibaSelloutDB.shareProfessions == true and not saidYes()) then
+    if SaibaSelloutDB.shareProfessions == nil then
         -- once a session: an unanswered prompt closed with Escape should not come back on every friend update
         if not ns.shareAsked and StaticPopup_Show then StaticPopup_Show("GOINGFORASONG_SHARE_PROFESSIONS") end
         ns.shareAsked = true

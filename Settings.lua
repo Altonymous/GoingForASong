@@ -54,10 +54,7 @@ local SECTIONS = {
                 tip = "The mailbox is used from this window's Mail and Inbox views. Turn off to see the game's own window too." },
         } },
         { check = "shareProfessions", account = true, label = "Share professions with Battle.net friends",
-            onChange = function(on)
-                if ns.answerShare then ns.answerShare(on) end
-                if on and ns.tellFriends then ns.tellFriends() end
-            end,
+            onChange = function(on) if on and ns.tellFriends then ns.tellFriends() end end,
             tip = "Tells Battle.net friends who use Going for a Song which professions your characters have, so their Mail to can suggest you. What friends share is shown either way." },
         { label = "Disenchanter", name = "disenchanter", account = true,
             tip = "Who you mail gear to for disenchanting, for every character. Left empty, it is your one other character who is an Enchanter, if there is exactly one." },
