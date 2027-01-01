@@ -1262,12 +1262,21 @@ local function attachmentsLeft(mail)
 end
 Logic.attachmentsLeft = attachmentsLeft
 
--- canReply is the game's own word (GetInboxHeaderInfo); a sender's name cannot tell, as Forever names may hold a space.
-function Logic.inboxKind(mail, canReply)
+-- The mail library types each mail; its own-character mail sits under From players, as the Inbox groups by who can
+-- answer it.
+function Logic.inboxKind(mail)
     if mail.auction and mail.auction.kind then return mail.auction.kind end
-    if (mail.codCopper or 0) > 0 then return "cod" end
-    if canReply == false then return "game" end
+    if mail.kind == "cod" or mail.kind == "game" then return mail.kind end
     return "players"
+end
+
+-- The library kinds Open All (filter nil) or Take Matching takes; nil for a filter it cannot take, as COD is paid.
+local AUCTION_KINDS = { sold = true, expired = true, cancelled = true, won = true, outbid = true }
+function Logic.collectKinds(filter)
+    if filter == nil then return { "auction", "own", "player", "game" } end
+    if AUCTION_KINDS[filter] then return { "auction:" .. filter } end
+    if filter == "players" then return { "player", "own" } end
+    if filter == "game" then return { "game" } end
 end
 
 function Logic.inboxSummary(mails, now)
@@ -1277,19 +1286,6 @@ function Logic.inboxSummary(mails, now)
         money = money + (m.moneyLeftCopper or m.moneyCopper or 0)
     end
     return #mails, soon, money
-end
-
--- What Open All (kind nil) or Take Matching (kind) takes, oldest expiry first: never a COD, and a player letter with
--- only text stays unread, as the game marks a letter read when it is taken.
-function Logic.openAllPlan(mails, kind, canReplyOf)
-    local out = {}
-    for _, m in ipairs(mails) do
-        local k = Logic.inboxKind(m, canReplyOf and canReplyOf(m))
-        local has = (m.moneyLeftCopper or m.moneyCopper or 0) > 0 or attachmentsLeft(m) > 0
-        if k ~= "cod" and has and (kind == nil or kind == k) then out[#out + 1] = m end
-    end
-    table.sort(out, function(a, b) return (a.expiresAt or 0) < (b.expiresAt or 0) end)
-    return out
 end
 
 -- An item queued once for act leaves the queue; every visit stays.

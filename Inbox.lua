@@ -19,12 +19,7 @@ local function indexOf(id)
     for i, m in ipairs(inbox()) do if m.receivedMailId == id then return i, m end end
 end
 
-local function canReply(m)
-    local i = indexOf(m.receivedMailId)
-    if i and GetInboxHeaderInfo then return (select(12, GetInboxHeaderInfo(i))) and true or false end
-end
-
-local function kindOf(m) return Logic.inboxKind(m, canReply(m)) end
+local function kindOf(m) return Logic.inboxKind(m) end
 
 local function freeSlots()
     local n = 0
@@ -93,7 +88,8 @@ function ns.inboxRows(query)
     return out
 end
 
--- Takes one thing from a mail per moment, as the game allows, then calls back with whether the mail is done.
+-- One mail taken by hand, a thing per moment as the game allows; the library's Collect does the rest, but never a COD,
+-- which this pays after the player says yes.
 local taking
 
 local function stopTaking(why)
@@ -105,15 +101,10 @@ end
 local function step()
     if not taking then return end
     if not SSD.IsMailboxOpen() then return stopTaking() end
-    local id = taking.ids[taking.at]
-    if not id then return stopTaking("Done.") end
-    local i, m = indexOf(id)
+    local i, m = indexOf(taking)
     local money = m and (m.moneyLeftCopper or m.moneyCopper or 0) or 0
     local a = m and firstItem(m)
-    if not m or (money == 0 and not a) then
-        taking.at = taking.at + 1
-        return C_Timer.After(STEP, step)
-    end
+    if not m or (money == 0 and not a) then return stopTaking("Done.") end
     if money > 0 then
         TakeInboxMoney(i)
     elseif freeSlots() <= KEEP_FREE then
@@ -131,22 +122,24 @@ local function takeOne(m, a)
     TakeInboxItem(i, a.slotIndex)
 end
 
-local function take(mails)
-    local ids = {}
-    for _, m in ipairs(mails) do ids[#ids + 1] = m.receivedMailId end
-    if #ids == 0 then return end
-    taking = { ids = ids, at = 1 }
+local function takeMail(m)
+    taking = m.receivedMailId
     step()
 end
 
-function ns.openAllMail(kind) take(Logic.openAllPlan(inbox(), kind, canReply)) end
+function ns.openAllMail(filter)
+    local kinds = Logic.collectKinds(filter)
+    if not kinds then return end
+    local ok, why = SSD.Collect(kinds, { keepFree = KEEP_FREE }, function(summary) stopTaking(summary.reason) end)
+    if not ok then stopTaking(why) else ns.refresh() end
+end
 
 if StaticPopupDialogs then
     StaticPopupDialogs["GOINGFORASONG_COD"] = {
         text = "%s", button1 = ACCEPT, button2 = CANCEL, timeout = 0, whileDead = 1, hideOnEscape = 1,
         OnAccept = function(_, data)
             if data and data.attachment then return takeOne(data.mail, data.attachment) end
-            if data then take({ data.mail }) end
+            if data then takeMail(data.mail) end
         end,
     }
     StaticPopupDialogs["GOINGFORASONG_DELETE_MAIL"] = {
@@ -169,7 +162,7 @@ local function askOrTake(m, a)
         return
     end
     if a then return takeOne(m, a) end
-    take({ m })
+    takeMail(m)
 end
 
 -- mail from the auction house or the game cannot be answered or sent back
@@ -336,10 +329,11 @@ function ns.paintInboxPanel()
         b.text:SetText(f[2] .. " " .. (f[1] and (counts[f[1]] or 0) or n))
         b:SetAlpha(ns.inboxFilter == f[1] and 1 or 0.6)
     end
-    p.matching:SetEnabled(ns.inboxFilter ~= nil)
-    p.matching:SetAlpha(ns.inboxFilter ~= nil and 1 or 0.4)
-    p.note:SetText(taking and "Taking..." or (p.lastWhy or ("Never pays a COD, and leaves letters with only text unread. "
-        .. "Stops with " .. KEEP_FREE .. " bag slots left.")))
+    local matchable = ns.inboxFilter ~= nil and Logic.collectKinds(ns.inboxFilter) ~= nil
+    p.matching:SetEnabled(matchable)
+    p.matching:SetAlpha(matchable and 1 or 0.4)
+    p.note:SetText((taking or SSD.IsCollecting()) and "Taking..." or (p.lastWhy or ("Never pays a COD, and leaves letters with only text unread. "
+        .. "Items stop with " .. KEEP_FREE .. " bag slots left; gold is still taken.")))
 end
 
 SSD.RegisterCallback("InboxChanged", function()

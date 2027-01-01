@@ -259,6 +259,12 @@ SignedSealedDelivered = { API = {
     end,
     GetOwnRecipients = function() return ssd.own or {} end,
     GetInbox = function() return ssd.inbox or {} end,
+    Collect = function(kinds, options, done)
+        if ssd.collectRefuse then return false, ssd.collectRefuse end
+        ssd.collect = { kinds = kinds, options = options, done = done }
+        return true
+    end,
+    IsCollecting = function() return ssd.collect ~= nil end,
     SendMoney = function(to, copper) ssd.money = { to = to, copper = copper }; return 99 end,
     CanMailTo = function(n) if ssd.cantMail and ssd.cantMail[n] then return false, ssd.cantMail[n] end return true end,
     FullName = function(unit)
@@ -776,23 +782,18 @@ end
 do
     local B = ns.bags
     ssd.inbox = {
-        { receivedMailId = 1, senderName = "Auction House", subject = "Auction successful: Copper Bar", auction = { kind = "sold" },
+        { receivedMailId = 1, senderName = "Auction House", subject = "Auction successful: Copper Bar", kind = "auction", auction = { kind = "sold" },
             moneyCopper = 9287, moneyLeftCopper = 9287, expiresAt = time() + 29 * 86400, attachments = {} },
-        { receivedMailId = 2, senderName = "Mira", subject = "herbs", moneyLeftCopper = 0, expiresAt = time() + 2 * 86400,
+        { receivedMailId = 2, kind = "player", senderName = "Mira", subject = "herbs", moneyLeftCopper = 0, expiresAt = time() + 2 * 86400,
             attachments = { { slotIndex = 1, itemLink = "|Hitem:5|h[x]|h", quantity = 20 } } },
-        { receivedMailId = 3, senderName = "Tidepods", subject = "your order", codCopper = 10000, moneyLeftCopper = 0,
+        { receivedMailId = 3, kind = "cod", senderName = "Tidepods", subject = "your order", codCopper = 10000, moneyLeftCopper = 0,
             expiresAt = time() + 86400, attachments = { { slotIndex = 1, itemLink = "|Hitem:5|h[x]|h", quantity = 1 } } },
-        { receivedMailId = 4, senderName = "Bob", subject = "thanks", moneyLeftCopper = 0, expiresAt = time() + 86400, attachments = {} },
-        { receivedMailId = 5, senderName = "Crawler Christ", subject = "hi", moneyLeftCopper = 0, expiresAt = time() + 20 * 86400,
+        { receivedMailId = 4, kind = "player", senderName = "Bob", subject = "thanks", moneyLeftCopper = 0, expiresAt = time() + 86400, attachments = {} },
+        { receivedMailId = 5, kind = "own", senderName = "Crawler Christ", subject = "hi", moneyLeftCopper = 0, expiresAt = time() + 20 * 86400,
             attachments = {} },
         { receivedMailId = 6, senderName = "Customer Support", subject = "ticket", moneyLeftCopper = 0,
-            expiresAt = time() + 20 * 86400, attachments = {}, game = true },
+            expiresAt = time() + 20 * 86400, attachments = {}, kind = "game" },
     }
-    local realHeader = GetInboxHeaderInfo
-    GetInboxHeaderInfo = function(i)
-        local m = ssd.inbox[i]
-        return nil, nil, m.senderName, m.subject, 0, 0, 1, false, false, false, false, not m.game
-    end
     local took = {}
     TakeInboxMoney = function(i) took[#took + 1] = "money" .. ssd.inbox[i].receivedMailId; ssd.inbox[i].moneyLeftCopper = 0 end
     TakeInboxItem = function(i, j) took[#took + 1] = "item" .. ssd.inbox[i].receivedMailId; ssd.inbox[i].attachments[j].takenAt = 1 end
@@ -812,11 +813,34 @@ do
         if rec.kind == "parent" then under = rec.node.name elseif rec.mail then kindOfName[rec.mail.senderName] = under end
     end
     check(kindOfName["Crawler Christ"] == "From players" and kindOfName["Customer Support"] == "From the game",
-        "a two-word player name is player mail; the game's own mail is told by the game, not the name")
+        "the library's kinds place the mail: your own characters' mail with players, the game's under From the game")
     local p = ns.inboxPanel
     check(p and p:IsShown() and p.summary:GetText():match("^6 mails, 3 expire within 3 days"), "the Inbox panel sums it up")
     p.openAll:GetScript("OnClick")(p.openAll)
-    check(table.concat(took, ",") == "item2,money1", "Open All takes oldest expiry first, never a COD or a bare letter")
+    local c = ssd.collect
+    check(c and table.concat(c.kinds, ",") == "auction,own,player,game" and c.options.keepFree == 2 and #took == 0,
+        "Open All asks the library to collect every kind but COD, keeping 2 bag slots free")
+    check(p.note:GetText() == "Taking...", "and says it is taking while it runs")
+    ssd.collect = nil
+    c.done({ reason = "Bags full: items left in the mail; gold was still taken." })
+    check(p.note:GetText() == "Bags full: items left in the mail; gold was still taken.", "then shows why it stopped")
+    ns.inboxFilter = "players"
+    ns.paintInboxPanel()
+    p.matching:GetScript("OnClick")(p.matching)
+    check(table.concat(ssd.collect.kinds, ",") == "player,own", "Take Matching on Players collects player and own mail")
+    ssd.collect = nil
+    ns.inboxFilter = "sold"
+    p.matching:GetScript("OnClick")(p.matching)
+    check(table.concat(ssd.collect.kinds, ",") == "auction:sold", "and on Sold just the sales")
+    ssd.collect = nil
+    ns.inboxFilter = "cod"
+    ns.paintInboxPanel()
+    check(p.matching.enabled == false, "on COD it is off, as collecting never pays")
+    ns.inboxFilter = nil
+    ssd.collectRefuse = "A send is still going."
+    p.openAll:GetScript("OnClick")(p.openAll)
+    check(p.note:GetText() == "A send is still going.", "a refusal shows the library's reason")
+    ssd.collectRefuse, p.lastWhy = nil, nil
     took = {}
     local codRow
     for _, rec in ipairs(B.data) do if rec.mail and rec.mail.receivedMailId == 3 then codRow = rec end end
@@ -859,6 +883,10 @@ do
     check(replyOn == false, "auction house mail cannot be replied to")
     menu.reply.SetEnabled = realEnabled
     menu:Hide()
+    took = {}
+    menu.mail = ssd.inbox[2]
+    menu.take:GetScript("OnClick")(menu.take)
+    check(table.concat(took, ",") == "item2", "Take on one mail takes what it holds, by hand")
     menu.mail = ssd.inbox[4]
     menu.reply:GetScript("OnClick")(menu.reply)
     check(B.state().area == "gfas:mail" and ns.mailReply == "Bob", "Reply opens the Mail view for the sender")
@@ -879,7 +907,6 @@ do
     check(rawget(MailFrame, "alpha") == 1, "and stays shown while the Mail view does not open at the mailbox")
     d.opts.mailOffer = true
     StaticPopup_Show = realShow
-    GetInboxHeaderInfo = realHeader
     C_Container.GetContainerNumFreeSlots = realFree
     ssd.inbox = nil
 end
