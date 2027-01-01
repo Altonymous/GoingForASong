@@ -2573,6 +2573,10 @@ do
     check(under.w.cycle.enabled == false, "the box is faded while Price is Lowest found")
     rule.w.cycle:GetScript("OnClick")(rule.w.cycle, "RightButton")
     check(o.postRule == "undercut" and under.w.cycle.enabled == true, "a right-click steps back, and the box wakes")
+    local prof = find("auctionProfit")
+    prof.w.cycle:GetScript("OnClick")(prof.w.cycle, "LeftButton")
+    check(o.auctionProfit == "gain" and prof.w.cycle.text:GetText() == "Above vendor", "Auction sales show steps to Above vendor")
+    o.auctionProfit = "received"
     local stale = find("staleNum")
     stale.w.num:SetText("0")
     stale.w.num:GetScript("OnEnterPressed")(stale.w.num)

@@ -58,6 +58,8 @@ local SECTIONS = {
         { box = function(o) return not o.auctionHistForever end, rows = {
             { label = "Keep for", num = "auctionHistNum", min = 1, cycle = { key = "auctionHistUnit", unpack(KEEP_UNITS) } },
         } },
+        { label = "Auction sales show", cycle = { key = "auctionProfit", wide = true, { "received", "After the cut" }, { "gain", "Above vendor" } },
+            tip = "After the cut: what the sale paid you. Above vendor: that less what the vendor would have paid." },
         { text = "Mailed history is kept by the mail library." },
     } },
     { title = "Window", rows = {

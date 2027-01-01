@@ -231,6 +231,11 @@ do
     eq(h[1].itemID, 9, "an auction row finds its item by name")
     eq(h[2].how, "Sold", "a vendor sale"); eq(h[3].how, "Mailed to Alt", "mail names who got it")
     eq(h[4].how, "Posted", "a posting")
+    local g = B.history({}, {}, { { t = 40, kind = "sold", name = "Ring", count = 2, received = 500, from = "Me" },
+        { t = 30, kind = "sold", name = "Odd", received = 50, from = "Me" } }, "Me", { Ring = { itemID = 9 } }, "gain",
+        function(name, id) return id == 9 and 100 or nil end)
+    eq(g[1].gold, 300, "above vendor takes off what the vendor pays for each")
+    eq(g[2].gold, nil, "and shows nothing when the vendor price is unknown")
 end
 
 do

@@ -492,7 +492,8 @@ end
 
 -- History: what left this character's bags, newest first. Mail and auctions are saved for the ruleset, so
 -- other characters' lines are left out; an auction that expired brought the item back, so it is not listed.
-function BagLogic.history(sold, mailLog, auctionLog, me, known)
+-- profitMode "gain" shows an auction sale as what it brought above the vendor price, when vendorFor knows it
+function BagLogic.history(sold, mailLog, auctionLog, me, known, profitMode, vendorFor)
     local out = {}
     local function add(r, how, count, gold)
         local k = known and r.name and known[r.name] or {}
@@ -506,7 +507,15 @@ function BagLogic.history(sold, mailLog, auctionLog, me, known)
     for _, r in ipairs(auctionLog or {}) do
         if r.from == me then
             if r.kind == "posted" then add(r, "Posted", r.count)
-            elseif r.kind == "sold" then add(r, "Sold at auction", r.count, r.received) end
+            elseif r.kind == "sold" then
+                local gold = r.received
+                if profitMode == "gain" then
+                    local k = known and r.name and known[r.name] or {}
+                    local v = vendorFor and vendorFor(r.name, r.itemID or k.itemID)
+                    gold = v and gold and (gold - v * (r.count or 1)) or nil
+                end
+                add(r, "Sold at auction", r.count, gold)
+            end
         end
     end
     table.sort(out, function(a, b) return a.t > b.t end)

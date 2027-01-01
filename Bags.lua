@@ -2125,7 +2125,8 @@ function bags.update()
     elseif LOG_VIEWS[s.area] then
         local d = db()
         bags.data = {}
-        local log = s.area == "gfas:history" and BagLogic.history(d.sold, ns.mailHistory(), ns.auctionLog(), ns.me, d.known)
+        local log = s.area == "gfas:history" and BagLogic.history(d.sold, ns.mailHistory(), ns.auctionLog(), ns.me, d.known,
+            d.opts.auctionProfit, ns.vendorPriceFor)
             or ns.guildLog(s.area)
         for _, rec in ipairs(log) do
             if query == "" or Logic.matches(query, rec.name or "", "") then bags.data[#bags.data + 1] = rec end
