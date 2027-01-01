@@ -2199,15 +2199,21 @@ do
     check(listed, "a partly protected item is in the Protected view")
     d.bags.area = nil
     ns.updateBags()
+    local realUnqueue, setAsides = ns.Logic.unqueueRisky, 0
+    ns.Logic.unqueueRisky = function(...) setAsides = setAsides + 1; return realUnqueue(...) end
     B.onAction(krow, "protect", "LeftButton")
     box.all:GetScript("OnClick")(box.all)
     check(d.ignore[id] ~= nil and d.keep[id] == nil, "All protects the whole item")
+    check(setAsides == 1, "and sets its queues aside once")
     B.onAction(krow, "protect", "LeftButton")
     box.clear:GetScript("OnClick")(box.clear)
     check(d.ignore[id] == nil and d.keep[id] == nil, "Unprotect takes it off")
     C_Item.GetItemMaxStackSizeByID = function() return 1 end
+    setAsides = 0
     B.onAction(krow, "protect", "LeftButton")
     check(d.ignore[id] ~= nil and not box:IsShown(), "an item that cannot stack is protected at once")
+    check(setAsides == 1, "and its queues are set aside once")
+    ns.Logic.unqueueRisky = realUnqueue
     B.onAction(krow, "protect", "LeftButton")
     check(d.ignore[id] == nil, "and a second click unprotects it")
     ns.Logic.setIgnoreScope(d, id, "all", d.charName)

@@ -767,7 +767,6 @@ local function protectBox()
         if all then
             Logic.setKeep(d, f.itemID, 0)
             Logic.setIgnored(d, f.itemID, true)
-            Logic.unqueueRisky(d, f.itemID)
             return bags.update()
         end
         if d.ignore[f.itemID] == nil then
@@ -1078,7 +1077,6 @@ function bags.onAction(row, act, button, from)
     if act == "protect" then
         if d.ignore[e.itemID] ~= nil then return bags.liftProtection(e, from or row) end
         Logic.setIgnored(d, e.itemID, true)
-        Logic.unqueueRisky(d, e.itemID)
         bags.update()
         return
     end
