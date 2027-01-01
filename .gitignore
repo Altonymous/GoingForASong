@@ -1,3 +1,5 @@
 release/
 mockups/
-tools/
+tools/*
+!tools/gen_disenchant.py
+__pycache__/
