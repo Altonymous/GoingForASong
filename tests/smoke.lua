@@ -622,7 +622,9 @@ ns.refresh()
 ns.updateBags()
 do
     local B = ns.bags
-    check(B.state().area == "gfas:mail", "the mailbox opens the Mail view")
+    check(B.state().area == "gfas:inbox", "the mailbox opens the Inbox view, even with nothing waiting")
+    B.state().area = "gfas:mail"
+    ns.updateBags()
     local g = B.mailGroups and B.mailGroups[1]
     check(g and g.name == "Kyun" and g.items[1].row.itemID == 5, "queued mail is grouped under who gets it")
     local head = false
@@ -738,15 +740,19 @@ do
     check(rawget(ns.mailPick.search, "numeric") == false, "the Mail to search takes letters")
     ns.mailPick:Hide()
     d.queue[1], d.opts.mailTo = qWas, ""
+    local before = B.state().areaBefore
+    check(B.state().area == "gfas:mail", "still on the Mail view")
     fire("MAIL_CLOSED")
+    check(B.state().area == (before or nil) and B.state().areaBefore == nil, "closing the mailbox from Mail goes back to the view before it")
     d.opts.mailOffer = false
 
     fire("MAIL_SHOW")
-    check(B.state().area ~= "gfas:mail", "with Open the Mail view off, the mailbox leaves the view alone")
+    check(B.state().area ~= "gfas:mail" and B.state().area ~= "gfas:inbox", "with Open the Mail view off, the mailbox leaves the view alone")
     fire("MAIL_CLOSED")
     d.opts.mailOffer = true
     fire("MAIL_SHOW")
-    check(B.state().area == "gfas:mail", "and on again it opens it")
+    check(B.state().area == "gfas:inbox", "and on again it opens the Inbox")
+    B.state().area = "gfas:mail"
     ns.updateBags()
 end
 do
@@ -778,7 +784,7 @@ do
     fire("MAIL_SHOW")
     ssd.fire("InboxChanged")
     ns.updateBags()
-    check(B.state().area == "gfas:inbox", "with mail waiting, the mailbox opens on the Inbox")
+    check(B.state().area == "gfas:inbox", "the mailbox opens on the Inbox, not the Mail view last used there")
     local heads = {}
     for _, rec in ipairs(B.data) do if rec.kind == "parent" then heads[#heads + 1] = rec.node.name end end
     check(table.concat(heads, ",") == "Auctions sold,From players,COD,From the game", "mail is grouped by kind")
@@ -2024,6 +2030,8 @@ do
     SendMailFrame = SendMailFrame or Frame.new()
     SendMailFrame:Hide()
     fire("MAIL_SHOW")
+    B.state().area = "gfas:mail"
+    ns.updateBags()
     local r
     for _, x in ipairs(B.rows) do if x:IsShown() and x.slot and x.rec and x.rec.e then r = r or x end end
     local id = r.rec.e.itemID

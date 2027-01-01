@@ -342,19 +342,11 @@ function ns.paintInboxPanel()
         .. "Stops with " .. KEEP_FREE .. " bag slots left.")))
 end
 
--- Inbox is picked on opening when anything is waiting; the inbox is read a moment after the mailbox opens, so the
--- first read can still move the window from Mail to Inbox.
-SSD.RegisterCallback("MailboxOpened", function() ns.inboxOpenedAt = GetTime() end)
 SSD.RegisterCallback("InboxChanged", function()
-    local bags = ns.bags
-    if ns.inboxOpenedAt and GetTime() - ns.inboxOpenedAt < 3 and #inbox() > 0 and bags.state().area == "gfas:mail" then
-        bags.state().area = "gfas:inbox"
-    end
-    ns.inboxOpenedAt = nil
     if taking == nil then ns.refresh() end
 end)
 SSD.RegisterCallback("MailboxClosed", function()
-    taking, ns.inboxFilter, ns.inboxOpenedAt = nil, nil, nil
+    taking, ns.inboxFilter = nil, nil
     ns.inboxOpen, ns.inboxText = {}, {}
     if ns.inboxPanel then ns.inboxPanel.lastWhy = nil end
     if ns.inboxMenu then ns.inboxMenu:Hide() end

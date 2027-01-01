@@ -2184,11 +2184,12 @@ function bags.ruleClick(rec, row)
     bags.update()
 end
 
--- Inbox and Mail are one mailbox visit: closing it from either goes back to where you were before
+-- Inbox and Mail are one mailbox visit, which starts on the Inbox whatever view was last used there; closing it
+-- from either goes back to where you were before
 function bags.mailArea(open)
-    if not open and state().area == "gfas:inbox" then state().area = "gfas:mail" end
+    if not open and state().area == "gfas:mail" then state().area = "gfas:inbox" end
     if open and db().opts.mailOffer == false then return end
-    placeArea("gfas:mail", open)
+    placeArea("gfas:inbox", open)
 end
 
 function bags.state() return state() end
