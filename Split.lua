@@ -83,7 +83,7 @@ end
 local function startJob(st, itemID, size, once)
     local family = C_Item.GetItemFamily and C_Item.GetItemFamily(itemID) or 0
     job = { bag = st.bag, slot = st.slot, itemID = itemID, size = size, once = once, used = {}, issuedAt = GetTime(),
-        targets = BagLogic.splitTargets(st.bag, family, ns.bagSpace()) }
+        targets = BagLogic.splitTargets(st.bag, family, ns.bagSpace(), ns.isReagent(itemID)) }
     stepJob()
 end
 

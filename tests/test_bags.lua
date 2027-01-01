@@ -301,6 +301,17 @@ do
     eq(B.splitTarget(0, 0, list), nil, "a plain item never goes in a herb bag")
     eq(table.concat({ B.splitTarget(0, 32, list) }, ":"), "1:3", "a herb may")
 end
+do
+    local list = { { bag = 0, family = 0, free = {} }, { bag = 5, family = 0, free = { 2 }, reagent = true } }
+    eq(B.splitTarget(0, 0, list), nil, "a plain item never goes in the reagent bag, whatever family it reports")
+    eq(table.concat({ B.splitTarget(0, 0, list, true) }, ":"), "5:2", "a reagent may")
+end
+do
+    local bank = B.freeCounts({ { free = 0, slots = 28, family = 0 }, { free = 4, slots = 16, family = 8 } })
+    eq(B.usedLabel(bank), "28 / 28 Slots + 4 profession free", "a full bank with room only in a profession bag")
+    eq(B.usedLabel(B.freeCounts({ { free = 10, slots = 28, family = 0 } })), "18 / 28 Slots", "a plain bank reads as before")
+    eq(B.allBagsLabel("7 Slots Free"), "7 Slots Free (all bags)", "a count without bag families says so")
+end
 eq(B.slotTakes(5, "INVTYPE_ROBE"), true, "a robe swaps with a chest piece")
 eq(B.slotTakes(16, "INVTYPE_2HWEAPON"), true, "a two-hander takes the main hand")
 eq(B.slotTakes(17, "INVTYPE_2HWEAPON"), false, "not the off hand")

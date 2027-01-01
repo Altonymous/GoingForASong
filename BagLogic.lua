@@ -160,9 +160,12 @@ function BagLogic.slotTakes(invSlot, equipLoc)
 end
 
 -- Where a split stack goes: its own bag first, then plain bags, then a profession bag that takes the item.
--- bagList: { bag, family, free = { slots } } in bag order; family 0 is a plain bag.
-function BagLogic.splitTargets(srcBag, itemFamily, bagList)
-    local function fits(b) return b.family == 0 or bit.band(itemFamily or 0, b.family) ~= 0 end
+-- bagList: { bag, family, free = { slots }, reagent = true for the reagent bag } in bag order; family 0 is a plain bag.
+function BagLogic.splitTargets(srcBag, itemFamily, bagList, isReagent)
+    local function fits(b)
+        if b.reagent then return isReagent == true end
+        return b.family == 0 or bit.band(itemFamily or 0, b.family) ~= 0
+    end
     local order = {}
     for _, b in ipairs(bagList) do if b.bag == srcBag then order[#order + 1] = b end end
     for _, b in ipairs(bagList) do if b.bag ~= srcBag and b.family == 0 then order[#order + 1] = b end end
@@ -178,30 +181,43 @@ end
 
 -- Only plain bags count as free: the game says the bags are full when they are, whatever the reagent bag or a
 -- profession bag still has room for.
--- bagList: { free = n, family, reagent = true for the reagent bag }.
+-- bagList: { free = n, slots = n, family, reagent = true for the reagent bag }.
 function BagLogic.freeCounts(bagList)
-    local c = { general = 0, reagent = 0, profession = 0, hasReagent = false, hasProfession = false }
+    local c = { general = 0, generalSlots = 0, reagent = 0, profession = 0, hasReagent = false, hasProfession = false }
     for _, b in ipairs(bagList) do
         if b.reagent then
             c.reagent, c.hasReagent = c.reagent + (b.free or 0), true
         elseif (b.family or 0) ~= 0 then
             c.profession, c.hasProfession = c.profession + (b.free or 0), true
         else
-            c.general = c.general + (b.free or 0)
+            c.general, c.generalSlots = c.general + (b.free or 0), c.generalSlots + (b.slots or 0)
         end
     end
     return c
 end
 
-function BagLogic.freeLabel(c)
-    local s = c.general .. " Slots Free"
+local function apart(c)
+    local s = ""
     if c.hasReagent then s = s .. " + " .. c.reagent .. " reagent" end
     if c.hasProfession then s = s .. " + " .. c.profession .. " profession" end
     return s
 end
 
-function BagLogic.splitTarget(srcBag, itemFamily, bagList)
-    local t = BagLogic.splitTargets(srcBag, itemFamily, bagList)[1]
+function BagLogic.freeLabel(c)
+    return c.general .. " Slots Free" .. apart(c)
+end
+
+function BagLogic.usedLabel(c)
+    return (c.generalSlots - c.general) .. " / " .. c.generalSlots .. " Slots" .. apart(c) .. (apart(c) ~= "" and " free" or "")
+end
+
+-- Syndicator keeps no bag family, so a count from it cannot leave the special bags out.
+function BagLogic.allBagsLabel(text)
+    return text .. " (all bags)"
+end
+
+function BagLogic.splitTarget(srcBag, itemFamily, bagList, isReagent)
+    local t = BagLogic.splitTargets(srcBag, itemFamily, bagList, isReagent)[1]
     if t then return t.bag, t.slot end
 end
 

@@ -6,9 +6,16 @@ function ns.bagSpace()
     local list = {}
     for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
         local _, fam = C_Container.GetContainerNumFreeSlots(bag)
-        list[#list + 1] = { bag = bag, family = fam or 0, free = C_Container.GetContainerFreeSlots(bag) or {} }
+        list[#list + 1] = { bag = bag, family = fam or 0, free = C_Container.GetContainerFreeSlots(bag) or {},
+            reagent = bag > (NUM_BAG_SLOTS or 4) }
     end
     return list
+end
+
+-- GetItemInfo's isCraftingReagent; an item not yet known is kept out of the reagent bag.
+function ns.isReagent(itemID)
+    local getInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
+    return getInfo and select(17, getInfo(itemID)) == true or false
 end
 
 local rowOfButton = setmetatable({}, { __mode = "k" })
@@ -170,21 +177,26 @@ function bags.readBank()
     if bags.offline then
         local items, free, total = ns.characterItems(nil, "bank")
         bags.known = items ~= nil
-        bags.free, bags.total = free or 0, total or 0
+        bags.free, bags.total, bags.freeCounts = free or 0, total or 0, nil
         bags.entries = BagLogic.merge(items or {})
         return bags.entries
     end
-    local out, free, total = {}, 0, 0
+    local out, space = {}, {}
     for _, bag in ipairs(ns.bankBags()) do
         local n = C_Container.GetContainerNumSlots(bag) or 0
-        total = total + n
         for slot = 1, n do
             local e = ns.readSlot(bag, slot)
             if e then out[#out + 1] = e end
         end
-        free = free + (C_Container.GetContainerNumFreeSlots and C_Container.GetContainerNumFreeSlots(bag) or 0)
+        if n > 0 then
+            local free, family = C_Container.GetContainerNumFreeSlots(bag)
+            space[#space + 1] = { free = free or 0, slots = n, family = family or 0,
+                reagent = Enum and Enum.BagIndex and bag == Enum.BagIndex.Reagentbank or false }
+        end
     end
-    bags.entries, bags.free, bags.total = BagLogic.merge(out), free, total
+    bags.freeCounts = BagLogic.freeCounts(space)
+    bags.entries = BagLogic.merge(out)
+    bags.free, bags.total = bags.freeCounts.general, bags.freeCounts.generalSlots
     return bags.entries
 end
 
@@ -281,7 +293,7 @@ function bags.read()
         end
         if n > 0 then
             local free, family = C_Container.GetContainerNumFreeSlots(bag)
-            space[#space + 1] = { free = free or 0, family = family or 0, reagent = bag > (NUM_BAG_SLOTS or 4) }
+            space[#space + 1] = { free = free or 0, slots = n, family = family or 0, reagent = bag > (NUM_BAG_SLOTS or 4) }
         end
     end
     bags.freeCounts = BagLogic.freeCounts(space)
@@ -2414,7 +2426,8 @@ function bags.update()
         if ns.paintGuildTop then ns.paintGuildTop(bags) end
     elseif isBank then
         bags.titleText:SetText(bags.ownerName() .. "'s Bank")
-        local slots = (bags.total - bags.free) .. " / " .. bags.total .. " Slots"
+        local slots = bags.freeCounts and BagLogic.usedLabel(bags.freeCounts)
+            or BagLogic.allBagsLabel((bags.total - bags.free) .. " / " .. bags.total .. " Slots")
         if not bags.offline or bags.viewing then bags.freeText:SetText(slots)
         elseif bags.known then bags.freeText:SetText(slots)
         elseif not ns.hasSyndicator() then bags.freeText:SetText("|cff8898a8install Syndicator to see it here|r")
@@ -2425,7 +2438,8 @@ function bags.update()
         if bags.offline and bags.bagBar then bags.bagBar:Hide() end
     else
         bags.titleText:SetText(bags.ownerName() .. "'s Inventory")
-        bags.freeText:SetText(bags.freeCounts and BagLogic.freeLabel(bags.freeCounts) or (bags.free .. " Slots Free"))
+        bags.freeText:SetText(bags.freeCounts and BagLogic.freeLabel(bags.freeCounts)
+            or BagLogic.allBagsLabel(bags.free .. " Slots Free"))
         -- these work on your own bags, not the ones being looked at
         for _, b in ipairs({ bags.sortBtn or false, bags.bagBtn or false, bags.keyBtn or false }) do
             if b then ns.restButton(b, bags.offline) end

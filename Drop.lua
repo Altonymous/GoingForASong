@@ -29,7 +29,8 @@ local function bankSpace()
     local list = {}
     for _, bag in ipairs(ns.bankBags()) do
         local _, fam = C_Container.GetContainerNumFreeSlots(bag)
-        list[#list + 1] = { bag = bag, family = fam or 0, free = C_Container.GetContainerFreeSlots(bag) or {} }
+        list[#list + 1] = { bag = bag, family = fam or 0, free = C_Container.GetContainerFreeSlots(bag) or {},
+            reagent = Enum and Enum.BagIndex and bag == Enum.BagIndex.Reagentbank or false }
     end
     return list
 end
@@ -53,7 +54,7 @@ local function dropBox(w, space, where, target)
         if kind ~= "item" then return end
         if target then return target() end
         local family = C_Item.GetItemFamily and C_Item.GetItemFamily(itemID) or 0
-        local bag, slot = BagLogic.splitTarget(nil, family, space())
+        local bag, slot = BagLogic.splitTarget(nil, family, space(), ns.isReagent(itemID))
         if bag then C_Container.PickupContainerItem(bag, slot) end
     end
     local function build()

@@ -2379,7 +2379,7 @@ do
     items = 0
     for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
     check(items == 2, "listing what the bank held")
-    check(K.freeText:GetText() == "2 / 4 Slots" and K.visit:GetText() == "Last visit: unknown", "with its slots, and no visit time yet")
+    check(K.freeText:GetText() == "2 / 4 Slots (all bags)" and K.visit:GetText() == "Last visit: unknown", "with its slots, and no visit time yet")
     check(K.money:GetText() == "", "the bank footer leaves the gold to the bag window")
     check(rawget(K.sortBtn, "alpha") == 0.35, "with Sort greyed")
     local slotShown = false
@@ -2422,7 +2422,7 @@ do
         end
     end
     check(items == 1 and acts > 0 and slots == 0, "an alt's bags list its items with their buttons greyed")
-    check(B.titleText:GetText():find("Altie", 1, true) and B.freeText:GetText() == "2 Slots Free", "titled with the alt's name and free slots")
+    check(B.titleText:GetText():find("Altie", 1, true) and B.freeText:GetText() == "2 Slots Free (all bags)", "titled with the alt's name and free slots")
     check(rawget(B.sortBtn, "alpha") == 0.35, "Sort greys while looking at an alt")
     check(B.money:GetText() == ns.Logic.money(123456), "the footer shows the alt's gold")
     ns.setBagsShown(false)
