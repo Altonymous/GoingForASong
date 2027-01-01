@@ -67,11 +67,24 @@ The bag window opens beside them: pick a category on the left, or search.
 
 | Setting | Default | Effect |
 |---|---|---|
-| Sell junk | on | Sells what Songbook files as Junk every time a vendor opens |
-| Sell the Auto-Sell List | on | Sells the Auto-Sell List when a vendor opens |
+| Sell grey items at a vendor | on | Sells what Songbook files as Junk every time a vendor opens |
+| Sell the Auto-Sell List when a vendor opens | on | Sells the Auto-Sell List when a vendor opens |
+| More than vendor by | 20 percent | The auction house must beat the vendor by this much, in percent or copper, to be recommended |
+| Count the amount per | item | With a copper amount, whether it is counted per item or per stack |
+| Subtract the 5% auction house cut | on | Profit over vendor counts what you get after the cut |
+| Count one lost deposit as a cost | off | Profit over vendor counts one failed listing's deposit |
+| Say Scan when the price is old | on, 3 days | Recommends a scan once the saved auction price is older than this |
+| Price | Undercut by 1 copper | Posting price: the lowest found, or undercut by copper, silver, gold or percent |
+| Listings last | 8 hours | Default listing duration |
+| Bait rules | 15 listings, 3 times, 5 percent, slope 50 percent | How a low listing is judged bait and left out |
+| Repair prices last | 15 minutes | How long a checked repair price counts as fresh |
+| Keep Vendored and Auctioned history | forever | Or for a number of hours, days, weeks or months |
+| Show the minimap icon | on | Shared by all your characters |
 | Hide empty categories | on | Categories and gear sets with nothing in the bags stay out of the sidebar |
+| Keep the category filter between views | off | The picked category stays picked when the view changes |
+| Ctrl+Shift+click opens the chat box first | off | Also `/gfas preview` |
 
-The bag window's settings panel is planned; until then these defaults apply.
+Click the cog on the top bar to change these in the Settings panel beside the window.
 
 ## Behavior and limits
 

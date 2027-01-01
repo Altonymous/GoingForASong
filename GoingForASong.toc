@@ -36,6 +36,7 @@ Mail.lua
 MailPick.lua
 MailSend.lua
 Inbox.lua
+Settings.lua
 Auction.lua
 Post.lua
 Minimap.lua

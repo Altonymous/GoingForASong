@@ -391,6 +391,11 @@ function ns.buildTopBar(top, search)
     place(spot)
     ns.buildHearth(top, spot)
 
+    local cog = iconButton(top, "INV_Misc_Gear_01", "Settings", function() ns.toggleSettings() end,
+        "Shows or hides the settings beside the window.")
+    bags.settingsBtn = cog
+    place(cog)
+
     local watch = CreateFrame("Frame", nil, top)
     watch:RegisterEvent("PLAYER_REGEN_DISABLED")
     watch:RegisterEvent("PLAYER_REGEN_ENABLED")

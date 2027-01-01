@@ -382,7 +382,7 @@ GetCursorInfo = function() return nil end
 lockedGear = {}
 IsInventoryItemLocked = function(slot) return lockedGear[slot] end
 C_Item.GetItemInfoInstant = function(id) return id, nil, nil, id == 1 and "INVTYPE_HEAD" or "" end
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Auction.lua", "Post.lua", "Minimap.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -2464,6 +2464,67 @@ do
     ns.Logic.setIgnored(d, 779, false)
     d.auto[779] = nil
     d.bags.area = nil
+    ns.setBagsShown(false)
+end
+
+-- the Settings panel writes what it shows, fades a box while the setting above it is off, and applies at once
+do
+    local B, o = ns.bags, ns.db().opts
+    if not B.frame:IsShown() then ns.toggleBags() end
+    check(B.settingsBtn ~= nil, "the top bar has a Settings cog")
+    B.settingsBtn:GetScript("OnClick")(B.settingsBtn)
+    local p = ns.settingsPanel
+    check(p and p:IsShown(), "the cog opens the Settings panel")
+    local function find(key)
+        for _, sec in ipairs(ns.SETTINGS) do
+            for _, it in ipairs(sec.widgets) do
+                local r = it.row
+                if r.check == key or (r.cycle and r.cycle.key == key) or r.num == key then return it end
+            end
+        end
+    end
+    local grey = find("grayOn")
+    local greyWas = o.grayOn
+    o.grayOn = true
+    p.paint()
+    check(grey.w.check:GetChecked() == true, "a check shows its setting")
+    grey.w.check:SetChecked(false)
+    grey.w.check:GetScript("OnClick")(grey.w.check)
+    check(o.grayOn == false, "unticking it turns the setting off")
+    o.grayOn = greyWas
+    local mini = find("minimapHide")
+    check(mini.w.check:GetChecked() == true, "Show the minimap icon reads the account setting the other way round")
+    mini.w.check:SetChecked(false)
+    mini.w.check:GetScript("OnClick")(mini.w.check)
+    check(ns.db().minimapHide == true and o.minimapHide == nil, "unticking it hides the icon for the account")
+    ns.db().minimapHide = nil
+    local rule = find("postRule")
+    rule.w.cycle:GetScript("OnClick")(rule.w.cycle, "LeftButton")
+    check(o.postRule == "lowest", "a click steps the cycler to the next choice")
+    local under = find("postUndercutNum")
+    check(under.w.check == nil and under.box ~= nil, "the undercut amount sits in a box under Price")
+    check(under.w.cycle.enabled == false, "the box is faded while Price is Lowest found")
+    rule.w.cycle:GetScript("OnClick")(rule.w.cycle, "RightButton")
+    check(o.postRule == "undercut" and under.w.cycle.enabled == true, "a right-click steps back, and the box wakes")
+    local stale = find("staleNum")
+    stale.w.num:SetText("0")
+    stale.w.num:GetScript("OnEnterPressed")(stale.w.num)
+    check(o.staleNum == 3, "a number under its least is refused")
+    stale.w.num:SetText("5")
+    stale.w.num:GetScript("OnEnterPressed")(stale.w.num)
+    check(o.staleNum == 5, "a number box saves on Enter")
+    o.staleNum = 3
+    local limit
+    for _, sec in ipairs(ns.SETTINGS) do
+        for _, it in ipairs(sec.widgets) do if it.row.cycle and it.row.cycle.key == "limitMode" then limit = it end end
+    end
+    limit.w.cycle:GetScript("OnClick")(limit.w.cycle, "LeftButton")
+    check(o.limitMode == "amount" and limit.w.num:GetText() == tostring(o.limitCopper), "the limit box follows Percent or Amount")
+    o.limitMode = "percent"
+    check(ns.settingsStep({ { 2 }, { 8 }, { 24 } }, 24, 1) == 2 and ns.settingsStep({ { 2 }, { 8 }, { 24 } }, 2, -1) == 24 and ns.settingsStep({ { 2 }, { 8 } }, nil, 1) == 2,
+        "the cycler wraps, and an unknown value starts at the first choice")
+    B.settingsBtn:GetScript("OnClick")(B.settingsBtn)
+    check(not p:IsShown(), "the cog closes it again")
     ns.setBagsShown(false)
 end
 
