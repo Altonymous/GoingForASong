@@ -177,9 +177,7 @@ function ns.sendMailNow()
     if not g or ns.mailSending then return end
     local to = p.to:GetText():gsub("^%s+", ""):gsub("%s+$", "")
     local copper = ns.mailCoins(p)
-    local id, why = ns.sendGroup(g, to, p.cod and copper or 0)
-    -- the mail library sends items and money apart, so money goes in a mail of its own right after
-    if id and not p.cod and copper > 0 then SSD.SendMoney(to, copper, { subject = "Money", requestedByAddon = "GoingForASong" }) end
+    local id, why = ns.sendGroup(g, to, p.cod and copper or 0, not p.cod and copper or 0)
     if id then for _, eb in ipairs(p.coins) do eb:SetText("") end end
     p.lastWhy = why
     if id then ns.mailSending = id end
@@ -213,18 +211,12 @@ function ns.isOwnCharacter(name)
     return false
 end
 
--- Your characters this one cannot mail (another ruleset or faction) are known by name; anyone else is the game's
--- to refuse, as nothing tells an addon where another player is.
 function ns.cannotGetMail(name)
     if name == "" then return nil end
     local ok, why = SSD.CanSend(name)
     if not ok and why ~= "Another send is still going." then return why end
-    if ns.isOwnCharacter(name) then return nil end
-    for known in pairs(SaibaSelloutDB.profiles or {}) do
-        if Logic.sameName(known, name) and not SSD.IsSelf(known) then
-            return name .. " is your character on another ruleset or faction: it cannot get mail from you."
-        end
-    end
+    local can, reason = SSD.CanMailTo(name)
+    if not can then return reason end
 end
 
 -- who to offer as a name is typed: your characters, people mailed before, friends and guild, each saying why

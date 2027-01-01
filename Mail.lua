@@ -101,7 +101,7 @@ function ns.postCharacter()
     return t
 end
 
-function ns.sendGroup(group, to, codCopper)
+function ns.sendGroup(group, to, codCopper, moneyCopper)
     to = to or group.name
     if not to or to == "" then return nil, "Choose who gets this mail." end
     if SSD.IsSelf(to) then return nil, "You are playing the character who would get the mail. Choose another." end
@@ -115,7 +115,7 @@ function ns.sendGroup(group, to, codCopper)
     local have = {}
     for _, o in ipairs(ns.entries) do have[o.itemID] = (have[o.itemID] or 0) + o.count end
     local sendRunId, why = SSD.SendItems(to, asItems(list), { subject = ns.mailSubject(group), requestedByAddon = ADDON,
-        codCopper = (codCopper or 0) > 0 and codCopper or nil })
+        codCopper = (codCopper or 0) > 0 and codCopper or nil, moneyCopper = (moneyCopper or 0) > 0 and moneyCopper or nil })
     if sendRunId then runs[sendRunId] = { have = have, sent = {}, to = group.name or to, forPost = group.forPost } end
     return sendRunId, why
 end

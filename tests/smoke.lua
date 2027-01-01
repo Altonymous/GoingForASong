@@ -256,6 +256,7 @@ SignedSealedDelivered = { API = {
     GetOwnRecipients = function() return ssd.own or {} end,
     GetInbox = function() return ssd.inbox or {} end,
     SendMoney = function(to, copper) ssd.money = { to = to, copper = copper }; return 99 end,
+    CanMailTo = function(n) if ssd.cantMail and ssd.cantMail[n] then return false, ssd.cantMail[n] end return true end,
     FullName = function(unit)
         local first, surname = (UnitNameUnmodified or UnitName)(unit or "player")
         return surname and surname ~= "" and (first .. " " .. surname) or first
@@ -614,9 +615,9 @@ do
     local p = ns.mailPanel
     check(p and p:IsShown() and p.to:GetText() == "Kyun", "the Send panel fills in who it goes to")
     ssd.own = { "Crawlersmith" }
-    SaibaSelloutDB.profiles.Pvpalt = ns.Logic.fillProfile({})
+    ssd.cantMail = { Pvpalt = "That is your character on another ruleset; mail does not cross rulesets." }
     p.to:SetText("Pvpalt"); ns.paintMailPanel()
-    check(not p.send:IsEnabled() and p.status:GetText():match("another ruleset or faction"), "a character that cannot get your mail is named in red and Send stays off")
+    check(rawget(p.send, "enabled") == false and (rawget(p.status, "text") or ""):match("another ruleset"), "a character that cannot get your mail is named in red, with the library's reason, and Send stays off")
     p.to:SetText("Crawlersmith"); ns.paintMailPanel()
     p.codBtn:GetScript("OnClick")(p.codBtn)
     check(not p.cod, "COD is off for your own characters")
@@ -625,7 +626,7 @@ do
     check(p.suggest:IsShown() and p.suggest.rows[1].name == "Crawlersmith" and p.suggest.rows[1].why:GetText() == "your character",
         "typing a name suggests who it could be, saying why")
     p.suggest.rows[1]:GetScript("OnClick")(p.suggest.rows[1])
-    SaibaSelloutDB.profiles.Pvpalt = nil
+    ssd.cantMail = nil
     p.to:SetText("Kyun"); ns.paintMailPanel()
     p.codBtn:GetScript("OnClick")(p.codBtn)
     p.coins[2]:SetText("50")
@@ -639,9 +640,9 @@ do
     p.cod = false
     p.coins[1]:SetText("1")
     p.send:GetScript("OnClick")(p.send)
-    check(ssd.money and ssd.money.to == "Kyun" and ssd.money.copper == 10000, "money goes to them with the send")
     local runId = ns.mailSending
     local run = runId and ssd.runs[runId]
+    check(run and run.options.moneyCopper == 10000 and not run.options.codCopper and ssd.money == nil, "money goes in the same run as the items")
     check(run and run.to == "Kyun" and run.options.requestedByAddon == "GoingForASong" and run.items[1].quantity > 0,
         "Send asks the library to send it to them")
     run.mails[1] = { attachments = { { itemId = 5, quantity = held5, itemLink = "|Hitem:5|h[x]|h" } } }
