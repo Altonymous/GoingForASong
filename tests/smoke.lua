@@ -353,7 +353,8 @@ GoingRate = { API = {
     AddListener = function(fn) gr.listeners[#gr.listeners + 1] = fn end,
     GetPosts = function(item, since, options) gr.lastSeenBy = options and options.seenBy; return gr.postLog end,
     GetSales = function(item, since, options) return gr.sales end,
-    AddPrices = function(source, market, list, done)
+    AddPrices = function(source, market, list, done, options)
+        gr.importOptions = options
         if gr.syncRefuse then return false, gr.syncRefuse end
         gr.imports = gr.imports or {}
         gr.imports[#gr.imports + 1] = { source = source, market = market, list = list }
@@ -1069,6 +1070,7 @@ do
     check(row and row.item == 5 and #row.prices == 2 and row.prices[2].seenAt == 2000 and row.prices[2].unitPrice == 80
         and gr.imports[1].source == "GoingForASong", "each price goes over with when it was seen")
     check(rs["PvE Horde"].priceHist == nil, "and a yes drops them")
+    check(gr.importOptions and gr.importOptions.silent == true, "the hand-over is silent: Going Rate takes them without asking")
     rs["PvE Horde"].priceHist = { [5] = { { t = 1000, p = 70 } } }
     gr.syncRefuse = "already brought over from GoingForASong for US:PvE:Horde"
     ns.offerPriceImport()

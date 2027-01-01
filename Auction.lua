@@ -386,7 +386,7 @@ end
 
 Logic.auctionRecord = function() return ns.auctionLog() end
 
--- The prices this addon saw before Going Rate go over to it once per market, after the player says yes there;
+-- The prices this addon saw before Going Rate go over to it once per market, silently as they are a technical detail;
 -- they are cleared only once Going Rate has taken them.
 local IMPORT_SOURCE = "GoingForASong"
 function ns.offerPriceImport()
@@ -403,7 +403,7 @@ function ns.offerPriceImport()
             local called, taken, why = pcall(GR.AddPrices, IMPORT_SOURCE, market, list, function(count, refused)
                 if count then rules.priceHist = nil end
                 ns.lastPriceImport = { market = market, result = count and (count .. " taken") or (refused or "refused") }
-            end)
+            end, { silent = true })
             if not called or taken == false then
                 ns.lastPriceImport = { market = market, result = tostring(called and why or taken) }
             elseif not ns.lastPriceImport or ns.lastPriceImport.market ~= market then
