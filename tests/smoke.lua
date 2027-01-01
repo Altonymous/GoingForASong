@@ -232,9 +232,10 @@ SignedSealedDelivered = { API = {
         for _, item in ipairs(items) do
             local ok = true
             for _, fn in pairs(ssd.checks) do
-                local answer = fn({ bag = item.bag, slot = item.slot, quantity = item.quantity, itemID = item.itemID or item.id,
+                local answer, reason = fn({ bag = item.bag, slot = item.slot, quantity = item.quantity,
+                    itemID = item.itemID or item.id or C_Container.GetContainerItemID(item.bag, item.slot),
                     requestedByAddon = options and options.requestedByAddon })
-                if answer == false then ok = false end
+                if answer == false then ok = false; ssd.fire("ItemHeldBack", nil, item, reason) end
             end
             if ok then ssd.attached[#ssd.attached + 1] = item end
         end
@@ -1645,9 +1646,27 @@ do
         put = nil
         r.guard:GetScript("OnClick")(r.guard, "RightButton")
         check(put and put.n == 1 and not ns.protectConfirm:IsShown(), "above its amount only the rest goes in, with no box")
+        -- the row still says the old count after part of it went into the mail: the bags decide
+        r.rec.e.count = held + 5
+        put = nil
+        r.guard:GetScript("OnClick")(r.guard, "RightButton")
+        check(put and put.n == 1, "the amount above protection is counted in the bags at the click")
+        r.rec.e.count = held
+        d.keep[id] = held
+        ns.updateBags()
+        put = nil
+        r.guard:GetScript("OnClick")(r.guard, "RightButton")
+        check(not put and ns.protectConfirm:IsShown(), "with nothing spare it asks instead of holding it back")
+        ns.protectConfirm:Hide()
         d.keep[id] = nil
     end
     ns.attachToMail = realAttach
+    d.ignore[id] = true
+    UIErrorsFrame = { AddMessage = function(_, msg) errorLine = msg end }
+    errorLine = nil
+    ns.attachToMail(ns.stackedRow(r.rec.e), 1)
+    check(errorLine == "Protected in Going for a Song.", "a mail hold says why in the red error line")
+    d.ignore[id] = nil
     SendMailFrame:Hide()
     check(not r.guard:IsShown(), "closing the Send tab takes the guards off")
     fire("MAIL_CLOSED")

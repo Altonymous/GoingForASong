@@ -95,12 +95,22 @@ SSD.RegisterSendCheck(ADDON, protectCheck)
 
 -- Puts qty of the item into the open Send Mail window, splitting a part off first, without sending it.
 -- confirmed is set after the gamer said yes to mailing protected ones.
+local attaching = false
+
 function ns.attachToMail(row, qty, confirmed)
     if ns.where() ~= "mail" then return end
     if confirmed then allowOnce[row.itemID] = true end
-    SSD.AttachItems(asItems(ns.mailPlan(row, qty)), nil, { requestedByAddon = ADDON })
+    attaching = true
+    local ok, why = SSD.AttachItems(asItems(ns.mailPlan(row, qty)), nil, { requestedByAddon = ADDON })
+    attaching = false
     allowOnce[row.itemID] = nil
+    if not ok and why then ns.alert(why) end
 end
+
+-- the library's checks run inside the attach call, so a hold reported during it is one of ours and says why
+SSD.RegisterCallback("ItemHeldBack", function(sendRunId, _, reason)
+    if attaching and not sendRunId and reason then ns.alert(reason) end
+end)
 
 -- what each of this addon's runs held when it started: a Once item leaves the queue only once all of it has gone
 local runs = {}

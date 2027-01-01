@@ -26,8 +26,11 @@ local partOf = setmetatable({}, { __mode = "k" })
 -- A right-click at Send Mail attaches what is above the protected amount at once, and asks before it takes protected ones.
 local function mailProtected(r, g)
     local e = r.rec.e
-    local whole = r.rec.stack and r.rec.parent or e
-    local held, keep = whole.count or 1, partOf[g]
+    -- the drawn row can be behind the bags (part of it already went into this mail), so the bags are read again
+    ns.scan()
+    local whole = ns.stackedRow(e)
+    local held, keep = whole.count, partOf[g]
+    if held == 0 then return end
     if keep and held > keep then return ns.attachToMail(whole, held - keep) end
     ns.confirmProtected(e, "mail", { protected = not keep, partProtect = keep, held = held }, function(remove)
         if remove then
