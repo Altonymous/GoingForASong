@@ -42,3 +42,4 @@ Auction.lua
 Post.lua
 Minimap.lua
 Tooltip.lua
+Crafting.lua

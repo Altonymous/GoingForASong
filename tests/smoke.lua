@@ -404,7 +404,7 @@ TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) tipHooks[kind] 
 Enum = Enum or {}
 Enum.TooltipDataType = { Item = 0 }
 Enum.TooltipDataLineType = { SellPrice = 11 }
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "SidePanel.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "SidePanel.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua", "Crafting.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -3321,6 +3321,55 @@ do
     GameTooltip.AddDoubleLine, GameTooltip.AddLine = addWas, addLineWas
     check(added[1] == " " and added[2] == "Vendor",
         "a bag item's tooltip gets a gap, then its vendor line; tooltips without a usable item id are left alone")
+end
+
+do
+    local C = ns.Crafting
+    local now = time()
+    local auction = { [101] = { 30, now }, [102] = { 200, now - 3 * 86400 }, [200] = { 500, now } }
+    local look = { now = now,
+        auction = function(_, id) local got = auction[id]; if got then return got[1], got[2] end end,
+        vendorBuy = function(id) if id == 103 then return 10 end if id == 101 then return 40 end end,
+        vendorSell = function(id) if id == 201 then return 90 end end }
+    local money = ns.Logic.plainMoney
+    local function plain(text) return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+    local s = C.summary({ { itemID = 101, quantity = 2 }, { itemID = 103, quantity = 3 } }, { itemID = 200, count = 2 }, look)
+    check(s.cost == 90 and s.unpriced == 0, "cost to craft is each reagent's quantity times the cheaper of its auction and vendor price")
+    check(s.sells == 1000 and s.profit == 860, "sells for is the product's auction price times how many one craft makes; profit is after the cut")
+    local lines = C.lines(s, money)
+    check(lines[1][1] == "Cost to craft" and lines[1][2] == "90c" and lines[3][3] == "good", "a craft with every price known shows cost, sells for and a green profit")
+    s = C.summary({ { itemID = 102, quantity = 1 }, { itemID = 104, quantity = 1 } }, { itemID = 201, count = 1 }, look)
+    lines = C.lines(s, money)
+    check(plain(lines[1][1]) == "Cost to craft  3 days old" and plain(lines[1][2]) == "at least 2s 0c",
+        "a reagent with no price makes the cost a floor, and a price older than a day shows its age")
+    check(plain(lines[2][1]) == "1 reagent has no price", "and says how many reagents have no price")
+    check(s.sells == 90 and s.profit == -110 and lines[4][3] == "bad" and plain(lines[4][2]) == "-1s 10c",
+        "a product with no auction price falls back to its vendor price, with no cut; a loss shows red even with a reagent unpriced, as the cost is only a floor")
+    s = C.summary({ { itemID = 101, quantity = 1 } }, { itemID = 999, count = 1 }, look)
+    check(plain(C.lines(s, money)[2][2]) == "no price seen", "a product with no price at all says so")
+    local store = {}
+    GetMerchantNumItems = function() return 2 end
+    GetMerchantItemID = function(i) return i == 1 and 103 or 105 end
+    GetMerchantItemInfo = function(i) if i == 1 then return "Salt", nil, 50, 5 end return "Token", nil, 0, 1, nil, nil, nil, true end
+    C.recordMerchant(store, now)
+    check(store[103] and store[103].unitPrice == 10 and not store[105], "a vendor's prices are kept per unit when its window opens; items bought with tokens are not")
+    GetMerchantNumItems, GetMerchantItemID, GetMerchantItemInfo = nil, nil, nil
+    local form = CreateFrame("Frame")
+    form.Reagents = CreateFrame("Frame")
+    form.Init = function() end
+    form.GetRecipeInfo = function() return { recipeID = 7 } end
+    C_TradeSkillUI = { GetRecipeSchematic = function() return { quantityMin = 1, outputItemID = 200,
+        reagentSlotSchematics = { { reagents = { { itemID = 101 } }, quantityRequired = 2 } } } end }
+    ProfessionsFrame = { CraftingPage = { SchematicForm = form } }
+    C.attach()
+    hooked.Init()
+    check(C.attached and C.shown == 3, "the professions window's recipe gets the cost, sells for and profit lines when a recipe is shown")
+    ns.db().opts.craftCost = false
+    C.shown = nil
+    hooked.Init()
+    check(C.shown == nil, "and none when the setting is off")
+    ns.db().opts.craftCost = nil
+    ProfessionsFrame, C_TradeSkillUI = nil, nil
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))

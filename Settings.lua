@@ -80,6 +80,10 @@ local SECTIONS = {
             { check = "tipMaterials", label = "List the materials it can give" },
         } },
     } },
+    { title = "Professions window", rows = {
+        { check = "craftCost", label = "Craft cost in the professions window",
+            tip = "Under a recipe's reagents: what the reagents cost, what the result sells for and the profit after the cut." },
+    } },
     { title = "Window", rows = {
         -- the minimap setting is account-wide, outside the character's opts
         { check = "minimapHide", account = true, invert = true, label = "Show the minimap icon" },
