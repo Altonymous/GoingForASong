@@ -886,7 +886,7 @@ do
     local kinds = {}
     for _, r in ipairs(ns.auctionLog()) do kinds[#kinds + 1] = r.kind .. ":" .. (r.received or "") end
     check(table.concat(kinds, ",") == "posted:,sold:5225,expired:,sold:100", "posts and their ends come from Going Rate, the old log only from before")
-    check(gr.lastSeenBy and gr.lastSeenBy[1] == "Tester-PvE", "for this character")
+    check(gr.lastSeenBy == "me", "for this character, as Going Rate names it")
     check(#ns.db().auctionLog == 2, "and the old log is left as it was")
     fire("MAIL_INBOX_UPDATE")
     check(#ns.db().auctionLog == 2, "the mailbox is no longer read for auction mail")

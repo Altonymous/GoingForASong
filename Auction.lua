@@ -359,25 +359,12 @@ function ns.dequeue(e)
     Logic.clearOnce(db(), e.itemID, "auction")
 end
 
--- Going Rate names a character as it does on Forever: the ruleset stands where the realm would be.
-local function characterKey()
-    local name, second = UnitName("player")
-    if RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled() then
-        local sep = Constants and Constants.CharacterNameSeparatorConsts
-            and Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR or ""
-        if second and second ~= "" then name = name .. sep .. second end
-        return name .. "-" .. SignedSealedDelivered.API.GetRuleset()
-    end
-    local _, realm = UnitFullName("player")
-    return name .. "-" .. (realm or "")
-end
-
 -- This character's auctions on this market from Going Rate, in the old log's shape. The old log is read only for
 -- the time before Going Rate's first record, so nothing is counted twice, and goes as it ages out.
 function ns.auctionLog()
     if record then return record end
     local d = db()
-    local options = { seenBy = { characterKey() } }
+    local options = { seenBy = "me" }
     local rows, first = {}, math.huge
     for _, p in ipairs(GR.GetPosts(nil, 0, options) or {}) do
         first = math.min(first, p.postedAt or first)
