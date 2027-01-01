@@ -398,9 +398,12 @@ lockedGear = {}
 IsInventoryItemLocked = function(slot) return lockedGear[slot] end
 C_Item.GetItemInfoInstant = function(id) return id, nil, nil, id == 1 and "INVTYPE_HEAD" or "" end
 local tipHooks = {}
-TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) tipHooks[kind] = fn end }
+local linePreCalls = {}
+TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) tipHooks[kind] = fn end,
+    AddLinePreCall = function(kind, fn) linePreCalls[kind] = fn end }
 Enum = Enum or {}
 Enum.TooltipDataType = { Item = 0 }
+Enum.TooltipDataLineType = { SellPrice = 11 }
 for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "SidePanel.lua", "Bags.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
@@ -3259,7 +3262,7 @@ do
     check(tipHooks[0] == T.onItem, "every item tooltip, on any tooltip frame, gets Going for a Song's lines")
     local now = time()
     local prices = { [10] = { 48, now - 3 * 86400 }, [20] = { 150, now } }
-    local look = { now = now,
+    local look = { now = now, money = ns.Logic.plainMoney,
         price = function(_, id) local got = prices[id]; if got then return got[1], got[2] end end,
         disenchant = function(_, id)
             if id ~= 30 then return nil end
@@ -3270,19 +3273,23 @@ do
         end }
     local function plain(text) return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
     local lines = T.lines({ itemID = 10, count = 20, vendor = 13 }, {}, look)
-    check(#lines == 2 and lines[1][1] == "Vendor" and plain(lines[1][2]) == "13c each, 2s 60c for 20",
-        "a stack's tooltip shows the vendor price each and for the stack")
-    check(lines[2][1]:find("^Auction, seen 3d") and plain(lines[2][2]) == "48c each, 9s 60c for 20",
-        "and the auction price, with its age once it is older than a day")
+    check(#lines == 4 and lines[1][1] == "Vendor" and lines[1][2] == "13c" and lines[2][1] == "Vendor x20" and lines[2][2] == "2s 60c",
+        "a stack's tooltip shows the vendor price each, then for the stack, one value per line")
+    check(plain(lines[3][1]) == "Auction  3 days old" and lines[3][2] == "48c" and lines[4][1] == "Auction x20" and lines[4][2] == "9s 60c",
+        "and the auction price the same way, its age on the label once it is older than a day")
+    check(#T.lines({ itemID = 10, count = 20, vendor = 13, gameSellPrice = true }, { tipAuction = false }, look) == 1,
+        "where the game's own Sell Price line still shows, the vendor stack total is left out so it never shows twice")
+    check(T.lines({ itemID = 20, count = 1, vendor = 13 }, { tipVendor = false }, look)[1][1] == "Auction",
+        "a price seen within the day carries no age")
     lines = T.lines({ itemID = 40, count = 1, vendor = 0 }, {}, look)
-    check(#lines == 2 and lines[1][2] == "does not buy it" and lines[2][2] == "no price seen",
-        "with their toggles on, the vendor and auction lines show even when the value is unknown")
+    check(#lines == 2 and lines[1][2] == "does not buy it" and lines[1][3] == "unknown" and lines[2][2] == "no price seen" and lines[2][3] == "unknown",
+        "with their toggles on, the vendor and auction lines show even when the value is unknown, greyed")
     lines = T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false }, look)
     check(#lines == 3 and lines[1][1] == "Disenchant" and plain(lines[1][2]) == "at least 1s 80c",
         "gear shows what disenchanting is expected to give, a floor while a material has no price")
-    check(lines[2][1] == "   Strange Dust x1-2, 80%" and plain(lines[2][2]) == "1s 50c each",
-        "then each material with its quantity, chance and price")
-    check(lines[3][1] == "   Lesser Magic Essence x1, 20%" and lines[3][2] == "", "an unpriced material is still listed")
+    check(lines[2][1] == "   Strange Dust x1-2" and lines[2][2] == "80%" and lines[2][3] == "material",
+        "then each material indented with its quantity, its chance on the right")
+    check(lines[3][1] == "   Lesser Magic Essence x1" and lines[3][2] == "20%", "an unpriced material is still listed")
     local off = { tipVendor = false, tipAuction = false }
     check(#T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false, tipMaterials = false }, look) == 1,
         "the materials can be turned off")
@@ -3291,19 +3298,29 @@ do
     check(#T.lines({ itemID = 10, count = 1, vendor = 13 }, off, look) == 0, "an item that cannot be disenchanted gets no Disenchant lines")
     prices[20] = nil
     lines = T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false, tipMaterials = false }, look)
-    check(lines[1][2] == "no material prices seen", "with no material priced, the Disenchant line still shows and says so")
+    check(lines[1][2] == "no material prices seen" and lines[1][3] == "unknown", "with no material priced, the Disenchant line still shows and says so")
     prices[20] = { 150, now }
     check(#T.lines({ itemID = 10, count = 1, vendor = 13 }, { tipVendor = false, tipAuction = false }, look) == 0,
         "and the vendor and auction lines")
+    check(T.sellPriceHidden and linePreCalls[11] == T.skipSellPrice, "the game's Sell Price line is skipped through its line hook")
+    local optsWas = ns.db().opts.tipVendor
+    ns.db().opts.tipVendor = nil
+    check(T.skipSellPrice() == true, "while the Vendor lines are on, so the vendor price is never shown twice")
+    ns.db().opts.tipVendor = false
+    check(not T.skipSellPrice(), "and the game's line comes back when they are off")
+    ns.db().opts.tipVendor = optsWas
     local id = bagItems[0][1].itemID
     local added = {}
     local addWas = GameTooltip.AddDoubleLine
+    local addLineWas = GameTooltip.AddLine
     GameTooltip.AddDoubleLine = function(_, left, right) added[#added + 1] = left end
+    GameTooltip.AddLine = function(_, line) added[#added + 1] = line end
     T.onItem(GameTooltip, { id = id })
     T.onItem(GameTooltip, nil)
     T.onItem(GameTooltip, { id = "secret" })
-    GameTooltip.AddDoubleLine = addWas
-    check(added[1] == "Vendor", "a bag item's tooltip gets its vendor line; tooltips without a usable item id are left alone")
+    GameTooltip.AddDoubleLine, GameTooltip.AddLine = addWas, addLineWas
+    check(added[1] == " " and added[2] == "Vendor",
+        "a bag item's tooltip gets a gap, then its vendor line; tooltips without a usable item id are left alone")
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))
