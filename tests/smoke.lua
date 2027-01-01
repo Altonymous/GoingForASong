@@ -648,6 +648,7 @@ do
     local codRun = ns.mailSending
     ssd.fire("RunFinished", codRun, "stopped")
     p.cod = false
+    check(p.postage:GetText():find("per stack", 1, true), "postage says it is per stack")
     p.coins[1]:SetText("1")
     p.send:GetScript("OnClick")(p.send)
     local runId = ns.mailSending
@@ -1374,6 +1375,10 @@ do
     check(tools:IsShown() and tools.group.text:GetText() == "Group: Day", "History shows its Group button over Actions")
     tools.group:GetScript("OnClick")(tools.group, "RightButton")
     check(d.bags.histGroup == "none" and B.data[1].kind == "log", "Group steps back to None, the flat list")
+    check(B.logCell({ gold = -250 }, "profit") == "|cffe06060-" .. ns.Logic.plainMoney(250) .. "|r",
+        "a sale below vendor shows what it lost, in red")
+    check(B.logCell({ gold = 0 }, "profit"):find("-", 1, true) and B.logCell({}, "profit"):find("-", 1, true),
+        "and nothing known or nothing gained is a dash")
     B.query = "auction"
     ns.updateBags()
     local allAuction = #B.data > 0

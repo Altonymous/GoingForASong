@@ -92,8 +92,6 @@ end)
 -- what each of this addon's runs held when it started: a Once item leaves the queue only once all of it has gone
 local runs = {}
 
--- One recipient's share of everything queued for Mail, sent as one run: the library splits part stacks and fills
--- 12 to a mail. to may differ from the group's name, for this mail only.
 -- the character set to post your auctions, unless it is the one being played
 function ns.postCharacter()
     local t = db().opts.mailTo
@@ -101,6 +99,8 @@ function ns.postCharacter()
     return t
 end
 
+-- One recipient's share of everything queued for Mail, sent as one run: the library splits part stacks and fills
+-- 12 to a mail. to may differ from the group's name, for this mail only.
 function ns.sendGroup(group, to, codCopper, moneyCopper)
     to = to or group.name
     if not to or to == "" then return nil, "Choose who gets this mail." end

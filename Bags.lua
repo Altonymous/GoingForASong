@@ -696,9 +696,13 @@ local function logCell(rec, key)
     if key == "count" then return rec.count and tostring(rec.count) or "" end
     if key == "vendor" then return rec.how or "" end
     if key == "ah" then return date("%b %d %H:%M", rec.t) end
-    if key == "profit" then return rec.gold and rec.gold > 0 and Logic.money(rec.gold) or "|cff8898a8-|r" end
+    if key == "profit" then
+        if rec.gold and rec.gold < 0 then return "|cffe06060-" .. Logic.plainMoney(-rec.gold) .. "|r" end
+        return rec.gold and rec.gold > 0 and Logic.money(rec.gold) or "|cff8898a8-|r"
+    end
     return ""
 end
+bags.logCell = logCell
 
 -- Buttons only some rows need (Buy back, Repair), made on first use and kept per row.
 local extras = setmetatable({}, { __mode = "k" })
@@ -1501,7 +1505,7 @@ local function sideButton(i)
         if not bags.isRail() then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(self.name or "")
-        GameTooltip:AddLine((self.total or 0) .. " items", 0.6, 0.6, 0.6)
+        GameTooltip:AddLine((self.total or 0) .. ((self.total or 0) == 1 and " item" or " items"), 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2146,7 +2150,6 @@ end
 
 function bags.vendorArea(open) placeArea("gfas:vendor", open) end
 
--- Inbox and Mail are one mailbox visit: closing it from either goes back to where you were before
 function bags.ruleClick(rec, row)
     local d = db()
     if rec.rule == "protect" then
@@ -2160,6 +2163,7 @@ function bags.ruleClick(rec, row)
     bags.update()
 end
 
+-- Inbox and Mail are one mailbox visit: closing it from either goes back to where you were before
 function bags.mailArea(open)
     if not open and state().area == "gfas:inbox" then state().area = "gfas:mail" end
     if open and db().opts.mailOffer == false then return end

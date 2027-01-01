@@ -4,7 +4,7 @@ local Logic, Skin = ns.Logic, ns.Skin
 local SSD = SignedSealedDelivered.API
 local PAD, W = 12, 280
 local SLOTS, SLOT_W = 12, 38
--- the game's postage is 30 copper for each item attached
+-- the game's postage is 30 copper per stack attached
 local POSTAGE = 30
 
 local function panel()
@@ -249,9 +249,9 @@ function ns.paintMailPanel()
     p.why:SetText(whyFor(g.name, g.forPost, g.reply))
     p.what:SetText(g.count .. (g.count == 1 and " item" or " items") .. " in " .. stacks .. (stacks == 1 and " stack, " or " stacks, ")
         .. mails .. (mails == 1 and " mail" or " mails") .. "\n|cff8898a8" .. ns.mailSubject(g) .. "|r")
-    p.postage:SetText("Postage  " .. Logic.money(POSTAGE * stacks))
+    p.postage:SetText("Postage  " .. Logic.money(POSTAGE * stacks) .. "  |cff8898a8(" .. Logic.plainMoney(POSTAGE) .. " per stack)|r")
     local after = list[(i % #list) + 1]
-    p.next:SetText(#list > 1 and after and ("Next: " .. after.name .. ", " .. after.count .. " items") or "")
+    p.next:SetText(#list > 1 and after and ("Next: " .. after.name .. ", " .. after.count .. (after.count == 1 and " item" or " items")) or "")
     local to = p.to:GetText():gsub("^%s+", ""):gsub("%s+$", "")
     p.codAllowed = not ns.isOwnCharacter(to)
     if not p.codAllowed then p.cod = false end

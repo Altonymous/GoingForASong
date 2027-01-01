@@ -540,7 +540,6 @@ end
 
 local HIST_FIELD = { name = "name", count = "count", vendor = "how", ah = "t", profit = "gold" }
 
--- History by a column (the item list's keys); with none, newest first. Ties stay newest first.
 -- History under headers, keeping the list's own sort inside each: by day (newest first) or by category (by name).
 -- groupOf(rec) gives a group's key and title; a day key must sort as text in date order.
 function BagLogic.historyGroups(list, mode, collapsed, groupOf)
@@ -587,6 +586,7 @@ function BagLogic.sessionTotals(rows, since)
     return out
 end
 
+-- History by a column (the item list's keys); with none, newest first. Ties stay newest first.
 function BagLogic.sortHistory(list, key, descending)
     local field = HIST_FIELD[key]
     if not field then return list end

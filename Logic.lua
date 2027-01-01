@@ -1019,8 +1019,6 @@ function Logic.dropLosers(db, entries, opts)
     return out
 end
 
--- Mail and bank entries that are done once leave the queue; every-visit entries stay.
--- An item queued once for act leaves the queue; every visit stays.
 local function sameName(a, b)
     local function bare(n) return (n or ""):gsub("%-.*$", ""):gsub("%s", ""):lower() end
     return bare(a) == bare(b)
@@ -1184,12 +1182,14 @@ function Logic.openAllPlan(mails, kind, canReplyOf)
     return out
 end
 
+-- An item queued once for act leaves the queue; every visit stays.
 function Logic.clearOnce(db, itemID, act)
     local cur, always = Logic.queueOf(db, itemID)
     if cur == act and not always then Logic.setQueue(db, itemID, nil) end
     if db.override and db.override[itemID] == act then db.override[itemID] = nil end
 end
 
+-- Mail and bank entries that are done once leave the queue; every-visit entries stay.
 function Logic.doneOnce(db, itemID, act)
     Logic.clearOnce(db, itemID, act)
     local amt = db.queueAmt and db.queueAmt[itemID]
