@@ -673,6 +673,15 @@ do
     check(p.suggest:IsShown() and p.suggest.rows[1].name == "Crawlersmith" and p.suggest.rows[1].why:GetText() == "your character",
         "typing a name suggests who it could be, saying why")
     p.suggest.rows[1]:GetScript("OnClick")(p.suggest.rows[1])
+    ssd.own = { "Crawlersmith", "Pvpalt" }
+    p.to:SetText("P"); p.to:GetScript("OnTextChanged")(p.to, true)
+    check(not p.suggest:IsShown(), "a character mail cannot reach is not suggested at all")
+    ns.openMailPick({ itemID = 7, name = "Thing", count = 1 }, nil, false)
+    local listed = {}
+    for _, r in ipairs(ns.mailPick.rows) do if r:IsShown() and r.name then listed[#listed + 1] = r.name end end
+    check(table.concat(listed, ",") == "Crawlersmith", "and Mail to lists only who mail can reach")
+    ns.mailPick:Hide()
+    ssd.own = { "Crawlersmith" }
     ssd.cantMail = nil
     p.to:SetText("Kyun"); ns.paintMailPanel()
     p.codBtn:GetScript("OnClick")(p.codBtn)

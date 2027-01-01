@@ -337,11 +337,12 @@ function ns.cannotGetMail(name)
     if not can then return reason end
 end
 
--- who to offer as a name is typed: your characters, people mailed before, friends and guild, each saying why
+-- who to offer as a name is typed: your characters, people mailed before, friends and guild, each saying why;
+-- anyone mail cannot reach from here (another ruleset or faction) is left out, as picking them could only fail
 local function candidates()
     local out, seen = {}, {}
     local function add(name, why)
-        if not name or name == "" or SSD.IsSelf(name) then return end
+        if not name or name == "" or SSD.IsSelf(name) or not SSD.CanMailTo(name) then return end
         local key = SSD.NameKey(name)
         if seen[key] then return end
         seen[key] = true
@@ -390,8 +391,7 @@ function ns.suggestNames(p, typed)
             end
             b.name = c.name
             b.text:SetText(c.name)
-            local cant = ns.cannotGetMail(c.name)
-            b.why:SetText(cant and "|cffff6060cannot get mail|r" or c.why)
+            b.why:SetText(c.why)
             b:Show()
         end
     end

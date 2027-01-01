@@ -6,11 +6,11 @@ local SSD = SignedSealedDelivered.API
 local W, ROW_H, MOST = 290, 20, 5
 
 -- People with a reason to get this item: your auction character, your other characters, then who it was mailed to before, newest first.
--- Everyone else is typed in.
+-- Everyone else is typed in. Anyone mail cannot reach from here is left out.
 local function suggestions(itemID)
     local out, seen = {}, {}
     local function add(name, why, disenchant)
-        if not name or name == "" or SSD.IsSelf(name) then return end
+        if not name or name == "" or SSD.IsSelf(name) or not SSD.CanMailTo(name) then return end
         local key = SSD.NameKey(name)
         if seen[key] then return end
         seen[key] = true

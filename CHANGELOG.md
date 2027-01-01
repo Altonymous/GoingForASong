@@ -66,6 +66,7 @@
 - Settings choices open a list to pick from (click, then pick) instead of stepping through on each click, and every Settings number has up and down buttons, follows the mouse wheel, and keeps within its range (a number typed past either end is set to it).
 - The post panel's quantity and its gold, silver and copper boxes have up and down buttons and follow the mouse wheel; a coin steps over into the next, so a silver down from 1g 0s is 99s, and the price never goes below 1 copper.
 - Send money and COD coin boxes, and How many when mailing part of a stack, have up and down buttons and follow the mouse wheel; a coin steps over into the next, and How many stays within what is free.
+- Send To suggestions and Mail to leave out characters mail cannot reach from here (another ruleset or faction); a name typed by hand still says why in red.
 - The Split Stack box has up and down buttons beside its number.
 - Auction prices, price checks, posting and the auction history (posted, sold, expired) come from Going Rate, now a required addon; no other auction addon is needed. The prices this addon saw before go over to Going Rate once, without asking, and are cleared once it takes them; the old auction history still shows for the time before Going Rate until it ages out.
 - Categories come from Songbook, Categorizor's new name; Songbook is the required dependency in its place.
