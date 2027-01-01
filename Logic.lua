@@ -1086,7 +1086,10 @@ function Logic.mailLine(list, free, guessed)
     guessed = guessed or (#list == 1 and list[1].guessed)
     local shares = Logic.mailShares(list, free)
     if #shares == 1 and not shares[1].want then
-        if list[1].disenchant then return "Disenchant: mail to " .. shares[1].name .. " (Enchanter)" end
+        -- "set" is the Disenchanter named in Settings; any other is an Enchanter found by profession
+        if list[1].disenchant then
+            return "Disenchant: mail to " .. shares[1].name .. (list[1].disenchant == "set" and " (Disenchanter)" or " (Enchanter)")
+        end
         return "Mail to " .. shares[1].name .. (guessed and ", guessed" or "")
     end
     local parts, short = {}, 0

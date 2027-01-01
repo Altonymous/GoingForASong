@@ -20,7 +20,8 @@ local function suggestions(itemID)
     local quality = select(3, C_Item.GetItemInfo(itemID))
     if Logic.disenchantable(classID, quality) then
         local who, guessed = ns.disenchanterFor()
-        if who then add(who, guessed and "to disenchant, your Enchanter" or "to disenchant, your Disenchanter", true) end
+        if who then add(who, guessed and "to disenchant, your Enchanter" or "to disenchant, your Disenchanter",
+            guessed and "enchanter" or "set") end
     end
     if ns.postCharacter then add(ns.postCharacter(), "your auction character") end
     for _, name in ipairs(SSD.GetOwnRecipients() or {}) do add(name, "your character") end

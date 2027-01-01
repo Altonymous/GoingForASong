@@ -2952,6 +2952,14 @@ do
     first:GetScript("OnClick")(first)
     check(ns.Logic.mailLine(ns.Logic.mailRecipients(d, 2), 1) == "Disenchant: mail to Kaz (Enchanter)", "picking it queues it to be disenchanted")
     d.mailFor[2], d.queue[2] = forWas, qWas
+    SaibaSelloutDB.disenchanter = "Dee"
+    ns.openMailPick({ itemID = 2, name = "Robe", count = 1 }, nil, false)
+    first = ns.mailPick.rows[1]
+    first:GetScript("OnClick")(first)
+    check(ns.Logic.mailLine(ns.Logic.mailRecipients(d, 2), 1) == "Disenchant: mail to Dee (Disenchanter)",
+        "one set in Settings shows as your Disenchanter")
+    SaibaSelloutDB.disenchanter = nil
+    d.mailFor[2], d.queue[2] = forWas, qWas
     if ns.mailPick:IsShown() then ns.mailPick:Hide() end
     C_Item.GetItemInfoInstant, C_Item.GetItemInfo = realInstant, realInfo
     SaibaSelloutDB.profiles.Kaz = nil

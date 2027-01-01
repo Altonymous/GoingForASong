@@ -636,6 +636,9 @@ do
     local d3 = { mailFor = {} }
     L.addMailRecipient(d3, 9, "Kaz", nil, true, nil, true)
     eq(L.mailLine(L.mailRecipients(d3, 9), 1), "Disenchant: mail to Kaz (Enchanter)", "the line says it goes to be disenchanted")
+    d3.mailFor = {}
+    L.addMailRecipient(d3, 9, "Dee", nil, true, nil, "set")
+    eq(L.mailLine(L.mailRecipients(d3, 9), 1), "Disenchant: mail to Dee (Disenchanter)", "a Disenchanter set in Settings says so")
     local data = { { class = 4, quality = 2, minLevel = 5, maxLevel = 15, skill = 1, results = {
         { itemID = 10940, chance = 80, minQuantity = 1, maxQuantity = 2 }, { itemID = 10938, chance = 20, minQuantity = 1, maxQuantity = 2 } } } }
     local prices = { [10940] = 100, [10938] = 500 }
