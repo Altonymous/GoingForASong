@@ -2854,6 +2854,10 @@ do
     check(list[1] and list[1].name == "Stitch" and list[1].guessed and ns.Logic.queueOf(d, 1) == "mail",
         "Mail on cloth queues it to your one tailor, guessed")
     check(not (ns.mailPick and ns.mailPick:IsShown()), "without asking")
+    d.queue[1], d.mailFor[1] = nil, nil
+    B.onAction(row, "mail", "RightButton")
+    local _, always = ns.Logic.queueOf(d, 1)
+    check(ns.Logic.queueOf(d, 1) == "mail" and not always, "a right-click on a guess queues one send, not every visit")
     d.queue[1], d.mailFor[1] = qWas, forWas
     C_Item.GetItemInfoInstant = realInstant
     SaibaSelloutDB.profiles.Stitch = nil

@@ -1330,7 +1330,8 @@ function bags.onAction(row, act, button, from)
         local guess = ns.mailGuess and ns.mailGuess(e)
         if not guess then return ns.openMailPick(e, from or row, button == "RightButton", mailFree(e)) end
         Logic.addMailRecipient(d, e.itemID, guess, nil, false, true)
-        Logic.setQueue(d, e.itemID, "mail", button == "RightButton")
+        -- a guess is not the gamer's pick, so it never becomes every visit; only the picker can make it so
+        Logic.setQueue(d, e.itemID, "mail", false)
         bags.update()
         return
     end
