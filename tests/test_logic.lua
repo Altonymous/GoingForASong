@@ -641,5 +641,13 @@ do
     eq(L.disenchantValue(data, 4, 2, 10, function(id) return id == 10940 and 100 or nil end), nil, "nor with a material unpriced")
 end
 
+do
+    local d = L.fillDefaults({})
+    d.queue[1], d.queue[2], d.queue[3] = "mail:always", "mail", "always"
+    eq(L.mailAlways(d, 1), true, "mail every visit reopens the picker as every visit")
+    eq(L.mailAlways(d, 2), false, "mail once stays once")
+    eq(L.mailAlways(d, 3), false, "auction every visit is not mail")
+end
+
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

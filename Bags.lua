@@ -1140,7 +1140,7 @@ local function fillRow(r, rec, width)
                     hit = CreateFrame("Button", nil, r)
                     hit:SetScript("OnClick", function(self)
                         local it = r.rec and r.rec.e
-                        if it then ns.openMailPick(it, self, Logic.queueOf(db(), it.itemID) == "mail:always", mailFree(it)) end
+                        if it then ns.openMailPick(it, self, Logic.mailAlways(db(), it.itemID), mailFree(it)) end
                     end)
                     extras[r].mailHit = hit
                 end

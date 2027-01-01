@@ -928,6 +928,11 @@ function Logic.queueOf(db, itemID, e)
     return act, rest == ":always"
 end
 
+function Logic.mailAlways(db, itemID)
+    local act, always = Logic.queueOf(db, itemID)
+    return act == "mail" and always == true
+end
+
 -- Protecting an item takes it off every queue but the bank's, which cannot lose it. What it was queued for and its
 -- Auto-Sell entry are kept aside, not lost, and come back on Unprotect; a one-time pass is simply dropped.
 function Logic.unqueueRisky(db, itemID)
