@@ -2267,6 +2267,28 @@ do
     check(said, "the Protect tooltip says where and how long")
     box:Hide()
     ns.Logic.setIgnoreScope(d, id, "none", d.charName)
+    SaibaSelloutDB.profiles.Alt = ns.Logic.fillProfile({})
+    B.onAction(krow, "protect", "LeftButton")
+    box.whereBtn:GetScript("OnClick")(box.whereBtn, "RightButton")
+    check(box.whereBtn.text:GetText() == "Some characters" and box.whoBtn.text:GetText() == "None chosen",
+        "Where reaches Some characters, with nobody chosen yet")
+    box.all:GetScript("OnClick")(box.all)
+    check(box:IsShown() and d.ignore[id] == nil, "All with nobody chosen waits for a choice")
+    box.whoBtn:GetScript("OnClick")(box.whoBtn)
+    local altRow
+    for _, b in ipairs(box.pick.rows) do if b:IsShown() and b.name == "Alt" then altRow = b end end
+    check(box.pick:IsShown() and altRow, "Who lists every character")
+    altRow:GetScript("OnClick")(altRow)
+    check(box.whoBtn.text:GetText() == "Alt", "picking a character names it")
+    box.all:GetScript("OnClick")(box.all)
+    check(SaibaSelloutDB.profiles.Alt.ignore[id] == true and d.ignore[id] == nil and not box.pick:IsShown(),
+        "All protects it on the chosen characters only")
+    B.onAction(krow, "protect", "LeftButton")
+    check(box.whereBtn.text:GetText() == "Some characters" and box.whoBtn.text:GetText() == "Alt",
+        "reopening shows who it is protected for")
+    box:Hide()
+    ns.Logic.setIgnoreScope(d, id, "none", d.charName)
+    SaibaSelloutDB.profiles.Alt = nil
     C_Item.GetItemMaxStackSizeByID = function() return 1 end
     B.onAction(krow, "protect", "RightButton")
     check(box:IsShown() and d.ignore[id] == nil, "right-click Protect on an item that cannot stack opens the Protect box")

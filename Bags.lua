@@ -748,7 +748,7 @@ end
 local function protectBox()
     if bags.protectBox then return bags.protectBox end
     local f = CreateFrame("Frame", nil, bags.frame)
-    f:SetSize(270, 256)
+    f:SetSize(270, 282)
     f:SetFrameStrata("DIALOG")
     f:EnableMouse(true)
     local bg = Skin.tex(f, "BACKGROUND", "bg")
@@ -774,7 +774,7 @@ local function protectBox()
     local box = CreateFrame("Frame", nil, f)
     box:SetPoint("TOPLEFT", f.info, "BOTTOMLEFT", 8, -10)
     box:SetPoint("RIGHT", f, "RIGHT", -12, 0)
-    box:SetHeight(80)
+    box:SetHeight(106)
     Skin.border(box)
     local head = Skin.fs(box, 11, "dim", "LEFT")
     head:SetPoint("TOPLEFT", 10, -8)
@@ -796,13 +796,69 @@ local function protectBox()
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         return b
     end
-    function f.paintChoices()
-        f.whereBtn.text:SetText(f.where == "all" and "All characters" or "This character")
-        f.forBtn.text:SetText(f.choices[f.forIdx][1])
+    local WHERE = { "here", "all", "some" }
+    local WHERE_LABEL = { here = "This character", all = "All characters", some = "Some characters" }
+    local function chosenNames()
+        local names = {}
+        for _, name in ipairs(f.names) do if f.some[name] then names[#names + 1] = name end end
+        return #names > 0 and table.concat(names, ", ") or "None chosen"
     end
-    f.whereBtn = cycler("Where", -28, function()
-        f.where = f.where == "all" and "here" or "all"
+    function f.paintChoices()
+        f.whereBtn.text:SetText(WHERE_LABEL[f.where])
+        f.forBtn.text:SetText(f.choices[f.forIdx][1])
+        local some = f.where == "some"
+        f.whoBtn.text:SetText(some and chosenNames() or "")
+        f.whoBtn:SetAlpha(some and 1 or 0.4)
+        f.whoBtn:EnableMouse(some)
+        f.all:SetAlpha((some and not next(f.some)) and 0.4 or 1)
+        if not some then f.pick:Hide() end
+    end
+    f.whereBtn = cycler("Where", -28, function(step)
+        local i = 1
+        for n, w in ipairs(WHERE) do if w == f.where then i = n end end
+        f.where = WHERE[(i - 1 + step) % #WHERE + 1]
         f.paintChoices()
+    end)
+    local who = Skin.fs(box, 12, "text", "LEFT")
+    who:SetPoint("TOPLEFT", 10, -80)
+    who:SetText("Who")
+    f.whoBtn = Skin.button(box, "", 160, 22, 11)
+    f.whoBtn:SetPoint("TOPRIGHT", box, "TOPRIGHT", -10, -76)
+    f.whoBtn.text:SetWidth(150)
+    f.pick = CreateFrame("Frame", nil, f)
+    f.pick:SetFrameStrata("FULLSCREEN_DIALOG")
+    f.pick:EnableMouse(true)
+    local pbg = Skin.tex(f.pick, "BACKGROUND", "bg")
+    pbg:SetAllPoints()
+    Skin.border(f.pick)
+    f.pick.rows = {}
+    f.pick:Hide()
+    function f.paintPick()
+        for i, name in ipairs(f.names) do
+            local b = f.pick.rows[i]
+            if not b then
+                b = Skin.button(f.pick, "", 150, 20, 11)
+                b:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 22)
+                b:SetScript("OnClick", function(self)
+                    f.some[self.name] = (not f.some[self.name]) or nil
+                    f.paintPick()
+                    f.paintChoices()
+                end)
+                f.pick.rows[i] = b
+            end
+            b.name = name
+            b.text:SetText((f.some[name] and "|cff7fd68a+|r  " or "    ") .. name)
+            b:Show()
+        end
+        for i = #f.names + 1, #f.pick.rows do f.pick.rows[i]:Hide() end
+        f.pick:SetSize(162, 12 + #f.names * 22)
+    end
+    f.whoBtn:SetScript("OnClick", function()
+        if f.pick:IsShown() then return f.pick:Hide() end
+        f.paintPick()
+        f.pick:ClearAllPoints()
+        f.pick:SetPoint("TOPLEFT", f.whoBtn, "TOPRIGHT", 4, 0)
+        f.pick:Show()
     end)
     f.forBtn = cycler("For", -54, function(step)
         f.forIdx = (f.forIdx - 1 + step) % #f.choices + 1
@@ -811,10 +867,13 @@ local function protectBox()
     -- All is today's whole-item Protect, which also covers what is picked up later; an amount leaves the rest free
     local function save(n, all)
         local d = db()
+        if all and f.where == "some" and not next(f.some) then return ns.notice("Choose who to protect it for.") end
         f:Hide()
+        f.pick:Hide()
         if all then
             Logic.setKeep(d, f.itemID, 0)
-            Logic.protectWhole(d, f.itemID, f.where, f.choices[f.forIdx][2], time(), UnitLevel and UnitLevel("player") or 1)
+            local where = f.where == "some" and f.some or f.where
+            Logic.protectWhole(d, f.itemID, where, f.choices[f.forIdx][2], time(), UnitLevel and UnitLevel("player") or 1)
             return bags.update()
         end
         if d.ignore[f.itemID] == nil then
@@ -851,7 +910,14 @@ function bags.openProtect(r, anchor)
     f.itemID, f.total, f.e, f.anchor = e.itemID, e.count or 1, e, anchor or r
     f.desc:SetText((e.name or "This item") .. ": protected ones are never sold, mailed or posted.")
     f.of:SetText("of " .. f.total)
-    f.where = Logic.everywhereFor(d, e.itemID, d.charName) ~= nil and "all" or "here"
+    local where = Logic.protectedWhere(d, e.itemID)
+    f.names, f.some = Logic.characterNames(d, d.charName), {}
+    if type(where) == "table" then
+        for name in pairs(where) do f.some[name] = true end
+        where = "some"
+    end
+    f.where = where
+    f.pick:Hide()
     f.choices, f.forIdx = Logic.PROTECT_FOR, 1
     local now = d.ignore[e.itemID]
     if type(now) == "table" then

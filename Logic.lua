@@ -330,19 +330,57 @@ Logic.PROTECT_FOR = {
     { "Until I gain 15 levels", { levels = 15 } },
 }
 
--- The Protect box's whole-item protection: where is "here" or "all"; rule "keep" leaves a running timer as it is.
--- Choosing here on an item protected for all characters narrows it to this one, as the box showed all characters.
+-- The Protect box's whole-item protection: where is "here", "all" or a set of character names; rule "keep" leaves
+-- a running timer as it is. The box opens on where the item is protected now (Logic.protectedWhere), so choosing
+-- here on an item protected more widely narrows it to this character.
 function Logic.protectWhole(db, id, where, rule, now, level)
-    local own = ownIgnore(db)
+    local me = db.charName
+    local function put(t) if rule ~= "keep" then t[id] = ignoreValue(rule, now, level) end end
     if where == "all" then
-        Logic.setIgnoreScope(db, id, "all", db.charName)
-        if rule ~= "keep" then db.ignoreAll[id] = ignoreValue(rule, now, level) end
-    elseif Logic.everywhereFor(db, id, db.charName) ~= nil then
-        Logic.setIgnoreScope(db, id, "me", db.charName)
-        if rule ~= "keep" then own[id] = ignoreValue(rule, now, level) end
-    elseif not (rule == "keep" and own[id] ~= nil) then
+        Logic.setIgnoreScope(db, id, "all", me)
+        return put(db.ignoreAll)
+    end
+    if type(where) == "table" then
+        if next(where) == nil then return end
+        Logic.setIgnoreScope(db, id, where, me)
+        for name in pairs(where) do put(name == me and ownIgnore(db) or db.profiles[name].ignore) end
+        return
+    end
+    local wider = Logic.everywhereFor(db, id, me) ~= nil
+    for name, p in pairs(db.profiles or {}) do
+        if name ~= me and p.ignore[id] ~= nil then wider = true end
+    end
+    if wider then
+        Logic.setIgnoreScope(db, id, "me", me)
+        return put(ownIgnore(db))
+    end
+    if not (rule == "keep" and ownIgnore(db)[id] ~= nil) then
         Logic.setIgnored(db, id, true, rule ~= "keep" and rule or nil, now, level)
     end
+end
+
+-- Where the Protect box should open for an item: "all", a set of names when other characters have it, else "here".
+-- An item lifted on this character from all characters opens on here, so All takes only the exception off.
+function Logic.protectedWhere(db, id)
+    local me = db.charName
+    if Logic.everywhereFor(db, id, me) ~= nil then return "all" end
+    if db.ignoreAll and db.ignoreAll[id] ~= nil then return "here" end
+    local set, others = {}, false
+    for name, p in pairs(db.profiles or {}) do
+        if p.ignore[id] ~= nil then
+            set[name] = true
+            if name ~= me then others = true end
+        end
+    end
+    return others and set or "here"
+end
+
+function Logic.characterNames(db, me)
+    local names, seen = {}, {}
+    for name in pairs(db.profiles or {}) do names[#names + 1] = name; seen[name] = true end
+    if me and not seen[me] then names[#names + 1] = me end
+    table.sort(names)
+    return names
 end
 
 -- Every character's queues and Auto-Sell entry are kept in its own profile, so a change of who is protected sets
