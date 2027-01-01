@@ -1691,10 +1691,16 @@ do
     end
     ns.attachToMail = realAttach
     d.ignore[id] = true
-    UIErrorsFrame = { AddMessage = function(_, msg) errorLine = msg end }
+    local held, sounds = nil, 0
+    UIErrorsFrame = { AddMessage = function(_, msg, _, _, _, _, hold) errorLine, held = msg, hold end }
+    SOUNDKIT, PlaySound = { IG_QUEST_FAILED = 847 }, function(kit) if kit == 847 then sounds = sounds + 1 end end
     errorLine = nil
     ns.attachToMail(ns.stackedRow(r.rec.e), 1)
     check(errorLine == "Protected in Going for a Song.", "a mail hold says why in the red error line")
+    check(held == 4 and sounds == 1, "an alert stays up 4 s and plays the error sound")
+    ns.alert("again")
+    check(sounds == 1, "but not a second sound in the same moment")
+    SOUNDKIT, PlaySound = nil, nil
     d.ignore[id] = nil
     SendMailFrame:Hide()
     check(not r.guard:IsShown(), "closing the Send tab takes the guards off")

@@ -88,8 +88,15 @@ local function db() return view end
 ns.db = db
 
 -- the game's own red line at the top of the screen, where "Inventory is full" shows, so nothing goes to chat
+-- the game's own errors stay up about 2 s, easy to miss, so these stay twice as long and make a sound once per burst
+local ALERT_SECS, lastSound = 4, -10
 function ns.alert(msg)
-    if UIErrorsFrame then UIErrorsFrame:AddMessage(msg, 1, 0.1, 0.1) end
+    if UIErrorsFrame then UIErrorsFrame:AddMessage(msg, 1, 0.1, 0.1, 1, ALERT_SECS) end
+    local kit = SOUNDKIT and SOUNDKIT.IG_QUEST_FAILED
+    if kit and PlaySound and GetTime() - lastSound > 1 then
+        lastSound = GetTime()
+        PlaySound(kit)
+    end
 end
 
 -- Saved data from before settings were per character belongs to the character that first loads it;
