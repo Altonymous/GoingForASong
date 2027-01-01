@@ -99,6 +99,11 @@ function ns.alert(msg)
     end
 end
 
+-- news that is not a problem: the same place and time, in gold, with no sound
+function ns.notice(msg)
+    if UIErrorsFrame then UIErrorsFrame:AddMessage(msg, 1, 0.82, 0, 1, ALERT_SECS) end
+end
+
 -- Saved data from before settings were per character belongs to the character that first loads it;
 -- the old ignore list stays hidden on every character until the gamer narrows it.
 local function migrate()

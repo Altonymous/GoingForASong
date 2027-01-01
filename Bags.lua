@@ -1110,7 +1110,10 @@ function bags.fileDropped(b)
     -- Songbook files nothing into its catch-all, so a drop there, or on Reset Category, hands it back to Songbook's rules
     if (key == RESET_KEY or key == "miscellaneous") and api.RemoveItemCategory then
         api.RemoveItemCategory(itemID)
-    elseif not api.SetItemCategory(itemID, key) then
+        ns.notice(("%s is filed automatically again."):format(item))
+    elseif api.SetItemCategory(itemID, key) then
+        ns.notice(("Moved %s to %s."):format(item, b.name or key))
+    else
         ns.alert(("Going for a Song: Songbook could not file %s in %s."):format(item, b.name or key))
     end
     return true

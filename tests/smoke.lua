@@ -1752,9 +1752,14 @@ do
     check(shownNow.junk and shownNow["custom:1"] and shownNow["gfas:reset"], "holding an item shows them all, with Reset Category")
     local junkBtn = button("junk")
     local p0 = print
-    print = function() end
+    local chat, top, sounds = 0, nil, 0
+    print = function() chat = chat + 1 end
+    UIErrorsFrame = { AddMessage = function(_, msg) top = msg end }
+    SOUNDKIT, PlaySound = { IG_QUEST_FAILED = 847 }, function() sounds = sounds + 1 end
     junkBtn:GetScript("OnReceiveDrag")(junkBtn)
     check(filed == "42>junk" and cleared, "dropping an item on a category files it there in Songbook")
+    check(top == "Moved [Rag] to Junk." and chat == 0 and sounds == 0, "a notice at the top says where it went, with no chat line or sound")
+    UIErrorsFrame, SOUNDKIT, PlaySound = nil, nil, nil
     local misc = button("miscellaneous")
     local unpinned
     api.RemoveItemCategory = function(item) unpinned = item end
