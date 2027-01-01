@@ -2322,9 +2322,10 @@ function bags.paintBuyback()
     p:Show()
 end
 
--- Away from every activity spot, Make room sits where the Buyback panel does: the bag stacks to destroy first, top
--- row first. Only plain bags, since destroying from the reagent bag or a profession bag frees none of the room you need.
-local MR_W = 280
+-- Away from every activity spot, Make room slides out from a handle on the bag window's right edge, where the
+-- Buyback panel sits at a vendor: the bag stacks to destroy first, top row first. Only plain bags, since destroying
+-- from the reagent bag or a profession bag frees none of the room you need.
+local MR_W, MR_HEAD, MR_FOOT, MR_SLIDE = 300, 34, 34, 0.15
 
 local function makeRoomOn()
     return hasActs and not bags.offline and not bags.viewing and ns.where() == nil and bags.frame and bags.frame:IsShown()
@@ -2345,12 +2346,106 @@ local function plainStacks()
     return out
 end
 
+local function ignoredHere()
+    local d = db()
+    d.makeRoomIgnore = d.makeRoomIgnore or {}
+    return d.makeRoomIgnore
+end
+
+local function makeRoomList()
+    local d, ig = db(), ignoredHere()
+    return BagLogic.makeRoom(plainStacks(), d.opts, function(id) return d.ignore[id] ~= nil end,
+        function(id) return ig[id] ~= nil end)
+end
+
+local function ignoredList()
+    local out = {}
+    for id, name in pairs(ignoredHere()) do
+        local n, _, q, _, _, _, _, _, _, icon = C_Item.GetItemInfo(id)
+        out[#out + 1] = { id = id, name = n or (type(name) == "string" and name) or ("item " .. id), quality = q, icon = icon }
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
+
+local function visibleRows(p) return math.max(1, math.floor((p:GetHeight() - MR_HEAD - MR_FOOT) / BB_ROW)) end
+
+local function worthTip(r)
+    local e = r.e
+    GameTooltip:SetOwner(r, "ANCHOR_RIGHT")
+    if e.link then GameTooltip:SetHyperlink(e.link) else GameTooltip:AddLine(e.name or "?") end
+    GameTooltip:AddLine(" ")
+    for _, line in ipairs(BagLogic.worthLines(e, db().opts, ns.ahAge(e), Logic.money)) do
+        GameTooltip:AddLine(line, 0.85, 0.82, 0.7, true)
+    end
+    GameTooltip:Show()
+end
+
+local function makeRoomRow(p, i)
+    local r = p.rows[i]
+    if r then return r end
+    r = CreateFrame("Button", nil, p)
+    r:SetHeight(BB_ROW)
+    r:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -(MR_HEAD + (i - 1) * BB_ROW))
+    r:SetPoint("RIGHT", p, "RIGHT", -12, 0)
+    local hl = r:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.08)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(26, 26)
+    r.icon:SetPoint("LEFT", BB_PAD, 0)
+    r.act = Skin.button(r, "Ignore", 62, 18, 10)
+    r.act:SetPoint("RIGHT", -4, 0)
+    r.worth = Skin.fs(r, 12, "text", "RIGHT")
+    r.worth:SetPoint("TOPRIGHT", r.act, "TOPLEFT", -8, 4)
+    r.won = Skin.fs(r, 11, "accent", "RIGHT")
+    r.won:SetPoint("BOTTOMRIGHT", r.act, "BOTTOMLEFT", -8, -4)
+    r.name = Skin.fs(r, 12, "text", "LEFT")
+    r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
+    r.name:SetPoint("RIGHT", r.act, "LEFT", -76, 0)
+    r.name:SetWordWrap(false)
+    r:SetScript("OnClick", function(self)
+        if self.e and self.e.link and linkClick() then linkToChat(self.e.link) end
+    end)
+    r:SetScript("OnEnter", function(self)
+        if self.e then return worthTip(self) end
+        if self.ignored then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetItemByID(self.ignored.id)
+            GameTooltip:Show()
+        end
+    end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r:SetScript("OnMouseWheel", function(_, delta) bags.scrollMakeRoom(-delta) end)
+    r.e, r.ignored = false, false
+    r.act:SetScript("OnClick", function()
+        local ig = ignoredHere()
+        if r.e then ig[r.e.itemID] = r.e.name or true
+        elseif r.ignored then ig[r.ignored.id] = nil end
+        bags.paintMakeRoom()
+    end)
+    r.act:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(r.e and "Leave this item out of Make room on this character. It is not protected."
+            or "Show this item in Make room again.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    r.act:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    p.rows[i] = r
+    return r
+end
+
 local function makeRoomPanel()
     if bags.makeRoomPanel then return bags.makeRoomPanel end
     local p = CreateFrame("Frame", "GoingForASongMakeRoomPanel", bags.frame)
-    p:SetWidth(MR_W)
+    p:SetWidth(1)
     p:SetPoint("TOPLEFT", bags.frame, "TOPRIGHT", 4, 0)
+    p:SetPoint("BOTTOMLEFT", bags.frame, "BOTTOMRIGHT", 4, 0)
+    p:SetClipsChildren(true)
     p:EnableMouse(true)
+    p:EnableMouseWheel(true)
+    p:SetScript("OnMouseWheel", function(_, delta) bags.scrollMakeRoom(-delta) end)
+    p:Hide()
     local bg = Skin.tex(p, "BACKGROUND", "bg")
     bg:SetAllPoints()
     Skin.border(p)
@@ -2361,83 +2456,162 @@ local function makeRoomPanel()
     topLine:SetAlpha(0.6)
     p.title = Skin.fs(p, 13, "text", "LEFT")
     p.title:SetPoint("TOPLEFT", BB_PAD, -BB_PAD)
-    p.title:SetText("Make room")
     p.count = Skin.fs(p, 12, "dim", "RIGHT")
-    p.count:SetPoint("TOPRIGHT", -BB_PAD, -BB_PAD)
-    p.hint = Skin.fs(p, 11, "dim", "LEFT")
-    p.hint:SetWidth(MR_W - 2 * BB_PAD)
+    p.count:SetPoint("TOPLEFT", BB_PAD + 160, -BB_PAD)
+    p.count:SetWidth(MR_W - 2 * BB_PAD - 160)
+    p.empty = Skin.fs(p, 11, "dim", "LEFT")
+    p.empty:SetPoint("TOPLEFT", BB_PAD, -(MR_HEAD + 4))
+    p.empty:SetWidth(MR_W - 2 * BB_PAD)
+    p.bar = CreateFrame("Slider", nil, p)
+    p.bar:SetOrientation("VERTICAL")
+    p.bar:SetWidth(8)
+    p.bar:SetPoint("TOPLEFT", p, "TOPLEFT", MR_W - 11, -MR_HEAD)
+    p.bar:SetPoint("BOTTOM", p, "BOTTOM", 0, MR_FOOT)
+    local track = p.bar:CreateTexture(nil, "BACKGROUND")
+    track:SetAllPoints()
+    track:SetColorTexture(1, 1, 1, 0.05)
+    local thumb = p.bar:CreateTexture(nil, "OVERLAY")
+    thumb:SetSize(8, 30)
+    thumb:SetColorTexture(0.8, 0.65, 0.2, 0.7)
+    p.bar:SetThumbTexture(thumb)
+    p.bar:SetValueStep(1)
+    p.bar:SetObeyStepOnDrag(true)
+    p.bar:SetScript("OnValueChanged", function(_, v)
+        v = math.floor(v + 0.5)
+        if v ~= (bags.makeRoomOffset or 0) then bags.makeRoomOffset = v; bags.paintMakeRoom() end
+    end)
+    p.foot = Skin.fs(p, 11, "dim", "LEFT")
+    p.foot:SetPoint("BOTTOMLEFT", BB_PAD, 12)
+    p.foot:SetWidth(MR_W - 2 * BB_PAD - 110)
+    p.ignoredBtn = Skin.button(p, "Ignored", 100, 20, 11)
+    p.ignoredBtn:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", MR_W - BB_PAD - 100, 8)
+    p.ignoredBtn:SetScript("OnClick", function()
+        bags.makeRoomIgnored, bags.makeRoomOffset = true, 0
+        bags.paintMakeRoom()
+    end)
+    p.backBtn = Skin.button(p, "Back to the list", 100, 20, 11)
+    p.backBtn:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", MR_W - BB_PAD - 100, 8)
+    p.backBtn:SetScript("OnClick", function()
+        bags.makeRoomIgnored, bags.makeRoomOffset = false, 0
+        bags.paintMakeRoom()
+    end)
     p.rows = {}
     bags.makeRoomPanel = p
     return p
 end
 
-local function makeRoomRow(p, i)
-    local r = p.rows[i]
-    if r then return r end
-    r = CreateFrame("Button", nil, p)
-    r:SetHeight(BB_ROW)
-    r:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -(BB_PAD + 22 + (i - 1) * BB_ROW))
-    r:SetPoint("RIGHT", p, "RIGHT", 0, 0)
-    local hl = r:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetColorTexture(1, 1, 1, 0.08)
-    r.icon = r:CreateTexture(nil, "ARTWORK")
-    r.icon:SetSize(26, 26)
-    r.icon:SetPoint("LEFT", BB_PAD, 0)
-    r.worth = Skin.fs(r, 12, "text", "RIGHT")
-    r.worth:SetPoint("TOPRIGHT", -BB_PAD, -4)
-    r.won = Skin.fs(r, 10, "dim", "RIGHT")
-    r.won:SetPoint("BOTTOMRIGHT", -BB_PAD, 4)
-    r.name = Skin.fs(r, 12, "text", "LEFT")
-    r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
-    r.name:SetPoint("RIGHT", r, "RIGHT", -96, 0)
-    r.name:SetWordWrap(false)
-    r:SetScript("OnClick", function(self)
-        if self.e and linkClick() then linkToChat(self.e.link) end
-    end)
-    r:SetScript("OnEnter", function(self)
-        if not self.e then return end
+-- The handle stays on the panel's outer edge, so it rides out with the panel and back against the bags.
+local function makeRoomHandle()
+    if bags.makeRoomHandle then return bags.makeRoomHandle end
+    local p = makeRoomPanel()
+    local h = CreateFrame("Button", "GoingForASongMakeRoomHandle", bags.frame)
+    h:SetSize(22, 120)
+    h:SetPoint("TOPLEFT", p, "TOPRIGHT", 0, -60)
+    local bg = Skin.tex(h, "BACKGROUND", "bg")
+    bg:SetAllPoints()
+    Skin.border(h)
+    h.arrow = Skin.fs(h, 12, "accent", "CENTER")
+    h.arrow:SetPoint("TOP", 0, -6)
+    h.label = Skin.fs(h, 10, "text", "CENTER")
+    h.label:SetPoint("TOP", h.arrow, "BOTTOM", 0, -4)
+    h.label:SetText(("MAKE ROOM"):gsub("(.)", "%1\n"):sub(1, -2))
+    h:SetScript("OnClick", function() bags.toggleMakeRoom() end)
+    h:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        if self.e.link then GameTooltip:SetHyperlink(self.e.link) else GameTooltip:AddLine(self.e.name or "?") end
+        GameTooltip:AddLine("Make room")
+        GameTooltip:AddLine("The stacks to destroy first, cheapest on top.", 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
-    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    p.rows[i] = r
-    return r
+    h:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    bags.makeRoomHandle = h
+    return h
+end
+
+local function slide(p, open)
+    p.target = open and MR_W or 1
+    if open then p:Show() end
+    p:SetScript("OnUpdate", function(self, elapsed)
+        local w = self:GetWidth()
+        local step = (MR_W / MR_SLIDE) * elapsed
+        w = open and math.min(self.target, w + step) or math.max(1, w - step)
+        self:SetWidth(w)
+        if w == self.target then
+            self:SetScript("OnUpdate", nil)
+            if not open then self:Hide() end
+        end
+    end)
+end
+
+function bags.scrollMakeRoom(step)
+    bags.makeRoomOffset = (bags.makeRoomOffset or 0) + step
+    bags.paintMakeRoom()
 end
 
 function bags.paintMakeRoom()
-    if bags.makeRoomBtn then bags.makeRoomBtn:SetShown(makeRoomOn() and true or false) end
-    if not (bags.makeRoomOpen and makeRoomOn()) then
-        if bags.makeRoomPanel then bags.makeRoomPanel:Hide() end
+    local on = makeRoomOn()
+    if not on then
+        if bags.makeRoomHandle then bags.makeRoomHandle:Hide() end
+        if bags.makeRoomPanel then bags.makeRoomPanel:SetScript("OnUpdate", nil); bags.makeRoomPanel:SetWidth(1); bags.makeRoomPanel:Hide() end
         return
     end
-    local p = makeRoomPanel()
-    p:SetHeight(bags.frame:GetHeight())
-    local d = db()
-    local list = BagLogic.makeRoom(plainStacks(), d.opts, function(id) return d.ignore[id] ~= nil end)
-    p.count:SetText(#list == 1 and "1 stack" or (#list .. " stacks"))
-    local fits = math.max(0, math.floor((bags.frame:GetHeight() - BB_PAD - 22 - 40) / BB_ROW))
-    local n = math.min(#list, fits)
-    for i = 1, n do
-        local it, r = list[i], makeRoomRow(p, i)
-        local e = it.e
-        local q = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[e.quality or 1]
-        r.e = e
-        r.icon:SetTexture(e.icon)
-        r.name:SetText((q and q.hex or "|cffffffff") .. (e.name or "?") .. "|r" .. ((e.count or 1) > 1 and ("  |cff8898a8x" .. e.count .. "|r") or "")
-            .. (e.bound and "  |cff8898a8Soulbound|r" or ""))
-        r.worth:SetText(it.worth and Logic.money(it.worth) or "|cff8898a8no price|r")
-        r.won:SetText(it.worth and it.won or "")
+    local h, p = makeRoomHandle(), makeRoomPanel()
+    h:Show()
+    h.arrow:SetText(bags.makeRoomOpen and "<" or ">")
+    if not bags.makeRoomOpen then
+        if p:IsShown() and p.target ~= 1 then slide(p, false) end
+        return
+    end
+    if not p:IsShown() or p.target ~= MR_W then slide(p, true) end
+    local showIgnored = bags.makeRoomIgnored
+    local list = showIgnored and ignoredList() or makeRoomList()
+    local ignoredCount = 0
+    for _ in pairs(ignoredHere()) do ignoredCount = ignoredCount + 1 end
+    local fits = visibleRows(p)
+    local maxOff = math.max(0, #list - fits)
+    local off = math.max(0, math.min(bags.makeRoomOffset or 0, maxOff))
+    bags.makeRoomOffset = off
+    p.title:SetText(showIgnored and "Ignored here" or "Make room")
+    local noun = showIgnored and "item" or "stack"
+    p.count:SetText(#list .. " " .. noun .. (#list == 1 and "" or "s"))
+    local n = 0
+    for i = 1, math.min(fits, #list - off) do
+        local it, r = list[off + i], makeRoomRow(p, i)
+        n = i
+        if showIgnored then
+            local q = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[it.quality or 1]
+            r.e, r.ignored = false, it
+            r.icon:SetTexture(it.icon)
+            r.name:SetText((q and q.hex or "|cffffffff") .. it.name .. "|r")
+            r.worth:SetText("")
+            r.won:SetText("")
+            r.act.text:SetText("Unignore")
+        else
+            local e = it.e
+            local q = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[e.quality or 1]
+            r.e, r.ignored = e, false
+            r.icon:SetTexture(e.icon)
+            r.name:SetText((q and q.hex or "|cffffffff") .. (e.name or "?") .. "|r" .. ((e.count or 1) > 1 and ("  |cff8898a8x" .. e.count .. "|r") or "")
+                .. (e.bound and "  |cff8898a8Soulbound|r" or ""))
+            r.worth:SetText(it.worth and Logic.money(it.worth) or "|cff8898a8no price|r")
+            r.won:SetText(it.worth and (it.won == "auction" and "auction" or "vendor") or "")
+            r.act.text:SetText("Ignore")
+        end
         r:Show()
     end
-    for i = n + 1, #p.rows do p.rows[i].e = nil; p.rows[i]:Hide() end
-    p.hint:ClearAllPoints()
-    p.hint:SetPoint("TOPLEFT", p, "TOPLEFT", BB_PAD, -(BB_PAD + 22 + n * BB_ROW + 8))
-    if #list == 0 then p.hint:SetText("Nothing to offer: every stack is protected, a quest item or in a set.")
-    elseif #list > n then p.hint:SetText("Destroy the top row first. " .. (#list - n) .. " more not shown, each worth more or unpriced.")
-    else p.hint:SetText("Destroy the top row first. Protected, quest and set items are left out.") end
-    p:Show()
+    for i = n + 1, #p.rows do p.rows[i].e, p.rows[i].ignored = false, false; p.rows[i]:Hide() end
+    p.bar:SetShown(maxOff > 0)
+    p.bar:SetMinMaxValues(0, maxOff)
+    if math.floor((p.bar:GetValue() or 0) + 0.5) ~= off then p.bar:SetValue(off) end
+    if showIgnored then
+        p.empty:SetText(#list == 0 and "Nothing is ignored on this character." or "")
+        p.foot:SetText("Ignored items are left out of Make room on this character only.")
+    else
+        p.empty:SetText(#list == 0 and "Nothing to offer: every stack is protected, ignored, a quest item or in a set." or "")
+        p.foot:SetText("Point at a row to see how its Worth is worked out.")
+    end
+    p.ignoredBtn.text:SetText("Ignored (" .. ignoredCount .. ")")
+    p.ignoredBtn:SetShown(not showIgnored)
+    p.backBtn:SetShown(showIgnored and true or false)
 end
 
 function bags.toggleMakeRoom()
@@ -2642,12 +2816,6 @@ function bags.build()
     bags.titleText:SetPoint("LEFT", top, "LEFT", 10, 0)
     bags.freeText = Skin.fs(top, 16, "dim", "LEFT")
     bags.freeText:SetPoint("LEFT", bags.titleText, "RIGHT", 10, 0)
-    if hasActs then
-        bags.makeRoomBtn = Skin.button(top, "Make room", 90, 22, 11)
-        bags.makeRoomBtn:SetPoint("LEFT", bags.freeText, "RIGHT", 12, 0)
-        bags.makeRoomBtn:SetScript("OnClick", function() bags.toggleMakeRoom() end)
-        bags.makeRoomBtn:Hide()
-    end
 
     local close = CreateFrame("Button", nil, top)
     close:SetPoint("RIGHT", top, "RIGHT", -12, 0)

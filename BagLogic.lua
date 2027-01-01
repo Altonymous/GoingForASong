@@ -296,13 +296,58 @@ function BagLogic.worth(e, opts, protected)
     return nil, "no price"
 end
 
+local function ago(secs)
+    if secs < 3600 then return "under an hour ago" end
+    if secs < 86400 then local h = math.floor(secs / 3600) return h .. (h == 1 and " hour ago" or " hours ago") end
+    local d = math.floor(secs / 86400)
+    return d .. (d == 1 and " day ago" or " days ago")
+end
+
+-- How a stack's Worth is worked out, line by line, so the number can be checked by hand.
+-- age: seconds since the auction price was seen, or nil; money(copper) formats a value.
+function BagLogic.worthLines(e, opts, age, money)
+    opts = opts or {}
+    local count = e.count or 1
+    local lines = {}
+    if (e.vendorUnit or 0) > 0 then
+        lines[#lines + 1] = ("Vendor: %s each x %d = %s"):format(money(e.vendorUnit), count, money(e.vendorUnit * count))
+    else
+        lines[#lines + 1] = "Vendor: does not buy it"
+    end
+    local unit = ns.Logic.unitPrice(e)
+    if e.bound then
+        lines[#lines + 1] = "Auction: bound, cannot be posted"
+    elseif not unit then
+        lines[#lines + 1] = "Auction: no price seen"
+    else
+        local gross = unit * count
+        local net = math.floor(ns.Logic.netAH(unit, opts) * count)
+        if opts.cutOn then
+            lines[#lines + 1] = ("Auction: %s each x %d = %s, less the 5%% cut = %s"):format(money(unit), count, money(gross), money(net))
+        else
+            lines[#lines + 1] = ("Auction: %s each x %d = %s"):format(money(unit), count, money(net))
+        end
+        lines[#lines + 1] = "Auction price seen " .. (age and ago(age) or "at an unknown time")
+    end
+    local v, won = BagLogic.worth(e, opts)
+    if v then
+        lines[#lines + 1] = ("Worth: %s, the %s pays more"):format(money(v), won == "auction" and "auction house" or "vendor")
+    else
+        lines[#lines + 1] = "Worth: no price, so it is listed after every priced stack"
+    end
+    return lines
+end
+
 -- The Make room list: one row per stack, the one to destroy first on top. Protected, quest and equipment-set
 -- stacks are never offered; stacks with no price follow every priced one.
-function BagLogic.makeRoom(stacks, opts, isProtected)
+-- isIgnored hides an item from this list only, on this character; it protects nothing.
+function BagLogic.makeRoom(stacks, opts, isProtected, isIgnored)
     local out = {}
     for _, e in ipairs(stacks) do
         local v, why = BagLogic.worth(e, opts, isProtected and isProtected(e.itemID))
-        if v or why == "no price" then out[#out + 1] = { e = e, worth = v, won = why } end
+        if (v or why == "no price") and not (isIgnored and isIgnored(e.itemID)) then
+            out[#out + 1] = { e = e, worth = v, won = why }
+        end
     end
     table.sort(out, function(a, b)
         if (a.worth ~= nil) ~= (b.worth ~= nil) then return a.worth ~= nil end

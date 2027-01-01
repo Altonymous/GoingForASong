@@ -2367,9 +2367,12 @@ do
         local B = ns.bags
         if not B.frame:IsShown() then ns.toggleBags() end
         B.update()
-        check(B.makeRoomBtn:IsShown(), "away from every spot the bags offer Make room")
-        B.makeRoomBtn:GetScript("OnClick")(B.makeRoomBtn)
+        local h = B.makeRoomHandle
+        check(h and h:IsShown(), "away from every spot the bags have a Make room handle on the right")
+        local function settle(panel) local step = panel:GetScript("OnUpdate"); if step then step(panel, 1) end end
+        h:GetScript("OnClick")(h)
         local p = B.makeRoomPanel
+        settle(p)
         local shown, set = 0, false
         for _, r in ipairs(p and p.rows or {}) do
             if r:IsShown() then
@@ -2377,18 +2380,38 @@ do
                 if r.e.itemID == 2 then set = true end
             end
         end
-        check(p and p:IsShown() and shown > 0, "and it opens a list of stacks")
+        check(p and p:IsShown() and p:GetWidth() > 100 and shown > 0, "it slides out a list of stacks")
         check(not set, "leaving out gear in an equipment set")
         local feral = bagItems[0][2].set
         bagItems[0][2].set = nil
         B.update()
         local boundRow
-        for _, r in ipairs(p.rows) do if r:IsShown() and r.e.itemID == 2 then boundRow = r end end
+        for _, r in ipairs(p.rows) do if r:IsShown() and r.e and r.e.itemID == 2 then boundRow = r end end
         check(boundRow and boundRow.name:GetText():find("Soulbound", 1, true), "soulbound gear out of a set is listed, marked Soulbound")
         bagItems[0][2].set = feral
         B.update()
-        B.makeRoomBtn:GetScript("OnClick")(B.makeRoomBtn)
-        check(not p:IsShown(), "a second click closes it")
+        local first = p.rows[1]
+        local tip = {}
+        local add = GameTooltip.AddLine
+        GameTooltip.AddLine = function(_, line) tip[#tip + 1] = line end
+        first:GetScript("OnEnter")(first)
+        GameTooltip.AddLine = add
+        check(table.concat(tip, "\n"):find("Worth: ", 1, true), "pointing at a row shows how its Worth is worked out")
+        local id = first.e.itemID
+        first.act:GetScript("OnClick")(first.act)
+        local still = false
+        for _, r in ipairs(p.rows) do if r:IsShown() and r.e and r.e.itemID == id then still = true end end
+        check(not still and ns.db().makeRoomIgnore[id] and ns.db().ignore[id] == nil, "Ignore hides it here without protecting it")
+        p.ignoredBtn:GetScript("OnClick")(p.ignoredBtn)
+        check(p.rows[1]:IsShown() and p.rows[1].ignored and p.rows[1].ignored.id == id, "Ignored lists it")
+        p.rows[1].act:GetScript("OnClick")(p.rows[1].act)
+        check(ns.db().makeRoomIgnore[id] == nil, "and Unignore brings it back")
+        p.backBtn:GetScript("OnClick")(p.backBtn)
+        B.scrollMakeRoom(50)
+        check((B.makeRoomOffset or 0) >= 0, "scrolling past the end stops at the last row")
+        h:GetScript("OnClick")(h)
+        settle(p)
+        check(not p:IsShown(), "a second click slides it back in")
     end
     check(ns.bags.bankBtn, "the bags window has a Bank icon")
     -- the Hearthstone is protected and anchored along the divider's chain; a bare texture there breaks the build

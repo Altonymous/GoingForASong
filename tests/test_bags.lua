@@ -339,6 +339,16 @@ do
         "one row per stack, cheapest first, no price after; protected, quest and set gear left out")
     eq(list[3].won, "auction", "each row says which price won")
     eq(list[5].won, "no price", "and an unpriced stack says so")
+    local kept = B.makeRoom(bag, o, function(id) return id == 7 end, function(id) return id == 1 end)
+    eq(kept[1].e.name, "Bread", "an ignored item leaves the list")
+    local money = function(c) return c .. "c" end
+    local lines = B.worthLines({ count = 5, vendorUnit = 1, ahUnit = 10 }, o, 2 * 86400, money)
+    eq(table.concat(lines, " | "), "Vendor: 1c each x 5 = 5c | Auction: 10c each x 5 = 50c, less the 5% cut = 47c"
+        .. " | Auction price seen 2 days ago | Worth: 47c, the auction house pays more", "the tooltip shows the sum")
+    lines = B.worthLines({ count = 1, vendorUnit = 4, ahUnit = 900, bound = true }, o, nil, money)
+    eq(lines[2] .. " | " .. lines[3], "Auction: bound, cannot be posted | Worth: 4c, the vendor pays more", "a bound stack")
+    eq(B.worthLines({ count = 1, vendorUnit = 0 }, o, nil, money)[3], "Worth: no price, so it is listed after every priced stack",
+        "an unpriced stack")
 end
 eq(B.slotTakes(5, "INVTYPE_ROBE"), true, "a robe swaps with a chest piece")
 eq(B.slotTakes(16, "INVTYPE_2HWEAPON"), true, "a two-hander takes the main hand")
