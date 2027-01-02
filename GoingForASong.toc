@@ -92,6 +92,7 @@ Mail.lua
 MailPick.lua
 MailSend.lua
 Inbox.lua
+SettingsList.lua
 Settings.lua
 Auction.lua
 Post.lua
