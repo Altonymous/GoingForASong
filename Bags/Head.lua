@@ -196,7 +196,6 @@ function Api.columnMenu(bags, anchor)
             bags.update()
         end)
         m:SetScript("OnShow", function(self)
-            local s = Win.state(bags)
             for i, h in ipairs(bags.HIDEABLE) do
                 self.checks[i]:SetChecked(not Win.colHidden(bags, h[1]))
             end

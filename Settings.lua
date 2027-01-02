@@ -377,7 +377,7 @@ local function buildRow(parent, row, y, width)
     local stop = w.num or w.name or w.choice
     l:SetPoint("RIGHT", stop or parent, stop and "LEFT" or "RIGHT", -6, 0)
     l:SetWordWrap(false)
-    local function paint(o, on)
+    local function paint(_, on)
         local s = store(row)
         if w.check then
             local v = s[row.check] and true or false

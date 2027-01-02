@@ -310,32 +310,35 @@ end
 
 do
     local recent = {}
-    local last = B.trackRecent(recent, nil, { { itemID = 1, count = 5 }, { itemID = 2, count = 1 } })
+    local lastSeen = B.trackRecent(recent, nil, { { itemID = 1, count = 5 }, { itemID = 2, count = 1 } })
     eq(#recent, 0, "the first read marks nothing")
-    last = B.trackRecent(
+    lastSeen = B.trackRecent(
         recent,
-        last,
+        lastSeen,
         { { itemID = 1, count = 3 }, { itemID = 1, count = 3 }, { itemID = 2, count = 1 }, { itemID = 3, count = 1 } }
     )
     eq(recent[1] ~= nil and #recent, 2, "a new item and a bigger stack are recent")
-    last =
-        B.trackRecent(recent, last, { { itemID = 1, count = 6 }, { itemID = 2, count = 2 }, { itemID = 3, count = 1 } })
+    lastSeen = B.trackRecent(
+        recent,
+        lastSeen,
+        { { itemID = 1, count = 6 }, { itemID = 2, count = 2 }, { itemID = 3, count = 1 } }
+    )
     eq(recent[1], 2, "the newest gain goes first")
     eq(#recent, 3, "and an item is listed once")
     for id = 10, 30 do
-        last = B.trackRecent(recent, last, { { itemID = id, count = 1 } })
+        lastSeen = B.trackRecent(recent, lastSeen, { { itemID = id, count = 1 } })
     end
     eq(#recent, B.RECENT_MAX, "the list keeps the newest few")
-    local tree = B.tree({ { key = "junk", name = "Junk" } }, nil, {
+    local pinTree = B.tree({ { key = "junk", name = "Junk" } }, nil, {
         { key = "gfas:recent", name = "Recent Items", items = { [7] = true } },
         { key = "gfas:protected", name = "Protected", items = {} },
     })
-    eq(tree[1].key, "gfas:recent", "Recent Items heads the sidebar")
-    eq(tree[2].key, "gfas:protected", "then Protected")
-    local rows = B.rows({ { itemID = 7, category = "junk", name = "Rag" } }, tree, nil)
-    eq(#rows, 2, "All Items does not list a view's items twice")
-    rows = B.rows({ { itemID = 7, category = "junk", name = "Rag" } }, tree, "gfas:recent")
-    eq(rows[2] and rows[2].e.itemID, 7, "Recent Items shows its items")
+    eq(pinTree[1].key, "gfas:recent", "Recent Items heads the sidebar")
+    eq(pinTree[2].key, "gfas:protected", "then Protected")
+    local pinRows = B.rows({ { itemID = 7, category = "junk", name = "Rag" } }, pinTree, nil)
+    eq(#pinRows, 2, "All Items does not list a view's items twice")
+    pinRows = B.rows({ { itemID = 7, category = "junk", name = "Rag" } }, pinTree, "gfas:recent")
+    eq(pinRows[2] and pinRows[2].e.itemID, 7, "Recent Items shows its items")
 end
 
 do
@@ -368,7 +371,7 @@ do
         "Me",
         { Ring = { itemID = 9 } },
         "gain",
-        function(name, id)
+        function(_, id)
             return id == 9 and 100 or nil
         end
     )
@@ -382,18 +385,18 @@ do
     local function byDay(r)
         return r.t >= 200 and "2026-12-31" or "2026-12-30", r.t >= 200 and "Today" or "Yesterday"
     end
-    local rows = B.historyGroups(list, "day", {}, byDay)
-    eq(#rows, 5, "a header for each day above its rows")
-    eq(rows[1].node.name, "Today", "newest day first")
-    eq(rows[1].count, 2, "counting its rows")
-    eq(rows[4].node.name, "Yesterday", "then older days")
-    rows = B.historyGroups(list, "day", { ["gfas:hist:2026-12-31"] = true }, byDay)
-    eq(#rows, 3, "a folded day hides its rows")
-    rows = B.historyGroups(list, "category", {}, function(r)
+    local dayRows = B.historyGroups(list, "day", {}, byDay)
+    eq(#dayRows, 5, "a header for each day above its rows")
+    eq(dayRows[1].node.name, "Today", "newest day first")
+    eq(dayRows[1].count, 2, "counting its rows")
+    eq(dayRows[4].node.name, "Yesterday", "then older days")
+    dayRows = B.historyGroups(list, "day", { ["gfas:hist:2026-12-31"] = true }, byDay)
+    eq(#dayRows, 3, "a folded day hides its rows")
+    dayRows = B.historyGroups(list, "category", {}, function(r)
         return r.cat, r.cat
     end)
-    eq(rows[1].node.name, "Cloth", "categories by name")
-    eq(rows[2].name, "A", "keeping the sort inside")
+    eq(dayRows[1].node.name, "Cloth", "categories by name")
+    eq(dayRows[2].name, "A", "keeping the sort inside")
     eq(B.historyGroups(list, "none", {}, byDay), list, "None keeps the flat list")
     local tot = B.sessionTotals({
         { t = 50, how = "Sold", count = 2, gold = 8 },
@@ -501,8 +504,8 @@ do
         return id == 1
     end)
     eq(kept[1].e.name, "Bread", "an ignored item leaves the list")
-    local money = function(c)
-        return c .. "c"
+    local money = function(copper)
+        return copper .. "c"
     end
     local lines = B.worthLines({ count = 5, vendorUnit = 1, ahUnit = 10 }, o, 2 * 86400, money)
     eq(
@@ -529,16 +532,16 @@ eq(B.slotTakes(17, "INVTYPE_2HWEAPON"), false, "not the off hand")
 eq(B.slotTakes(12, "INVTYPE_FINGER"), true, "either ring slot")
 eq(B.slotTakes(1, ""), false, "a non-gear item never swaps")
 do
-    local a, b, c =
+    local a, b, third =
         { bag = 0, slot = 1, count = 20 }, { bag = 0, slot = 2, count = 5 }, { bag = 1, slot = 1, count = 8 }
-    local p = B.splitPlan({ a, b, c }, 6, false)
+    local p = B.splitPlan({ a, b, third }, 6, false)
     eq(p.mode, "split", "a stack bigger than the amount is split")
-    eq(p.from, c, "Split takes the smallest stack bigger than it")
+    eq(p.from, third, "Split takes the smallest stack bigger than it")
     eq(p.once, true, "once")
-    p = B.splitPlan({ a, b, c }, 6, true)
+    p = B.splitPlan({ a, b, third }, 6, true)
     eq(p.from, a, "Auto Split takes the biggest")
     eq(p.once, false, "again and again")
-    p = B.splitPlan({ a, b, c }, 5, false)
+    p = B.splitPlan({ a, b, third }, 5, false)
     eq(p.mode .. tostring(p.piece == b), "aparttrue", "a stack of just that size only comes apart")
     p = B.splitPlan({ { bag = 0, slot = 1, count = 4 }, { bag = 0, slot = 2, count = 3 } }, 6, false)
     eq(p.mode .. p.piece.count .. #p.sources, "gather41", "too big for any stack: the biggest is filled from the rest")
@@ -562,7 +565,7 @@ do
     eq(#B.sortHistory(h, nil), 3, "no column: left as built, newest first")
 end
 do
-    local tree = B.tree({ { key = "a", name = "A" }, { key = "b", name = "B" } }, {}, {})
+    local setTree = B.tree({ { key = "a", name = "A" }, { key = "b", name = "B" } }, {}, {})
     local e1 = { itemID = 1, name = "One", category = "a" }
     local e2 = { itemID = 2, name = "Two", category = "b" }
     local e3 = { itemID = 3, name = "Three", category = "a" }
@@ -590,16 +593,23 @@ do
             end,
         },
     }
-    local rows, order = B.sections({ e1, e2, e3 }, tree, nil, nil, { hideEmpty = true, collapsed = {} }, defs)
+    local secRows, order = B.sections({ e1, e2, e3 }, setTree, nil, nil, { hideEmpty = true, collapsed = {} }, defs)
     local seq = {}
-    for _, r in ipairs(rows) do
+    for _, r in ipairs(secRows) do
         seq[#seq + 1] = r.kind == "item" and r.e.name or (r.node.key .. r.depth)
     end
     eq(table.concat(seq, ","), "q0,a1,One,b1,Two,r0,a1,Three", "each section has a header that carries its categories")
     eq(#order.q .. #order.r .. #order.o, "210", "each item in its first section only; an empty section has no header")
-    rows = B.sections({ e1, e2, e3 }, tree, nil, nil, { hideEmpty = true, collapsed = { q = true, r = true } }, defs)
+    secRows = B.sections(
+        { e1, e2, e3 },
+        setTree,
+        nil,
+        nil,
+        { hideEmpty = true, collapsed = { q = true, r = true } },
+        defs
+    )
     seq = {}
-    for _, r in ipairs(rows) do
+    for _, r in ipairs(secRows) do
         seq[#seq + 1] = r.kind == "item" and r.e.name or r.node.key
     end
     eq(table.concat(seq, ","), "q,r", "a folded section keeps only its header")
@@ -706,10 +716,10 @@ do
         "-60:Me-PvP:auction",
         "a post costs its deposit"
     )
-    local rows = B.eventRows(ev, function()
+    local logRows = B.eventRows(ev, function()
         return "Thing", 1, 2
     end, "mail")
-    eq(#rows, 5, "a place's History shows only that place")
+    eq(#logRows, 5, "a place's History shows only that place")
     eq(#B.eventRows(
         ev,
         function()
@@ -722,7 +732,7 @@ do
         end
     ), 2, "searching a place's name narrows History to it")
     local gold
-    for _, r in ipairs(rows) do
+    for _, r in ipairs(logRows) do
         if r.name == "Gold" and r.gold == -5000 then
             gold = r
         end

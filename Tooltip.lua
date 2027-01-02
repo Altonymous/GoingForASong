@@ -20,9 +20,6 @@ function Tooltip.coins(n)
     if GetMoneyString then
         return GetMoneyString(n, true)
     end
-    if GetCoinTextureString then
-        return GetCoinTextureString(n)
-    end
     return Logic.plainMoney(n)
 end
 

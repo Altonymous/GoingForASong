@@ -182,7 +182,7 @@ function Logic.expireIgnores(db, now, level)
     end
 end
 
-function Logic.ignoreScope(db, id, me, most)
+function Logic.ignoreScope(db, id, _, most)
     local rec, mine = Logic.protection(db, id), myKey(db)
     if not rec then
         return "This character"
@@ -216,7 +216,7 @@ local function keysOf(db, names)
     return keys
 end
 
-function Logic.setIgnoreScope(db, id, scope, me)
+function Logic.setIgnoreScope(db, id, scope)
     local old = Logic.protection(db, id)
     if scope == "none" or (type(scope) == "table" and next(scope) == nil) then
         return drop(db, id)

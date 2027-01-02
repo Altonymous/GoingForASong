@@ -107,12 +107,6 @@ eq(L.ago(30), "just now", "ago now")
 eq(L.ago(8040), "2h 14m ago", "ago hours")
 eq(L.ago(90061), "1d 1h ago", "ago days")
 
-local cats = {
-    { key = "weapons", name = "Weapons" },
-    { key = "armor", name = "Armor" },
-    { key = "supplies", name = "Supplies" },
-    { key = "miscellaneous", name = "Miscellaneous" },
-}
 local pf = L.fillProfile({
     lastTab = "sell",
     collapsed = {},
@@ -170,23 +164,23 @@ do
     local function on(id, name)
         return L.covers(L.protection(d, id), L.keyOfProfile(d, name))
     end
-    local function rec(id)
+    local function recById(id)
         return L.protection(d, id)
     end
     L.setIgnored(d, 5, true)
     eq(
-        rec(5).mode .. ":" .. tostring(rec(5).characters["Me Self-PvE"]),
+        recById(5).mode .. ":" .. tostring(recById(5).characters["Me Self-PvE"]),
         "only:true",
         "Protect on this character is only {me}"
     )
     eq(L.ignoreScope(d, 5, "Me"), "This character", "ignored here only")
     L.setIgnoreScope(d, 5, "all", "Me")
-    eq(rec(5).mode .. ":" .. tostring(next(rec(5).characters)), "all:nil", "All characters is all {}")
+    eq(recById(5).mode .. ":" .. tostring(next(recById(5).characters)), "all:nil", "All characters is all {}")
     eq(L.ignoreScope(d, 5, "Me"), "All characters", "ignored everywhere")
     eq(#L.ignoreList(d), 1, "listed once")
     L.setIgnoreScope(d, 5, { Alt = true }, "Me")
     eq(
-        rec(5).mode .. ":" .. tostring(rec(5).characters["Alt Other-PvE"]),
+        recById(5).mode .. ":" .. tostring(recById(5).characters["Alt Other-PvE"]),
         "only:true",
         "Some characters is only {the ticked ones}, by key"
     )
@@ -196,7 +190,7 @@ do
     L.setIgnored(d, 6, false)
     eq(d.ignore[6], nil, "unprotecting an everywhere item lifts it on this character")
     eq(
-        tostring(rec(6).characters["Me Self-PvE"]) .. tostring(on(6, "Alt")),
+        tostring(recById(6).characters["Me Self-PvE"]) .. tostring(on(6, "Alt")),
         "truetrue",
         "mode all adds me to the exceptions; Alt stays covered"
     )
@@ -204,27 +198,27 @@ do
     eq(#L.ignoreList(d), 0, "it leaves this character list")
     L.setIgnored(d, 6, true)
     eq(
-        rec(6).mode .. ":" .. tostring(next(rec(6).characters)),
+        recById(6).mode .. ":" .. tostring(next(recById(6).characters)),
         "all:nil",
         "protecting it again here takes me off the exceptions"
     )
     L.setIgnored(d, 6, true, { days = 1 }, 0, 1)
-    eq(tostring(rec(6).untilAt), "nil", "protecting an item already protected here does nothing")
-    rec(6).characters = { ["Alt Other-PvE"] = true, ["Me Self-PvE"] = true }
+    eq(tostring(recById(6).untilAt), "nil", "protecting an item already protected here does nothing")
+    recById(6).characters = { ["Alt Other-PvE"] = true, ["Me Self-PvE"] = true }
     L.setIgnored(d, 6, true)
     eq(
-        tostring(rec(6).characters["Me Self-PvE"]) .. tostring(rec(6).characters["Alt Other-PvE"]),
+        tostring(recById(6).characters["Me Self-PvE"]) .. tostring(recById(6).characters["Alt Other-PvE"]),
         "niltrue",
         "other characters stay excepted"
     )
     L.setIgnoreScope(d, 6, "none", "Me")
-    eq(rec(6), nil, "unprotecting on all characters deletes the record")
+    eq(recById(6), nil, "unprotecting on all characters deletes the record")
     L.setIgnoreScope(d, 7, { Me = true, Alt = true }, "Me")
     L.setIgnored(d, 7, false)
     eq(tostring(on(7, "Me")) .. tostring(on(7, "Alt")), "falsetrue", "mode only: unprotect here removes me")
     d.charName, d.charKey = "Alt", "Alt Other-PvE"
     L.setIgnored(d, 7, false)
-    eq(rec(7), nil, "and an empty set deletes the record")
+    eq(recById(7), nil, "and an empty set deletes the record")
     d.charName, d.charKey = "Me", "Me Self-PvE"
     local alt = d.profiles.Alt
     alt.queue[8], alt.auto[9] = "mail", true
@@ -241,35 +235,35 @@ do
     eq(alt.queue[8], nil, "protecting on a chosen character sets its queue aside")
     L.setIgnoreScope(d, 8, "me", "Me")
     eq(alt.queue[8], "mail", "and moving the protection off it brings the queue back")
-    rec(9).untilAt = 10
+    recById(9).untilAt = 10
     L.expireIgnores(d, 20, 1)
     eq(
-        tostring(alt.auto[9]) .. tostring(rec(9)),
+        tostring(alt.auto[9]) .. tostring(recById(9)),
         "truenil",
         "a record running out brings back Auto-Sell on every character it covered"
     )
     alt.queue[8], alt.auto[9] = nil, nil
     L.setIgnoreScope(d, 8, "none", "Me")
     L.protectWhole(d, 10, "all", { days = 3 }, 100, 1)
-    eq(tostring(on(10, "Alt")) .. tostring(rec(10).untilAt), "true259300", "All characters for 3 days")
+    eq(tostring(on(10, "Alt")) .. tostring(recById(10).untilAt), "true259300", "All characters for 3 days")
     L.protectWhole(d, 10, "all", "keep", 200, 1)
-    eq(rec(10).untilAt, 259300, "keep leaves the timer running")
+    eq(recById(10).untilAt, 259300, "keep leaves the timer running")
     L.protectWhole(d, 10, "here", { levels = 5 }, 300, 20)
     eq(
-        tostring(on(10, "Alt")) .. tostring(rec(10).untilLevel),
+        tostring(on(10, "Alt")) .. tostring(recById(10).untilLevel),
         "false25",
         "here narrows it to this character, until 5 levels on"
     )
     d.charName, d.charKey = "Alt", "Alt Other-PvE"
     L.expireIgnores(d, 300, 30)
-    eq(rec(10) ~= nil, true, "a level limit counts only on the character that set it")
+    eq(recById(10) ~= nil, true, "a level limit counts only on the character that set it")
     d.charName, d.charKey = "Me", "Me Self-PvE"
     L.protectWhole(d, 10, "here", nil, 300, 20)
-    eq(tostring(rec(10).untilLevel) .. tostring(d.ignore[10]), "niltrue", "until I unprotect it replaces the limit")
+    eq(tostring(recById(10).untilLevel) .. tostring(d.ignore[10]), "niltrue", "until I unprotect it replaces the limit")
     L.setIgnoreScope(d, 10, "none", "Me")
     L.protectWhole(d, 12, { Alt = true, Me = true }, { days = 7 }, 0, 1)
     eq(
-        tostring(on(12, "Me")) .. tostring(on(12, "Alt")) .. tostring(rec(12).untilAt),
+        tostring(on(12, "Me")) .. tostring(on(12, "Alt")) .. tostring(recById(12).untilAt),
         "truetrue604800",
         "some characters, one limit for the record"
     )
@@ -279,12 +273,12 @@ do
     eq(type(w) == "table" and tostring(w.Alt) .. tostring(w.Me), "truetrue", "the box opens on those characters")
     L.protectWhole(d, 12, "here", "keep", 0, 1)
     eq(
-        tostring(on(12, "Alt")) .. tostring(rec(12).untilAt),
+        tostring(on(12, "Alt")) .. tostring(recById(12).untilAt),
         "false604800",
         "here narrows a set to this character, keeping the timer"
     )
     L.protectWhole(d, 12, {}, nil, 0, 1)
-    eq(rec(12).untilAt, 604800, "nobody chosen changes nothing")
+    eq(recById(12).untilAt, 604800, "nobody chosen changes nothing")
     eq(L.protectedWhere(d, 12), "here", "an item protected only here opens on here")
     L.setIgnoreScope(d, 12, "none", "Me")
     eq(table.concat(L.characterNames(d, "New"), ","), "Alt,Me,New", "every character with a profile, and this one")
@@ -294,12 +288,12 @@ do
     eq(on(13, "Alt"), true, "unprotecting here leaves another character protection alone")
     d.ignore[14] = { untilT = 50 }
     eq(
-        tostring(rec(14).untilAt) .. tostring(d.ignore[14].untilT),
+        tostring(recById(14).untilAt) .. tostring(d.ignore[14].untilT),
         "5050",
         "writing the view protects here with its limit"
     )
     d.ignore[14] = nil
-    eq(rec(14), nil, "and clearing it unprotects")
+    eq(recById(14), nil, "and clearing it unprotects")
 end
 
 do
@@ -585,10 +579,10 @@ do
     d.auto[7] = true
     local stacks = { { itemID = 7, vendorUnit = 5, count = 20 }, { itemID = 7, vendorUnit = 5, count = 5 } }
     d.keep[7] = 10
-    local t = L.autoTargets(stacks, d)
-    eq(#t, 1, "keep 10 of 25 sells one part-stack")
-    eq(t[1].take, 15, "the excess above the keep amount is sold")
-    eq(t[1].e.count, 20, "the biggest stack is used first")
+    local targets = L.autoTargets(stacks, d)
+    eq(#targets, 1, "keep 10 of 25 sells one part-stack")
+    eq(targets[1].take, 15, "the excess above the keep amount is sold")
+    eq(targets[1].e.count, 20, "the biggest stack is used first")
     d.keep[7] = 25
     eq(#L.autoTargets(stacks, d), 0, "nothing is sold when the stock equals the keep amount")
     d.keep[7] = 5
@@ -609,12 +603,12 @@ do
     eq(#L.auctionItems(stacks, d), 2, "a once item ignores the keep amount")
 end
 do
-    local list = {
+    local stackList = {
         { itemID = 1, name = "A", vendorUnit = 0, count = 1, bag = 0, slot = 1 },
         { itemID = 2, name = "B", vendorUnit = 5, count = 1, bag = 0, slot = 2 },
     }
-    L.sortByValue(list)
-    eq(list[1].itemID, 2, "items with no vendor price sort last without error")
+    L.sortByValue(stackList)
+    eq(stackList[1].itemID, 2, "items with no vendor price sort last without error")
 end
 
 do
@@ -622,9 +616,9 @@ do
     d.queue[1] = "vendor"
     d.queue[2] = "once"
     local entries = { { itemID = 1, vendorUnit = 5, count = 1 }, { itemID = 2, vendorUnit = 5, count = 1 } }
-    local t = L.autoTargets(entries, d)
-    eq(#t, 1, "an item the gamer queued for the vendor is sold at the next vendor")
-    eq(t[1].how, "Queue", "vendor queue target is labelled Queue")
+    local targets = L.autoTargets(entries, d)
+    eq(#targets, 1, "an item the gamer queued for the vendor is sold at the next vendor")
+    eq(targets[1].how, "Queue", "vendor queue target is labelled Queue")
     local a = L.auctionItems(entries, d)
     eq(#a, 1, "vendor-queued items stay out of the Auction queue")
     eq(a[1].itemID, 2, "the Auction queue holds the auction item")
@@ -661,8 +655,8 @@ do
     L.toggleStack(d, 5, s, 3, "auction")
     L.setQueue(d, 5, nil)
     L.toggleStack(d, 5, s, 1, "vendor")
-    local t = L.autoTargets(s, d)
-    eq(#t == 1 and t[1].e.slot, 1, "at a vendor only the queued stack sells")
+    local targets = L.autoTargets(s, d)
+    eq(#targets == 1 and targets[1].e.slot, 1, "at a vendor only the queued stack sells")
     L.spendAmt(d, s[1], "vendor")
     eq(d.queueAmt[5], nil, "and its amount leaves once sold")
 end
@@ -704,10 +698,10 @@ do
         return 60
     end)
     eq(#fresh == 1 and fresh[1].name, "Bow", "only queued, damaged gear that still profits after repair is offered")
-    local now, stale = L.toRepair({ bow }, d, o, function()
+    local repairs, stale = L.toRepair({ bow }, d, o, function()
         return 16 * 60
     end)
-    eq(#now == 0 and #stale == 1 and stale[1].name, "Bow", "a price over 15 minutes old asks for a scan")
+    eq(#repairs == 0 and #stale == 1 and stale[1].name, "Bow", "a price over 15 minutes old asks for a scan")
     local _, unknown = L.toRepair({ bow }, d, o, function()
         return nil
     end)
@@ -719,8 +713,8 @@ do
     eq(L.linkTarget({ raid = true, party = true, whisper = w, now = 110, trade = 2 }), "RAID", "a raid comes first")
     eq(L.linkTarget({ instance = true, now = 0 }), "INSTANCE_CHAT", "a dungeon-finder group uses instance chat")
     eq(L.linkTarget({ party = true, whisper = w, now = 110 }), "PARTY", "then the party")
-    local t, who = L.linkTarget({ whisper = w, now = 160, trade = 2 })
-    eq(t .. ":" .. who, "WHISPER:Pal", "then a whisper from the last minute")
+    local target, who = L.linkTarget({ whisper = w, now = 160, trade = 2 })
+    eq(target .. ":" .. who, "WHISPER:Pal", "then a whisper from the last minute")
     local c, id = L.linkTarget({ whisper = w, now = 161, trade = 2 })
     eq(c .. ":" .. id, "CHANNEL:2", "an older whisper gives way to Trade")
     eq(L.linkTarget({ now = 0 }), "SAY", "with nothing else, Say")
@@ -839,7 +833,7 @@ end
 
 do
     local S = L.SKILL
-    local db = {
+    local mailDb = {
         profiles = {
             Me = { professions = { [S.tailoring] = 100 } },
             Alt = { professions = { [S.tailoring] = 50 } },
@@ -847,24 +841,24 @@ do
             Miner = { professions = { [S.engineering] = 10 } },
         },
     }
-    eq(L.professionGuess(db, 7, 5, "Me"), "Alt", "cloth goes to the one other tailor")
-    db.profiles.Medic = { professions = { [S.firstAid] = 100 } }
+    eq(L.professionGuess(mailDb, 7, 5, "Me"), "Alt", "cloth goes to the one other tailor")
+    mailDb.profiles.Medic = { professions = { [S.firstAid] = 100 } }
     eq(
-        L.professionGuess(db, 7, 5, "Me"),
+        L.professionGuess(mailDb, 7, 5, "Me"),
         "Alt",
         "First Aid does not make a cloth user: the tailor is still the only one"
     )
-    db.profiles.Medic = nil
-    eq(L.professionGuess(db, 7, 7, "Me"), nil, "metal has two users here, so no guess")
+    mailDb.profiles.Medic = nil
+    eq(L.professionGuess(mailDb, 7, 7, "Me"), nil, "metal has two users here, so no guess")
     eq(
-        L.professionGuess(db, 7, 7, "Me", function(n)
+        L.professionGuess(mailDb, 7, 7, "Me", function(n)
             return n ~= "Miner"
         end),
         "Smith",
         "one that cannot get your mail does not count"
     )
-    eq(L.professionGuess(db, 2, 0, "Me"), nil, "gear is never guessed")
-    eq(L.professionGuess(db, 9, 4, "Me"), "Smith", "a Blacksmithing recipe goes to the smith")
+    eq(L.professionGuess(mailDb, 2, 0, "Me"), nil, "gear is never guessed")
+    eq(L.professionGuess(mailDb, 9, 4, "Me"), "Smith", "a Blacksmithing recipe goes to the smith")
     local d = { mailFor = {} }
     L.addMailRecipient(d, 5, "Alt", nil, false, true)
     eq(L.mailLine(L.mailRecipients(d, 5), 3), "Mail to Alt, guessed", "the mail line says it was guessed")
@@ -975,8 +969,8 @@ do
     assert(loadfile("Dock.lua"))("GoingForASong", ns)
     local D = ns.Dock
     local inv = { left = 100, top = 700, width = 1020, height = 600 }
-    local function at(l, t, w, h)
-        return { left = l, top = t, width = w or 800, height = h or 600 }
+    local function at(l, top, w, h)
+        return { left = l, top = top, width = w or 800, height = h or 600 }
     end
     eq(D.snapSide(at(1130, 700), inv), "right", "a panel within 20 units of Inventory's right edge joins on the right")
     eq(D.snapSide(at(1141, 700), inv), nil, "21 units off it does not")

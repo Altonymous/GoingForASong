@@ -1,5 +1,5 @@
 local _, ns = ...
-local Logic, Skin = ns.Logic, ns.Skin
+local Skin = ns.Skin
 local bags = ns.bags
 
 local ICON = 30
@@ -165,7 +165,6 @@ end
 
 local function hasHearth()
     local count = C_Item.GetItemCount and C_Item.GetItemCount(HEARTHSTONE)
-        or (GetItemCount and GetItemCount(HEARTHSTONE))
     return (count or 0) > 0
 end
 
@@ -238,7 +237,7 @@ local function makeHearth(top, spot)
     bags.hearthGhost = ghost
 
     local function cooldown()
-        local get = C_Container.GetItemCooldown or GetItemCooldown
+        local get = C_Container.GetItemCooldown
         if not get then
             return
         end

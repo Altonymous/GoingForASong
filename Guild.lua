@@ -28,7 +28,7 @@ local function tabInfo(t)
 end
 
 local function coin(n)
-    return GetCoinTextureString and GetCoinTextureString(n) or Logic.money(n)
+    return Logic.money(n)
 end
 local function say(msg)
     print("|cff66ccffGoing for a Song:|r " .. msg)

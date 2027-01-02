@@ -430,7 +430,7 @@ function Buy.build(pane)
     p.bid:SetPoint("TOPLEFT", p.bidLabel, "BOTTOMLEFT", 0, -6)
     p.bid:SetSize(PANEL_W - 36, 22)
     p.coins = {}
-    local prev
+    prev = nil
     for i, most in ipairs({ 99999, 99, 99 }) do
         local st = Skin.stepper(p.bid, i == 1 and 48 or 24, 0, most)
         if prev then

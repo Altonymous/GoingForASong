@@ -49,7 +49,7 @@
 - A bank window that opens at a banker in place of the game's: your bank's items under their categories, with the bag window's sidebar, search, columns and stack folding, and its slots in the title. A row works like a bank slot: right-click takes the item to your bags and drag moves it. Bags shows the bank's bag slots (drag bags in or out, and buy the next slot through the game's own button), Sort Items sorts the bank, and Deposit Reagents sits at the right of the footer (the bank shows no gold: the bag window already does). Nothing is done to an item from the bank window, so it has no Actions column.
 - A Hearthstone button beside Bags in the top bar: a click hearths you home, its tooltip names where, and it shows its cooldown. The Hearthstone itself leaves the list. The button hides while you are in combat, when the game would not let it work.
 - Picking a sub-category in the sidebar keeps its main category's header on top of the list, with only that sub-category under it.
-- Protect holds everywhere in the bag window: while a vendor, the auction house, a trade, the mail Send tab or the scrapper is open, or Disenchant waits for a target, clicking or dragging it does nothing but say so in chat. FojjiCore's Alt+click disenchant is kept off it, deleting it is called off, and when the game's Sell All Junk would sell a protected grey, chat names it.
+- Protect holds everywhere in the bag window: while a vendor, the auction house, a trade, the mail Send tab or the scrapper is open, or Disenchant waits for a target, clicking or dragging it does nothing but say so in chat. another addon's Alt+click disenchant is kept off it, deleting it is called off, and when the game's Sell All Junk would sell a protected grey, chat names it.
 - Holding an item that did not come from your bags (gear off your character, an item from the bank) shows a Drop here window over the bag window: drop or click on it to put the item in your first free bag slot. The bank window has its own: holding an item that did not come from the bank (a bag off a bank bag slot, an item from your bags) shows one that puts it in your first free bank slot. It sits on the bag window's lower right and moves with it. With gear from your character, rows that cannot go in that slot dim.
 - Shift-click on a stack opens a Split Stack box in place of the game's popup, as in EllesmereUI. Split puts one stack of the amount in an empty slot (its own bag first, then a plain bag, then a profession bag that takes it); Auto Split (or Alt+Enter) keeps splitting until the amount or less is left; on a row of several stacks it takes from all of them, filling the biggest from the rest when no one stack is big enough. The item's stacks then open under its row, so the new piece shows. A row of several stacks says how many under its count, has an arrow beside its icon that lists each stack as a row of its own under it (click again to fold them); a stack row's buttons queue or do just that stack, so part of an item can go to the bank and the rest to auction (the item's own row still queues all of it, and Protect stays on it), and moves on to the next stack the game has not locked, so a trade, mail or auction can take every stack.
 - A bag window (/gfas bags, a key binding or the minimap icon): every item under its Songbook category, with a sidebar of categories and a Gear Sets section (one entry per equipment set), search, sorting by column, foldable headers, and the vendor, auction and profit values. It also opens and closes with your existing bags.
@@ -109,15 +109,15 @@
 - Settings are kept per character, and mail and auction history per ruleset and faction.
 - Options is reorganized into Selling, Recommendations, Auction, History, Display and Keys; keys work only over an item in the window.
 - Folder tabs, a wider window, a search box with a clear button, and matching checkboxes and menus, following EllesmereUI, ElvUI or the plain look.
-- ForeverMail's mailbox window is recognised.
+- Another addon's mailbox window is recognised.
 
 **Removed**
-- ForeverMail's Sells column.
+- The Sells column in another addon's mailbox window.
 
 ## 1.0 (2026-12-05)
 
 **Fixed**
-- Gear shows the correct Auctionator price; gear with a suffix or higher item level used to show a much lower price and land in the Queue.
+- Gear shows the correct auction price; gear with a suffix or higher item level used to show a much lower price and land in the Queue.
 
 ## 0.3 (date not recorded)
 

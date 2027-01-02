@@ -5,10 +5,6 @@ local SSD = SignedSealedDelivered.API
 local PAD, W = 12, 280
 local STEP, KEEP_FREE = 0.4, 2
 local LETTER = "Interface\\Icons\\INV_Letter_15"
-local KIND_LABEL = {}
-for _, k in ipairs(Logic.INBOX_KINDS) do
-    KIND_LABEL[k[1]] = k[2]
-end
 local FILTERS = {
     { nil, "All" },
     { "sold", "Sold" },

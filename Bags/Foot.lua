@@ -71,7 +71,7 @@ function Win.currencyText()
 end
 
 local function coin(n)
-    return GetCoinTextureString and GetCoinTextureString(n) or Logic.money(n)
+    return Logic.money(n)
 end
 
 local function paintMoney(bags)

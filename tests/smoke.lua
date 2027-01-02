@@ -8,7 +8,7 @@ end
 
 local frames, events = {}, {}
 local Frame = {}
-Frame.__index = function(t, k)
+Frame.__index = function(_, k)
     local m = rawget(Frame, k)
     if m then
         return m
@@ -360,10 +360,10 @@ C_EquipmentSet = {
     GetEquipmentSetIDs = function()
         return { 7 }
     end,
-    GetEquipmentSetInfo = function(id)
+    GetEquipmentSetInfo = function()
         return "Feral", 132115
     end,
-    GetItemIDs = function(id)
+    GetItemIDs = function()
         return { [5] = 2 }
     end,
 }
@@ -465,7 +465,7 @@ end
 ClearCursor = function() end
 sentMails, attached = {}, {}
 C_Container_pick = nil
-SendMail = function(to, subject)
+SendMail = function(to)
     sentMails[#sentMails + 1] = { to = to, items = attached }
     attached = {}
 end
@@ -617,7 +617,7 @@ SignedSealedDelivered = {
         HasImported = function()
             return ssd.imported
         end,
-        OfferImport = function(name, rows, onDone)
+        OfferImport = function(_, rows, onDone)
             ssd.offered = rows
             ssd.imported = true
             onDone(#rows)
@@ -761,11 +761,11 @@ GoingRate = {
         AddListener = function(fn)
             gr.listeners[#gr.listeners + 1] = fn
         end,
-        GetPosts = function(item, since, options)
+        GetPosts = function(_, _, options)
             gr.lastSeenBy = options and options.seenBy
             return gr.postLog
         end,
-        GetSales = function(item, since, options)
+        GetSales = function()
             return gr.sales
         end,
         AddPrices = function(source, market, list, done, options)
@@ -795,7 +795,7 @@ GoingRate = {
             end
             return true
         end,
-        GetDeposit = function(bag, slot, quantity, hours)
+        GetDeposit = function(_, _, quantity, hours)
             return 100 * quantity * hours
         end,
         Post = function(bag, slot, quantity, unitPrice, hours, done)
@@ -1389,7 +1389,7 @@ do
     check(head, "under a To Alt (to post) header")
     ns.mailSkip = 0
     local panelG
-    for i = 1, 5 do
+    for _ = 1, 5 do
         ns.paintMailPanel()
         panelG = select(1, ns.mailAsSent(B.mailGroups[((ns.mailSkip or 0) % #B.mailGroups) + 1]))
         if panelG.forPost then
@@ -1923,7 +1923,7 @@ C_AuctionHouse = {
     GetItemCommodityStatus = function()
         return 2
     end,
-    PostCommodity = function(loc, hours, qty, unit)
+    PostCommodity = function(_, hours, qty, unit)
         posted[#posted + 1] = { qty = qty, unit = unit, hours = hours }
     end,
     PostItem = function() end,
@@ -2071,7 +2071,7 @@ do
     a.GetItemSearchResultInfo = function()
         return { buyoutAmount = 500, quantity = 20 }
     end
-    a.PostItem = function(loc, hours, qty, bid, buyout)
+    a.PostItem = function(_, _, qty, _, buyout)
         itemPosts[#itemPosts + 1] = { qty = qty, buyout = buyout }
     end
     local L = entry("Linen Cloth")
@@ -2874,7 +2874,8 @@ do
     end
     local noteRows = rowsAt()
     check(rawget(P, "status") == nil, "there is no notice line above Post")
-    local realAfter, realTime, later, now = C_Timer.After, GetTime, {}, -10
+    realAfter, realTime = C_Timer.After, GetTime
+    local later, now = {}, -10
     C_Timer.After = function(_, fn)
         later[#later + 1] = fn
     end
@@ -2954,7 +2955,7 @@ do
     local pickedID = other.rec.e.itemID
     local lifted
     local realPickup = C_Container.PickupContainerItem
-    C_Container.PickupContainerItem = function(bag, slot)
+    C_Container.PickupContainerItem = function()
         lifted = true
     end
     B.onRowClick(other, "LeftButton")
@@ -3470,10 +3471,7 @@ do
     ns.sellItem = function(e)
         sold = e
     end
-    said = nil
-    print = function(m)
-        said = m
-    end
+    print = function() end
     r.guard:GetScript("OnClick")(r.guard, "RightButton")
     check(not sold and ns.protectConfirm:IsShown(), "holding no more than its amount, a right-click asks first")
     ns.protectConfirm:Hide()
@@ -3560,10 +3558,10 @@ do
     end
     ns.attachToMail = realAttach
     d.ignore[id] = true
-    local held, sounds = nil, 0
+    local heldFor, sounds = nil, 0
     UIErrorsFrame = {
         AddMessage = function(_, msg, _, _, _, _, hold)
-            errorLine, held = msg, hold
+            errorLine, heldFor = msg, hold
         end,
     }
     SOUNDKIT, PlaySound =
@@ -3575,7 +3573,7 @@ do
     errorLine = nil
     ns.attachToMail(ns.stackedRow(r.rec.e), 1)
     check(errorLine == "Protected in Going for a Song.", "a mail hold says why in the red error line")
-    check(held == 4 and sounds == 1, "an alert stays up 4 s and plays the error sound")
+    check(heldFor == 4 and sounds == 1, "an alert stays up 4 s and plays the error sound")
     ns.alert("again")
     check(sounds == 1, "but not a second sound in the same moment")
     SOUNDKIT, PlaySound = nil, nil
@@ -3686,7 +3684,6 @@ do
     reset:GetScript("OnReceiveDrag")(reset)
     check(unpinned == 42 and filed == nil, "and so does a drop on Reset Category")
     api.RemoveItemCategory = nil
-    filed = nil
     print = p0
     GetCursorInfo, ClearCursor, api.SetItemCategory = realCursor, realClear, nil
     ns.toggleBags()
@@ -4054,7 +4051,7 @@ do
     GetNumGuildBankTabs = function()
         return 1
     end
-    GetGuildBankTabInfo = function(t)
+    GetGuildBankTabInfo = function()
         return "Mats", 133784, true, true, 20, 12
     end
     GetGuildBankItemLink = function(t, s)
@@ -4341,14 +4338,14 @@ do
     ctrlDown, shiftDown = false, false
     check(chatOpened == brow.sale.link and chatKind == "SAY", "Ctrl+Shift+click sends the item's link to chat")
     local inserted
-    local box = {
+    local chatBox = {
         SetAttribute = function() end,
         Insert = function(_, t)
             inserted = t
         end,
     }
     ChatEdit_ChooseBoxForSend = function()
-        return box
+        return chatBox
     end
     ChatEdit_ActivateChat, ChatEdit_UpdateHeader = function() end, function() end
     SlashCmdList.GOINGFORASONG("preview")
@@ -5346,7 +5343,7 @@ do
     local added = {}
     local addWas = GameTooltip.AddDoubleLine
     local addLineWas = GameTooltip.AddLine
-    GameTooltip.AddDoubleLine = function(_, left, right)
+    GameTooltip.AddDoubleLine = function(_, left)
         added[#added + 1] = left
     end
     GameTooltip.AddLine = function(_, line)
@@ -5802,9 +5799,9 @@ do
             { kind = "commodity", itemId = 7, quantity = 5, unitPrice = 48 },
             { kind = "commodity", itemId = 7, quantity = 30, unitPrice = 52, ownedQuantity = 10 },
         }
-        local total, top, got = ns.buy.cost(ls, 20)
+        local total, topPrice, got = ns.buy.cost(ls, 20)
         check(
-            total == 5 * 48 + 15 * 52 and top == 52 and got == 20,
+            total == 5 * 48 + 15 * 52 and topPrice == 52 and got == 20,
             "buying 20 takes the cheapest first and skips your own listings"
         )
         local _, _, most = ns.buy.cost(ls, 99)
