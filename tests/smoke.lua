@@ -2860,6 +2860,8 @@ do
     )
     BankFrame:Hide()
     local openWas = A.state().open
+    local bagsWas = ns.bags.frame:IsShown()
+    ns.setBagsShown(true)
     ns.merchantOpen = true
     MerchantFrame:Show()
     A.state().open = true
@@ -2877,9 +2879,34 @@ do
     A.state().open = false
     A.sync()
     check(rawget(MerchantFrame, "alpha") == 1, "with the Activity window closed, the game's merchant window shows")
+    A.state().open = true
+    A.sync()
+    local host = A.frame:GetParent()
+    local function follow(script)
+        local fn = A.frame:GetScript(script)
+        if fn then
+            fn(A.frame)
+        end
+    end
+    local hostWas = rawget(host, "shown")
+    host.shown = false
+    follow("OnHide")
+    check(
+        not A.frame:IsVisible() and rawget(MerchantFrame, "alpha") == 1,
+        "closing Inventory at a vendor takes the panel with it and the game's merchant window shows again"
+    )
+    host.shown = hostWas
+    follow("OnShow")
+    check(
+        A.frame:IsVisible() and rawget(MerchantFrame, "alpha") == 0,
+        "opening Inventory again brings the panel back and hides the game's merchant window"
+    )
+    A.state().open = false
+    A.sync()
     ns.merchantOpen = false
     MerchantFrame:Hide()
     A.gameVisit, A.state().open = nil, openWas
+    ns.setBagsShown(bagsWas)
     A.sync()
     GetTime = realTime
 end

@@ -52,7 +52,7 @@ function Activity.gameHidden(place)
         return false
     end
     local o = (ns.db and ns.db() or {}).opts or {}
-    if g.whileOpen and not (Activity.frame and Activity.frame:IsShown()) then
+    if g.whileOpen and not (Activity.frame and Activity.frame:IsVisible()) then
         return false
     end
     return o[g.opt] ~= false

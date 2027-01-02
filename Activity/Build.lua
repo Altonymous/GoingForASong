@@ -221,6 +221,11 @@ function Activity.build()
     Skin.window(f, MIN_W, MIN_H, MAX_W, MAX_H)
     f:SetClipsChildren(true)
     f:Hide()
+    for _, script in ipairs({ "OnShow", "OnHide" }) do
+        f:SetScript(script, function()
+            Activity.applyGame("vendor")
+        end)
+    end
     buildTitle(f)
     buildBody(f)
     buildLists()
