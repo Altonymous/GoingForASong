@@ -108,6 +108,7 @@ local function buildLists()
     end
     ns.buy.build(paneFor("auction:Buy"))
     ns.auctions.build(paneFor("auction:Auctions"))
+    ns.inbox.build(paneFor("mail:Inbox"))
 end
 
 local function buildBanner(f)

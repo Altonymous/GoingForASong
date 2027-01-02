@@ -234,9 +234,6 @@ function Win.targetData(bags, t, allEntries)
         return t.source()
     end
     local area = t.area
-    if area == "gfas:inbox" then
-        return ns.inboxRows("")
-    end
     if t.away then
         return Win.awayData(bags, area, allEntries)
     end

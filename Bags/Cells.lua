@@ -73,6 +73,56 @@ local function logButtonTip(r, self)
     GameTooltip:Show()
 end
 
+local function iconFor(bags, r, slot, key)
+    local store = bags.extras[r]
+    local name = "logIcon" .. (slot > 1 and slot or "") .. key
+    local b = store[name]
+    if not b then
+        b = ns.Icons.button(r, key)
+        b:SetScript("OnClick", function(self)
+            if self.spec and self.spec.enabled then
+                self.spec.onClick(r.rec, self)
+            end
+        end)
+        store[name] = b
+    end
+    return b
+end
+
+local function askButton(bags, r)
+    local store = bags.extras[r]
+    local b = store.askBtn
+    if not b then
+        b = ns.Skin.button(r, "", 90, ns.Icons.SIZE, 12)
+        b.fill = ns.Skin.tex(b, "BORDER", "tabOn")
+        b.fill:SetAllPoints()
+        ns.Skin.border(b, "accent")
+        b.dumpName = "pay"
+        b.asking = true
+        b:SetScript("OnClick", function(self)
+            if self.spec then
+                self.spec.onClick(r.rec, self)
+            end
+        end)
+        store.askBtn = b
+    end
+    return b
+end
+
+local function placeIcon(bags, r, spec, slot, x)
+    local b = spec.asking and askButton(bags, r) or iconFor(bags, r, slot, spec.icon)
+    b.spec = spec
+    if spec.asking then
+        b.text:SetText(spec.asking)
+        b:SetWidth(math.max(60, (b.text:GetStringWidth() or 60) + 16))
+    else
+        ns.Icons.dim(b, not spec.enabled, spec.tip)
+    end
+    b:ClearAllPoints()
+    b:SetPoint("LEFT", r, "LEFT", x + 4 + (slot - 1) * (ns.Icons.SIZE + 4), 0)
+    b:Show()
+end
+
 local function logIcon(bags, r, spec, x)
     bags.extras[r] = bags.extras[r] or {}
     local b = bags.extras[r].logIcon
@@ -90,6 +140,13 @@ local function logIcon(bags, r, spec, x)
     b:ClearAllPoints()
     b:SetPoint("LEFT", r, "LEFT", x + 4, 0)
     b:Show()
+end
+
+local function logIcons(bags, r, specs, x)
+    bags.extras[r] = bags.extras[r] or {}
+    for i, spec in ipairs(specs) do
+        placeIcon(bags, r, spec, i, x)
+    end
 end
 
 local function logButton(bags, r, spec, w, x)
@@ -124,8 +181,12 @@ local function fillLogCells(bags, r, rec, width)
         cl.main:SetAlpha(1)
         local main, sub = logCellText(rec, col[1])
         setCell(cl, r, x, main, sub)
-        if col[1] == "unqueue" and rec.button and w > 0 then
-            logButton(bags, r, rec.button, w, x)
+        if col[1] == "unqueue" and w > 0 then
+            if rec.buttons then
+                logIcons(bags, r, rec.buttons, x)
+            elseif rec.button then
+                logButton(bags, r, rec.button, w, x)
+            end
         end
     end
     return x

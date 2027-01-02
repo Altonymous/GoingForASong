@@ -154,67 +154,6 @@ function Logic.mailGroups(db, rows, freeOf, postTo)
     return groups
 end
 
-Logic.INBOX_KINDS = {
-    { "sold", "Auctions sold" },
-    { "expired", "Auctions expired" },
-    { "cancelled", "Auctions cancelled" },
-    { "won", "Auctions won" },
-    { "outbid", "Outbid" },
-    { "players", "From players" },
-    { "cod", "COD" },
-    { "game", "From the game" },
-}
-
-local function attachmentsLeft(mail)
-    local n = 0
-    for _, a in pairs(mail.attachments or {}) do
-        if not a.takenAt then
-            n = n + 1
-        end
-    end
-    return n
-end
-
-Logic.attachmentsLeft = attachmentsLeft
-
-function Logic.inboxKind(mail)
-    if mail.auction and mail.auction.kind then
-        return mail.auction.kind
-    end
-    if mail.kind == "cod" or mail.kind == "game" then
-        return mail.kind
-    end
-    return "players"
-end
-
-local AUCTION_KINDS = { sold = true, expired = true, cancelled = true, won = true, outbid = true }
-
-function Logic.collectKinds(filter)
-    if filter == nil then
-        return { "auction", "own", "player", "game" }
-    end
-    if AUCTION_KINDS[filter] then
-        return { "auction:" .. filter }
-    end
-    if filter == "players" then
-        return { "player", "own" }
-    end
-    if filter == "game" then
-        return { "game" }
-    end
-end
-
-function Logic.inboxSummary(mails, now)
-    local soon, money = 0, 0
-    for _, m in ipairs(mails) do
-        if m.expiresAt and m.expiresAt - now < 3 * 86400 then
-            soon = soon + 1
-        end
-        money = money + (m.moneyLeftCopper or m.moneyCopper or 0)
-    end
-    return #mails, soon, money
-end
-
 function Logic.clearOnce(db, itemID, act)
     local cur, always = Logic.queueOf(db, itemID)
     if cur == act and not always then

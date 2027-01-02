@@ -43,21 +43,6 @@ local LISTS = {
         },
     },
     ["vendor:Auto-Sell"] = { area = "gfas:autosell", cols = { count = true, vendor = true } },
-    ["mail:Inbox"] = {
-        area = "gfas:inbox",
-        at = "mail",
-        cols = { count = true, vendor = true, ah = true, profit = true },
-        right = 296,
-        labels = { count = "Count", vendor = "How", ah = "Seen", profit = "Gold" },
-        widths = { count = 44, vendor = 110, ah = 92, profit = 84 },
-        away = {
-            cols = {},
-            title = "Inbox",
-            action = "Open All",
-            action2 = "Take Matching",
-            note = "Your mail as last seen, kept across logins. Open All and Take Matching work at a mailbox.",
-        },
-    },
     ["mail:Send"] = {
         area = "gfas:mail",
         at = "mail",

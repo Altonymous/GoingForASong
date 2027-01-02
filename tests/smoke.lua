@@ -1638,155 +1638,278 @@ do
         ns.activity.state().view == "mail" and ns.activity.state().sections.mail == "Inbox",
         "the mailbox opens Activity on the Inbox, not the Send tab last used there"
     )
-    local inboxList = placeList("mail:Inbox")
-    local heads = {}
-    for _, rec in ipairs(inboxList.data) do
-        if rec.kind == "parent" then
-            heads[#heads + 1] = rec.node.name
+    local IB, IL = ns.inbox, ns.InboxLogic
+    local realShow = StaticPopup_Show
+    local F = "screen: Mailbox: Inbox, "
+    local function inboxData()
+        ns.updateBags()
+        return IB.list.data or {}
+    end
+    local function groupNames(data)
+        local out = {}
+        for _, rec in ipairs(data) do
+            if rec.group then
+                out[#out + 1] = rec.name:gsub("^[%+%-] ", "")
+            end
+        end
+        return table.concat(out, ",")
+    end
+    local D2 = F .. "Click a mailbox: every group is folded, as you left it on this character | "
+    local data = inboxData()
+    check(
+        groupNames(data) == "Sold,From your characters,From players,Cash on Delivery,From the game",
+        D2 .. "mail is grouped by kind"
+    )
+    check(#data == 5, D2 .. "every group starts folded")
+    check(
+        IB.top.head:GetText() == ns.Icons.coins(9287) .. " and 1 item waiting"
+            and IB.top.line:GetText() == "6 mails. 3 expire soon, the first in 1 day.",
+        D2 .. "the top line sums what can be collected, with the expiry warning"
+    )
+    check(IB.top.sums[1]:GetText() == "Earned  " .. ns.Icons.gain(9287), D2 .. "Earned is a green amount")
+    check(
+        data[1].cells.vendor == ns.Icons.gain(9287) and data[1].tag:find("1", 1, true),
+        D2 .. "the Sold line shows its count and earnings"
+    )
+    check(
+        data[4].buttons and data[4].buttons[1].icon == "pay" and data[4].buttons[2].icon == "returnMail",
+        D2 .. "Cash on Delivery shows pay and return on its folded line"
+    )
+    check(IB.top.collectAll:IsShown() and IB.top.collectAll.main, D2 .. "Collect All is the main button")
+    do
+        local rows, seen = screenRules(D2 .. "rules")
+        check(
+            seen.screen.place == "Mailbox" and seen.screen.tab == "Inbox" and seen.screen.state == "groups",
+            D2 .. "readout says Mailbox, Inbox, groups"
+        )
+        check(seen.collectAll and #rows > 5, D2 .. "the readout lists the Inbox")
+    end
+    data[1].onClick(data[1])
+    data = inboxData()
+    check(not data[1].folded and data[2].mail and data[2].name == "Copper Bar x3", "opening a group lists its mail")
+    check(ns.db().inboxFolded.sold == false, "and the fold is kept for this character")
+    data[1].onClick(data[1])
+    local postsWas = GoingRate.API.GetPosts
+    GoingRate.API.GetPosts = function()
+        return {
+            { itemName = "Thick Leather", quantity = 20, outcome = "expired", deposit = 120, endedAt = time() - 60 },
+        }
+    end
+    local unsold = {
+        receivedMailId = 7,
+        kind = "auction",
+        senderName = "Auction House",
+        auction = { kind = "expired", itemName = "Thick Leather", quantity = 20 },
+        firstSeenAt = time() - 60,
+        moneyLeftCopper = 0,
+        expiresAt = time() + 29 * 86400,
+        attachments = { { slotIndex = 1, itemLink = "|Hitem:9|h[Thick Leather]|h", quantity = 20, itemId = 9 } },
+    }
+    local wool = {
+        receivedMailId = 8,
+        kind = "auction",
+        senderName = "Auction House",
+        auction = { kind = "cancelled", itemName = "Wool Cloth", quantity = 20 },
+        firstSeenAt = time() - 60,
+        moneyLeftCopper = 0,
+        expiresAt = time() + 29 * 86400,
+        attachments = { { slotIndex = 1, itemLink = "|Hitem:10|h[Wool Cloth]|h", quantity = 20, itemId = 10 } },
+    }
+    table.insert(ssd.inbox, unsold)
+    table.insert(ssd.inbox, wool)
+    IB.toggle("unsold")
+    data = inboxData()
+    local D3 = F .. "Open Did not sell: each auction, why it came back, and the deposit it cost | "
+    local unsoldHead, thick, woolRow
+    for _, rec in ipairs(data) do
+        if rec.group and rec.key == "unsold" then
+            unsoldHead = rec
+        elseif rec.mail == unsold then
+            thick = rec
+        elseif rec.mail == wool then
+            woolRow = rec
         end
     end
-    check(table.concat(heads, ",") == "Auctions sold,From players,COD,From the game", "mail is grouped by kind")
-    local soldRow = inboxList.data[2]
     check(
-        soldRow.name:find("Copper Bar x3", 1, true) and math.abs(soldRow.t - (time() - 3600)) <= 1,
-        "a sale says which item sold, and When is when the mail was first seen, not when it expires"
+        thick and thick.cells.vendor == "Expired" and thick.cells.profit == ns.Icons.cost(120),
+        D3 .. "why and a red deposit with a minus"
     )
-    local titles = {}
-    for _, fs in pairs(inboxList.heads or {}) do
-        if fs:GetText() ~= "" then
-            titles[#titles + 1] = fs:GetText()
-        end
-    end
-    table.sort(titles)
     check(
-        table.concat(titles, ",") == "Count,Gold,How,Seen",
-        "the Inbox has Count, How, Seen and Gold and leaves the rest to the name"
+        woolRow and woolRow.cells.vendor == "Cancelled" and woolRow.cells.profit:find("unknown", 1, true),
+        D3 .. "no deposit on record says unknown"
     )
-    local kindOfName = {}
-    local under
-    for _, rec in ipairs(inboxList.data) do
-        if rec.kind == "parent" then
-            under = rec.node.name
-        elseif rec.mail then
-            kindOfName[rec.mail.senderName] = under
-        end
-    end
     check(
-        kindOfName["Crawler Christ"] == "From players" and kindOfName["Customer Support"] == "From the game",
-        "the library's kinds place the mail: your own characters' mail with players, the game's under From the game"
+        unsoldHead.cells.vendor == "2 stacks back, at least " .. ns.Icons.cost(120),
+        D3 .. "and the total says at least"
     )
-    local p = ns.inboxPanel
+    check(not (unsoldHead.cells.vendor):lower():find("lost"), D3 .. "the word lost is not used")
+    screenRules(D3 .. "rules")
+    GoingRate.API.GetPosts = postsWas
+    IB.toggle("unsold")
+    IB.filter:SetText("cloth")
+    IB.filter:GetScript("OnTextChanged")(IB.filter)
+    data = inboxData()
+    local D4 = F .. "Type in the filter: only matching mail shows, and the button collects only that | "
+    check(groupNames(data) == "Did not sell", D4 .. "only matching mail shows")
     check(
-        p and p:IsShown() and p.summary:GetText():match("^6 mails, 3 expire within 3 days"),
-        "the Inbox panel sums it up"
+        IB.top.head:GetText() == "1 stack of cloth in 1 mail"
+            and IB.top.line:GetText() == "Gold and Cash on Delivery are left alone.",
+        D4 .. "the top says what matches and what is left alone"
     )
-    p.openAll:GetScript("OnClick")(p.openAll)
+    check(
+        IB.top.collectMatching:IsShown() and IB.top.collectMatching.main and not IB.top.collectAll:IsShown(),
+        D4 .. "Collect Matching is the main button"
+    )
+    screenRules(D4 .. "rules")
+    IB.collectMatching("cloth")
+    check(
+        table.concat(took, ",") == "item8" and wool.attachments[1].takenAt,
+        D4 .. "Collect Matching takes only the matching stack"
+    )
+    IB.filter:SetText("")
+    IB.filter:GetScript("OnTextChanged")(IB.filter)
+    took = {}
+    IB.run = nil
+    IB.top.collectAll:GetScript("OnClick")(IB.top.collectAll)
     local c = ssd.collect
     check(
         c and table.concat(c.kinds, ",") == "auction,own,player,game" and c.options.keepFree == 2 and #took == 0,
-        "Open All asks the library to collect every kind but COD, keeping 2 bag slots free"
+        "Collect All asks the library to collect every kind but Cash on Delivery, keeping 2 bag slots free"
     )
-    check(p.note:GetText() == "Taking...", "and says it is taking while it runs")
-    ssd.collect = nil
-    c.done({ reason = "Bags full: items left in the mail; gold was still taken." })
-    check(p.note:GetText() == "Bags full: items left in the mail; gold was still taken.", "then shows why it stopped")
-    ns.inboxFilter = "players"
-    ns.paintInboxPanel()
-    p.matching:GetScript("OnClick")(p.matching)
-    check(table.concat(ssd.collect.kinds, ",") == "player,own", "Take Matching on Players collects player and own mail")
-    ssd.collect = nil
-    ns.inboxFilter = "sold"
-    p.matching:GetScript("OnClick")(p.matching)
-    check(table.concat(ssd.collect.kinds, ",") == "auction:sold", "and on Sold just the sales")
-    ssd.collect = nil
-    ns.inboxFilter = "cod"
-    ns.paintInboxPanel()
-    check(
-        p.matching.enabled == false and p.matching.text:GetText() == "COD mail is taken by hand",
-        "on COD it is off, as collecting never pays"
-    )
-    ns.inboxFilter = nil
-    ns.paintInboxPanel()
-    check(p.matching.text:GetText() == "Take Matching: pick a kind above", "with All picked it says how to use it")
-    ssd.collectRefuse = "A send is still going."
-    p.openAll:GetScript("OnClick")(p.openAll)
-    check(p.note:GetText() == "A send is still going.", "a refusal shows the library's reason")
-    ssd.collectRefuse, p.lastWhy = nil, nil
-    took = {}
-    local codRow
-    for _, rec in ipairs(inboxList.data) do
-        if rec.mail and rec.mail.receivedMailId == 3 then
-            codRow = rec
-        end
-    end
-    local asked
-    local realShow = StaticPopup_Show
-    StaticPopup_Show = function(which, text)
-        asked = which .. ":" .. text
-    end
-    local readText = {}
-    GetInboxText = function(i)
-        readText[#readText + 1] = ssd.inbox[i].receivedMailId
-        return "pay up  please"
-    end
-    ns.inboxClick(codRow, "LeftButton", B.frame)
-    check(asked == nil and #took == 0 and ns.inboxOpen[3], "clicking a mail opens it, taking nothing")
     ns.updateBags()
-    local letter, att
-    for _, rec in ipairs(inboxList.data) do
-        if rec.mail and rec.mail.receivedMailId == 3 and rec.letter then
-            letter = rec
-        end
-        if rec.mail and rec.mail.receivedMailId == 3 and rec.attachment then
-            att = rec
+    local D5 = F .. "Click Collect All: progress, with a way out | "
+    check(
+        IB.top.head:GetText():find("^Collecting mail 0 of %d+") and IB.top.line:GetText():find("^Taken so far: ", 1),
+        D5 .. "progress and what was taken so far"
+    )
+    check(IB.top.stop:IsShown() and not IB.top.collectAll:IsShown(), D5 .. "Stop shows while it runs")
+    do
+        local _, seen = screenRules(D5 .. "rules")
+        check(seen.screen.state == "running" and seen.stop, D5 .. "readout says running, with Stop")
+    end
+    ssd.collect = nil
+    c.done({ items = 28, moneyCopper = 41230, itemsStoppedForSpace = true })
+    ns.updateBags()
+    local D6 = F .. "Bags fill up: items wait, gold still came | "
+    check(
+        IB.top.line:GetText() == "Stopped: bags are full. Took " .. ns.Icons.gain(41230) .. " and 28 items.",
+        D6 .. "stopped line says bags are full and what was taken"
+    )
+    screenRules(D6 .. "rules")
+    local codOnly = {}
+    for _, m in ipairs(ssd.inbox) do
+        if m.kind == "cod" then
+            codOnly[#codOnly + 1] = m
         end
     end
+    local inboxWas = ssd.inbox
+    ssd.inbox = codOnly
+    IB.toggle("cod")
+    data = inboxData()
+    local D7 = F .. "Open Cash on Delivery: only its own pay button pays | "
     check(
-        letter and letter.name:find("pay up please", 1, true) and letter.indent and table.concat(readText, ",") == "3",
-        "an opened mail shows its text under its row, read only on opening"
+        IB.top.head:GetText() == "1 mail asks for Cash on Delivery"
+            and IB.top.line:GetText() == "Everything else is collected.",
+        D7 .. "the top says only Cash on Delivery is left"
     )
-    check(att and att.count == 1 and att.link == "|Hitem:5|h[x]|h", "and each attachment as a row of its own")
-    ns.inboxClick(att, "LeftButton", B.frame)
-    check(
-        asked and asked:match("^GOINGFORASONG_COD:Pay 1g 0s 0c to Tidepods") and #took == 0,
-        "a COD asks first, with its price"
-    )
-    codRow.mail.attachments[2] = { slotIndex = 2, itemLink = "|Hitem:5|h[x]|h", quantity = 1 }
-    StaticPopupDialogs.GOINGFORASONG_COD.OnAccept(nil, { mail = codRow.mail, attachment = att.attachment })
-    check(
-        table.concat(took, ",") == "item3" and not codRow.mail.attachments[2].takenAt,
-        "after a yes, just that attachment is taken"
-    )
-    codRow.mail.attachments[2] = nil
+    check(IB.top.collectAll.alpha == 0.45, D7 .. "Collect All is greyed, as it never pays")
+    local codRow = data[2]
+    check(codRow.mail == codOnly[1] and codRow.buttons[1].icon == "pay", D7 .. "each row has its own pay button")
+    screenRules(D7 .. "rules")
     took = {}
-    ns.inboxClick(codRow, "LeftButton", B.frame)
-    check(not ns.inboxOpen[3], "clicking it again closes it")
-    ns.inboxClick(codRow, "RightButton", B.frame)
-    local menu = ns.inboxMenu
+    codRow.buttons[1].onClick()
+    data = inboxData()
+    local D8 = F .. "Press the pay button: it asks once, in the same spot | "
     check(
-        menu and menu:IsShown() and menu.reply.enabled ~= false and menu.take and menu.ret and menu.del,
-        "right-click offers Take, Reply, Return and Delete"
+        #took == 0 and data[2].buttons[1].asking == "Pay " .. ns.Icons.coins(10000) .. "?",
+        D8 .. "the first press asks, in place, paying nothing"
     )
-    menu:Hide()
-    local auctionRow
-    for _, rec in ipairs(inboxList.data) do
-        if rec.mail and rec.mail.receivedMailId == 1 and not rec.letter then
-            auctionRow = rec
+    do
+        local rows, seen = screenRules(D8 .. "rules")
+        local asked
+        for _, e in ipairs(rows) do
+            if e.asking == "yes" then
+                asked = e
+            end
         end
+        check(asked and seen.screen.state == "asking", D8 .. "the readout shows the asking state")
     end
-    local replyOn
-    local realEnabled = menu.reply.SetEnabled
-    menu.reply.SetEnabled = function(self, on)
-        replyOn = on
+    data[2].buttons[1].onClick()
+    check(table.concat(took, ",") == "item3" and IB.paid == 10000, D8 .. "the second press pays")
+    ssd.inbox = {}
+    ns.updateBags()
+    local D9 = F .. "Nothing left | "
+    check(
+        IB.empty:IsShown()
+            and IB.empty.head:GetText() == "Inbox is empty"
+            and IB.empty.took:GetText():find("Paid " .. ns.Icons.cost(10000), 1, true)
+            and IB.empty.author:GetText() == "Made by Saiba_Samurai. Updates and feedback on the addon's page."
+            and IB.empty.copyLink:IsShown(),
+        D9 .. "empty, what was taken and paid, and the author's note with Copy Link"
+    )
+    IB.empty.copyLink:GetScript("OnClick")(IB.empty.copyLink)
+    check(
+        IB.empty.linkBox:IsShown() and IB.empty.linkBox:GetText() == IB.ADDON_PAGE,
+        D9 .. "Copy Link puts the page link in a box to copy"
+    )
+    screenRules(D9 .. "rules")
+    IB.run, IB.paid = nil, nil
+    ns.updateBags()
+    local D1 = F .. "The very first time, or a mailbox with no mail | "
+    check(
+        IB.empty.line:GetText() == "New mail shows here when it arrives. To mail something, use the Send tab."
+            and not IB.empty.author:IsShown(),
+        D1 .. "headline and one line, no author's note"
+    )
+    do
+        local _, seen = screenRules(D1 .. "rules")
+        check(seen.screen.state == "empty", D1 .. "readout says empty")
     end
-    ns.inboxClick(auctionRow, "RightButton", B.frame)
-    check(replyOn == false, "auction house mail cannot be replied to")
-    menu.reply.SetEnabled = realEnabled
-    menu:Hide()
-    took = {}
-    menu.mail = ssd.inbox[2]
-    menu.take:GetScript("OnClick")(menu.take)
-    check(table.concat(took, ",") == "item2", "Take on one mail takes what it holds, by hand")
+    ssd.inbox = inboxWas
+    check(
+        IL.groupOf({ kind = "auction", auction = { kind = "won" } }) == "bought",
+        "won and outbid go to Bought and outbid"
+    )
+    local menu
+    do
+        local letterRec
+        for _, rec in ipairs(inboxData()) do
+            if rec.mail and rec.mail.senderName == "Bob" then
+                letterRec = rec
+            end
+        end
+        IB.toggle("player")
+        for _, rec in ipairs(inboxData()) do
+            if rec.mail and rec.mail.senderName == "Bob" then
+                letterRec = rec
+            end
+        end
+        local readText = {}
+        GetInboxText = function(i)
+            readText[#readText + 1] = ssd.inbox[i].receivedMailId
+            return "thanks  friend"
+        end
+        check(letterRec.buttons[1].icon == "readLetter", "a letter has a Read Letter icon; collecting does not open it")
+        letterRec.buttons[1].onClick()
+        local shown
+        for _, rec in ipairs(inboxData()) do
+            if rec.letter then
+                shown = rec
+            end
+        end
+        check(
+            shown and shown.name:find("thanks friend", 1, true) and table.concat(readText, ",") == "4",
+            "Read Letter shows its text under it"
+        )
+        ns.inboxClick(letterRec, "RightButton", B.frame)
+        menu = ns.inboxMenu
+        check(
+            menu and menu:IsShown() and menu.take and menu.reply and menu.ret and menu.del,
+            "right-click offers Take, Reply, Return and Delete"
+        )
+        menu:Hide()
+        IB.toggle("player")
+    end
     menu.mail = ssd.inbox[4]
     menu.reply:GetScript("OnClick")(menu.reply)
     check(
@@ -6366,15 +6489,14 @@ do
         )
         A.state().view, A.state().sections.mail = "mail", "Inbox"
         A.paintTabs()
-        local ib = A.LISTS["mail:Inbox"]
+        ns.updateBags()
+        local ibTop = ns.inbox.top
         check(
-            ib.t.away
-                and ib.t.frame:IsShown()
-                and ib.queue:IsShown()
-                and ib.queue.title.text == "Inbox"
-                and ib.queue.action.alpha == 0.45
-                and A.banner.text.text:find("^Your mail as last seen"),
-            "away, the Inbox is the mail as last seen, with Open All and Take Matching greyed"
+            (
+                ns.inbox.empty:IsShown()
+                or (ibTop:IsVisible() and ibTop.collectAll.alpha == 0.45 and ibTop.collectAll.why == "At the mailbox.")
+            ) and A.banner.text.text:find("^Your mail as last seen"),
+            "away, the Inbox is the mail as last seen, with Collect All greyed"
         )
         check(A.banner.when.text == "never seen on this character", "an inbox never read says so")
         ssd.inboxAt = time() - 3 * 3600

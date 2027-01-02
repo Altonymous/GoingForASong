@@ -101,7 +101,9 @@ GuildOpen.lua
 Mail.lua
 MailPick.lua
 MailSend.lua
+Inbox/Groups.lua
 Inbox.lua
+Inbox/Panel.lua
 SettingsList.lua
 Settings.lua
 Auction.lua

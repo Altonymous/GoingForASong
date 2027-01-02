@@ -799,39 +799,6 @@ do
 end
 
 do
-    local sold = {
-        kind = "auction",
-        auction = { kind = "sold" },
-        moneyCopper = 900,
-        moneyLeftCopper = 900,
-        expiresAt = 500,
-        attachments = {},
-    }
-    local cod =
-        { kind = "cod", senderName = "Tidepods", codCopper = 100, expiresAt = 10, attachments = { { itemLink = "x" } } }
-    local letter = { kind = "player", senderName = "Bob", moneyCopper = 0, expiresAt = 20, attachments = {} }
-    local herbs =
-        { senderName = "Mira", expiresAt = 30, attachments = { { itemLink = "y" }, { itemLink = "z", takenAt = 1 } } }
-    local game = { kind = "game", senderName = "Customer Support", expiresAt = 40, attachments = {} }
-    local own = { kind = "own", senderName = "Crawler Christ", attachments = {} }
-    eq(
-        L.inboxKind(sold) .. L.inboxKind(cod) .. L.inboxKind(letter) .. L.inboxKind(game),
-        "soldcodplayersgame",
-        "each mail has its kind"
-    )
-    eq(L.inboxKind(own), "players", "your own characters' mail groups with players")
-    eq(L.inboxKind(herbs), "players", "and so does mail the library has not typed")
-    local n, soon, money = L.inboxSummary({ sold, cod, letter }, 0)
-    eq(n .. "," .. soon .. "," .. money, "3,3,900", "how many, how many expire soon, money to collect")
-    eq(table.concat(L.collectKinds(nil), ","), "auction,own,player,game", "Open All collects every kind but COD")
-    eq(table.concat(L.collectKinds("expired"), ","), "auction:expired", "an auction filter collects its auction kind")
-    eq(table.concat(L.collectKinds("players"), ","), "player,own", "Players takes player and own mail")
-    eq(table.concat(L.collectKinds("game"), ","), "game", "Game takes game mail")
-    eq(L.collectKinds("cod"), nil, "COD cannot be collected, as it pays")
-    eq(L.attachmentsLeft(herbs), 1, "taken attachments do not count")
-end
-
-do
     local S = L.SKILL
     local mailDb = {
         profiles = {

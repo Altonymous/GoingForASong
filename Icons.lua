@@ -16,6 +16,7 @@ Icons.LIST = {
     collect = { I .. "INV_Letter_15", "Collect", "Takes everything in this group." },
     collectMatching = { I .. "INV_Letter_16", "Collect Matching", "Takes only the mail the filter shows." },
     pay = { I .. "INV_Misc_Note_02", "Pay", "Pays the amount asked and takes the items. Asks once before paying." },
+    readLetter = { I .. "INV_Letter_02", "Read Letter", "Opens this letter and shows its text under it." },
     returnMail = { I .. "INV_Letter_03", "Return", "Sends this mail back to the sender." },
     stop = {
         "Interface\\Buttons\\UI-StopButton",
