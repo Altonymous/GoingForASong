@@ -50,32 +50,10 @@ local function titleBar(bags, f)
     return top
 end
 
-local function closeLook(close, euiClose)
-    if not euiClose then
-        close:SetSize(24, 24)
-        close.label = Skin.fs(close, 22, "dim", "CENTER")
-        close.label:SetAllPoints()
-        close.label:SetText("\195\151")
-        return
-    end
-    close:SetSize(16, 16)
-    close.icon = close:CreateTexture(nil, "OVERLAY")
-    close.icon:SetAllPoints()
-    close.icon:SetTexture("Interface\\AddOns\\EllesmereUI\\media\\icons\\eui-close.png")
-    close.icon:SetAlpha(0.7)
-    close:SetScript("OnEnter", function()
-        close.icon:SetAlpha(0.9)
-    end)
-    close:SetScript("OnLeave", function()
-        close.icon:SetAlpha(0.7)
-    end)
-end
-
 local function closeButton(f, top)
     local close = CreateFrame("Button", nil, top)
     close:SetPoint("RIGHT", top, "RIGHT", -12, 0)
-    local euiClose = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("EllesmereUI")
-    closeLook(close, euiClose)
+    local euiClose = ns.Icons.closeLook(close)
     close:SetScript("OnClick", function()
         f:Hide()
     end)

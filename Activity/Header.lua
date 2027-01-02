@@ -122,6 +122,9 @@ local function buildIcons(top)
     scan:Hide()
     Activity.closeButton, Activity.gameButton = close, game
     Activity.settingsButton, Activity.historyButton, Activity.scanButton = gear, clock, scan
+    for _, b in ipairs({ close, game, gear, clock, scan }) do
+        b.tipBelow = true
+    end
 end
 
 local function buildAwaySlot(top, pick)

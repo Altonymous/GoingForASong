@@ -95,8 +95,8 @@ Icons.LIST = {
         "Edit Letter",
         "Opens the subject, message and gold or Cash on Delivery for that mail, in place.",
     },
-    history = { I .. "INV_Misc_PocketWatch_01", "History", "Shows what happened at this place, by day." },
-    settings = { I .. "INV_Misc_Gear_01", "Settings", "Shows the settings for this place." },
+    history = { I .. "INV_Misc_Book_11", "History", "Shows what happened at this place, by day." },
+    settings = { I .. "INV_Misc_Wrench_01", "Settings", "Shows the settings for this place." },
     allSettings = { I .. "INV_Misc_Gear_08", "All Settings", "Opens the full settings list." },
     clearHistory = {
         "Interface\\Buttons\\UI-GroupLoot-Pass-Up",
@@ -152,7 +152,13 @@ local function bindingText(b)
 end
 
 function Icons.showTip(b)
-    GameTooltip:SetOwner(b, "ANCHOR_TOPRIGHT")
+    if b.tipBelow then
+        GameTooltip:SetOwner(b, "ANCHOR_NONE")
+        GameTooltip:ClearAllPoints()
+        GameTooltip:SetPoint("TOPRIGHT", b, "BOTTOMRIGHT", 0, -4)
+    else
+        GameTooltip:SetOwner(b, "ANCHOR_TOPRIGHT")
+    end
     local a = Skin.style.accent
     GameTooltip:AddLine(b.tipTitle, a[1], a[2], a[3])
     GameTooltip:AddLine(b.tipText, 1, 1, 1, true)
@@ -189,7 +195,44 @@ function Icons.texture(b, key, size)
     return t
 end
 
+function Icons.closeLook(close)
+    local euiClose = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("EllesmereUI")
+    if not euiClose then
+        close:SetSize(24, 24)
+        close.label = Skin.fs(close, 22, "dim", "CENTER")
+        close.label:SetAllPoints()
+        close.label:SetText("\195\151")
+        return false
+    end
+    close:SetSize(16, 16)
+    close.icon = close:CreateTexture(nil, "OVERLAY")
+    close.icon:SetAllPoints()
+    close.icon:SetTexture("Interface\\AddOns\\EllesmereUI\\media\\icons\\eui-close.png")
+    close.icon:SetAlpha(0.7)
+    close:SetScript("OnEnter", function()
+        close.icon:SetAlpha(0.9)
+    end)
+    close:SetScript("OnLeave", function()
+        close.icon:SetAlpha(0.7)
+    end)
+    return true
+end
+
+local function plainClose(parent)
+    local b = CreateFrame("Button", nil, parent)
+    local eui = Icons.closeLook(b)
+    b.main, b.count, b.why = false, false, false
+    if eui then
+        b.glyph = b.icon
+    end
+    Icons.tip(b, "close")
+    return b
+end
+
 function Icons.button(parent, key, opts)
+    if key == "close" then
+        return plainClose(parent)
+    end
     opts = opts or {}
     local b = Skin.button(parent, "", Icons.SIZE, Icons.SIZE)
     b.main, b.count, b.why = false, false, false

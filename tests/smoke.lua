@@ -7994,6 +7994,30 @@ do
     check(#missing == 0, "every texture the addon names is in the addon: " .. table.concat(missing, ", "))
 end
 do
+    local A = ns.activity
+    local seen, dupes = {}, {}
+    for _, b in ipairs({ A.historyButton, A.settingsButton, A.gameButton, A.scanButton }) do
+        local t = rawget(b.glyph, "texture")
+        if seen[t] then
+            dupes[#dupes + 1] = b.tipTitle
+        end
+        seen[t] = true
+        check(b.tipBelow, "the " .. b.tipTitle .. " tooltip opens just under its icon")
+    end
+    check(#dupes == 0, "History, Settings, Show The Game's Window and Full Scan each have their own icon")
+    local close = A.closeButton
+    check(
+        close.label and close.label.text == "\195\151" and close.tipTitle == "Close" and close.tipBelow,
+        "the top row's Close is the same plain X as Inventory's, with its tooltip"
+    )
+    close:GetScript("OnEnter")(close)
+    local ownerAnchor = rawget(GameTooltip, "owner")
+    check(
+        ownerAnchor == nil or ownerAnchor == "ANCHOR_NONE",
+        "and its tooltip is placed by the icon, not the game's default"
+    )
+end
+do
     local A, B = ns.activity, ns.bags
     local s = A.state()
     local keep = { s.docked, s.side, s.view, s.open, s.sizes, s.sections.auction, B.resizeTo }
