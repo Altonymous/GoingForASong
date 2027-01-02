@@ -105,7 +105,8 @@ end
 function Api.drawFoot(bags)
     paintMoney(bags)
     if bags.visit then
-        bags.visit:SetText(bags.offline and ns.visitText(bags.viewing, bags.kind) or "")
+        local inBanner = bags.hosted and not ns.db().awayBannerHide
+        bags.visit:SetText(bags.offline and not inBanner and ns.visitText(bags.viewing, bags.kind) or "")
     end
     if bags.isGuild and ns.drawGuildFoot then
         ns.drawGuildFoot(bags)

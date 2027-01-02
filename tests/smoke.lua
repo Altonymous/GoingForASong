@@ -4530,11 +4530,13 @@ do
     end
     check(items == 2, "listing what the bank held")
     check(
-        slotText(K) == "bank=2 / 4 used" and K.visit:GetText() == "Last visit: unknown",
-        "with its slots, and no visit time yet"
+        slotText(K) == "bank=2 / 4 used"
+            and K.visit:GetText() == ""
+            and ns.visitText(nil, "bank") == "Last visit: unknown",
+        "with its slots; the visit time is in the Away banner only, not the footer too"
     )
     check(K.money:GetText() == "", "the bank footer leaves the gold to the bag window")
-    check(rawget(K.sortBtn, "alpha") == 0.35, "with Sort greyed")
+    check(rawget(K.sortBtn, "alpha") == 0.45, "with Sort greyed")
     local slotShown = false
     for _, r in ipairs(K.rows or {}) do
         if r:IsShown() and r.slot and r.slot:IsShown() then
@@ -4605,7 +4607,7 @@ do
         B.titleText:GetText():find("Altie", 1, true) and slotText(B) == "bags=2 free",
         "titled with the alt's name, free slots in the footer"
     )
-    check(rawget(B.sortBtn, "alpha") == 0.35, "Sort greys while looking at an alt")
+    check(rawget(B.sortBtn, "alpha") == 0.45, "Sort greys while looking at an alt")
     check(B.money:GetText() == ns.Logic.money(123456), "the footer shows the alt's gold")
     ns.setBagsShown(false)
     ns.setBagsShown(true)
@@ -4854,11 +4856,13 @@ do
         "away from the guild bank, it shows as Syndicator last saw it"
     )
     check(
-        G.visit:GetText():find("^Last visit: %a+ %d+, %d+:%d+$") and rawget(G.tabBtn, "alpha") == 0.35,
-        "the footer says when you last visited, with Tabs greyed"
+        G.visit:GetText() == ""
+            and ns.visitText(nil, "guild"):find("^Last visit: %a+ %d+, %d+:%d+$")
+            and rawget(G.tabBtn, "alpha") == 0.45,
+        "the last visit is said once, in the banner, with Tabs greyed"
     )
     check(
-        G.money:GetText():find("Guild:", 1, true) and rawget(G.depositMoneyBtn, "alpha") == 0.35,
+        G.money:GetText():find("Guild:", 1, true) and rawget(G.depositMoneyBtn, "alpha") == 0.45,
         "the saved gold shows, money buttons greyed"
     )
     local others = ns.otherCharacters("guild")
@@ -5227,7 +5231,9 @@ do
         "the Protect box starts on this character, until unprotected"
     )
     check(
-        rawget(box.days, "alpha") == 0.4 and rawget(box.levels, "alpha") == 0.4 and rawget(box.whoBtn, "alpha") == 0.4,
+        rawget(box.days, "alpha") == 0.45
+            and rawget(box.levels, "alpha") == 0.45
+            and rawget(box.whoBtn, "alpha") == 0.45,
         "the day and level boxes and Choose... are greyed until their choice is picked"
     )
     box.everywhere:GetScript("OnClick")(box.everywhere)
@@ -8264,6 +8270,52 @@ do
     B.closeButton:GetScript("OnEnter")(B.closeButton)
     GameTooltip.AddLine = realAdd
     check(lines[1] == "Close" and lines[2] and lines[2] ~= "", "a tooltip has a header and a description")
+end
+do
+    local A = ns.activity
+    local s = A.state()
+    local keep = { s.view, s.open, s.sections.auction }
+    local function leftOf(b)
+        local _, rel = b:GetPoint(1)
+        return rel
+    end
+    check(
+        leftOf(A.settingsButton) == A.closeButton
+            and leftOf(A.historyButton) == A.settingsButton
+            and leftOf(A.gameButton) == A.historyButton,
+        "header icons from the right: Close, Settings, History, then place-only icons"
+    )
+    s.open, s.view = true, "bank"
+    A.sync()
+    A.paintTabs()
+    check(
+        rawget(A.historyButton, "shown") ~= false and rawget(A.historyButton, "alpha") == 0.45 and A.historyButton.why,
+        "where History does not apply it is dimmed with the reason, not removed"
+    )
+    s.view, s.sections.auction = "auction", "Buy"
+    A.sync()
+    local on, off
+    for _, b in ipairs(A.secTabs) do
+        if b.name == "Buy" then
+            on = b
+        elseif b.name then
+            off = b
+        end
+    end
+    check(
+        on and on.active:IsShown() and rawget(on.active, "h") == 2 and off and not off.active:IsShown(),
+        "the selected tab has a 2px accent line; others do not"
+    )
+    check(rawget(A.historyButton, "alpha") == 1, "History is lit again where it applies")
+    check(
+        ns.Icons.gain(5):find("^|cff78d088%+")
+            and ns.Icons.gain(5):find("|r$")
+            and ns.Icons.cost(5):find("^|cffe06060%-")
+            and ns.Icons.cost(5):find("|r$"),
+        "a gain is a green plus and green amount, a cost a red minus and red amount"
+    )
+    s.view, s.open, s.sections.auction = keep[1], keep[2], keep[3]
+    A.sync()
 end
 if os.getenv("GFAS_LIST_SCREENS") then
     print("screens checked: " .. table.concat(SCREEN_RAN, "; "))

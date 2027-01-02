@@ -334,11 +334,11 @@ end
 local function paintHow(f, stack)
     for _, w in ipairs({ f.how, f.how.up, f.how.down }) do
         w:SetEnabled(stack)
-        w:SetAlpha(stack and 1 or 0.4)
+        w:SetAlpha(stack and 1 or 0.45)
     end
-    f.howLabel:SetAlpha(stack and 1 or 0.4)
+    f.howLabel:SetAlpha(stack and 1 or 0.45)
     f.of:SetText("of " .. f.free)
-    f.of:SetAlpha(stack and 1 or 0.4)
+    f.of:SetAlpha(stack and 1 or 0.45)
 end
 
 local function layout(f)

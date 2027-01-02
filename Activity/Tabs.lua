@@ -211,7 +211,7 @@ function Activity.paintScan()
     local pct = st and (st.totalCount or 0) > 0 and (math.floor(st.doneCount / st.totalCount * 100) .. "%") or ""
     b.progress:SetText(st and pct or "")
     b:SetEnabled(st == nil)
-    b:SetAlpha(st == nil and 1 or 0.6)
+    b:SetAlpha(st == nil and 1 or 0.45)
 end
 
 if GR.ProvidesScanButton then

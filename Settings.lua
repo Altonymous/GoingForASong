@@ -68,7 +68,7 @@ local function buttonRow(parent, row, y)
     end)
     tipOn(b, row.button, row.tip)
     return function(_, on)
-        b:SetAlpha(on and 1 or 0.4)
+        b:SetAlpha(on and 1 or 0.45)
         b:EnableMouse(on)
     end, { button = b }
 end
@@ -165,7 +165,7 @@ local function rowPainter(row, w)
         if w.num then
             paintNum(row, w, s, on)
         end
-        w.label:SetAlpha(on and 1 or 0.4)
+        w.label:SetAlpha(on and 1 or 0.45)
     end
 end
 
@@ -227,7 +227,7 @@ local function buildSection(p, sec)
             end
             painters[#painters + 1] = function(o)
                 local on = row.box(o) and true or false
-                box:SetAlpha(on and 1 or 0.5)
+                box:SetAlpha(on and 1 or 0.45)
                 for _, paint in ipairs(inner) do
                     paint(o, on)
                 end

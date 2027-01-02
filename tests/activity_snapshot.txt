@@ -192,6 +192,8 @@ GoingForASongActivity | 3 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table
 GoingForASongActivity | 3 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
 GoingForASongActivity | 3 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
 GoingForASongActivity | 3 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
+GoingForASongActivity | 3 | region |  | nilx2 | nil | nil | BOTTOMLEFT,1,1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
+GoingForASongActivity | 3 | region |  | nilx2 | nil | nil | BOTTOMLEFT,1,1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
 GoingForASongActivity | 3 | region |  | nilxnil |  | nil | BOTTOM,0,2,nil,nil | 
 GoingForASongActivity | 3 | region |  | nilxnil |  | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 3 | region |  | nilxnil |  | nil | CENTER,nil,nil,nil,nil | 
@@ -204,8 +206,6 @@ GoingForASongActivity | 3 | region |  | nilxnil | Cancelled items come back by m
 GoingForASongActivity | 3 | region |  | nilxnil | Other Clan's Bank | nil | LEFT,Frame:nil,LEFT,10,0 | 
 GoingForASongActivity | 3 | region |  | nilxnil | Tester's Bank | nil | LEFT,Frame:nil,LEFT,10,0 | 
 GoingForASongActivity | 3 | region |  | nilxnil | Your pinned items and what the vendor sells show here at a vendor. | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-12;RIGHT,Frame:nil,RIGHT,-12,0 | 
-GoingForASongActivity | 3 | region |  | nilxnil | nil | nil |  | 
-GoingForASongActivity | 3 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 3 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 3 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 3 | region |  | nilxnil | nil | nil |  | 
@@ -395,6 +395,9 @@ GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table
 GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;TOPRIGHT,Frame:nil,TOPRIGHT,0,0 | 
 GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;TOPRIGHT,Frame:nil,TOPRIGHT,0,0 | 
 GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;TOPRIGHT,Frame:nil,TOPRIGHT,0,0 | 
+GoingForASongActivity | 4 | region |  | nilx2 | nil | nil | BOTTOMLEFT,1,1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
+GoingForASongActivity | 4 | region |  | nilx2 | nil | nil | BOTTOMLEFT,1,1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
+GoingForASongActivity | 4 | region |  | nilx2 | nil | nil | BOTTOMLEFT,1,1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
 GoingForASongActivity | 4 | region |  | nilx2 | nil | nil | TOPLEFT,nil,nil,nil,nil;TOPRIGHT,nil,nil,nil,nil | 
 GoingForASongActivity | 4 | region |  | nilxnil |  | nil | TOPLEFT,region:,BOTTOMLEFT,0,-3 | 
 GoingForASongActivity | 4 | region |  | nilxnil |  | nil | TOPLEFT,region:Inbox is empty,BOTTOMLEFT,0,-6 | 
@@ -478,9 +481,6 @@ GoingForASongActivity | 4 | region |  | nilxnil | nil | 134148 | TOPLEFT,1,-1,ni
 GoingForASongActivity | 4 | region |  | nilxnil | nil | Interface\Icons\INV_Misc_Bag_## | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
 GoingForASongActivity | 4 | region |  | nilxnil | nil | Interface\Icons\INV_Misc_Bag_## | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
 GoingForASongActivity | 4 | region |  | nilxnil | nil | Interface\Icons\INV_Pet_Broom | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
-GoingForASongActivity | 4 | region |  | nilxnil | nil | nil |  | 
-GoingForASongActivity | 4 | region |  | nilxnil | nil | nil |  | 
-GoingForASongActivity | 4 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 4 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 4 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 4 | region |  | nilxnil | nil | nil |  | 

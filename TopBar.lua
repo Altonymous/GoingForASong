@@ -51,7 +51,7 @@ ns.iconButton = iconButton
 
 function ns.restButton(b, off)
     b:EnableMouse(not off)
-    b:SetAlpha(off and 0.35 or 1)
+    b:SetAlpha(off and 0.45 or 1)
     if type(b.icon) == "table" then
         b.icon:SetDesaturated(off)
     end
@@ -351,7 +351,7 @@ local function watchSortInCombat(top, sort)
     watch:SetScript("OnEvent", function(_, event)
         local fight = event == "PLAYER_REGEN_DISABLED"
         sort:EnableMouse(not fight and not bags.offline)
-        sort.icon:SetAlpha(fight and 0.2 or 0.9)
+        sort.icon:SetAlpha(fight and 0.45 or 0.9)
     end)
 end
 

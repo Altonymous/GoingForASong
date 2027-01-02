@@ -152,7 +152,7 @@ function Skin.stepper(parent, w, lo, hi, onChange)
     end
     function f.SetOn(_, on)
         f.on = on
-        f:SetAlpha(on and 1 or 0.4)
+        f:SetAlpha(on and 1 or 0.45)
         for _, w2 in ipairs({ f.eb, f.up, f.down }) do
             w2:EnableMouse(on)
         end

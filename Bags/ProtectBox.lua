@@ -147,7 +147,7 @@ end
 
 local function paintChoices(f)
     local some = f.where == "some"
-    f.whoBtn:SetAlpha(some and 1 or 0.4)
+    f.whoBtn:SetAlpha(some and 1 or 0.45)
     f.whoBtn:EnableMouse(some)
     local names = chosenNames(f)
     f.whoBtn.text:SetText(some and #names > 0 and (#names == 1 and names[1] or (#names .. " chosen")) or "Choose...")

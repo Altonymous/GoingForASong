@@ -365,7 +365,7 @@ function Inbox.rowClick(rec, button, anchor)
         local player = m.kind == "player" or m.kind == "own" or m.kind == "cod"
         for _, b in ipairs({ { f.take, G.hasLeft(m) }, { f.reply, player and m.senderName ~= nil }, { f.ret, player } }) do
             b[1]:SetEnabled(b[2])
-            b[1]:SetAlpha(b[2] and 1 or 0.4)
+            b[1]:SetAlpha(b[2] and 1 or 0.45)
         end
         f:ClearAllPoints()
         f:SetPoint("LEFT", anchor, "RIGHT", -160, 0)

@@ -2021,8 +2021,8 @@ GoingForASongBank | 2 | region |  | 1xnil | nil | nil | TOPRIGHT,nil,nil,nil,nil
 GoingForASongBank | 2 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
 GoingForASongBank | 2 | region |  | nilx1 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;TOPRIGHT,Frame:nil,TOPRIGHT,0,0 | 
 GoingForASongBank | 2 | region |  | nilx1 | nil | nil | TOPLEFT,nil,nil,nil,nil;TOPRIGHT,nil,nil,nil,nil | 
+GoingForASongBank | 2 | region |  | nilxnil |  | nil | LEFT,Frame:nil,RIGHT,10,0 | 
 GoingForASongBank | 2 | region |  | nilxnil |  | nil | RIGHT,Button:nil,LEFT,-8,0 | 
-GoingForASongBank | 2 | region |  | nilxnil | Last visit: unknown | nil | LEFT,Frame:nil,RIGHT,10,0 | 
 GoingForASongBank | 2 | region |  | nilxnil | Views | nil | TOPLEFT,Frame:nil,TOPLEFT,10,-8 | 
 GoingForASongBank | 2 | region |  | nilxnil | nil | nil |  | 
 GoingForASongBank | 3 | Button |  | 100x28 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-0 | OnClick,OnDragStart,OnEnter,OnLeave,OnMouseWheel
@@ -2301,10 +2301,10 @@ GoingForASongGuildBank | 2 | region |  | 1xnil | nil | nil | TOPRIGHT,nil,nil,ni
 GoingForASongGuildBank | 2 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
 GoingForASongGuildBank | 2 | region |  | nilx1 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;TOPRIGHT,Frame:nil,TOPRIGHT,0,0 | 
 GoingForASongGuildBank | 2 | region |  | nilx1 | nil | nil | TOPLEFT,nil,nil,nil,nil;TOPRIGHT,nil,nil,nil,nil | 
+GoingForASongGuildBank | 2 | region |  | nilxnil |  | nil | LEFT,Frame:nil,LEFT,10,0 | 
 GoingForASongGuildBank | 2 | region |  | nilxnil |  | nil | LEFT,region:# / # Slots,RIGHT,12,0 | 
 GoingForASongGuildBank | 2 | region |  | nilxnil | # / # Slots | nil | LEFT,Frame:nil,LEFT,10,0 | 
 GoingForASongGuildBank | 2 | region |  | nilxnil | Guild: |cffc#c#c###s|r |cffc######c|r | nil | RIGHT,Button:nil,LEFT,-8,0 | 
-GoingForASongGuildBank | 2 | region |  | nilxnil | Last visit: unknown | nil | LEFT,Frame:nil,LEFT,10,0 | 
 GoingForASongGuildBank | 2 | region |  | nilxnil | Views | nil | TOPLEFT,Frame:nil,TOPLEFT,10,-8 | 
 GoingForASongGuildBank | 2 | region |  | nilxnil | nil | nil |  | 
 GoingForASongGuildBank | 3 | Button |  | 100x28 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-0 | OnClick,OnDragStart,OnEnter,OnLeave,OnMouseWheel,OnReceiveDrag
