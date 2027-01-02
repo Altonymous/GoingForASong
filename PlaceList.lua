@@ -6,7 +6,7 @@ ns.PlaceList = PlaceList
 
 local HEAD_H = 26
 
-function PlaceList.new(pane, area, cols, right, left)
+function PlaceList.new(pane, area, cols, right, left, quiet)
     local t = { area = area, cols = cols, offset = 0, right = right, left = left or 0 }
     local f = CreateFrame("Frame", nil, pane)
     f:SetPoint("TOPLEFT", pane, "TOPLEFT", t.left, 0)
@@ -27,7 +27,9 @@ function PlaceList.new(pane, area, cols, right, left)
     list:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
     list:EnableMouseWheel(true)
     t.list = list
-    t.empty = Skin.emptyState(list, "Nothing to list", "Nothing matches the filter.")
+    if not quiet then
+        t.empty = Skin.emptyState(list, "Nothing to list", "Nothing matches the filter.")
+    end
     function t.scroll(step)
         t.offset = (t.offset or 0) + step
         ns.bags.drawInto(t)

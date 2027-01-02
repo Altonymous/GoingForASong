@@ -1369,7 +1369,6 @@ GoingForASongActivity | 6 | Frame |  | nilx44 | nil | nil | TOPLEFT,Frame:nil,TO
 GoingForASongActivity | 6 | Frame |  | nilx44 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-12;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongActivity | 6 | Frame |  | nilx44 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-12;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongActivity | 6 | Frame |  | nilx44 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-12;RIGHT,Frame:nil,RIGHT,-12,0 | 
-GoingForASongActivity | 6 | Frame |  | nilx44 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-12;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongActivity | 6 | Frame |  | nilxnil | nil | nil |  | OnEnter,OnLeave
 GoingForASongActivity | 6 | Frame |  | nilxnil | nil | nil | TOPLEFT,Frame:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | OnMouseWheel,OnShow,OnSizeChanged
 GoingForASongActivity | 6 | region |  | 102xnil | Price | nil | LEFT,Frame:nil,LEFT,-50,0 | 
@@ -3222,8 +3221,6 @@ GoingForASongActivity | 7 | region |  | nilxnil | Nothing matches the filter. | 
 GoingForASongActivity | 7 | region |  | nilxnil | Nothing matches the filter. | nil | TOPLEFT,region:Nothing to list,BOTTOMLEFT,0,-6;RIGHT,nil,nil,nil,nil | 
 GoingForASongActivity | 7 | region |  | nilxnil | Nothing matches the filter. | nil | TOPLEFT,region:Nothing to list,BOTTOMLEFT,0,-6;RIGHT,nil,nil,nil,nil | 
 GoingForASongActivity | 7 | region |  | nilxnil | Nothing matches the filter. | nil | TOPLEFT,region:Nothing to list,BOTTOMLEFT,0,-6;RIGHT,nil,nil,nil,nil | 
-GoingForASongActivity | 7 | region |  | nilxnil | Nothing matches the filter. | nil | TOPLEFT,region:Nothing to list,BOTTOMLEFT,0,-6;RIGHT,nil,nil,nil,nil | 
-GoingForASongActivity | 7 | region |  | nilxnil | Nothing to list | nil | TOPLEFT,nil,nil,nil,nil;RIGHT,nil,nil,nil,nil | 
 GoingForASongActivity | 7 | region |  | nilxnil | Nothing to list | nil | TOPLEFT,nil,nil,nil,nil;RIGHT,nil,nil,nil,nil | 
 GoingForASongActivity | 7 | region |  | nilxnil | Nothing to list | nil | TOPLEFT,nil,nil,nil,nil;RIGHT,nil,nil,nil,nil | 
 GoingForASongActivity | 7 | region |  | nilxnil | Nothing to list | nil | TOPLEFT,nil,nil,nil,nil;RIGHT,nil,nil,nil,nil | 

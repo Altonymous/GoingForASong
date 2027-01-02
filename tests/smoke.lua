@@ -1593,6 +1593,11 @@ do
     ch.name:GetScript("OnEnterPressed")(ch.name)
     check(S.editing == P.keyOf("Bob") and ed:IsShown(), "New Mail starts a letter to the new person")
     check(ns.mailReply == "Bob", "and what you right-click in Inventory's Mail goes to them")
+    ns.updateBags()
+    check(
+        not (S.list.empty and S.list.empty:IsShown()),
+        "while a letter is open, Send shows no list-is-empty message: it has no filter to blame"
+    )
     S.edit(S.editing)
     ns.mailReply, ns.mailExtra = nil, {}
     ssd.own = {}

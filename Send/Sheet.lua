@@ -204,7 +204,7 @@ local function buildList(pane, top)
     local holder = CreateFrame("Frame", nil, pane)
     holder:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, -2)
     holder:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", 0, 0)
-    local list = ns.PlaceList.new(holder, "gfas:send", { count = true, vendor = true, unqueue = true })
+    local list = ns.PlaceList.new(holder, "gfas:send", { count = true, vendor = true, unqueue = true }, nil, nil, true)
     list.labels = { count = "Count", vendor = "Mail", unqueue = "" }
     list.widths = { count = 64, vendor = 220, unqueue = 68 }
     list.source = Send.rows
