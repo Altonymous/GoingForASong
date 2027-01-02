@@ -234,15 +234,8 @@ local function box()
     if ns.mailPick then
         return ns.mailPick
     end
-    local f = CreateFrame("Frame", nil, ns.bags.frame)
+    local f = Skin.dialog(ns.bags.frame)
     f:SetWidth(W)
-    f:SetFrameStrata("DIALOG")
-    f:EnableMouse(true)
-    local bg = Skin.tex(f, "BACKGROUND", "bg")
-    bg:SetAllPoints()
-    Skin.border(f)
-    f.title = Skin.fs(f, 13, "text", "LEFT")
-    f.title:SetPoint("TOPLEFT", 12, -10)
     f.title:SetWidth(W - 24)
     f.picked = Skin.fs(f, 11, "accent", "LEFT")
     f.picked:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -6)

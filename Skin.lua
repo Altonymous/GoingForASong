@@ -407,6 +407,32 @@ function Skin.footButton(parent, label, height)
     return b
 end
 
+function Skin.panel(f)
+    f:EnableMouse(true)
+    local bg = Skin.tex(f, "BACKGROUND", "bg")
+    bg:SetAllPoints()
+    Skin.border(f)
+    return bg
+end
+
+function Skin.accentLine(p)
+    local line = Skin.tex(p, "BORDER", "accent")
+    line:SetPoint("TOPLEFT")
+    line:SetPoint("TOPRIGHT")
+    line:SetHeight(2)
+    line:SetAlpha(0.6)
+    return line
+end
+
+function Skin.dialog(parent)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetFrameStrata("DIALOG")
+    Skin.panel(f)
+    f.title = Skin.fs(f, 13, "text", "LEFT")
+    f.title:SetPoint("TOPLEFT", 12, -10)
+    return f
+end
+
 function Skin.repaint()
     for _, p in ipairs(painted) do
         setColor(p[1], p[2])

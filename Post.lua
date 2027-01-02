@@ -326,15 +326,8 @@ local function build()
     panel = p
     ns.postPanel = p
     p:SetWidth(W)
-    p:EnableMouse(true)
-    p.bg = Skin.tex(p, "BACKGROUND", "bg")
-    p.bg:SetAllPoints()
-    Skin.border(p)
-    local topLine = Skin.tex(p, "BORDER", "accent")
-    topLine:SetPoint("TOPLEFT")
-    topLine:SetPoint("TOPRIGHT")
-    topLine:SetHeight(2)
-    topLine:SetAlpha(0.6)
+    p.bg = Skin.panel(p)
+    Skin.accentLine(p)
     local inner = W - PAD * 2
 
     p.icon = p:CreateTexture(nil, "ARTWORK")
