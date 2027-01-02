@@ -6,24 +6,43 @@ local PAD, W = 12, 280
 local STEP, KEEP_FREE = 0.4, 2
 local LETTER = "Interface\\Icons\\INV_Letter_15"
 local KIND_LABEL = {}
-for _, k in ipairs(Logic.INBOX_KINDS) do KIND_LABEL[k[1]] = k[2] end
-local FILTERS = { { nil, "All" }, { "sold", "Sold" }, { "expired", "Expired" }, { "won", "Won" }, { "players", "Players" },
-    { "cod", "COD" }, { "game", "Game" } }
+for _, k in ipairs(Logic.INBOX_KINDS) do
+    KIND_LABEL[k[1]] = k[2]
+end
+local FILTERS = {
+    { nil, "All" },
+    { "sold", "Sold" },
+    { "expired", "Expired" },
+    { "won", "Won" },
+    { "players", "Players" },
+    { "cod", "COD" },
+    { "game", "Game" },
+}
 
-local function inbox() return SSD.GetInbox() or {} end
+local function inbox()
+    return SSD.GetInbox() or {}
+end
 
 -- Opened mails by receivedMailId, and their text once read: reading it marks the mail read, so only on opening.
 ns.inboxOpen, ns.inboxText = {}, {}
 
 local function indexOf(id)
-    for i, m in ipairs(inbox()) do if m.receivedMailId == id then return i, m end end
+    for i, m in ipairs(inbox()) do
+        if m.receivedMailId == id then
+            return i, m
+        end
+    end
 end
 
-local function kindOf(m) return Logic.inboxKind(m) end
+local function kindOf(m)
+    return Logic.inboxKind(m)
+end
 
 local function freeSlots()
     local n = 0
-    for bag = 0, NUM_BAG_SLOTS or 4 do n = n + (C_Container.GetContainerNumFreeSlots(bag) or 0) end
+    for bag = 0, NUM_BAG_SLOTS or 4 do
+        n = n + (C_Container.GetContainerNumFreeSlots(bag) or 0)
+    end
     return n
 end
 
@@ -34,7 +53,11 @@ local function daysLeft(m, now)
 end
 
 local function firstItem(m)
-    for _, a in pairs(m.attachments or {}) do if not a.takenAt then return a end end
+    for _, a in pairs(m.attachments or {}) do
+        if not a.takenAt then
+            return a
+        end
+    end
 end
 
 -- the Inbox view's rows: a header per kind, then its mails, each as a history-style row
@@ -54,8 +77,13 @@ function ns.inboxRows(query)
     for _, k in ipairs(Logic.INBOX_KINDS) do
         local list = byKind[k[1]]
         if list then
-            out[#out + 1] = { kind = "parent", node = { key = "gfas:inbox:" .. k[1], name = k[2], children = {} },
-                count = #list, depth = 0, section = true }
+            out[#out + 1] = {
+                kind = "parent",
+                node = { key = "gfas:inbox:" .. k[1], name = k[2], children = {} },
+                count = #list,
+                depth = 0,
+                section = true,
+            }
             for _, m in ipairs(list) do
                 local a = firstItem(m)
                 local name, _, quality, _, _, _, _, _, _, icon = C_Item.GetItemInfo(a and a.itemLink or 0)
@@ -63,25 +91,52 @@ function ns.inboxRows(query)
                 local cod = (m.codCopper or 0) > 0 and ("pay " .. Logic.plainMoney(m.codCopper) .. "  ") or ""
                 local open = ns.inboxOpen[m.receivedMailId]
                 local sold = m.auction and m.auction.itemName
-                local what = sold and (sold .. ((m.auction.quantity or 1) > 1 and (" x" .. m.auction.quantity) or "")
-                    .. "  |cff8898a8" .. (m.senderName or "") .. "|r")
+                local what = sold
+                        and (sold .. ((m.auction.quantity or 1) > 1 and (" x" .. m.auction.quantity) or "") .. "  |cff8898a8" .. (m.senderName or "") .. "|r")
                     or ((m.senderName or "?") .. "  |cff8898a8" .. (m.subject or "") .. "|r")
-                out[#out + 1] = { kind = "log", mail = m, t = m.firstSeenAt or now, icon = icon or LETTER,
-                    quality = quality or 1, link = a and a.itemLink, name = (open and "- " or "+ ") .. what,
-                    count = left > 0 and left or nil, how = cod .. daysLeft(m, now),
-                    gold = m.moneyLeftCopper or m.moneyCopper or 0 }
+                out[#out + 1] = {
+                    kind = "log",
+                    mail = m,
+                    t = m.firstSeenAt or now,
+                    icon = icon or LETTER,
+                    quality = quality or 1,
+                    link = a and a.itemLink,
+                    name = (open and "- " or "+ ") .. what,
+                    count = left > 0 and left or nil,
+                    how = cod .. daysLeft(m, now),
+                    gold = m.moneyLeftCopper or m.moneyCopper or 0,
+                }
                 if open then
                     local text = ns.inboxText[m.receivedMailId]
                     if text and text ~= "" then
-                        out[#out + 1] = { kind = "log", mail = m, letter = text, t = m.firstSeenAt or now, icon = LETTER,
-                            quality = 1, indent = 20, name = "|cffd8d0b8" .. text:gsub("%s+", " ") .. "|r", how = "" }
+                        out[#out + 1] = {
+                            kind = "log",
+                            mail = m,
+                            letter = text,
+                            t = m.firstSeenAt or now,
+                            icon = LETTER,
+                            quality = 1,
+                            indent = 20,
+                            name = "|cffd8d0b8" .. text:gsub("%s+", " ") .. "|r",
+                            how = "",
+                        }
                     end
                     for _, att in pairs(m.attachments or {}) do
                         if not att.takenAt then
                             local aName, _, aQuality, _, _, _, _, _, _, aIcon = C_Item.GetItemInfo(att.itemLink or 0)
-                            out[#out + 1] = { kind = "log", mail = m, attachment = att, t = m.firstSeenAt or now,
-                                icon = aIcon or LETTER, quality = aQuality or 1, link = att.itemLink, indent = 20,
-                                name = aName or att.itemLink or "?", count = att.quantity, how = "" }
+                            out[#out + 1] = {
+                                kind = "log",
+                                mail = m,
+                                attachment = att,
+                                t = m.firstSeenAt or now,
+                                icon = aIcon or LETTER,
+                                quality = aQuality or 1,
+                                link = att.itemLink,
+                                indent = 20,
+                                name = aName or att.itemLink or "?",
+                                count = att.quantity,
+                                how = "",
+                            }
                         end
                     end
                 end
@@ -97,17 +152,25 @@ local taking
 
 local function stopTaking(why)
     taking = nil
-    if why and ns.inboxPanel then ns.inboxPanel.lastWhy = why end
+    if why and ns.inboxPanel then
+        ns.inboxPanel.lastWhy = why
+    end
     ns.refresh()
 end
 
 local function step()
-    if not taking then return end
-    if not SSD.IsMailboxOpen() then return stopTaking() end
+    if not taking then
+        return
+    end
+    if not SSD.IsMailboxOpen() then
+        return stopTaking()
+    end
     local i, m = indexOf(taking)
     local money = m and (m.moneyLeftCopper or m.moneyCopper or 0) or 0
     local a = m and firstItem(m)
-    if not m or (money == 0 and not a) then return stopTaking("Done.") end
+    if not m or (money == 0 and not a) then
+        return stopTaking("Done.")
+    end
     if money > 0 then
         TakeInboxMoney(i)
     elseif freeSlots() <= KEEP_FREE then
@@ -120,8 +183,12 @@ end
 
 local function takeOne(m, a)
     local i = indexOf(m.receivedMailId)
-    if not i or a.takenAt then return end
-    if freeSlots() <= KEEP_FREE then return stopTaking("Stopped with " .. KEEP_FREE .. " bag slots left.") end
+    if not i or a.takenAt then
+        return
+    end
+    if freeSlots() <= KEEP_FREE then
+        return stopTaking("Stopped with " .. KEEP_FREE .. " bag slots left.")
+    end
     TakeInboxItem(i, a.slotIndex)
 end
 
@@ -132,24 +199,48 @@ end
 
 function ns.openAllMail(filter)
     local kinds = Logic.collectKinds(filter)
-    if not kinds then return end
-    local ok, why = SSD.Collect(kinds, { keepFree = KEEP_FREE }, function(summary) stopTaking(summary.reason) end)
-    if not ok then stopTaking(why) else ns.refresh() end
+    if not kinds then
+        return
+    end
+    local ok, why = SSD.Collect(kinds, { keepFree = KEEP_FREE }, function(summary)
+        stopTaking(summary.reason)
+    end)
+    if not ok then
+        stopTaking(why)
+    else
+        ns.refresh()
+    end
 end
 
 if StaticPopupDialogs then
     StaticPopupDialogs["GOINGFORASONG_COD"] = {
-        text = "%s", button1 = ACCEPT, button2 = CANCEL, timeout = 0, whileDead = 1, hideOnEscape = 1,
+        text = "%s",
+        button1 = ACCEPT,
+        button2 = CANCEL,
+        timeout = 0,
+        whileDead = 1,
+        hideOnEscape = 1,
         OnAccept = function(_, data)
-            if data and data.attachment then return takeOne(data.mail, data.attachment) end
-            if data then takeMail(data.mail) end
+            if data and data.attachment then
+                return takeOne(data.mail, data.attachment)
+            end
+            if data then
+                takeMail(data.mail)
+            end
         end,
     }
     StaticPopupDialogs["GOINGFORASONG_DELETE_MAIL"] = {
-        text = "%s", button1 = DELETE, button2 = CANCEL, timeout = 0, whileDead = 1, hideOnEscape = 1,
+        text = "%s",
+        button1 = DELETE,
+        button2 = CANCEL,
+        timeout = 0,
+        whileDead = 1,
+        hideOnEscape = 1,
         OnAccept = function(_, data)
             local i = data and indexOf(data.receivedMailId)
-            if i then DeleteInboxItem(i) end
+            if i then
+                DeleteInboxItem(i)
+            end
         end,
     }
 end
@@ -159,12 +250,18 @@ local function askOrTake(m, a)
     if (m.codCopper or 0) > 0 then
         local what = (a or firstItem(m) or {}).itemLink or "it"
         if StaticPopup_Show then
-            StaticPopup_Show("GOINGFORASONG_COD", "Pay " .. Logic.plainMoney(m.codCopper) .. " to " .. (m.senderName or "?")
-                .. " for " .. what .. "?", nil, { mail = m, attachment = a })
+            StaticPopup_Show(
+                "GOINGFORASONG_COD",
+                "Pay " .. Logic.plainMoney(m.codCopper) .. " to " .. (m.senderName or "?") .. " for " .. what .. "?",
+                nil,
+                { mail = m, attachment = a }
+            )
         end
         return
     end
-    if a then return takeOne(m, a) end
+    if a then
+        return takeOne(m, a)
+    end
     takeMail(m)
 end
 
@@ -177,15 +274,23 @@ end
 local function deleteMail(m)
     local full = Logic.attachmentsLeft(m) > 0 or (m.moneyLeftCopper or 0) > 0
     if full and StaticPopup_Show then
-        return StaticPopup_Show("GOINGFORASONG_DELETE_MAIL", "Delete the mail from " .. (m.senderName or "?")
-            .. "? It still holds something, and it cannot be got back.", nil, m)
+        return StaticPopup_Show(
+            "GOINGFORASONG_DELETE_MAIL",
+            "Delete the mail from " .. (m.senderName or "?") .. "? It still holds something, and it cannot be got back.",
+            nil,
+            m
+        )
     end
     local i = indexOf(m.receivedMailId)
-    if i then DeleteInboxItem(i) end
+    if i then
+        DeleteInboxItem(i)
+    end
 end
 
 local function menu()
-    if ns.inboxMenu then return ns.inboxMenu end
+    if ns.inboxMenu then
+        return ns.inboxMenu
+    end
     local f = CreateFrame("Frame", nil, ns.bags.frame)
     f:SetSize(150, 132)
     f:SetFrameStrata("DIALOG")
@@ -196,14 +301,23 @@ local function menu()
     local function item(label, y, fn)
         local b = Skin.button(f, label, 130, 20, 11)
         b:SetPoint("TOP", 0, y)
-        b:SetScript("OnClick", function() f:Hide(); fn(f.mail) end)
+        b:SetScript("OnClick", function()
+            f:Hide()
+            fn(f.mail)
+        end)
         return b
     end
-    f.take = item("Take", -8, function(m) askOrTake(m) end)
-    f.reply = item("Reply", -32, function(m) ns.replyTo(m.senderName) end)
+    f.take = item("Take", -8, function(m)
+        askOrTake(m)
+    end)
+    f.reply = item("Reply", -32, function(m)
+        ns.replyTo(m.senderName)
+    end)
     f.ret = item("Return to sender", -56, function(m)
         local i = indexOf(m.receivedMailId)
-        if i then ReturnInboxItem(i) end
+        if i then
+            ReturnInboxItem(i)
+        end
     end)
     f.del = item("Delete", -80, deleteMail)
     f.cancel = item("Cancel", -104, function() end)
@@ -219,7 +333,9 @@ local function toggleOpen(m)
     else
         ns.inboxOpen[id] = true
         local i = indexOf(id)
-        if i and ns.inboxText[id] == nil and GetInboxText then ns.inboxText[id] = GetInboxText(i) or "" end
+        if i and ns.inboxText[id] == nil and GetInboxText then
+            ns.inboxText[id] = GetInboxText(i) or ""
+        end
     end
     ns.refresh()
 end
@@ -241,8 +357,12 @@ function ns.inboxClick(rec, button, anchor)
         f:Show()
         return
     end
-    if rec.attachment then return askOrTake(m, rec.attachment) end
-    if rec.letter then return end
+    if rec.attachment then
+        return askOrTake(m, rec.attachment)
+    end
+    if rec.letter then
+        return
+    end
     toggleOpen(m)
 end
 
@@ -251,16 +371,29 @@ function ns.inboxTip(owner, rec)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     if rec.attachment and rec.link then
         GameTooltip:SetHyperlink(rec.link)
-        GameTooltip:AddLine((m.codCopper or 0) > 0 and "Click: pay and take this, asks first" or "Click: take just this", 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(
+            (m.codCopper or 0) > 0 and "Click: pay and take this, asks first" or "Click: take just this",
+            0.6,
+            0.6,
+            0.6
+        )
         return GameTooltip:Show()
     end
     GameTooltip:SetText(m.senderName or "?")
-    if m.subject and m.subject ~= "" then GameTooltip:AddLine(m.subject, 1, 1, 1) end
-    for _, a in pairs(m.attachments or {}) do
-        if not a.takenAt then GameTooltip:AddLine((a.quantity or 1) .. " x " .. (a.itemLink or "?"), 1, 1, 1) end
+    if m.subject and m.subject ~= "" then
+        GameTooltip:AddLine(m.subject, 1, 1, 1)
     end
-    if (m.moneyLeftCopper or 0) > 0 then GameTooltip:AddLine(Logic.money(m.moneyLeftCopper), 1, 1, 1) end
-    if (m.codCopper or 0) > 0 then GameTooltip:AddLine("COD: pay " .. Logic.money(m.codCopper) .. " to open", 1, 0.5, 0.1) end
+    for _, a in pairs(m.attachments or {}) do
+        if not a.takenAt then
+            GameTooltip:AddLine((a.quantity or 1) .. " x " .. (a.itemLink or "?"), 1, 1, 1)
+        end
+    end
+    if (m.moneyLeftCopper or 0) > 0 then
+        GameTooltip:AddLine(Logic.money(m.moneyLeftCopper), 1, 1, 1)
+    end
+    if (m.codCopper or 0) > 0 then
+        GameTooltip:AddLine("COD: pay " .. Logic.money(m.codCopper) .. " to open", 1, 0.5, 0.1)
+    end
     if rec.letter then
         GameTooltip:AddLine(rec.letter, 1, 0.95, 0.8, true)
     else
@@ -271,7 +404,9 @@ function ns.inboxTip(owner, rec)
 end
 
 local function panel()
-    if ns.inboxPanel then return ns.inboxPanel end
+    if ns.inboxPanel then
+        return ns.inboxPanel
+    end
     local bags = ns.bags
     local p = CreateFrame("Frame", "GoingForASongInboxPanel", bags.frame)
     p:SetWidth(W)
@@ -298,10 +433,14 @@ local function panel()
     end
     p.openAll = Skin.button(p, "Open All", W - PAD * 2, 30, 14)
     p.openAll:SetPoint("TOPLEFT", PAD, -154)
-    p.openAll:SetScript("OnClick", function() ns.openAllMail(nil) end)
+    p.openAll:SetScript("OnClick", function()
+        ns.openAllMail(nil)
+    end)
     p.matching = Skin.button(p, "Take Matching", W - PAD * 2, 22)
     p.matching:SetPoint("TOPLEFT", p.openAll, "BOTTOMLEFT", 0, -6)
-    p.matching:SetScript("OnClick", function() ns.openAllMail(ns.inboxFilter) end)
+    p.matching:SetScript("OnClick", function()
+        ns.openAllMail(ns.inboxFilter)
+    end)
     p.note = Skin.fs(p, 11, "dim", "LEFT")
     p.note:SetPoint("TOPLEFT", p.matching, "BOTTOMLEFT", 0, -10)
     p.note:SetWidth(W - PAD * 2)
@@ -315,17 +454,29 @@ function ns.paintInboxPanel()
     local bags = ns.bags
     local show = bags.frame and bags.frame:IsShown() and SSD.IsMailboxOpen()
     if not show then
-        if ns.inboxPanel then ns.inboxPanel:Hide() end
+        if ns.inboxPanel then
+            ns.inboxPanel:Hide()
+        end
         return
     end
     local p = panel()
     p:Show()
     local mails = inbox()
     local n, soon, money = Logic.inboxSummary(mails, time())
-    p.summary:SetText(n .. (n == 1 and " mail" or " mails") .. ", " .. soon .. " expire within 3 days, "
-        .. Logic.money(money) .. " to collect")
+    p.summary:SetText(
+        n
+            .. (n == 1 and " mail" or " mails")
+            .. ", "
+            .. soon
+            .. " expire within 3 days, "
+            .. Logic.money(money)
+            .. " to collect"
+    )
     local counts = {}
-    for _, m in ipairs(mails) do local k = kindOf(m); counts[k] = (counts[k] or 0) + 1 end
+    for _, m in ipairs(mails) do
+        local k = kindOf(m)
+        counts[k] = (counts[k] or 0) + 1
+    end
     for i, b in ipairs(p.filters) do
         local f = FILTERS[i]
         b.text:SetText(f[2] .. " " .. (f[1] and (counts[f[1]] or 0) or n))
@@ -333,23 +484,48 @@ function ns.paintInboxPanel()
     end
     local matchable = ns.inboxFilter ~= nil and Logic.collectKinds(ns.inboxFilter) ~= nil
     local picked
-    for _, f in ipairs(FILTERS) do if f[1] ~= nil and f[1] == ns.inboxFilter then picked = f[2] end end
-    p.matching.text:SetText(matchable and ("Take " .. picked) or picked and (picked .. " mail is taken by hand")
-        or "Take Matching: pick a kind above")
+    for _, f in ipairs(FILTERS) do
+        if f[1] ~= nil and f[1] == ns.inboxFilter then
+            picked = f[2]
+        end
+    end
+    p.matching.text:SetText(
+        matchable and ("Take " .. picked)
+            or picked and (picked .. " mail is taken by hand")
+            or "Take Matching: pick a kind above"
+    )
     p.matching:SetEnabled(matchable)
     p.matching:SetAlpha(matchable and 1 or 0.4)
-    p.note:SetText((taking or SSD.IsCollecting()) and "Taking..." or (p.lastWhy or ("Never pays a COD, and leaves letters with only text unread. "
-        .. "Items stop with " .. KEEP_FREE .. " bag slots left; gold is still taken.")))
+    p.note:SetText(
+        (taking or SSD.IsCollecting()) and "Taking..."
+            or (
+                p.lastWhy
+                or (
+                    "Never pays a COD, and leaves letters with only text unread. "
+                    .. "Items stop with "
+                    .. KEEP_FREE
+                    .. " bag slots left; gold is still taken."
+                )
+            )
+    )
 end
 
 SSD.RegisterCallback("InboxChanged", function()
-    if taking == nil then ns.refresh() end
+    if taking == nil then
+        ns.refresh()
+    end
 end)
 SSD.RegisterCallback("MailboxClosed", function()
     taking, ns.inboxFilter = nil, nil
     ns.inboxOpen, ns.inboxText = {}, {}
-    if ns.inboxPanel then ns.inboxPanel.lastWhy = nil end
-    if ns.inboxMenu then ns.inboxMenu:Hide() end
+    if ns.inboxPanel then
+        ns.inboxPanel.lastWhy = nil
+    end
+    if ns.inboxMenu then
+        ns.inboxMenu:Hide()
+    end
 end)
 
-function ns.applyGameMail() ns.activity.applyGame("mail") end
+function ns.applyGameMail()
+    ns.activity.applyGame("mail")
+end

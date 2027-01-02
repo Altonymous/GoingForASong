@@ -1,5 +1,9 @@
 local _, ns = ...
-local COIN = { g = "Interface\\MoneyFrame\\UI-GoldIcon", s = "Interface\\MoneyFrame\\UI-SilverIcon", c = "Interface\\MoneyFrame\\UI-CopperIcon" }
+local COIN = {
+    g = "Interface\\MoneyFrame\\UI-GoldIcon",
+    s = "Interface\\MoneyFrame\\UI-SilverIcon",
+    c = "Interface\\MoneyFrame\\UI-CopperIcon",
+}
 local Logic, Skin = ns.Logic, ns.Skin
 
 local SSD = SignedSealedDelivered.API
@@ -9,7 +13,9 @@ local SLOTS, SLOT_W = 12, 38
 local POSTAGE = 30
 
 local function panel()
-    if ns.mailPanel then return ns.mailPanel end
+    if ns.mailPanel then
+        return ns.mailPanel
+    end
     local bags = ns.bags
     local p = CreateFrame("Frame", "GoingForASongMailPanel", bags.frame)
     p:SetWidth(W)
@@ -30,10 +36,18 @@ local function panel()
     toLabel:SetText("To")
     p.to = Skin.textBox(p, W - PAD * 2 - 40, 48, 24)
     p.to:SetPoint("LEFT", toLabel, "LEFT", 40, 0)
-    p.to:SetScript("OnEscapePressed", function(self) self:ClearFocus(); p.suggest:Hide() end)
-    p.to:SetScript("OnEnterPressed", function(self) self:ClearFocus(); p.suggest:Hide() end)
+    p.to:SetScript("OnEscapePressed", function(self)
+        self:ClearFocus()
+        p.suggest:Hide()
+    end)
+    p.to:SetScript("OnEnterPressed", function(self)
+        self:ClearFocus()
+        p.suggest:Hide()
+    end)
     p.to:SetScript("OnTextChanged", function(self, typed)
-        if typed then ns.suggestNames(p, self:GetText()) end
+        if typed then
+            ns.suggestNames(p, self:GetText())
+        end
         ns.paintMailPanel()
     end)
     -- suggestions drop over what is below, so nothing moves as they come and go
@@ -57,7 +71,13 @@ local function panel()
     for i = 1, SLOTS do
         local b = CreateFrame("Button", nil, p)
         b:SetSize(SLOT_W, SLOT_W)
-        b:SetPoint("TOPLEFT", p.what, "BOTTOMLEFT", ((i - 1) % 6) * (SLOT_W + 4), -10 - math.floor((i - 1) / 6) * (SLOT_W + 4))
+        b:SetPoint(
+            "TOPLEFT",
+            p.what,
+            "BOTTOMLEFT",
+            ((i - 1) % 6) * (SLOT_W + 4),
+            -10 - math.floor((i - 1) / 6) * (SLOT_W + 4)
+        )
         b.bg = Skin.tex(b, "BACKGROUND", "field")
         b.bg:SetAllPoints()
         Skin.border(b)
@@ -66,15 +86,25 @@ local function panel()
         b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
         b.count = Skin.fs(b, 11, "text", "RIGHT")
         b.count:SetPoint("BOTTOMRIGHT", -2, 2)
-        b:SetScript("OnClick", function(self) if self.item then ns.takeOutOfMail(self.item) end end)
+        b:SetScript("OnClick", function(self)
+            if self.item then
+                ns.takeOutOfMail(self.item)
+            end
+        end)
         b:SetScript("OnEnter", function(self)
-            if not self.item then return end
+            if not self.item then
+                return
+            end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            if self.item.link then GameTooltip:SetHyperlink(self.item.link) end
+            if self.item.link then
+                GameTooltip:SetHyperlink(self.item.link)
+            end
             GameTooltip:AddLine("Click to take it out of this mail. It stays queued for the next.", 0.6, 0.6, 0.6, true)
             GameTooltip:Show()
         end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
         p.slots[i] = b
     end
     p.more = Skin.fs(p, 11, "dim", "LEFT")
@@ -86,16 +116,28 @@ local function panel()
     p.moneyBtn:SetPoint("TOPLEFT", p.postage, "BOTTOMLEFT", 0, -12)
     p.codBtn = Skin.button(p, "COD", 60, 20, 11)
     p.codBtn:SetPoint("LEFT", p.moneyBtn, "RIGHT", 6, 0)
-    p.moneyBtn:SetScript("OnClick", function() p.cod = false; ns.paintMailPanel() end)
-    p.codBtn:SetScript("OnClick", function() if p.codAllowed then p.cod = true; ns.paintMailPanel() end end)
+    p.moneyBtn:SetScript("OnClick", function()
+        p.cod = false
+        ns.paintMailPanel()
+    end)
+    p.codBtn:SetScript("OnClick", function()
+        if p.codAllowed then
+            p.cod = true
+            ns.paintMailPanel()
+        end
+    end)
     p.coins = {}
     local x = 0
     -- a coin's step moves the whole amount, so copper past 99 adds a silver
     for i, coin in ipairs({ { "g", 60, 6, 10000 }, { "s", 36, 2, 100 }, { "c", 36, 2, 1 } }) do
         local eb = Skin.editBox(p, coin[2], coin[3], 22)
         eb:SetPoint("TOPLEFT", p.moneyBtn, "BOTTOMLEFT", x, -8)
-        eb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-        eb:SetScript("OnTextChanged", function() ns.paintMailPanel() end)
+        eb:SetScript("OnEnterPressed", function(self)
+            self:ClearFocus()
+        end)
+        eb:SetScript("OnTextChanged", function()
+            ns.paintMailPanel()
+        end)
         local up = Skin.steps(eb, function(d)
             local total = math.max(0, math.min(ns.mailCoins(p) + d * coin[4], 999999 * 10000 + 9999))
             local g, sv, c = Logic.splitCopper(total)
@@ -125,7 +167,9 @@ local function panel()
     p.next:SetPoint("TOPRIGHT", p.skip, "BOTTOMRIGHT", 0, -4)
     p.send = Skin.button(p, "Send", W - PAD * 2, 36, 15)
     p.send:SetPoint("BOTTOMLEFT", p.skip, "TOPLEFT", 0, 6)
-    p.send:SetScript("OnClick", function() ns.sendMailNow() end)
+    p.send:SetScript("OnClick", function()
+        ns.sendMailNow()
+    end)
     p.skip:SetScript("OnClick", function()
         ns.mailSkip = (ns.mailSkip or 0) + 1
         ns.paintMailPanel()
@@ -140,9 +184,13 @@ end
 local function sendable()
     local out = {}
     -- a reply starts empty: what goes in is right-clicked in from the bags
-    if ns.mailReply then out[1] = { name = ns.mailReply, reply = true, items = {}, count = 0 } end
+    if ns.mailReply then
+        out[1] = { name = ns.mailReply, reply = true, items = {}, count = 0 }
+    end
     for _, g in ipairs(ns.bags.mailGroups or {}) do
-        if g.name and g.count > 0 then out[#out + 1] = g end
+        if g.name and g.count > 0 then
+            out[#out + 1] = g
+        end
     end
     return out
 end
@@ -177,14 +225,18 @@ ns.mailAsSent = asSent
 
 local function current()
     local list = sendable()
-    if #list == 0 then return nil, list end
+    if #list == 0 then
+        return nil, list
+    end
     local i = ((ns.mailSkip or 0) % #list) + 1
     return asSent(list[i]), list, i
 end
 
 function ns.takeOutOfMail(item)
     local g = current()
-    if not g then return end
+    if not g then
+        return
+    end
     ns.mailOut[g.key] = ns.mailOut[g.key] or {}
     ns.mailOut[g.key][item.itemID] = true
     ns.paintMailPanel()
@@ -193,21 +245,37 @@ end
 -- Right-click on a row at the mailbox: into the mail being filled, whether queued or not
 function ns.attachToCurrentMail(e)
     local g = current()
-    if not g then return ns.notice("Pick who gets a mail first: Mail on an item asks who.") end
+    if not g then
+        return ns.notice("Pick who gets a mail first: Mail on an item asks who.")
+    end
     local row = ns.stackedRow(e)
     local free = ns.bags.mailFree(row)
-    if free <= 0 or e.bound then return ns.notice("Nothing of it can be mailed.") end
-    if ns.mailOut[g.key] then ns.mailOut[g.key][e.itemID] = nil end
+    if free <= 0 or e.bound then
+        return ns.notice("Nothing of it can be mailed.")
+    end
+    if ns.mailOut[g.key] then
+        ns.mailOut[g.key][e.itemID] = nil
+    end
     ns.mailExtra[g.key] = ns.mailExtra[g.key] or {}
-    for _, it in ipairs(ns.mailExtra[g.key]) do if it.row.itemID == e.itemID then return ns.paintMailPanel() end end
+    for _, it in ipairs(ns.mailExtra[g.key]) do
+        if it.row.itemID == e.itemID then
+            return ns.paintMailPanel()
+        end
+    end
     table.insert(ns.mailExtra[g.key], { row = row, give = free, short = 0 })
     ns.paintMailPanel()
 end
 
 local function whyFor(name, forPost, reply)
-    if reply then return "Reply to " .. name .. ". Right-click items in your bags to put them in." end
-    if forPost then return "Your auction character, to post what you queued for Auction." end
-    if ns.isOwnCharacter(name) then return name .. ", your character." end
+    if reply then
+        return "Reply to " .. name .. ". Right-click items in your bags to put them in."
+    end
+    if forPost then
+        return "Your auction character, to post what you queued for Auction."
+    end
+    if ns.isOwnCharacter(name) then
+        return name .. ", your character."
+    end
     return "Picked for these items. Change it here for this mail only."
 end
 
@@ -215,14 +283,20 @@ function ns.paintMailPanel()
     local bags = ns.bags
     local show = bags.frame and bags.frame:IsShown() and ns.where() == "mail"
     if not show then
-        if ns.mailPanel then ns.mailPanel:Hide() end
+        if ns.mailPanel then
+            ns.mailPanel:Hide()
+        end
         return
     end
     local p = panel()
     p:Show()
     local g, list, i = current()
     if not g then
-        for _, b in ipairs(p.slots) do b.item = nil; b.icon:SetTexture(nil); b.count:SetText("") end
+        for _, b in ipairs(p.slots) do
+            b.item = nil
+            b.icon:SetTexture(nil)
+            b.count:SetText("")
+        end
         p.more:SetText("")
         p.title:SetText("Send mail")
         p.to:SetText("")
@@ -254,22 +328,50 @@ function ns.paintMailPanel()
         b.icon:SetTexture(s and (s.icon or (C_Item.GetItemIconByID and C_Item.GetItemIconByID(s.itemID))) or nil)
         b.count:SetText(s and s.take > 1 and s.take or "")
     end
-    p.more:SetText(stacks > SLOTS and ("and " .. (stacks - SLOTS) .. " more in the next mail" .. (stacks > 2 * SLOTS and "s" or "")) or "")
+    p.more:SetText(
+        stacks > SLOTS
+                and ("and " .. (stacks - SLOTS) .. " more in the next mail" .. (stacks > 2 * SLOTS and "s" or ""))
+            or ""
+    )
     local mails = math.max(1, math.ceil(stacks / 12))
     p.title:SetText("Send mail" .. (#list > 1 and ("  |cff8898a8" .. i .. " of " .. #list .. "|r") or ""))
     p.why:SetText(whyFor(g.name, g.forPost, g.reply))
-    p.what:SetText(g.count .. (g.count == 1 and " item" or " items") .. " in " .. stacks .. (stacks == 1 and " stack, " or " stacks, ")
-        .. mails .. (mails == 1 and " mail" or " mails") .. "\n|cff8898a8" .. ns.mailSubject(g) .. "|r")
-    p.postage:SetText("Postage  " .. Logic.money(POSTAGE * stacks) .. "  |cff8898a8(" .. Logic.plainMoney(POSTAGE) .. " per stack)|r")
+    p.what:SetText(
+        g.count
+            .. (g.count == 1 and " item" or " items")
+            .. " in "
+            .. stacks
+            .. (stacks == 1 and " stack, " or " stacks, ")
+            .. mails
+            .. (mails == 1 and " mail" or " mails")
+            .. "\n|cff8898a8"
+            .. ns.mailSubject(g)
+            .. "|r"
+    )
+    p.postage:SetText(
+        "Postage  " .. Logic.money(POSTAGE * stacks) .. "  |cff8898a8(" .. Logic.plainMoney(POSTAGE) .. " per stack)|r"
+    )
     local after = list[(i % #list) + 1]
-    p.next:SetText(#list > 1 and after and ("Next: " .. after.name .. ", " .. after.count .. (after.count == 1 and " item" or " items")) or "")
+    p.next:SetText(
+        #list > 1
+                and after
+                and ("Next: " .. after.name .. ", " .. after.count .. (after.count == 1 and " item" or " items"))
+            or ""
+    )
     local to = p.to:GetText():gsub("^%s+", ""):gsub("%s+$", "")
     p.codAllowed = not ns.isOwnCharacter(to)
-    if not p.codAllowed then p.cod = false end
+    if not p.codAllowed then
+        p.cod = false
+    end
     p.moneyBtn:SetAlpha(p.cod and 0.6 or 1)
     p.codBtn:SetAlpha(not p.codAllowed and 0.3 or (p.cod and 1 or 0.6))
-    p.moneyNote:SetText(p.cod and "COD: they pay this to open it." or (p.codAllowed and "Sent with the mail. COD: they pay to open it instead."
-        or "Sent with the mail. COD is off for your own characters."))
+    p.moneyNote:SetText(
+        p.cod and "COD: they pay this to open it."
+            or (
+                p.codAllowed and "Sent with the mail. COD: they pay to open it instead."
+                or "Sent with the mail. COD is off for your own characters."
+            )
+    )
     local cant = ns.cannotGetMail(to)
     local busy = ns.mailSending ~= nil
     local ok = not busy and not cant and g.count > 0
@@ -281,23 +383,39 @@ end
 function ns.sendMailNow()
     local p = panel()
     local g = current()
-    if not g or ns.mailSending then return end
+    if not g or ns.mailSending then
+        return
+    end
     local to = p.to:GetText():gsub("^%s+", ""):gsub("%s+$", "")
     local copper = ns.mailCoins(p)
     local id, why = ns.sendGroup(g, to, p.cod and copper or 0, not p.cod and copper or 0)
-    if id then for _, eb in ipairs(p.coins) do eb:SetText("") end end
+    if id then
+        for _, eb in ipairs(p.coins) do
+            eb:SetText("")
+        end
+    end
     p.lastWhy = why
-    if id then ns.mailSending, p.sentKey = id, g.key end
-    if not id and why then ns.alert(why) end
+    if id then
+        ns.mailSending, p.sentKey = id, g.key
+    end
+    if not id and why then
+        ns.alert(why)
+    end
     ns.paintMailPanel()
 end
 
 SSD.RegisterCallback("RunFinished", function(sendRunId, how, reason)
-    if ns.mailSending ~= sendRunId then return end
+    if ns.mailSending ~= sendRunId then
+        return
+    end
     ns.mailSending = nil
     local sentKey = ns.mailPanel and ns.mailPanel.sentKey
-    if sentKey then ns.mailOut[sentKey], ns.mailExtra[sentKey] = nil, nil end
-    if how == "done" and sentKey and sentKey:find("^reply:") then ns.mailReply = nil end
+    if sentKey then
+        ns.mailOut[sentKey], ns.mailExtra[sentKey] = nil, nil
+    end
+    if how == "done" and sentKey and sentKey:find("^reply:") then
+        ns.mailReply = nil
+    end
     if ns.mailPanel then
         ns.mailPanel.lastWhy = how == "done" and "Sent." or (reason or "Stopped.")
         ns.mailPanel.group = nil
@@ -308,14 +426,22 @@ end)
 SSD.RegisterCallback("MailboxClosed", function()
     ns.mailSkip, ns.mailSending, ns.mailReply = nil, nil, nil
     ns.mailOut, ns.mailExtra = {}, {}
-    if ns.mailPanel then ns.mailPanel.lastWhy, ns.mailPanel.group = nil, nil end
+    if ns.mailPanel then
+        ns.mailPanel.lastWhy, ns.mailPanel.group = nil, nil
+    end
 end)
 
 function ns.replyTo(name)
-    if not name or name == "" then return end
+    if not name or name == "" then
+        return
+    end
     ns.mailReply, ns.mailSkip = name, 0
-    if ns.mailPanel then ns.mailPanel.group = nil end
-    if ns.activity then ns.activity.show("mail", "Send") end
+    if ns.mailPanel then
+        ns.mailPanel.group = nil
+    end
+    if ns.activity then
+        ns.activity.show("mail", "Send")
+    end
     ns.refresh()
 end
 
@@ -325,17 +451,29 @@ function ns.mailCoins(p)
 end
 
 function ns.isOwnCharacter(name)
-    if name == "" then return false end
-    for _, own in ipairs(SSD.GetOwnRecipients() or {}) do if Logic.sameName(own, name) then return true end end
+    if name == "" then
+        return false
+    end
+    for _, own in ipairs(SSD.GetOwnRecipients() or {}) do
+        if Logic.sameName(own, name) then
+            return true
+        end
+    end
     return false
 end
 
 function ns.cannotGetMail(name)
-    if name == "" then return nil end
+    if name == "" then
+        return nil
+    end
     local ok, why = SSD.CanSend(name)
-    if not ok and why ~= "Another send is still going." then return why end
+    if not ok and why ~= "Another send is still going." then
+        return why
+    end
     local can, reason = SSD.CanMailTo(name)
-    if not can then return reason end
+    if not can then
+        return reason
+    end
 end
 
 -- who to offer as a name is typed: your characters, people mailed before, friends and guild, each saying why;
@@ -343,23 +481,37 @@ end
 local function candidates()
     local out, seen = {}, {}
     local function add(name, why)
-        if not name or name == "" or SSD.IsSelf(name) or not SSD.CanMailTo(name) then return end
+        if not name or name == "" or SSD.IsSelf(name) or not SSD.CanMailTo(name) then
+            return
+        end
         local key = SSD.NameKey(name)
-        if seen[key] then return end
+        if seen[key] then
+            return
+        end
         seen[key] = true
         out[#out + 1] = { name = name, why = why }
     end
-    for _, n in ipairs(SSD.GetOwnRecipients() or {}) do add(n, "your character") end
-    for _, c in ipairs(ns.bnetCharacters()) do add(c.name, ns.bnetWhy(c.name)) end
-    for _, m in ipairs(SSD.GetSent({}) or {}) do add(m.recipientName, "mailed before") end
+    for _, n in ipairs(SSD.GetOwnRecipients() or {}) do
+        add(n, "your character")
+    end
+    for _, c in ipairs(ns.bnetCharacters()) do
+        add(c.name, ns.bnetWhy(c.name))
+    end
+    for _, m in ipairs(SSD.GetSent({}) or {}) do
+        add(m.recipientName, "mailed before")
+    end
     if C_FriendList and C_FriendList.GetNumFriends then
         for i = 1, C_FriendList.GetNumFriends() or 0 do
             local f = C_FriendList.GetFriendInfoByIndex(i)
-            if f and f.name then add(f.name, "friend") end
+            if f and f.name then
+                add(f.name, "friend")
+            end
         end
     end
     if IsInGuild and IsInGuild() and GetNumGuildMembers then
-        for i = 1, GetNumGuildMembers() or 0 do add((GetGuildRosterInfo(i)), "guild") end
+        for i = 1, GetNumGuildMembers() or 0 do
+            add((GetGuildRosterInfo(i)), "guild")
+        end
     end
     return out
 end
@@ -369,10 +521,14 @@ ns.nameCandidates = candidates
 function ns.suggestNames(p, typed)
     local box = p.suggest
     typed = (typed or ""):lower()
-    if typed == "" then return box:Hide() end
+    if typed == "" then
+        return box:Hide()
+    end
     local shown = 0
     for _, c in ipairs(candidates()) do
-        if shown >= 5 then break end
+        if shown >= 5 then
+            break
+        end
         if c.name:lower():sub(1, #typed) == typed then
             shown = shown + 1
             local b = box.rows[shown]
@@ -396,7 +552,9 @@ function ns.suggestNames(p, typed)
             b:Show()
         end
     end
-    for i = shown + 1, #box.rows do box.rows[i]:Hide() end
+    for i = shown + 1, #box.rows do
+        box.rows[i]:Hide()
+    end
     box:SetHeight(4 + shown * 22)
     box:SetShown(shown > 0)
 end

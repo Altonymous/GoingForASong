@@ -8,7 +8,9 @@ ns.Dock = Dock
 Dock.SNAP = 20
 Dock.opposite = { left = "right", right = "left", top = "bottom", bottom = "top" }
 
-local function edges(r) return r.left, r.top, r.left + r.width, r.top - r.height end
+local function edges(r)
+    return r.left, r.top, r.left + r.width, r.top - r.height
+end
 
 -- The side of fixed that moving would join, or nil: a facing edge within snap units, with the two overlapping along it.
 -- Above and below are offered only when both heights fit the screen together.
@@ -22,7 +24,9 @@ function Dock.snapSide(moving, fixed, snap, screenH)
     local best, bestGap
     local function try(side, gap, ok)
         gap = math.abs(gap)
-        if ok and gap <= snap and (not bestGap or gap < bestGap) then best, bestGap = side, gap end
+        if ok and gap <= snap and (not bestGap or gap < bestGap) then
+            best, bestGap = side, gap
+        end
     end
     try("right", ml - fr, alongY)
     try("left", fl - mr, alongY)
@@ -35,12 +39,21 @@ end
 -- or its left and right edges above or below.
 function Dock.place(side, fixed, w, h)
     local beside = side == "right" or side == "left"
-    if beside then h = fixed.height else w = fixed.width end
+    if beside then
+        h = fixed.height
+    else
+        w = fixed.width
+    end
     local r = { width = w, height = h, left = fixed.left, top = fixed.top }
-    if side == "right" then r.left = fixed.left + fixed.width
-    elseif side == "left" then r.left = fixed.left - w
-    elseif side == "top" then r.top = fixed.top + h
-    else r.top = fixed.top - fixed.height end
+    if side == "right" then
+        r.left = fixed.left + fixed.width
+    elseif side == "left" then
+        r.left = fixed.left - w
+    elseif side == "top" then
+        r.top = fixed.top + h
+    else
+        r.top = fixed.top - fixed.height
+    end
     return r
 end
 
@@ -52,7 +65,9 @@ Dock.anchors = {
     top = { { "BOTTOMLEFT", "TOPLEFT" }, { "BOTTOMRIGHT", "TOPRIGHT" } },
     bottom = { { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } },
 }
-function Dock.beside(side) return side == "right" or side == "left" end
+function Dock.beside(side)
+    return side == "right" or side == "left"
+end
 
 local function onScreen(r, screenW, screenH)
     return r.left >= 0 and r.left + r.width <= screenW and r.top <= screenH and r.top - r.height >= 0
@@ -61,7 +76,9 @@ end
 -- The first time: the right of Inventory, else the left, else nil (opens separated) when neither fits on screen.
 function Dock.firstSide(inv, w, h, screenW, screenH)
     for _, side in ipairs({ "right", "left" }) do
-        if onScreen(Dock.place(side, inv, w, h), screenW, screenH) then return side end
+        if onScreen(Dock.place(side, inv, w, h), screenW, screenH) then
+            return side
+        end
     end
     return nil
 end

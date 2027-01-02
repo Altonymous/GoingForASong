@@ -39,16 +39,26 @@ function PlaceList.new(pane, area, cols, right, left)
         t.offset = (t.offset or 0) + step
         ns.bags.drawInto(t)
     end
-    list:SetScript("OnMouseWheel", function(_, delta) t.scroll(-delta) end)
+    list:SetScript("OnMouseWheel", function(_, delta)
+        t.scroll(-delta)
+    end)
     -- its tab opening is when it needs its rows
-    list:SetScript("OnShow", function() ns.bags.update() end)
-    list:SetScript("OnSizeChanged", function() if t.data then ns.bags.drawInto(t) end end)
+    list:SetScript("OnShow", function()
+        ns.bags.update()
+    end)
+    list:SetScript("OnSizeChanged", function()
+        if t.data then
+            ns.bags.drawInto(t)
+        end
+    end)
     ns.bags.addTarget(t)
     return t
 end
 
 function PlaceList.setRight(t, right)
-    if t.right == right then return end
+    if t.right == right then
+        return
+    end
     t.right = right
     t.frame:ClearAllPoints()
     t.frame:SetPoint("TOPLEFT", t.frame:GetParent(), "TOPLEFT", t.left, 0)

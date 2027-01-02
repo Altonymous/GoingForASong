@@ -5,12 +5,16 @@ local bags = ns.bags
 local ICON = 30
 local KEYRING = Enum and Enum.BagIndex and Enum.BagIndex.Keyring
 
-local function state() return ns.db().bags end
+local function state()
+    return ns.db().bags
+end
 
 local function tip(owner, text, sub)
     GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
     GameTooltip:AddLine(text)
-    if sub then GameTooltip:AddLine(sub, 1, 1, 1, true) end
+    if sub then
+        GameTooltip:AddLine(sub, 1, 1, 1, true)
+    end
     GameTooltip:Show()
 end
 
@@ -39,12 +43,20 @@ local function iconButton(parent, icon, label, onClick, sub)
     return b
 end
 
-local function say(msg) ns.alert("Going for a Song: " .. msg) end
+local function say(msg)
+    ns.alert("Going for a Song: " .. msg)
+end
 
 function ns.sortBags()
-    if InCombatLockdown() then return say("bags cannot be sorted in combat.") end
-    if not (C_Container and C_Container.SortBags) then return say("this client has no bag sort.") end
-    if GetCursorInfo and GetCursorInfo() then return say("put down the item on your cursor first.") end
+    if InCombatLockdown() then
+        return say("bags cannot be sorted in combat.")
+    end
+    if not (C_Container and C_Container.SortBags) then
+        return say("this client has no bag sort.")
+    end
+    if GetCursorInfo and GetCursorInfo() then
+        return say("put down the item on your cursor first.")
+    end
     C_Container.SortBags()
 end
 
@@ -54,14 +66,18 @@ ns.iconButton = iconButton
 function ns.restButton(b, off)
     b:EnableMouse(not off)
     b:SetAlpha(off and 0.35 or 1)
-    if type(b.icon) == "table" then b.icon:SetDesaturated(off) end
+    if type(b.icon) == "table" then
+        b.icon:SetDesaturated(off)
+    end
 end
 
 function ns.keyringShown()
     return KEYRING and state().keyring and true or false
 end
 
-function ns.keyringBag() return KEYRING end
+function ns.keyringBag()
+    return KEYRING
+end
 
 local function hasKeyring()
     return KEYRING and (C_Container.GetContainerNumSlots(KEYRING) or 0) > 0
@@ -87,14 +103,20 @@ local function bagSlot(bar, i)
     hl:SetAllPoints()
     hl:SetColorTexture(1, 1, 1, 0.15)
     local function put(self)
-        if InCombatLockdown() or not CursorHasItem() then return end
-        if self.bag == 0 then return PutInBackpack() end
+        if InCombatLockdown() or not CursorHasItem() then
+            return
+        end
+        if self.bag == 0 then
+            return PutInBackpack()
+        end
         PutItemInBag(C_Container.ContainerIDToInventoryID(self.bag))
     end
     b:SetScript("OnReceiveDrag", put)
     b:SetScript("OnClick", put)
     b:SetScript("OnDragStart", function(self)
-        if InCombatLockdown() or self.bag == 0 then return end
+        if InCombatLockdown() or self.bag == 0 then
+            return
+        end
         PickupBagFromSlot(C_Container.ContainerIDToInventoryID(self.bag))
     end)
     b:SetScript("OnEnter", function(self)
@@ -107,7 +129,9 @@ local function bagSlot(bar, i)
         local free = C_Container.GetContainerNumFreeSlots(self.bag) or 0
         tip(self, name, total > 0 and ((total - free) .. " of " .. total .. " slots used") or "Empty bag slot")
     end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
     b:SetPoint("LEFT", bar, "LEFT", 6 + (i - 1) * 34, 0)
     return b
 end
@@ -121,8 +145,10 @@ local function paintBagBar(bar)
         if bag == 0 then
             b.icon:SetTexture("Interface\\Buttons\\Button-Backpack-Up")
         else
-            b.icon:SetTexture(GetInventoryItemTexture("player", C_Container.ContainerIDToInventoryID(bag))
-                or "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag")
+            b.icon:SetTexture(
+                GetInventoryItemTexture("player", C_Container.ContainerIDToInventoryID(bag))
+                    or "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag"
+            )
         end
         local total = C_Container.GetContainerNumSlots(bag) or 0
         b.count:SetText(total > 0 and (C_Container.GetContainerNumFreeSlots(bag) or 0) or "")
@@ -145,10 +171,16 @@ local function buildBagBar(anchor)
     Skin.border(bar)
     bar.slots = {}
     local first, last = ns.bagRange()
-    for i = 1, last - first + 1 do bar.slots[i] = bagSlot(bar, i) end
+    for i = 1, last - first + 1 do
+        bar.slots[i] = bagSlot(bar, i)
+    end
     bar:RegisterEvent("BAG_UPDATE_DELAYED")
     bar:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
-    bar:SetScript("OnEvent", function(self) if self:IsShown() then paintBagBar(self) end end)
+    bar:SetScript("OnEvent", function(self)
+        if self:IsShown() then
+            paintBagBar(self)
+        end
+    end)
     bar:SetScript("OnShow", function(self)
         place(self)
         paintBagBar(self)
@@ -159,10 +191,13 @@ end
 
 local HEARTHSTONE = 6948
 
-function ns.hearthID() return HEARTHSTONE end
+function ns.hearthID()
+    return HEARTHSTONE
+end
 
 local function hasHearth()
-    local count = C_Item.GetItemCount and C_Item.GetItemCount(HEARTHSTONE) or (GetItemCount and GetItemCount(HEARTHSTONE))
+    local count = C_Item.GetItemCount and C_Item.GetItemCount(HEARTHSTONE)
+        or (GetItemCount and GetItemCount(HEARTHSTONE))
     return (count or 0) > 0
 end
 
@@ -189,7 +224,9 @@ local function makeHearth(top, spot)
     b.cd:SetAllPoints(b.icon)
     -- the game sizes its countdown for 36 px action buttons, which spills off this 30 px icon
     local count = b.cd.GetCountdownFontString and b.cd:GetCountdownFontString()
-    if count then count:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE") end
+    if count then
+        count:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+    end
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
     hl:SetColorTexture(1, 1, 1, 0.15)
@@ -197,10 +234,14 @@ local function makeHearth(top, spot)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:SetItemByID(HEARTHSTONE)
         local home = GetBindLocation and GetBindLocation()
-        if home then GameTooltip:AddLine("Click to go home to " .. home, 1, 1, 1, true) end
+        if home then
+            GameTooltip:AddLine("Click to go home to " .. home, 1, 1, 1, true)
+        end
         GameTooltip:Show()
     end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
     b:Hide()
     bags.hearthBtn = b
 
@@ -236,18 +277,28 @@ local function makeHearth(top, spot)
         GameTooltip:SetText("Hearthstone: not in combat", 1, 0.82, 0)
         GameTooltip:Show()
     end)
-    ghost:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    ghost:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
     ghost:Hide()
     bags.hearthGhost = ghost
 
     local function cooldown()
         local get = C_Container.GetItemCooldown or GetItemCooldown
-        if not get then return end
+        if not get then
+            return
+        end
         local start, dur = get(HEARTHSTONE)
-        if start and dur and dur > 0 then b.cd:SetCooldown(start, dur) else b.cd:Clear() end
+        if start and dur and dur > 0 then
+            b.cd:SetCooldown(start, dur)
+        else
+            b.cd:Clear()
+        end
     end
     local function sync()
-        if InCombatLockdown() then return end
+        if InCombatLockdown() then
+            return
+        end
         b:SetShown(bags.frame and bags.frame:IsShown() and hasHearth() or false)
         cooldown()
     end
@@ -266,7 +317,9 @@ local function makeHearth(top, spot)
             ghost:SetShown(hasHearth())
             return
         end
-        if event == "BAG_UPDATE_COOLDOWN" then return cooldown() end
+        if event == "BAG_UPDATE_COOLDOWN" then
+            return cooldown()
+        end
         if event == "PLAYER_REGEN_ENABLED" then
             b:SetAllPoints(spot)
             ghost:Hide()
@@ -279,7 +332,9 @@ end
 -- built only once the character carries a Hearthstone, so one without never has a secure button by the window
 function ns.buildHearth(top, spot)
     local function try()
-        if bags.hearthBtn or InCombatLockdown() or not hasHearth() then return end
+        if bags.hearthBtn or InCombatLockdown() or not hasHearth() then
+            return
+        end
         makeHearth(top, spot)
     end
     local w = CreateFrame("Frame")
@@ -287,10 +342,14 @@ function ns.buildHearth(top, spot)
     w:RegisterEvent("PLAYER_REGEN_ENABLED")
     w:SetScript("OnEvent", function(self)
         try()
-        if bags.hearthBtn then self:UnregisterAllEvents() end
+        if bags.hearthBtn then
+            self:UnregisterAllEvents()
+        end
     end)
     try()
-    if bags.hearthBtn then w:UnregisterAllEvents() end
+    if bags.hearthBtn then
+        w:UnregisterAllEvents()
+    end
 end
 
 function ns.buildTopBar(top, search)
@@ -300,8 +359,13 @@ function ns.buildTopBar(top, search)
         right = b
     end
 
-    local sort = iconButton(top, "INV_Pet_Broom", "Sort Items", ns.sortBags,
-        "Asks the game to sort your bags and fill partial stacks. Not in combat.")
+    local sort = iconButton(
+        top,
+        "INV_Pet_Broom",
+        "Sort Items",
+        ns.sortBags,
+        "Asks the game to sort your bags and fill partial stacks. Not in combat."
+    )
     bags.sortBtn = sort
     place(sort)
 
@@ -309,7 +373,9 @@ function ns.buildTopBar(top, search)
         local key = iconButton(top, "INV_Misc_Key_13", "Keyring", function(self)
             state().keyring = not state().keyring or nil
             ns.updateBags()
-        end, function() return ns.keyringShown() and "Your keys are in the list" or "Click to list your keys" end)
+        end, function()
+            return ns.keyringShown() and "Your keys are in the list" or "Click to list your keys"
+        end)
         bags.keyBtn = key
         place(key)
     end
@@ -345,8 +411,9 @@ function ns.buildTopBar(top, search)
     place(spot)
     ns.buildHearth(top, spot)
 
-    local cog = iconButton(top, "INV_Misc_Gear_01", "Settings", function() ns.toggleSettings() end,
-        "Shows or hides the settings beside the window.")
+    local cog = iconButton(top, "INV_Misc_Gear_01", "Settings", function()
+        ns.toggleSettings()
+    end, "Shows or hides the settings beside the window.")
     bags.settingsBtn = cog
     place(cog)
 

@@ -18,7 +18,9 @@ local function place(button)
 end
 
 function ns.buildMinimap()
-    if ns.minimapButton or not Minimap then return end
+    if ns.minimapButton or not Minimap then
+        return
+    end
     local b = CreateFrame("Button", "GoingForASongMinimapButton", Minimap)
     ns.minimapButton = b
     b:SetSize(31, 31)
@@ -33,7 +35,9 @@ function ns.buildMinimap()
     icon:SetTexture("Interface\\AddOns\\GoingForASong\\Media\\icon.png")
     b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
-    b:SetScript("OnClick", function() ns.toggleBags() end)
+    b:SetScript("OnClick", function()
+        ns.toggleBags()
+    end)
     b:SetScript("OnDragStart", function(self)
         self:SetScript("OnUpdate", function()
             local mx, my = Minimap:GetCenter()
@@ -44,7 +48,9 @@ function ns.buildMinimap()
             place(self)
         end)
     end)
-    b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+    b:SetScript("OnDragStop", function(self)
+        self:SetScript("OnUpdate", nil)
+    end)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:SetText("Going for a Song")
@@ -52,11 +58,15 @@ function ns.buildMinimap()
         GameTooltip:AddLine("Drag to move this icon.", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
     place(b)
     b:SetShown(not db().minimapHide)
 end
 
 function ns.applyMinimap()
-    if ns.minimapButton then ns.minimapButton:SetShown(not db().minimapHide) end
+    if ns.minimapButton then
+        ns.minimapButton:SetShown(not db().minimapHide)
+    end
 end

@@ -1,117 +1,257 @@
 -- Loads every addon file against stubbed WoW globals and walks the bag window and the selling, mail and auction code.
 local fails = 0
-local function check(cond, msg) if not cond then fails = fails + 1; print("FAIL " .. msg) end end
+local function check(cond, msg)
+    if not cond then
+        fails = fails + 1
+        print("FAIL " .. msg)
+    end
+end
 
 local frames, events = {}, {}
 local Frame = {}
 Frame.__index = function(t, k)
     local m = rawget(Frame, k)
-    if m then return m end
+    if m then
+        return m
+    end
     return function() end
 end
-function Frame.SetSize(self, w, h) self.w, self.h = w, h end
-function Frame.SetWidth(self, w) self.w = w end
-function Frame.SetHeight(self, h) self.h = h end
-function Frame.GetWidth(self) return rawget(self, "w") or 100 end
-function Frame.GetHeight(self) return rawget(self, "h") or 400 end
-function Frame.GetStringWidth(self) return 5 * #(rawget(self, "text") or "") end
-function Frame.GetStringHeight(self) return 14 end
-function Frame.SetText(self, t) self.text = t end
-function Frame.GetText(self) return rawget(self, "text") or "" end
-function Frame.SetNumeric(self, on) self.numeric = on end
-function Frame.GetNumber(self) return tonumber(rawget(self, "text")) or 0 end
-function Frame.SetChecked(self, c) self.checked = c end
-function Frame.GetChecked(self) return rawget(self, "checked") end
-function Frame.Show(self) self.shown = true; if rawget(self, "scripts").OnShow then self.scripts.OnShow(self) end end
-function Frame.Hide(self) self.shown = false; if rawget(self, "scripts").OnHide then self.scripts.OnHide(self) end end
-function Frame.SetShown(self, s) if s then self:Show() else self:Hide() end end
-function Frame.IsShown(self) return rawget(self, "shown") and true or false end
+function Frame.SetSize(self, w, h)
+    self.w, self.h = w, h
+end
+function Frame.SetWidth(self, w)
+    self.w = w
+end
+function Frame.SetHeight(self, h)
+    self.h = h
+end
+function Frame.GetWidth(self)
+    return rawget(self, "w") or 100
+end
+function Frame.GetHeight(self)
+    return rawget(self, "h") or 400
+end
+function Frame.GetStringWidth(self)
+    return 5 * #(rawget(self, "text") or "")
+end
+function Frame.GetStringHeight(self)
+    return 14
+end
+function Frame.SetText(self, t)
+    self.text = t
+end
+function Frame.GetText(self)
+    return rawget(self, "text") or ""
+end
+function Frame.SetNumeric(self, on)
+    self.numeric = on
+end
+function Frame.GetNumber(self)
+    return tonumber(rawget(self, "text")) or 0
+end
+function Frame.SetChecked(self, c)
+    self.checked = c
+end
+function Frame.GetChecked(self)
+    return rawget(self, "checked")
+end
+function Frame.Show(self)
+    self.shown = true
+    if rawget(self, "scripts").OnShow then
+        self.scripts.OnShow(self)
+    end
+end
+function Frame.Hide(self)
+    self.shown = false
+    if rawget(self, "scripts").OnHide then
+        self.scripts.OnHide(self)
+    end
+end
+function Frame.SetShown(self, s)
+    if s then
+        self:Show()
+    else
+        self:Hide()
+    end
+end
+function Frame.IsShown(self)
+    return rawget(self, "shown") and true or false
+end
 -- a frame the game makes is shown until hidden, so one never shown or hidden counts as shown here
 function Frame.IsVisible(self)
-    if rawget(self, "shown") == false then return false end
+    if rawget(self, "shown") == false then
+        return false
+    end
     local p = rawget(self, "parent")
-    if p == nil or p == UIParent then return true end
+    if p == nil or p == UIParent then
+        return true
+    end
     return Frame.IsVisible(p)
 end
-function Frame.SetScript(self, name, fn) self.scripts[name] = fn end
-function Frame.GetScript(self, name) return self.scripts[name] end
+function Frame.SetScript(self, name, fn)
+    self.scripts[name] = fn
+end
+function Frame.GetScript(self, name)
+    return self.scripts[name]
+end
 function Frame.HookScript(self, name, fn)
     local old = self.scripts[name]
-    self.scripts[name] = old and function(...) old(...); fn(...) end or fn
+    self.scripts[name] = old and function(...)
+        old(...)
+        fn(...)
+    end or fn
 end
-function Frame.RegisterEvent(self, e) events[e] = events[e] or {}; table.insert(events[e], self) end
-function Frame.CreateTexture(self) return Frame.new() end
-function Frame.SetTexture(self, t) self.texture = t end
-function Frame.CreateFontString(self) return Frame.new() end
-function Frame.GetParent(self) return self.parent end
-function Frame.SetEnabled(self, e) self.enabled = e end
-function Frame.SetVertexColor(self, r, g, b) self.vc = { r, g, b } end
-function Frame.IsMouseOver() return false end
-function Frame.GetEffectiveScale() return 1 end
+function Frame.RegisterEvent(self, e)
+    events[e] = events[e] or {}
+    table.insert(events[e], self)
+end
+function Frame.CreateTexture(self)
+    return Frame.new()
+end
+function Frame.SetTexture(self, t)
+    self.texture = t
+end
+function Frame.CreateFontString(self)
+    return Frame.new()
+end
+function Frame.GetParent(self)
+    return self.parent
+end
+function Frame.SetEnabled(self, e)
+    self.enabled = e
+end
+function Frame.SetVertexColor(self, r, g, b)
+    self.vc = { r, g, b }
+end
+function Frame.IsMouseOver()
+    return false
+end
+function Frame.GetEffectiveScale()
+    return 1
+end
 function Frame.new(parent)
     local f = setmetatable({ scripts = {}, parent = parent }, Frame)
     frames[#frames + 1] = f
     return f
 end
-function Frame.SetParent(self, p) self.parent = p end
-function Frame.SetID(self, id) self.id = id end
-function Frame.SetAlpha(self, a) self.alpha = a end
-function Frame.SetScale(self, s) self.scale = s end
-function Frame.GetScale(self) return rawget(self, "scale") or 1 end
+function Frame.SetParent(self, p)
+    self.parent = p
+end
+function Frame.SetID(self, id)
+    self.id = id
+end
+function Frame.SetAlpha(self, a)
+    self.alpha = a
+end
+function Frame.SetScale(self, s)
+    self.scale = s
+end
+function Frame.GetScale(self)
+    return rawget(self, "scale") or 1
+end
 function Frame.SetPoint(self, point, rel, relPoint, x, y)
     local list = rawget(self, "anchors") or {}
     list[#list + 1] = { point = point, rel = rel, relPoint = relPoint, x = x, y = y }
     self.anchors = list
 end
-function Frame.ClearAllPoints(self) self.anchors = nil end
-function Frame.GetNumPoints(self) return #(rawget(self, "anchors") or {}) end
+function Frame.ClearAllPoints(self)
+    self.anchors = nil
+end
+function Frame.GetNumPoints(self)
+    return #(rawget(self, "anchors") or {})
+end
 function Frame.GetPoint(self, i)
     local a = (rawget(self, "anchors") or {})[i or 1]
-    if a then return a.point, a.rel, a.relPoint, a.x, a.y end
+    if a then
+        return a.point, a.rel, a.relPoint, a.x, a.y
+    end
 end
-function Frame.GetID(self) return rawget(self, "id") or 0 end
+function Frame.GetID(self)
+    return rawget(self, "id") or 0
+end
 
 function CreateFrame(kind, name, parent, template)
-    if parent ~= nil and getmetatable(parent) ~= Frame then error("CreateFrame was given a parent that is not a frame", 2) end
+    if parent ~= nil and getmetatable(parent) ~= Frame then
+        error("CreateFrame was given a parent that is not a frame", 2)
+    end
     local f = Frame.new(parent)
     f.kind, f.template = kind, template
     if template == "ContainerFrameItemButtonTemplate" then
-        for _, key in ipairs({ "NormalTexture", "IconBorder", "icon", "Count", "NewItemTexture", "BattlepayItemTexture",
-            "flash", "searchOverlay", "ItemContextOverlay", "Cooldown", "newitemglowAnim" }) do f[key] = Frame.new(f) end
+        for _, key in ipairs({
+            "NormalTexture",
+            "IconBorder",
+            "icon",
+            "Count",
+            "NewItemTexture",
+            "BattlepayItemTexture",
+            "flash",
+            "searchOverlay",
+            "ItemContextOverlay",
+            "Cooldown",
+            "newitemglowAnim",
+        }) do
+            f[key] = Frame.new(f)
+        end
     end
-    if name then _G[name] = f end
+    if name then
+        _G[name] = f
+    end
     return f
 end
 inCombat = false
-function GetInventoryItemTexture() return 133 end
-function InCombatLockdown() return inCombat end
+function GetInventoryItemTexture()
+    return 133
+end
+function InCombatLockdown()
+    return inCombat
+end
 UIParent = Frame.new()
 -- wide enough that Inventory and the Activity panel open side by side at full size
 UIParent.w, UIParent.h = 2560, 1440
-MerchantFrame = Frame.new(); MerchantFrame.h = 447
+MerchantFrame = Frame.new()
+MerchantFrame.h = 447
 local tipLines = {}
-GameTooltip = setmetatable({}, { __index = function() return function() end end })
-function GameTooltip:AddLine(t) tipLines[#tipLines + 1] = t end
+GameTooltip = setmetatable({}, {
+    __index = function()
+        return function() end
+    end,
+})
+function GameTooltip:AddLine(t)
+    tipLines[#tipLines + 1] = t
+end
 function GameTooltip:SetBagItem() end
 
 STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 ITEM_QUALITY_COLORS = {}
-for q = 0, 5 do ITEM_QUALITY_COLORS[q] = { r = 1, g = 1, b = 1 } end
+for q = 0, 5 do
+    ITEM_QUALITY_COLORS[q] = { r = 1, g = 1, b = 1 }
+end
 NUM_BAG_SLOTS = 4
 tinsert = table.insert
 UISpecialFrames = {}
 SlashCmdList = {}
-function geterrorhandler() return function(e) error(e) end end
+function geterrorhandler()
+    return function(e)
+        error(e)
+    end
+end
 date = os.date
 time = os.time
 GetTime = os.clock
 
 local tickers = {}
 C_Timer = {
-    After = function(delay, fn) if delay >= 5 then return end fn() end,
+    After = function(delay, fn)
+        if delay >= 5 then
+            return
+        end
+        fn()
+    end,
     NewTicker = function(_, fn)
         local t = { cancelled = false, fn = fn }
-        function t:Cancel() self.cancelled = true end
+        function t:Cancel()
+            self.cancelled = true
+        end
         tickers[#tickers + 1] = t
         return t
     end,
@@ -119,7 +259,12 @@ C_Timer = {
 local function flush()
     while #tickers > 0 do
         local t = table.remove(tickers, 1)
-        for _ = 1, 200 do if t.cancelled then break end t.fn() end
+        for _ = 1, 200 do
+            if t.cancelled then
+                break
+            end
+            t.fn()
+        end
     end
 end
 
@@ -135,14 +280,29 @@ local bagItems = {
 }
 local used = {}
 C_Container = {
-    GetContainerNumSlots = function(bag) return bag == 0 and 5 or 0 end,
-    GetContainerNumFreeSlots = function() return 0 end,
-    ContainerIDToInventoryID = function(bag) return 30 + bag end,
+    GetContainerNumSlots = function(bag)
+        return bag == 0 and 5 or 0
+    end,
+    GetContainerNumFreeSlots = function()
+        return 0
+    end,
+    ContainerIDToInventoryID = function(bag)
+        return 30 + bag
+    end,
     GetContainerItemInfo = function(bag, slot)
         local it = bagItems[bag] and bagItems[bag][slot]
-        if not it or used[it.itemID] then return nil end
-        return { itemID = it.itemID, stackCount = it.count, iconFileID = 100 + it.itemID, isBound = it.bound,
-            hyperlink = "item:" .. it.itemID, quality = it.quality, isLocked = false }
+        if not it or used[it.itemID] then
+            return nil
+        end
+        return {
+            itemID = it.itemID,
+            stackCount = it.count,
+            iconFileID = 100 + it.itemID,
+            isBound = it.bound,
+            hyperlink = "item:" .. it.itemID,
+            quality = it.quality,
+            isLocked = false,
+        }
     end,
     GetContainerItemID = function(bag, slot)
         local it = bagItems[bag] and bagItems[bag][slot]
@@ -152,158 +312,330 @@ C_Container = {
         local it = bagItems[bag][slot]
         return it.set and true or false, it.set
     end,
-    UseContainerItem = function(bag, slot) used[bagItems[bag][slot].itemID] = true end,
-    PickupContainerItem = function(bag, slot) C_Container_pick = bagItems[bag][slot].itemID end,
+    UseContainerItem = function(bag, slot)
+        used[bagItems[bag][slot].itemID] = true
+    end,
+    PickupContainerItem = function(bag, slot)
+        C_Container_pick = bagItems[bag][slot].itemID
+    end,
 }
 local byId = {}
-for _, it in ipairs(bagItems[0]) do byId[it.itemID] = it end
+for _, it in ipairs(bagItems[0]) do
+    byId[it.itemID] = it
+end
 C_Item = {
     GetItemInfo = function(x)
         local id = tonumber(tostring(x):match("%d+"))
         local it = byId[id]
-        if not it then return nil end
-        return it.name, "|cffffffff|Hitem:" .. id .. "|h[" .. it.name .. "]|h|r", it.quality, 1, 1, "T", "S", 20, "", 100 + id, it.price, 0, 0, it.boe and 2 or 0
+        if not it then
+            return nil
+        end
+        return it.name,
+            "|cffffffff|Hitem:" .. id .. "|h[" .. it.name .. "]|h|r",
+            it.quality,
+            1,
+            1,
+            "T",
+            "S",
+            20,
+            "",
+            100 + id,
+            it.price,
+            0,
+            0,
+            it.boe and 2 or 0
     end,
 }
 C_EquipmentSet = {
-    GetEquipmentSetIDs = function() return { 7 } end,
-    GetEquipmentSetInfo = function(id) return "Feral", 132115 end,
-    GetItemIDs = function(id) return { [5] = 2 } end,
+    GetEquipmentSetIDs = function()
+        return { 7 }
+    end,
+    GetEquipmentSetInfo = function(id)
+        return "Feral", 132115
+    end,
+    GetItemIDs = function(id)
+        return { [5] = 2 }
+    end,
 }
 local catListeners, runeLoaded = {}, false
-Songbook = { API = {
-    GetItemCategory = function(item)
-        local id = tonumber(tostring(item):match("%d+"))
-        if id == 5 and not runeLoaded then return nil end
-        if id == 3 then return "junk", "Junk" end
-        if id <= 2 then return "armor", "Armor" end
-        return "miscellaneous", "Miscellaneous"
-    end,
-    GetCategories = function()
-        return { { key = "junk", name = "Junk", builtin = true }, { key = "field_kit", name = "Field Kit", builtin = true },
-            { key = "camp", name = "Camp", builtin = true, parent = "field_kit" },
-            { key = "supplies", name = "Supplies", builtin = true, parent = "field_kit" },
-            { key = "equipment", name = "Equipment", builtin = true }, { key = "armor", name = "Armor", builtin = true, parent = "equipment" },
-            { key = "custom:1", name = "Herbs" }, { key = "miscellaneous", name = "Miscellaneous", builtin = true } }
-    end,
-    IsInside = function(key, top)
-        local parent = { camp = "field_kit", supplies = "field_kit", armor = "equipment" }
-        while key do
-            if key == top then return true end
-            key = parent[key]
-        end
-        return false
-    end,
-    AddListener = function(fn) catListeners[#catListeners + 1] = fn end,
-} }
+Songbook = {
+    API = {
+        GetItemCategory = function(item)
+            local id = tonumber(tostring(item):match("%d+"))
+            if id == 5 and not runeLoaded then
+                return nil
+            end
+            if id == 3 then
+                return "junk", "Junk"
+            end
+            if id <= 2 then
+                return "armor", "Armor"
+            end
+            return "miscellaneous", "Miscellaneous"
+        end,
+        GetCategories = function()
+            return {
+                { key = "junk", name = "Junk", builtin = true },
+                { key = "field_kit", name = "Field Kit", builtin = true },
+                { key = "camp", name = "Camp", builtin = true, parent = "field_kit" },
+                { key = "supplies", name = "Supplies", builtin = true, parent = "field_kit" },
+                { key = "equipment", name = "Equipment", builtin = true },
+                { key = "armor", name = "Armor", builtin = true, parent = "equipment" },
+                { key = "custom:1", name = "Herbs" },
+                { key = "miscellaneous", name = "Miscellaneous", builtin = true },
+            }
+        end,
+        IsInside = function(key, top)
+            local parent = { camp = "field_kit", supplies = "field_kit", armor = "equipment" }
+            while key do
+                if key == top then
+                    return true
+                end
+                key = parent[key]
+            end
+            return false
+        end,
+        AddListener = function(fn)
+            catListeners[#catListeners + 1] = fn
+        end,
+    },
+}
 
 StaticPopupDialogs = {}
 popups = {}
-function StaticPopup_Show(name) popups[#popups + 1] = name end
+function StaticPopup_Show(name)
+    popups[#popups + 1] = name
+end
 YES = "Yes"
 buybackList = {}
 ctrlDown, shiftDown, chatOpened = false, false, nil
-IsControlKeyDown = function() return ctrlDown end
-IsShiftKeyDown = function() return shiftDown end
+IsControlKeyDown = function()
+    return ctrlDown
+end
+IsShiftKeyDown = function()
+    return shiftDown
+end
 altDown = false
-IsAltKeyDown = function() return altDown end
-SendChatMessage = function(text, kind) chatOpened = text; chatKind = kind end
-GetChannelName = function() return 0 end
-IsInRaid = IsInRaid or function() return false end
-IsInGroup = IsInGroup or function() return false end
+IsAltKeyDown = function()
+    return altDown
+end
+SendChatMessage = function(text, kind)
+    chatOpened = text
+    chatKind = kind
+end
+GetChannelName = function()
+    return 0
+end
+IsInRaid = IsInRaid or function()
+    return false
+end
+IsInGroup = IsInGroup or function()
+    return false
+end
 hooked = {}
 function hooksecurefunc(a, b, c)
-    if type(a) == "table" then hooked[b] = c else _G["__hook_" .. a] = b end
+    if type(a) == "table" then
+        hooked[b] = c
+    else
+        _G["__hook_" .. a] = b
+    end
 end
-GetCursorPosition = function() return 500, 400 end
-UnitName = function() return "Tester" end
-UnitClass = function() return "Druid", "DRUID" end
-UnitLevel = function() return 60 end
+GetCursorPosition = function()
+    return 500, 400
+end
+UnitName = function()
+    return "Tester"
+end
+UnitClass = function()
+    return "Druid", "DRUID"
+end
+UnitLevel = function()
+    return 60
+end
 ClearCursor = function() end
 sentMails, attached = {}, {}
 C_Container_pick = nil
-SendMail = function(to, subject) sentMails[#sentMails + 1] = { to = to, items = attached }; attached = {} end
-ClickSendMailItemButton = function(i) attached[i] = C_Container_pick end
-C_FriendList = { GetNumFriends = function() return 1 end, GetFriendInfoByIndex = function() return { name = "Goma", connected = true } end }
+SendMail = function(to, subject)
+    sentMails[#sentMails + 1] = { to = to, items = attached }
+    attached = {}
+end
+ClickSendMailItemButton = function(i)
+    attached[i] = C_Container_pick
+end
+C_FriendList = {
+    GetNumFriends = function()
+        return 1
+    end,
+    GetFriendInfoByIndex = function()
+        return { name = "Goma", connected = true }
+    end,
+}
 MailFrame = Frame.new()
 function BuybackItem() end
 function BuyMerchantItem() end
 GetMerchantItemInfo = function() end
-GetRealmName = function() return "PvE" end
-UnitFactionGroup = function() return "Horde" end
-GetNumBuybackItems = function() return #buybackList end
-GetBuybackItemLink = function(i) return "|Hitem:" .. buybackList[i].id .. "|h[x]|h" end
-GetBuybackItemInfo = function(i) return "x", 1, 0, buybackList[i].qty end
+GetRealmName = function()
+    return "PvE"
+end
+UnitFactionGroup = function()
+    return "Horde"
+end
+GetNumBuybackItems = function()
+    return #buybackList
+end
+GetBuybackItemLink = function(i)
+    return "|Hitem:" .. buybackList[i].id .. "|h[x]|h"
+end
+GetBuybackItemInfo = function(i)
+    return "x", 1, 0, buybackList[i].qty
+end
 
 -- Signed, Sealed, Delivered stands in as a recording fake: its own tests cover the send loop itself
 ssd = { open = false, runs = {}, sent = {}, attached = {}, checks = {}, callbacks = {}, imported = false }
 function ssd.fire(event, ...)
-    for _, fn in ipairs(ssd.callbacks[event] or {}) do fn(...) end
+    for _, fn in ipairs(ssd.callbacks[event] or {}) do
+        fn(...)
+    end
 end
-SignedSealedDelivered = { API = {
-    IsMailboxOpen = function() return ssd.open and MailFrame:IsShown() end,
-    IsSendShown = function() return SendMailFrame ~= nil and SendMailFrame:IsShown() end,
-    CanSend = function() if not ssd.open then return false, "Open the mailbox first." end return true end,
-    SendItems = function(to, items, options)
-        local id = #ssd.runs + 1
-        ssd.runs[id] = { to = to, items = items, options = options, mails = {} }
-        return id
-    end,
-    AttachItems = function(items, onDone, options)
-        for _, item in ipairs(items) do
-            local ok = true
-            for _, fn in pairs(ssd.checks) do
-                local answer, reason = fn({ bag = item.bag, slot = item.slot, quantity = item.quantity,
-                    itemID = item.itemID or item.id or C_Container.GetContainerItemID(item.bag, item.slot),
-                    requestedByAddon = options and options.requestedByAddon })
-                if answer == false then ok = false; ssd.fire("ItemHeldBack", nil, item, reason) end
+SignedSealedDelivered = {
+    API = {
+        IsMailboxOpen = function()
+            return ssd.open and MailFrame:IsShown()
+        end,
+        IsSendShown = function()
+            return SendMailFrame ~= nil and SendMailFrame:IsShown()
+        end,
+        CanSend = function()
+            if not ssd.open then
+                return false, "Open the mailbox first."
             end
-            if ok then ssd.attached[#ssd.attached + 1] = item end
-        end
-        if onDone then onDone(#ssd.attached) end
-        return true
-    end,
-    RegisterSendCheck = function(name, fn) ssd.checks[name] = fn end,
-    RegisterCallback = function(event, fn) ssd.callbacks[event] = ssd.callbacks[event] or {}; table.insert(ssd.callbacks[event], fn) end,
-    GetRun = function(id) return ssd.runs[id] end,
-    GetSent = function(filter)
-        if not (filter and filter.itemId) then return ssd.sent end
-        local out = {}
-        for _, m in ipairs(ssd.sent) do
-            for _, a in ipairs(m.attachments or {}) do if a.itemId == filter.itemId then out[#out + 1] = m; break end end
-        end
-        return out
-    end,
-    GetOwnRecipients = function() return ssd.own or {} end,
-    GetInbox = function() return ssd.inbox or {}, ssd.inboxAt end,
-    Collect = function(kinds, options, done)
-        if ssd.collectRefuse then return false, ssd.collectRefuse end
-        ssd.collect = { kinds = kinds, options = options, done = done }
-        return true
-    end,
-    IsCollecting = function() return ssd.collect ~= nil end,
-    SendMoney = function(to, copper) ssd.money = { to = to, copper = copper }; return 99 end,
-    CanMailTo = function(n) if ssd.cantMail and ssd.cantMail[n] then return false, ssd.cantMail[n] end return true end,
-    FullName = function(unit)
-        local first, surname = (UnitNameUnmodified or UnitName)(unit or "player")
-        return surname and surname ~= "" and (first .. " " .. surname) or first
-    end,
-    IsSelf = function(n) return SignedSealedDelivered.API.NameKey(n) == "tester" end,
-    GetRuleset = function() return "PvE" end,
-    GetCharacterKey = function() return "Tester-PvE" end,
-    HasImported = function() return ssd.imported end,
-    OfferImport = function(name, rows, onDone) ssd.offered = rows; ssd.imported = true; onDone(#rows); return true end,
-} }
+            return true
+        end,
+        SendItems = function(to, items, options)
+            local id = #ssd.runs + 1
+            ssd.runs[id] = { to = to, items = items, options = options, mails = {} }
+            return id
+        end,
+        AttachItems = function(items, onDone, options)
+            for _, item in ipairs(items) do
+                local ok = true
+                for _, fn in pairs(ssd.checks) do
+                    local answer, reason = fn({
+                        bag = item.bag,
+                        slot = item.slot,
+                        quantity = item.quantity,
+                        itemID = item.itemID or item.id or C_Container.GetContainerItemID(item.bag, item.slot),
+                        requestedByAddon = options and options.requestedByAddon,
+                    })
+                    if answer == false then
+                        ok = false
+                        ssd.fire("ItemHeldBack", nil, item, reason)
+                    end
+                end
+                if ok then
+                    ssd.attached[#ssd.attached + 1] = item
+                end
+            end
+            if onDone then
+                onDone(#ssd.attached)
+            end
+            return true
+        end,
+        RegisterSendCheck = function(name, fn)
+            ssd.checks[name] = fn
+        end,
+        RegisterCallback = function(event, fn)
+            ssd.callbacks[event] = ssd.callbacks[event] or {}
+            table.insert(ssd.callbacks[event], fn)
+        end,
+        GetRun = function(id)
+            return ssd.runs[id]
+        end,
+        GetSent = function(filter)
+            if not (filter and filter.itemId) then
+                return ssd.sent
+            end
+            local out = {}
+            for _, m in ipairs(ssd.sent) do
+                for _, a in ipairs(m.attachments or {}) do
+                    if a.itemId == filter.itemId then
+                        out[#out + 1] = m
+                        break
+                    end
+                end
+            end
+            return out
+        end,
+        GetOwnRecipients = function()
+            return ssd.own or {}
+        end,
+        GetInbox = function()
+            return ssd.inbox or {}, ssd.inboxAt
+        end,
+        Collect = function(kinds, options, done)
+            if ssd.collectRefuse then
+                return false, ssd.collectRefuse
+            end
+            ssd.collect = { kinds = kinds, options = options, done = done }
+            return true
+        end,
+        IsCollecting = function()
+            return ssd.collect ~= nil
+        end,
+        SendMoney = function(to, copper)
+            ssd.money = { to = to, copper = copper }
+            return 99
+        end,
+        CanMailTo = function(n)
+            if ssd.cantMail and ssd.cantMail[n] then
+                return false, ssd.cantMail[n]
+            end
+            return true
+        end,
+        FullName = function(unit)
+            local first, surname = (UnitNameUnmodified or UnitName)(unit or "player")
+            return surname and surname ~= "" and (first .. " " .. surname) or first
+        end,
+        IsSelf = function(n)
+            return SignedSealedDelivered.API.NameKey(n) == "tester"
+        end,
+        GetRuleset = function()
+            return "PvE"
+        end,
+        GetCharacterKey = function()
+            return "Tester-PvE"
+        end,
+        HasImported = function()
+            return ssd.imported
+        end,
+        OfferImport = function(name, rows, onDone)
+            ssd.offered = rows
+            ssd.imported = true
+            onDone(#rows)
+            return true
+        end,
+    },
+}
 
 assert(loadfile("tests/ssd_names.lua"))()
 
 -- Going Rate stands in as a fake driven by the C_AuctionHouse stubs below: its own tests cover its queue and bait rule.
 -- Items are keyed by item ID alone, as Going Rate keys everything but gear.
 gr = { looks = {}, listeners = {}, stored = {}, postLog = {}, sales = {} }
-UnitFullName = function() return "Tester", "PvE" end
-for _, it in ipairs(bagItems[0]) do gr.stored[it.itemID] = it.ah end
-local function grID(item) return tonumber(item) or tonumber(tostring(item):match("item:(%d+)")) end
-local function grNotify() for _, fn in ipairs(gr.listeners) do fn() end end
+UnitFullName = function()
+    return "Tester", "PvE"
+end
+for _, it in ipairs(bagItems[0]) do
+    gr.stored[it.itemID] = it.ah
+end
+local function grID(item)
+    return tonumber(item) or tonumber(tostring(item):match("item:(%d+)"))
+end
+local function grNotify()
+    for _, fn in ipairs(gr.listeners) do
+        fn()
+    end
+end
 gr.notify = grNotify
 local function grSearch(l)
     l.state, l.attempt = "checking", (l.attempt or 0) + 1
@@ -311,20 +643,39 @@ local function grSearch(l)
 end
 local function grResults(itemID, commodity)
     local l
-    for _, x in pairs(gr.looks) do if x.itemID == itemID and x.state == "checking" then l = x end end
-    if not l then return end
+    for _, x in pairs(gr.looks) do
+        if x.itemID == itemID and x.state == "checking" then
+            l = x
+        end
+    end
+    if not l then
+        return
+    end
     local A = C_AuctionHouse
-    local n = (commodity and A.GetNumCommoditySearchResults or A.GetNumItemSearchResults or function() return 0 end)(itemID) or 0
+    local n = (commodity and A.GetNumCommoditySearchResults or A.GetNumItemSearchResults or function()
+        return 0
+    end)(itemID) or 0
     if n == 0 then
-        if l.attempt < 3 then grSearch(l) else l.state = "none" end
+        if l.attempt < 3 then
+            grSearch(l)
+        else
+            l.state = "none"
+        end
         return grNotify()
     end
     local tiers = {}
     for i = 1, n do
-        local r = commodity and A.GetCommoditySearchResultInfo(itemID, i) or A.GetItemSearchResultInfo({ itemID = itemID }, i)
-        tiers[#tiers + 1] = { unitPrice = r.unitPrice or r.buyoutAmount, quantity = r.quantity or 1, isMine = r.containsOwnerItem or false }
+        local r = commodity and A.GetCommoditySearchResultInfo(itemID, i)
+            or A.GetItemSearchResultInfo({ itemID = itemID }, i)
+        tiers[#tiers + 1] = {
+            unitPrice = r.unitPrice or r.buyoutAmount,
+            quantity = r.quantity or 1,
+            isMine = r.containsOwnerItem or false,
+        }
     end
-    table.sort(tiers, function(a, b) return a.unitPrice < b.unitPrice end)
+    table.sort(tiers, function(a, b)
+        return a.unitPrice < b.unitPrice
+    end)
     l.state, l.tiers, l.observedAt = "ready", tiers, time()
     grNotify()
 end
@@ -334,97 +685,171 @@ grFrame:RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED")
 grFrame:RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED")
 grFrame:RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED")
 grFrame:SetScript("OnEvent", function(_, event, arg)
-    if event == "COMMODITY_SEARCH_RESULTS_UPDATED" then return grResults(arg, true) end
-    if event == "ITEM_SEARCH_RESULTS_UPDATED" then return grResults(arg and arg.itemID, false) end
+    if event == "COMMODITY_SEARCH_RESULTS_UPDATED" then
+        return grResults(arg, true)
+    end
+    if event == "ITEM_SEARCH_RESULTS_UPDATED" then
+        return grResults(arg and arg.itemID, false)
+    end
     local done = gr.confirming
     gr.confirming = nil
-    if done then done(event == "AUCTION_HOUSE_AUCTION_CREATED", "dropped") end
+    if done then
+        done(event == "AUCTION_HOUSE_AUCTION_CREATED", "dropped")
+    end
 end)
 gr.posts = {}
-GoingRate = { API = {
-    IsOpen = function() return gr.open end,
-    CheckItems = function(item, options)
-        gr.checks = gr.checks or {}
-        gr.checks[#gr.checks + 1] = { item = item, options = options }
-        local k = tostring(grID(item))
-        local l = gr.looks[k] or { itemID = grID(item) }
-        gr.looks[k] = l
-        l.attempt = 0
-        grSearch(l)
-        grNotify()
-        return 1
-    end,
-    -- stand-in bait rule: a single listing under half the next price that is not yours
-    -- the stored look from before this visit stands until a check finds listings
-    GetLatestListings = function(item, options)
-        gr.lastBait = options and options.bait
-        local id = grID(item)
-        local l = gr.looks[tostring(id)] or {}
-        local found, at, source = l.tiers, l.observedAt, "check"
-        if not found and gr.stored[id] then
-            found, at, source = { { unitPrice = gr.stored[id], quantity = 10, isMine = false } }, time() - 60, "full"
-        end
-        local tiers = {}
-        for i, t in ipairs(found or {}) do
-            local nextOther
-            for j = i + 1, #found do if not found[j].isMine then nextOther = found[j] break end end
-            tiers[i] = { unitPrice = t.unitPrice, quantity = t.quantity, isMine = t.isMine,
-                isBait = not t.isMine and t.quantity <= 1 and nextOther ~= nil and t.unitPrice * 2 < nextOther.unitPrice }
-        end
-        return { state = l.state or "unchecked", attempt = l.attempt, maxAttempts = 3, tiers = tiers, observedAt = found and at,
-            source = found and source }
-    end,
-    AddListener = function(fn) gr.listeners[#gr.listeners + 1] = fn end,
-    GetPosts = function(item, since, options) gr.lastSeenBy = options and options.seenBy; return gr.postLog end,
-    GetSales = function(item, since, options) return gr.sales end,
-    AddPrices = function(source, market, list, done, options)
-        gr.importOptions = options
-        if gr.syncRefuse then return false, gr.syncRefuse end
-        gr.imports = gr.imports or {}
-        gr.imports[#gr.imports + 1] = { source = source, market = market, list = list }
-        if gr.refuseImport then done(nil, "the player said no") else done(#list) end
-        return true
-    end,
-    CanAct = function()
-        if not gr.open then return false, "Open the auction house first.", "closed" end
-        local A = C_AuctionHouse
-        if A.IsThrottledMessageSystemReady and not A.IsThrottledMessageSystemReady() then return false, "busy", "busy" end
-        if gr.confirming then return false, "confirming", "confirming" end
-        return true
-    end,
-    GetDeposit = function(bag, slot, quantity, hours) return 100 * quantity * hours end,
-    Post = function(bag, slot, quantity, unitPrice, hours, done)
-        local ok, why, reason = GoingRate.API.CanAct()
-        if not ok then return false, why end
-        local loc = { bag = bag, slot = slot }
-        local code = ({ [2] = 1, [8] = 2, [24] = 3 })[hours]
-        gr.posts[#gr.posts + 1] = { bag = bag, slot = slot, quantity = quantity, unitPrice = unitPrice, hours = hours }
-        if C_AuctionHouse.GetItemCommodityStatus(loc) == 2 then
-            C_AuctionHouse.PostCommodity(loc, code, quantity, unitPrice)
-        else
-            C_AuctionHouse.PostItem(loc, code, quantity, nil, unitPrice)
-        end
-        gr.confirming = done
-        return true
-    end,
-} }
+GoingRate = {
+    API = {
+        IsOpen = function()
+            return gr.open
+        end,
+        CheckItems = function(item, options)
+            gr.checks = gr.checks or {}
+            gr.checks[#gr.checks + 1] = { item = item, options = options }
+            local k = tostring(grID(item))
+            local l = gr.looks[k] or { itemID = grID(item) }
+            gr.looks[k] = l
+            l.attempt = 0
+            grSearch(l)
+            grNotify()
+            return 1
+        end,
+        -- stand-in bait rule: a single listing under half the next price that is not yours
+        -- the stored look from before this visit stands until a check finds listings
+        GetLatestListings = function(item, options)
+            gr.lastBait = options and options.bait
+            local id = grID(item)
+            local l = gr.looks[tostring(id)] or {}
+            local found, at, source = l.tiers, l.observedAt, "check"
+            if not found and gr.stored[id] then
+                found, at, source =
+                    { { unitPrice = gr.stored[id], quantity = 10, isMine = false } }, time() - 60, "full"
+            end
+            local tiers = {}
+            for i, t in ipairs(found or {}) do
+                local nextOther
+                for j = i + 1, #found do
+                    if not found[j].isMine then
+                        nextOther = found[j]
+                        break
+                    end
+                end
+                tiers[i] = {
+                    unitPrice = t.unitPrice,
+                    quantity = t.quantity,
+                    isMine = t.isMine,
+                    isBait = not t.isMine
+                        and t.quantity <= 1
+                        and nextOther ~= nil
+                        and t.unitPrice * 2 < nextOther.unitPrice,
+                }
+            end
+            return {
+                state = l.state or "unchecked",
+                attempt = l.attempt,
+                maxAttempts = 3,
+                tiers = tiers,
+                observedAt = found and at,
+                source = found and source,
+            }
+        end,
+        AddListener = function(fn)
+            gr.listeners[#gr.listeners + 1] = fn
+        end,
+        GetPosts = function(item, since, options)
+            gr.lastSeenBy = options and options.seenBy
+            return gr.postLog
+        end,
+        GetSales = function(item, since, options)
+            return gr.sales
+        end,
+        AddPrices = function(source, market, list, done, options)
+            gr.importOptions = options
+            if gr.syncRefuse then
+                return false, gr.syncRefuse
+            end
+            gr.imports = gr.imports or {}
+            gr.imports[#gr.imports + 1] = { source = source, market = market, list = list }
+            if gr.refuseImport then
+                done(nil, "the player said no")
+            else
+                done(#list)
+            end
+            return true
+        end,
+        CanAct = function()
+            if not gr.open then
+                return false, "Open the auction house first.", "closed"
+            end
+            local A = C_AuctionHouse
+            if A.IsThrottledMessageSystemReady and not A.IsThrottledMessageSystemReady() then
+                return false, "busy", "busy"
+            end
+            if gr.confirming then
+                return false, "confirming", "confirming"
+            end
+            return true
+        end,
+        GetDeposit = function(bag, slot, quantity, hours)
+            return 100 * quantity * hours
+        end,
+        Post = function(bag, slot, quantity, unitPrice, hours, done)
+            local ok, why, reason = GoingRate.API.CanAct()
+            if not ok then
+                return false, why
+            end
+            local loc = { bag = bag, slot = slot }
+            local code = ({ [2] = 1, [8] = 2, [24] = 3 })[hours]
+            gr.posts[#gr.posts + 1] =
+                { bag = bag, slot = slot, quantity = quantity, unitPrice = unitPrice, hours = hours }
+            if C_AuctionHouse.GetItemCommodityStatus(loc) == 2 then
+                C_AuctionHouse.PostCommodity(loc, code, quantity, unitPrice)
+            else
+                C_AuctionHouse.PostItem(loc, code, quantity, nil, unitPrice)
+            end
+            gr.confirming = done
+            return true
+        end,
+    },
+}
 
 local ns = {}
-GetCursorInfo = function() return nil end
+GetCursorInfo = function()
+    return nil
+end
 lockedGear = {}
-IsInventoryItemLocked = function(slot) return lockedGear[slot] end
-C_Item.GetItemInfoInstant = function(id) return id, nil, nil, id == 1 and "INVTYPE_HEAD" or "" end
+IsInventoryItemLocked = function(slot)
+    return lockedGear[slot]
+end
+C_Item.GetItemInfoInstant = function(id)
+    return id, nil, nil, id == 1 and "INVTYPE_HEAD" or ""
+end
 local tipHooks = {}
 local linePreCalls = {}
-TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) tipHooks[kind] = fn end,
-    AddLinePreCall = function(kind, fn) linePreCalls[kind] = fn end }
+TooltipDataProcessor = {
+    AddTooltipPostCall = function(kind, fn)
+        tipHooks[kind] = fn
+    end,
+    AddLinePreCall = function(kind, fn)
+        linePreCalls[kind] = fn
+    end,
+}
 Enum = Enum or {}
 Enum.TooltipDataType = { Item = 0 }
 Enum.TooltipDataLineType = { SellPrice = 11 }
 -- the bank window is built with Inventory, as the Activity panel hosts it, so its bag slots need these from the start
 Enum.BagIndex, Enum.BankType = { CharacterBankTab_1 = 6, Characterbanktab = -5 }, { Character = 0 }
-C_Bank = { FetchMaxNumBankTabs = function() return 4 end, FetchPurchasedBankTabData = function() return { {}, {} } end,
-    CanPurchaseBankTab = function() return false end }
+C_Bank = {
+    FetchMaxNumBankTabs = function()
+        return 4
+    end,
+    FetchPurchasedBankTabData = function()
+        return { {}, {} }
+    end,
+    CanPurchaseBankTab = function()
+        return false
+    end,
+}
 -- the game runs Lua 5.1, which has no goto; luajit here would load it and hide the failure
 local tocFiles = {}
 for line in io.lines("GoingForASong.toc") do
@@ -432,7 +857,10 @@ for line in io.lines("GoingForASong.toc") do
     if f then
         tocFiles[#tocFiles + 1] = f
         local src = io.open(f):read("*a")
-        check(not src:find("%f[%w]goto%f[%W]") and not src:find("::[%a_][%w_]*::"), f .. " has no goto, which the game cannot load")
+        check(
+            not src:find("%f[%w]goto%f[%W]") and not src:find("::[%a_][%w_]*::"),
+            f .. " has no goto, which the game cannot load"
+        )
     end
 end
 for _, f in ipairs(tocFiles) do
@@ -447,7 +875,9 @@ local function placeList(key)
     local view, sec = key:match("^([^:]+):?(.*)$")
     local s = A.state()
     s.view, s.open = view, true
-    if sec ~= "" then s.sections[view] = sec end
+    if sec ~= "" then
+        s.sections[view] = sec
+    end
     A.sync()
     ns.updateBags()
     return A.LISTS[key].t
@@ -455,52 +885,104 @@ end
 
 local function fire(event, arg)
     local shows = { MERCHANT_SHOW = "MerchantFrame", MAIL_SHOW = "MailFrame", AUCTION_HOUSE_SHOW = "AuctionHouseFrame" }
-    local hides = { MERCHANT_CLOSED = "MerchantFrame", MAIL_CLOSED = "MailFrame", AUCTION_HOUSE_CLOSED = "AuctionHouseFrame" }
+    local hides =
+        { MERCHANT_CLOSED = "MerchantFrame", MAIL_CLOSED = "MailFrame", AUCTION_HOUSE_CLOSED = "AuctionHouseFrame" }
     if shows[event] then
         _G[shows[event]] = _G[shows[event]] or Frame.new()
         _G[shows[event]]:Show()
     end
-    if hides[event] and _G[hides[event]] then _G[hides[event]]:Hide() end
-    if event == "MAIL_SHOW" then ssd.open = true; ssd.fire("MailboxOpened") end
-    if event == "MAIL_CLOSED" then ssd.open = false; ssd.fire("MailboxClosed", "event") end
-    if event == "AUCTION_HOUSE_SHOW" then gr.open = true end
-    if event == "AUCTION_HOUSE_CLOSED" then gr.open = false end
+    if hides[event] and _G[hides[event]] then
+        _G[hides[event]]:Hide()
+    end
+    if event == "MAIL_SHOW" then
+        ssd.open = true
+        ssd.fire("MailboxOpened")
+    end
+    if event == "MAIL_CLOSED" then
+        ssd.open = false
+        ssd.fire("MailboxClosed", "event")
+    end
+    if event == "AUCTION_HOUSE_SHOW" then
+        gr.open = true
+    end
+    if event == "AUCTION_HOUSE_CLOSED" then
+        gr.open = false
+    end
     for _, fr in ipairs(events[event] or {}) do
-        if fr.scripts.OnEvent then fr.scripts.OnEvent(fr, event, arg) end
+        if fr.scripts.OnEvent then
+            fr.scripts.OnEvent(fr, event, arg)
+        end
     end
     flush()
 end
 
 EUI_Bags = Frame.new()
-SaibaSelloutDB = { rulesets = { ["RP PvP Horde"] = { mailLog = { { t = 1, from = "Tester" } }, auctionLog = { { t = 1 } } },
-    ["PvP Horde"] = { priceHist = {}, priceEach = true }, ["PvP Alliance"] = { priceHist = { [5] = { { t = 1, p = 2 } } }, priceEach = true } },
+SaibaSelloutDB = {
+    rulesets = {
+        ["RP PvP Horde"] = { mailLog = { { t = 1, from = "Tester" } }, auctionLog = { { t = 1 } } },
+        ["PvP Horde"] = { priceHist = {}, priceEach = true },
+        ["PvP Alliance"] = { priceHist = { [5] = { { t = 1, p = 2 } } }, priceEach = true },
+    },
     friendProfessions = { ["mira bell"] = { at = 1, skills = {} } },
-    ignoreAll = { [901] = true }, ignoreExcept = {}, profiles = { Tester = { ignore = { [902] = { untilT = 1 } },
-        opts = { newDesign = true, mailOffer = false }, bags = { area = "gfas:mail", areaBefore = "gfas:recent" } } } }
+    ignoreAll = { [901] = true },
+    ignoreExcept = {},
+    profiles = {
+        Tester = {
+            ignore = { [902] = { untilT = 1 } },
+            opts = { newDesign = true, mailOffer = false },
+            bags = { area = "gfas:mail", areaBefore = "gfas:recent" },
+        },
+    },
+}
 fire("ADDON_LOADED", "GoingForASong")
-check(SaibaSelloutDB.friendProfessions.mirabell and SaibaSelloutDB.friendProfessions["mira bell"] == nil
-    and SaibaSelloutDB.friendKeys == true, "friends' shared professions are re-keyed once by the mail library's name form")
+check(
+    SaibaSelloutDB.friendProfessions.mirabell
+        and SaibaSelloutDB.friendProfessions["mira bell"] == nil
+        and SaibaSelloutDB.friendKeys == true,
+    "friends' shared professions are re-keyed once by the mail library's name form"
+)
 SaibaSelloutDB.friendProfessions = {}
-check(SaibaSelloutDB.protect[901] and SaibaSelloutDB.protect[901].mode == "all" and SaibaSelloutDB.protect[902]
-    and SaibaSelloutDB.protect[902].characters["Tester-PvE"] and SaibaSelloutDB.ignoreAll == nil
-    and SaibaSelloutDB.profiles.Tester.ignore == nil and SaibaSelloutDB.protectRecords, "old protections become one record per item on login")
+check(
+    SaibaSelloutDB.protect[901]
+        and SaibaSelloutDB.protect[901].mode == "all"
+        and SaibaSelloutDB.protect[902]
+        and SaibaSelloutDB.protect[902].characters["Tester-PvE"]
+        and SaibaSelloutDB.ignoreAll == nil
+        and SaibaSelloutDB.profiles.Tester.ignore == nil
+        and SaibaSelloutDB.protectRecords,
+    "old protections become one record per item on login"
+)
 SaibaSelloutDB.protect[901], SaibaSelloutDB.protect[902] = nil, nil
-check(SaibaSelloutDB.rulesets["RPPvP Horde"] and SaibaSelloutDB.rulesets["RP PvP Horde"] == nil
-    and SaibaSelloutDB.rulesetWords == true, "rulesets saved under the old words move to the mail library's words once")
-check(SaibaSelloutDB.rulesets["PvP Horde"].priceHist == nil and SaibaSelloutDB.rulesets["PvP Alliance"].priceHist == nil,
-    "old saved prices are dropped on login: prices live in Going Rate")
+check(
+    SaibaSelloutDB.rulesets["RPPvP Horde"]
+        and SaibaSelloutDB.rulesets["RP PvP Horde"] == nil
+        and SaibaSelloutDB.rulesetWords == true,
+    "rulesets saved under the old words move to the mail library's words once"
+)
+check(
+    SaibaSelloutDB.rulesets["PvP Horde"].priceHist == nil and SaibaSelloutDB.rulesets["PvP Alliance"].priceHist == nil,
+    "old saved prices are dropped on login: prices live in Going Rate"
+)
 check(SaibaSelloutDB.rulesets["PvE Horde"].priceHist == nil, "a new market starts with no price table")
 check(SaibaSelloutDB.rulesets["RPPvP Horde"].auctionLog == nil, "the old auction log is dropped on load")
-check(ns.db().opts.newDesign == nil and ns.db().opts.mailOffer == nil and ns.db().bags.area == nil and ns.db().bags.areaBefore == nil,
-    "the old layout's keys go on load, and a place's view is left for the bag list")
+check(
+    ns.db().opts.newDesign == nil
+        and ns.db().opts.mailOffer == nil
+        and ns.db().bags.area == nil
+        and ns.db().bags.areaBefore == nil,
+    "the old layout's keys go on load, and a place's view is left for the bag list"
+)
 check(#SaibaSelloutDB.rulesets["RPPvP Horde"].mailLog == 1, "the old mail log stays until the mail library has a copy")
-SaibaSelloutDB.rulesets["RPPvP Horde"], SaibaSelloutDB.rulesets["PvP Horde"], SaibaSelloutDB.rulesets["PvP Alliance"] = nil, nil, nil
+SaibaSelloutDB.rulesets["RPPvP Horde"], SaibaSelloutDB.rulesets["PvP Horde"], SaibaSelloutDB.rulesets["PvP Alliance"] =
+    nil, nil, nil
 check(SaibaSelloutDB and ns.db().opts.grayOn == true, "defaults filled, gray selling on")
 local realPrint0 = print
 print = function() end
 fire("PLAYER_LOGIN")
 print = realPrint0
-if scanFire then scanFire() end
+if scanFire then
+    scanFire()
+end
 EUI_Bags:Show()
 check(GoingForASongBags and GoingForASongBags:IsShown(), "bag window opens with EllesmereUI's bags")
 EUI_Bags:Hide()
@@ -512,7 +994,9 @@ check(#catListeners == 1, "listens to Songbook")
 do
     local API = SignedSealedDelivered.API
     local saved = API.GetRuleset
-    API.GetRuleset = function() return "RPPvP" end
+    API.GetRuleset = function()
+        return "RPPvP"
+    end
     check(ns.rulesetName() == "RPPvP" and ns.ruleKey() == "RPPvP Horde", "the ruleset word is the mail library's")
     API.GetRuleset = saved
 end
@@ -524,42 +1008,69 @@ do
     check(B.frame and B.frame:IsShown(), "/gfas bags opens the bag window")
     local realColors, realName = RAID_CLASS_COLORS, UnitNameUnmodified
     RAID_CLASS_COLORS = { DRUID = { colorStr = "ffff7c0a" } }
-    UnitNameUnmodified = function() return "Crawler", "Smith" end
+    UnitNameUnmodified = function()
+        return "Crawler", "Smith"
+    end
     check(B.ownerName() == "|cffff7c0aCrawler Smith|r", "the title has the full name in the class colour")
     RAID_CLASS_COLORS, UnitNameUnmodified = realColors, realName
     check(#B.entries == 5, "the bag window reads every slot")
     local kinds, names = {}, {}
     for _, rec in ipairs(B.data) do
         kinds[#kinds + 1] = rec.kind
-        if rec.kind ~= "item" then names[#names + 1] = rec.node.key end
+        if rec.kind ~= "item" then
+            names[#names + 1] = rec.node.key
+        end
     end
     check(B.data[1] and B.data[1].kind ~= "item", "the list starts with a header")
     check(not table.concat(names, ","):find("gfas:set", 1, true), "Gear Sets is not part of All Items")
     local setButton
     -- the sidebar scrolls, so the set's entry may sit below the fold
     for _ = 1, 10 do
-        for _, b in ipairs(B.sideButtons) do if b:IsShown() and b.key == "gfas:set:7" then setButton = b end end
-        if setButton then break end
+        for _, b in ipairs(B.sideButtons) do
+            if b:IsShown() and b.key == "gfas:set:7" then
+                setButton = b
+            end
+        end
+        if setButton then
+            break
+        end
         B.scrollSide(1)
     end
     check(setButton and setButton.name == "Feral", "each equipment set has its own sidebar entry")
     if setButton then
         setButton:GetScript("OnClick")(setButton)
-        check(B.data[2].node.name == "Feral" and B.data[3].e.itemID == 2, "a set shows the items in it, under Gear Sets")
+        check(
+            B.data[2].node.name == "Feral" and B.data[3].e.itemID == 2,
+            "a set shows the items in it, under Gear Sets"
+        )
         ns.db().bags.selected = nil
         ns.updateBags()
     end
     local shown = 0
-    for _, r in ipairs(B.rows or {}) do if r:IsShown() then shown = shown + 1 end end
+    for _, r in ipairs(B.rows or {}) do
+        if r:IsShown() then
+            shown = shown + 1
+        end
+    end
     check(shown > 0, "rows are drawn")
     local cat
-    for _, b in ipairs(B.sideButtons) do local k = rawget(b, "key") if k and not k:find("^gfas:") then cat = cat or b end end
+    for _, b in ipairs(B.sideButtons) do
+        local k = rawget(b, "key")
+        if k and not k:find("^gfas:") then
+            cat = cat or b
+        end
+    end
     cat:GetScript("OnClick")(cat)
     check(ns.db().bags.selected == cat.key, "a sidebar click selects that category")
     check(#B.data < #kinds, "and the list narrows to it")
     ns.db().bags.selected = nil
     local hdr
-    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec.kind ~= "item" then hdr = r break end end
+    for _, r in ipairs(B.rows) do
+        if r:IsShown() and r.rec.kind ~= "item" then
+            hdr = r
+            break
+        end
+    end
     B.onRowClick(hdr, "LeftButton")
     check(ns.db().bags.collapsed[hdr.rec.node.key] == true, "clicking a header folds it")
     B.onRowClick(hdr, "LeftButton")
@@ -568,9 +1079,14 @@ do
     B.chevronButton:GetScript("OnClick")()
     check(ns.db().bags.rail == true, "the chevron folds the sidebar")
     B.chevronButton:GetScript("OnClick")()
-    B.search:SetText("silk"); B.search:GetScript("OnTextChanged")(B.search, true)
+    B.search:SetText("silk")
+    B.search:GetScript("OnTextChanged")(B.search, true)
     local items = 0
-    for _, rec in ipairs(B.data) do if rec.kind == "item" then items = items + 1 end end
+    for _, rec in ipairs(B.data) do
+        if rec.kind == "item" then
+            items = items + 1
+        end
+    end
     check(items == 1, "search narrows the list")
     check(B.search.clear:IsShown(), "a search with text shows its clear X")
     B.search.clear:GetScript("OnClick")(B.search.clear)
@@ -586,23 +1102,35 @@ check(used[3] == true, "gray item sold on open")
 check(#ns.db().sold >= 1 and ns.db().sold[1].how == "Gray", "gray sale recorded in history")
 do
     local by = {}
-    for _, e in ipairs(ns.entries) do by[e.itemID] = e end
+    for _, e in ipairs(ns.entries) do
+        by[e.itemID] = e
+    end
     check(by[2].category == "armor" and by[2].inSet, "gear in an equipment set keeps its category")
     check(by[1].category == "armor" and by[1].categoryName == "Armor", "other items take Songbook's key and name")
     check(by[5].category == nil, "an item still loading has no category yet")
     runeLoaded = true
     catListeners[1](5)
-    for _, e in ipairs(ns.entries) do by[e.itemID] = e end
+    for _, e in ipairs(ns.entries) do
+        by[e.itemID] = e
+    end
     check(by[5].category == "miscellaneous", "it gets one when Songbook says it has loaded")
 end
 
 -- recommendation: Silk Robe and Linen Cloth say vendor at 20%, Smoldering Rune says auction
 local says = {}
-for _, e in ipairs(ns.entries) do says[e.name] = ns.recommendation(e) end
-check(says["Silk Robe"] == "vendor", "rune says vendor"); check(says["Linen Cloth"] == "vendor", "linen says vendor"); check(says["Smoldering Rune"] == "auction", "rune says auction")
+for _, e in ipairs(ns.entries) do
+    says[e.name] = ns.recommendation(e)
+end
+check(says["Silk Robe"] == "vendor", "rune says vendor")
+check(says["Linen Cloth"] == "vendor", "linen says vendor")
+check(says["Smoldering Rune"] == "auction", "rune says auction")
 
 local function entry(name)
-    for _, e in ipairs(ns.entries) do if e.name == name then return e end end
+    for _, e in ipairs(ns.entries) do
+        if e.name == name then
+            return e
+        end
+    end
 end
 
 -- the Auto-Sell List never takes a gear set item
@@ -617,12 +1145,15 @@ do
 end
 
 -- Linen Cloth sells on the next visit
-fire("MERCHANT_CLOSED"); used[1] = nil
+fire("MERCHANT_CLOSED")
+used[1] = nil
 fire("MERCHANT_SHOW")
 check(used[1] == true, "auto-sell list sold on open")
 
-fire("MERCHANT_CLOSED"); used = {}
-SaibaSelloutDB.protect = {}; ns.db().auto = {}
+fire("MERCHANT_CLOSED")
+used = {}
+SaibaSelloutDB.protect = {}
+ns.db().auto = {}
 ns.db().opts.grayOn = false
 fire("MERCHANT_SHOW")
 
@@ -630,9 +1161,18 @@ fire("MERCHANT_SHOW")
 do
     local b = Frame.new()
     b.enabled = true
-    function b:Enable() self.enabled = true; if hooked.Enable then hooked.Enable(self) end end
-    function b:Disable() self.enabled = false end
-    function b:SetMotionScriptsWhileDisabled(on) self.motion = on end
+    function b:Enable()
+        self.enabled = true
+        if hooked.Enable then
+            hooked.Enable(self)
+        end
+    end
+    function b:Disable()
+        self.enabled = false
+    end
+    function b:SetMotionScriptsWhileDisabled(on)
+        self.motion = on
+    end
     MerchantSellAllJunkButton = b
     ns.Logic.setIgnored(ns.db(), 3, true)
     fire("MERCHANT_CLOSED")
@@ -665,8 +1205,12 @@ do
     SaibaSelloutDB.protect[4] = { mode = "all", characters = {} }
     check(d.ignore[4] == true, "protected for every character is protected here")
     ns.Logic.setIgnored(d, 4, false)
-    check(d.ignore[4] == nil and SaibaSelloutDB.protect[4].mode == "all" and SaibaSelloutDB.protect[4].characters["Tester-PvE"],
-        "Unprotect here lifts it only on this character, by its character key")
+    check(
+        d.ignore[4] == nil
+            and SaibaSelloutDB.protect[4].mode == "all"
+            and SaibaSelloutDB.protect[4].characters["Tester-PvE"],
+        "Unprotect here lifts it only on this character, by its character key"
+    )
     ns.Logic.setIgnored(d, 4, true)
     ns.Logic.setIgnoreScope(d, 4, "none", d.charName)
     check(d.ignore[4] == nil and SaibaSelloutDB.protect[4] == nil, "and it can be lifted for all characters")
@@ -679,10 +1223,13 @@ used = {}
 ns.Logic.addMailRecipient(ns.db(), 5, "Kyun", nil, false)
 ns.db().queue[5] = "mail"
 local bagsWereShown = ns.bags.frame:IsShown()
-if not bagsWereShown then ns.toggleBags() end
+if not bagsWereShown then
+    ns.toggleBags()
+end
 fire("MAIL_SHOW")
 check(ns.where() == "mail", "mailbox open")
-AuctionHouseFrame = Frame.new(); AuctionHouseFrame:Hide()
+AuctionHouseFrame = Frame.new()
+AuctionHouseFrame:Hide()
 ns.ahOpen = true
 check(ns.where() == "mail", "a stale auction house flag is ignored once its frame is gone")
 ns.ahOpen = false
@@ -694,49 +1241,78 @@ do
     local g = B.mailGroups and B.mailGroups[1]
     check(g and g.name == "Kyun" and g.items[1].row.itemID == 5, "queued mail is grouped under who gets it")
     local head = false
-    for _, rec in ipairs(send.data) do if rec.kind == "parent" and rec.node.name == "To Kyun" then head = true end end
+    for _, rec in ipairs(send.data) do
+        if rec.kind == "parent" and rec.node.name == "To Kyun" then
+            head = true
+        end
+    end
     check(head, "with a To Kyun header")
     local p = ns.mailPanel
     check(p and p:IsShown() and p.to:GetText() == "Kyun", "the Send panel fills in who it goes to")
-    ssd.own = { "KYUN-RPPvP" }; ns.paintMailPanel()
+    ssd.own = { "KYUN-RPPvP" }
+    ns.paintMailPanel()
     check(rawget(p.why, "text") == "Kyun, your character.", "the panel says when it goes to your own character")
     do
         local sentWas = ssd.sent
         ssd.own, ssd.sent = { "Crawler Christ" }, { { recipientName = "CrawlerChrist-RPPvP" } }
         local n = 0
-        for _, c in ipairs(ns.nameCandidates()) do if c.name:lower():find("^crawler") then n = n + 1 end end
+        for _, c in ipairs(ns.nameCandidates()) do
+            if c.name:lower():find("^crawler") then
+                n = n + 1
+            end
+        end
         check(n == 1, "a name is suggested once however its spaces and suffix are written")
         ssd.sent = { { recipientName = "CrawlerChrist-RPPvP", attachments = { { itemId = 7 } } } }
         ns.openMailPick({ itemID = 7, name = "Thing", count = 1 }, nil, false)
         n = 0
-        for _, r in ipairs(ns.mailPick.rows) do if r:IsShown() and r.name and r.name:lower():find("^crawler") then n = n + 1 end end
+        for _, r in ipairs(ns.mailPick.rows) do
+            if r:IsShown() and r.name and r.name:lower():find("^crawler") then
+                n = n + 1
+            end
+        end
         check(n == 1, "and Mail to lists them once")
         ns.mailPick:Hide()
         ssd.sent = sentWas
     end
     ssd.own = { "Crawlersmith" }
     ssd.cantMail = { Pvpalt = "That is your character on another ruleset; mail does not cross rulesets." }
-    p.to:SetText("Pvpalt"); ns.paintMailPanel()
-    check(rawget(p.send, "enabled") == false and (rawget(p.status, "text") or ""):match("another ruleset"), "a character that cannot get your mail is named in red, with the library's reason, and Send stays off")
-    p.to:SetText("Crawlersmith"); ns.paintMailPanel()
+    p.to:SetText("Pvpalt")
+    ns.paintMailPanel()
+    check(
+        rawget(p.send, "enabled") == false and (rawget(p.status, "text") or ""):match("another ruleset"),
+        "a character that cannot get your mail is named in red, with the library's reason, and Send stays off"
+    )
+    p.to:SetText("Crawlersmith")
+    ns.paintMailPanel()
     p.codBtn:GetScript("OnClick")(p.codBtn)
     check(not p.cod, "COD is off for your own characters")
     p.to:GetScript("OnTextChanged")(p.to, true)
-    p.to:SetText("Cra"); p.to:GetScript("OnTextChanged")(p.to, true)
-    check(p.suggest:IsShown() and p.suggest.rows[1].name == "Crawlersmith" and p.suggest.rows[1].why:GetText() == "your character",
-        "typing a name suggests who it could be, saying why")
+    p.to:SetText("Cra")
+    p.to:GetScript("OnTextChanged")(p.to, true)
+    check(
+        p.suggest:IsShown()
+            and p.suggest.rows[1].name == "Crawlersmith"
+            and p.suggest.rows[1].why:GetText() == "your character",
+        "typing a name suggests who it could be, saying why"
+    )
     p.suggest.rows[1]:GetScript("OnClick")(p.suggest.rows[1])
     ssd.own = { "Crawlersmith", "Pvpalt" }
-    p.to:SetText("P"); p.to:GetScript("OnTextChanged")(p.to, true)
+    p.to:SetText("P")
+    p.to:GetScript("OnTextChanged")(p.to, true)
     check(not p.suggest:IsShown(), "a character mail cannot reach is not suggested at all")
     ns.openMailPick({ itemID = 7, name = "Thing", count = 1 }, nil, false)
     local listed = {}
-    for _, r in ipairs(ns.mailPick.rows) do if r:IsShown() and r.name then listed[#listed + 1] = r.name end end
+    for _, r in ipairs(ns.mailPick.rows) do
+        if r:IsShown() and r.name then
+            listed[#listed + 1] = r.name
+        end
+    end
     check(table.concat(listed, ",") == "Crawlersmith", "and Mail to lists only who mail can reach")
     ns.mailPick:Hide()
     ssd.own = { "Crawlersmith" }
     ssd.cantMail = nil
-    p.to:SetText("Kyun"); ns.paintMailPanel()
+    p.to:SetText("Kyun")
+    ns.paintMailPanel()
     p.codBtn:GetScript("OnClick")(p.codBtn)
     p.coins[2]:SetText("50")
     check(p.cod and ns.mailCoins(p) == 5000, "COD takes a price in the coin boxes")
@@ -744,15 +1320,23 @@ do
     check(ns.mailCoins(p) == 5001 and p.coins[3]:GetText() == "1", "copper up adds a copper")
     p.coins[3]:GetScript("OnMouseWheel")(p.coins[3], -1)
     p.coins[3]:GetScript("OnMouseWheel")(p.coins[3], -1)
-    check(ns.mailCoins(p) == 4999 and p.coins[2]:GetText() == "49" and p.coins[3]:GetText() == "99",
-        "the wheel steps copper down, borrowing a silver")
+    check(
+        ns.mailCoins(p) == 4999 and p.coins[2]:GetText() == "49" and p.coins[3]:GetText() == "99",
+        "the wheel steps copper down, borrowing a silver"
+    )
     p.coins[2].up:GetScript("OnClick")(p.coins[2].up)
     check(ns.mailCoins(p) == 5099, "silver up adds a silver")
-    for _ = 1, 3 do p.coins[1].down:GetScript("OnClick")(p.coins[1].down) end
+    for _ = 1, 3 do
+        p.coins[1].down:GetScript("OnClick")(p.coins[1].down)
+    end
     check(ns.mailCoins(p) == 0 and p.coins[2]:GetText() == "", "gold down stops at nothing")
     p.coins[2]:SetText("50")
     local held5 = 0
-    for _, e in ipairs(ns.entries) do if e.itemID == 5 then held5 = held5 + e.count end end
+    for _, e in ipairs(ns.entries) do
+        if e.itemID == 5 then
+            held5 = held5 + e.count
+        end
+    end
     p.send:GetScript("OnClick")(p.send)
     check(ssd.runs[ns.mailSending].options.codCopper == 5000, "and the mail goes cash on delivery")
     local codRun = ns.mailSending
@@ -763,13 +1347,20 @@ do
     p.send:GetScript("OnClick")(p.send)
     local runId = ns.mailSending
     local run = runId and ssd.runs[runId]
-    check(run and run.options.moneyCopper == 10000 and not run.options.codCopper and ssd.money == nil, "money goes in the same run as the items")
-    check(run and run.to == "Kyun" and run.options.requestedByAddon == "GoingForASong" and run.items[1].quantity > 0,
-        "Send asks the library to send it to them")
+    check(
+        run and run.options.moneyCopper == 10000 and not run.options.codCopper and ssd.money == nil,
+        "money goes in the same run as the items"
+    )
+    check(
+        run and run.to == "Kyun" and run.options.requestedByAddon == "GoingForASong" and run.items[1].quantity > 0,
+        "Send asks the library to send it to them"
+    )
     run.mails[1] = { attachments = { { itemId = 5, quantity = held5, itemLink = "|Hitem:5|h[x]|h" } } }
     ssd.fire("MailSent", runId, 1)
-    check(ns.db().queue[5] == nil and #ns.Logic.mailRecipients(ns.db(), 5) == 0,
-        "a Once item and a one-off pick go once all of it has been mailed")
+    check(
+        ns.db().queue[5] == nil and #ns.Logic.mailRecipients(ns.db(), 5) == 0,
+        "a Once item and a one-off pick go once all of it has been mailed"
+    )
     p.status:SetText("Sending...")
     ssd.fire("RunFinished", runId, "done")
     check(ns.mailSending == nil, "and Send is ready for the next")
@@ -786,10 +1377,21 @@ do
     d.queue[1] = "once"
     local send = placeList("mail:Send")
     local g
-    for _, x in ipairs(B.mailGroups) do if x.forPost then g = x end end
-    check(g and g.name == "Alt" and g.items[1].row.itemID == 1, "what is queued for Auction is grouped for the auction character")
+    for _, x in ipairs(B.mailGroups) do
+        if x.forPost then
+            g = x
+        end
+    end
+    check(
+        g and g.name == "Alt" and g.items[1].row.itemID == 1,
+        "what is queued for Auction is grouped for the auction character"
+    )
     local head = false
-    for _, rec in ipairs(send.data) do if rec.kind == "parent" and rec.node.name == "To Alt (to post)" then head = true end end
+    for _, rec in ipairs(send.data) do
+        if rec.kind == "parent" and rec.node.name == "To Alt (to post)" then
+            head = true
+        end
+    end
     check(head, "under a To Alt (to post) header")
     -- the Send panel shows the first mail's attachments; a click takes one out for this mail only
     ns.mailSkip = 0
@@ -797,23 +1399,39 @@ do
     for i = 1, 5 do
         ns.paintMailPanel()
         panelG = select(1, ns.mailAsSent(B.mailGroups[((ns.mailSkip or 0) % #B.mailGroups) + 1]))
-        if panelG.forPost then break end
+        if panelG.forPost then
+            break
+        end
         ns.mailSkip = (ns.mailSkip or 0) + 1
     end
     local sp = ns.mailPanel
     check(sp.slots[1].item and sp.slots[1].item.itemID == 1, "the Send panel shows what goes in the mail, in its slots")
     sp.slots[1]:GetScript("OnClick")(sp.slots[1])
     ns.paintMailPanel()
-    check(rawget(sp.slots[1], "item") == nil and d.queue[1] == "once", "clicking a slot takes it out of this mail, and it stays queued")
+    check(
+        rawget(sp.slots[1], "item") == nil and d.queue[1] == "once",
+        "clicking a slot takes it out of this mail, and it stays queued"
+    )
     local extraRow
-    for _, r in ipairs(send.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.itemID == 1 and not r.rec.stack then extraRow = r end end
+    for _, r in ipairs(send.rows) do
+        if r:IsShown() and r.rec and r.rec.e and r.rec.e.itemID == 1 and not r.rec.stack then
+            extraRow = r
+        end
+    end
     extraRow:GetScript("OnClick")(extraRow, "RightButton")
     ns.paintMailPanel()
-    check(rawget(sp.slots[1], "item") and sp.slots[1].item.itemID == 1, "right-clicking a row in Mail puts it in the mail being filled")
+    check(
+        rawget(sp.slots[1], "item") and sp.slots[1].item.itemID == 1,
+        "right-clicking a row in Mail puts it in the mail being filled"
+    )
     ns.mailOut, ns.mailExtra = {}, {}
     ns.mailSkip = nil
     local held1 = 0
-    for _, e in ipairs(ns.entries) do if e.itemID == 1 then held1 = held1 + e.count end end
+    for _, e in ipairs(ns.entries) do
+        if e.itemID == 1 then
+            held1 = held1 + e.count
+        end
+    end
     local runId = ns.sendGroup(g)
     check(runId and ssd.runs[runId].to == "Alt", "Send mails it to the auction character")
     ssd.runs[runId].mails[1] = { attachments = { { itemId = 1, quantity = held1, itemLink = "|Hitem:1|h[x]|h" } } }
@@ -821,8 +1439,10 @@ do
     check(d.queue[1] == nil, "a Once Auction item leaves the queue once all of it is mailed")
     ssd.fire("RunFinished", runId, "done")
     ns.openMailPick(entry("Linen Cloth"), nil, false)
-    check(ns.mailPick.rows[1].name == "Alt" and ns.mailPick.rows[1].why:GetText() == "your auction character",
-        "the auction character is first in Mail to")
+    check(
+        ns.mailPick.rows[1].name == "Alt" and ns.mailPick.rows[1].why:GetText() == "your auction character",
+        "the auction character is first in Mail to"
+    )
     check(rawget(ns.mailPick.search, "numeric") == false, "the Mail to search takes letters")
     ns.mailPick:Hide()
     d.queue[1], d.opts.mailTo = qWas, ""
@@ -830,54 +1450,134 @@ end
 do
     local B = ns.bags
     ssd.inbox = {
-        { receivedMailId = 1, senderName = "Auction House", subject = "Auction successful: Copper Bar", kind = "auction",
-            auction = { kind = "sold", itemName = "Copper Bar", quantity = 3 }, firstSeenAt = time() - 3600,
-            moneyCopper = 9287, moneyLeftCopper = 9287, expiresAt = time() + 29 * 86400, attachments = {} },
-        { receivedMailId = 2, kind = "player", senderName = "Mira", subject = "herbs", moneyLeftCopper = 0, expiresAt = time() + 2 * 86400,
-            attachments = { { slotIndex = 1, itemLink = "|Hitem:5|h[x]|h", quantity = 20 } } },
-        { receivedMailId = 3, kind = "cod", senderName = "Tidepods", subject = "your order", codCopper = 10000, moneyLeftCopper = 0,
-            expiresAt = time() + 86400, attachments = { { slotIndex = 1, itemLink = "|Hitem:5|h[x]|h", quantity = 1 } } },
-        { receivedMailId = 4, kind = "player", senderName = "Bob", subject = "thanks", moneyLeftCopper = 0, expiresAt = time() + 86400, attachments = {} },
-        { receivedMailId = 5, kind = "own", senderName = "Crawler Christ", subject = "hi", moneyLeftCopper = 0, expiresAt = time() + 20 * 86400,
-            attachments = {} },
-        { receivedMailId = 6, senderName = "Customer Support", subject = "ticket", moneyLeftCopper = 0,
-            expiresAt = time() + 20 * 86400, attachments = {}, kind = "game" },
+        {
+            receivedMailId = 1,
+            senderName = "Auction House",
+            subject = "Auction successful: Copper Bar",
+            kind = "auction",
+            auction = { kind = "sold", itemName = "Copper Bar", quantity = 3 },
+            firstSeenAt = time() - 3600,
+            moneyCopper = 9287,
+            moneyLeftCopper = 9287,
+            expiresAt = time() + 29 * 86400,
+            attachments = {},
+        },
+        {
+            receivedMailId = 2,
+            kind = "player",
+            senderName = "Mira",
+            subject = "herbs",
+            moneyLeftCopper = 0,
+            expiresAt = time() + 2 * 86400,
+            attachments = { { slotIndex = 1, itemLink = "|Hitem:5|h[x]|h", quantity = 20 } },
+        },
+        {
+            receivedMailId = 3,
+            kind = "cod",
+            senderName = "Tidepods",
+            subject = "your order",
+            codCopper = 10000,
+            moneyLeftCopper = 0,
+            expiresAt = time() + 86400,
+            attachments = { { slotIndex = 1, itemLink = "|Hitem:5|h[x]|h", quantity = 1 } },
+        },
+        {
+            receivedMailId = 4,
+            kind = "player",
+            senderName = "Bob",
+            subject = "thanks",
+            moneyLeftCopper = 0,
+            expiresAt = time() + 86400,
+            attachments = {},
+        },
+        {
+            receivedMailId = 5,
+            kind = "own",
+            senderName = "Crawler Christ",
+            subject = "hi",
+            moneyLeftCopper = 0,
+            expiresAt = time() + 20 * 86400,
+            attachments = {},
+        },
+        {
+            receivedMailId = 6,
+            senderName = "Customer Support",
+            subject = "ticket",
+            moneyLeftCopper = 0,
+            expiresAt = time() + 20 * 86400,
+            attachments = {},
+            kind = "game",
+        },
     }
     local took = {}
-    TakeInboxMoney = function(i) took[#took + 1] = "money" .. ssd.inbox[i].receivedMailId; ssd.inbox[i].moneyLeftCopper = 0 end
-    TakeInboxItem = function(i, j) took[#took + 1] = "item" .. ssd.inbox[i].receivedMailId; ssd.inbox[i].attachments[j].takenAt = 1 end
+    TakeInboxMoney = function(i)
+        took[#took + 1] = "money" .. ssd.inbox[i].receivedMailId
+        ssd.inbox[i].moneyLeftCopper = 0
+    end
+    TakeInboxItem = function(i, j)
+        took[#took + 1] = "item" .. ssd.inbox[i].receivedMailId
+        ssd.inbox[i].attachments[j].takenAt = 1
+    end
     local realFree = C_Container.GetContainerNumFreeSlots
-    C_Container.GetContainerNumFreeSlots = function() return 5 end
+    C_Container.GetContainerNumFreeSlots = function()
+        return 5
+    end
     fire("MAIL_CLOSED")
     fire("MAIL_SHOW")
     ssd.fire("InboxChanged")
     ns.updateBags()
-    check(ns.activity.state().view == "mail" and ns.activity.state().sections.mail == "Inbox",
-        "the mailbox opens Activity on the Inbox, not the Send tab last used there")
+    check(
+        ns.activity.state().view == "mail" and ns.activity.state().sections.mail == "Inbox",
+        "the mailbox opens Activity on the Inbox, not the Send tab last used there"
+    )
     local inboxList = placeList("mail:Inbox")
     local heads = {}
-    for _, rec in ipairs(inboxList.data) do if rec.kind == "parent" then heads[#heads + 1] = rec.node.name end end
+    for _, rec in ipairs(inboxList.data) do
+        if rec.kind == "parent" then
+            heads[#heads + 1] = rec.node.name
+        end
+    end
     check(table.concat(heads, ",") == "Auctions sold,From players,COD,From the game", "mail is grouped by kind")
     local soldRow = inboxList.data[2]
-    check(soldRow.name:find("Copper Bar x3", 1, true) and math.abs(soldRow.t - (time() - 3600)) <= 1,
-        "a sale says which item sold, and When is when the mail was first seen, not when it expires")
+    check(
+        soldRow.name:find("Copper Bar x3", 1, true) and math.abs(soldRow.t - (time() - 3600)) <= 1,
+        "a sale says which item sold, and When is when the mail was first seen, not when it expires"
+    )
     local titles = {}
-    for _, fs in pairs(inboxList.heads or {}) do if fs:GetText() ~= "" then titles[#titles + 1] = fs:GetText() end end
+    for _, fs in pairs(inboxList.heads or {}) do
+        if fs:GetText() ~= "" then
+            titles[#titles + 1] = fs:GetText()
+        end
+    end
     table.sort(titles)
-    check(table.concat(titles, ",") == "Count,Gold,How,Seen", "the Inbox has Count, How, Seen and Gold and leaves the rest to the name")
+    check(
+        table.concat(titles, ",") == "Count,Gold,How,Seen",
+        "the Inbox has Count, How, Seen and Gold and leaves the rest to the name"
+    )
     local kindOfName = {}
     local under
     for _, rec in ipairs(inboxList.data) do
-        if rec.kind == "parent" then under = rec.node.name elseif rec.mail then kindOfName[rec.mail.senderName] = under end
+        if rec.kind == "parent" then
+            under = rec.node.name
+        elseif rec.mail then
+            kindOfName[rec.mail.senderName] = under
+        end
     end
-    check(kindOfName["Crawler Christ"] == "From players" and kindOfName["Customer Support"] == "From the game",
-        "the library's kinds place the mail: your own characters' mail with players, the game's under From the game")
+    check(
+        kindOfName["Crawler Christ"] == "From players" and kindOfName["Customer Support"] == "From the game",
+        "the library's kinds place the mail: your own characters' mail with players, the game's under From the game"
+    )
     local p = ns.inboxPanel
-    check(p and p:IsShown() and p.summary:GetText():match("^6 mails, 3 expire within 3 days"), "the Inbox panel sums it up")
+    check(
+        p and p:IsShown() and p.summary:GetText():match("^6 mails, 3 expire within 3 days"),
+        "the Inbox panel sums it up"
+    )
     p.openAll:GetScript("OnClick")(p.openAll)
     local c = ssd.collect
-    check(c and table.concat(c.kinds, ",") == "auction,own,player,game" and c.options.keepFree == 2 and #took == 0,
-        "Open All asks the library to collect every kind but COD, keeping 2 bag slots free")
+    check(
+        c and table.concat(c.kinds, ",") == "auction,own,player,game" and c.options.keepFree == 2 and #took == 0,
+        "Open All asks the library to collect every kind but COD, keeping 2 bag slots free"
+    )
     check(p.note:GetText() == "Taking...", "and says it is taking while it runs")
     ssd.collect = nil
     c.done({ reason = "Bags full: items left in the mail; gold was still taken." })
@@ -893,7 +1593,10 @@ do
     ssd.collect = nil
     ns.inboxFilter = "cod"
     ns.paintInboxPanel()
-    check(p.matching.enabled == false and p.matching.text:GetText() == "COD mail is taken by hand", "on COD it is off, as collecting never pays")
+    check(
+        p.matching.enabled == false and p.matching.text:GetText() == "COD mail is taken by hand",
+        "on COD it is off, as collecting never pays"
+    )
     ns.inboxFilter = nil
     ns.paintInboxPanel()
     check(p.matching.text:GetText() == "Take Matching: pick a kind above", "with All picked it says how to use it")
@@ -903,42 +1606,71 @@ do
     ssd.collectRefuse, p.lastWhy = nil, nil
     took = {}
     local codRow
-    for _, rec in ipairs(inboxList.data) do if rec.mail and rec.mail.receivedMailId == 3 then codRow = rec end end
+    for _, rec in ipairs(inboxList.data) do
+        if rec.mail and rec.mail.receivedMailId == 3 then
+            codRow = rec
+        end
+    end
     local asked
     local realShow = StaticPopup_Show
-    StaticPopup_Show = function(which, text) asked = which .. ":" .. text end
+    StaticPopup_Show = function(which, text)
+        asked = which .. ":" .. text
+    end
     local readText = {}
-    GetInboxText = function(i) readText[#readText + 1] = ssd.inbox[i].receivedMailId; return "pay up  please" end
+    GetInboxText = function(i)
+        readText[#readText + 1] = ssd.inbox[i].receivedMailId
+        return "pay up  please"
+    end
     ns.inboxClick(codRow, "LeftButton", B.frame)
     check(asked == nil and #took == 0 and ns.inboxOpen[3], "clicking a mail opens it, taking nothing")
     ns.updateBags()
     local letter, att
     for _, rec in ipairs(inboxList.data) do
-        if rec.mail and rec.mail.receivedMailId == 3 and rec.letter then letter = rec end
-        if rec.mail and rec.mail.receivedMailId == 3 and rec.attachment then att = rec end
+        if rec.mail and rec.mail.receivedMailId == 3 and rec.letter then
+            letter = rec
+        end
+        if rec.mail and rec.mail.receivedMailId == 3 and rec.attachment then
+            att = rec
+        end
     end
-    check(letter and letter.name:find("pay up please", 1, true) and letter.indent and table.concat(readText, ",") == "3",
-        "an opened mail shows its text under its row, read only on opening")
+    check(
+        letter and letter.name:find("pay up please", 1, true) and letter.indent and table.concat(readText, ",") == "3",
+        "an opened mail shows its text under its row, read only on opening"
+    )
     check(att and att.count == 1 and att.link == "|Hitem:5|h[x]|h", "and each attachment as a row of its own")
     ns.inboxClick(att, "LeftButton", B.frame)
-    check(asked and asked:match("^GOINGFORASONG_COD:Pay 1g 0s 0c to Tidepods") and #took == 0, "a COD asks first, with its price")
+    check(
+        asked and asked:match("^GOINGFORASONG_COD:Pay 1g 0s 0c to Tidepods") and #took == 0,
+        "a COD asks first, with its price"
+    )
     codRow.mail.attachments[2] = { slotIndex = 2, itemLink = "|Hitem:5|h[x]|h", quantity = 1 }
     StaticPopupDialogs.GOINGFORASONG_COD.OnAccept(nil, { mail = codRow.mail, attachment = att.attachment })
-    check(table.concat(took, ",") == "item3" and not codRow.mail.attachments[2].takenAt, "after a yes, just that attachment is taken")
+    check(
+        table.concat(took, ",") == "item3" and not codRow.mail.attachments[2].takenAt,
+        "after a yes, just that attachment is taken"
+    )
     codRow.mail.attachments[2] = nil
     took = {}
     ns.inboxClick(codRow, "LeftButton", B.frame)
     check(not ns.inboxOpen[3], "clicking it again closes it")
     ns.inboxClick(codRow, "RightButton", B.frame)
     local menu = ns.inboxMenu
-    check(menu and menu:IsShown() and menu.reply.enabled ~= false and menu.take and menu.ret and menu.del,
-        "right-click offers Take, Reply, Return and Delete")
+    check(
+        menu and menu:IsShown() and menu.reply.enabled ~= false and menu.take and menu.ret and menu.del,
+        "right-click offers Take, Reply, Return and Delete"
+    )
     menu:Hide()
     local auctionRow
-    for _, rec in ipairs(inboxList.data) do if rec.mail and rec.mail.receivedMailId == 1 and not rec.letter then auctionRow = rec end end
+    for _, rec in ipairs(inboxList.data) do
+        if rec.mail and rec.mail.receivedMailId == 1 and not rec.letter then
+            auctionRow = rec
+        end
+    end
     local replyOn
     local realEnabled = menu.reply.SetEnabled
-    menu.reply.SetEnabled = function(self, on) replyOn = on end
+    menu.reply.SetEnabled = function(self, on)
+        replyOn = on
+    end
     ns.inboxClick(auctionRow, "RightButton", B.frame)
     check(replyOn == false, "auction house mail cannot be replied to")
     menu.reply.SetEnabled = realEnabled
@@ -949,7 +1681,10 @@ do
     check(table.concat(took, ",") == "item2", "Take on one mail takes what it holds, by hand")
     menu.mail = ssd.inbox[4]
     menu.reply:GetScript("OnClick")(menu.reply)
-    check(ns.activity.state().sections.mail == "Send" and ns.mailReply == "Bob", "Reply opens the Send tab for the sender")
+    check(
+        ns.activity.state().sections.mail == "Send" and ns.mailReply == "Bob",
+        "Reply opens the Send tab for the sender"
+    )
     ns.updateBags()
     local mp = ns.mailPanel
     check(mp and mp.to:GetText() == "Bob" and mp.why:GetText():match("^Reply to Bob"), "with their name filled in")
@@ -957,7 +1692,10 @@ do
     ns.mailReply = nil
     local d = ns.db()
     ns.applyGameMail()
-    check(MailFrame:IsShown() and rawget(MailFrame, "alpha") == 0, "the game's mail window is made invisible, still open for the library")
+    check(
+        MailFrame:IsShown() and rawget(MailFrame, "alpha") == 0,
+        "the game's mail window is made invisible, still open for the library"
+    )
     d.opts.hideGameMail = false
     ns.applyGameMail()
     check(rawget(MailFrame, "alpha") == 1, "and shows again with its setting off")
@@ -967,23 +1705,32 @@ do
         A.state().open = true
         A.applyGames()
         ns.updateBags()
-        check(A.frame:IsShown() and A.gameButton:IsShown() and rawget(MailFrame, "alpha") == 0,
-            "at the mailbox the panel shows, with Show the game's window")
+        check(
+            A.frame:IsShown() and A.gameButton:IsShown() and rawget(MailFrame, "alpha") == 0,
+            "at the mailbox the panel shows, with Show the game's window"
+        )
         A.gameButton:GetScript("OnClick")(A.gameButton)
-        check(rawget(MailFrame, "alpha") == 1 and rawget(MailFrame, "scale") == 1 and not A.frame:IsShown(),
-            "Show the game's window brings the game's mail window back and hides the panel")
+        check(
+            rawget(MailFrame, "alpha") == 1 and rawget(MailFrame, "scale") == 1 and not A.frame:IsShown(),
+            "Show the game's window brings the game's mail window back and hides the panel"
+        )
         ns.updateBags()
         A.applyGame("mail")
         check(rawget(MailFrame, "alpha") == 1 and not A.frame:IsShown(), "and both stay that way for the visit")
         check(A.state().open, "the panel is still open for the next visit")
         A.button:GetScript("OnClick")(A.button)
-        check(A.frame:IsShown() and rawget(MailFrame, "alpha") == 0, "the Activity tab brings the panel back and hides the game's window")
+        check(
+            A.frame:IsShown() and rawget(MailFrame, "alpha") == 0,
+            "the Activity tab brings the panel back and hides the game's window"
+        )
         A.gameButton:GetScript("OnClick")(A.gameButton)
         fire("MAIL_CLOSED")
         check(A.gameVisit == nil, "leaving ends the visit's choice")
         fire("MAIL_SHOW")
-        check(MailFrame:IsShown() and rawget(MailFrame, "alpha") == 0 and A.frame:IsShown(),
-            "the next visit hides the game's window and shows the panel again")
+        check(
+            MailFrame:IsShown() and rawget(MailFrame, "alpha") == 0 and A.frame:IsShown(),
+            "the next visit hides the game's window and shows the panel again"
+        )
         for _, v in ipairs({ "bank", "vendor", "auction", "mail" }) do
             check(A.GAME[v] == nil or A.GAME[v].frame, v .. " names its game window")
         end
@@ -997,43 +1744,94 @@ do
     C_Container.GetContainerNumFreeSlots = realFree
     ssd.inbox = nil
 end
-if not bagsWereShown then ns.setBagsShown(false) end
-for _, e in ipairs(ns.entries) do if e.bound then check(ns.mailItemBlock(e) ~= nil, "bound items cannot be mailed") end end
-ssd.sent = { { state = "sent", senderCharacterFullName = "Tester-PvE", recipientName = "Kyun", sentAt = time(),
-    attachments = { { itemId = 5, itemLink = "|Hitem:5|h[x]|h", quantity = 2 } } },
-    { state = "failed", senderCharacterFullName = "Tester-PvE", recipientName = "Kyun", sentAt = time(),
-    attachments = { { itemId = 5, itemLink = "|Hitem:5|h[x]|h", quantity = 9 } } } }
+if not bagsWereShown then
+    ns.setBagsShown(false)
+end
+for _, e in ipairs(ns.entries) do
+    if e.bound then
+        check(ns.mailItemBlock(e) ~= nil, "bound items cannot be mailed")
+    end
+end
+ssd.sent = {
+    {
+        state = "sent",
+        senderCharacterFullName = "Tester-PvE",
+        recipientName = "Kyun",
+        sentAt = time(),
+        attachments = { { itemId = 5, itemLink = "|Hitem:5|h[x]|h", quantity = 2 } },
+    },
+    {
+        state = "failed",
+        senderCharacterFullName = "Tester-PvE",
+        recipientName = "Kyun",
+        sentAt = time(),
+        attachments = { { itemId = 5, itemLink = "|Hitem:5|h[x]|h", quantity = 9 } },
+    },
+}
 do
     local h = ns.mailHistory()
     local found
-    for _, r in ipairs(h) do if r.to == "Kyun" and r.itemID == 5 then found = (found or 0) + r.count end end
+    for _, r in ipairs(h) do
+        if r.to == "Kyun" and r.itemID == 5 then
+            found = (found or 0) + r.count
+        end
+    end
     check(found == 2, "mail history comes from the library, sent mail only")
 end
 do
     local check5 = ssd.checks.GoingForASong
     check(check5, "protection is registered as a send check")
     ns.db().ignore[5] = { by = "test" }
-    check(check5({ itemID = 5, quantity = 1, sendRunId = 40 }) == false, "a fully protected item is held back from any send")
+    check(
+        check5({ itemID = 5, quantity = 1, sendRunId = 40 }) == false,
+        "a fully protected item is held back from any send"
+    )
     ns.db().ignore[5] = nil
     local total = 0
-    for _, e in ipairs(ns.entries) do if e.itemID == 5 then total = total + e.count end end
+    for _, e in ipairs(ns.entries) do
+        if e.itemID == 5 then
+            total = total + e.count
+        end
+    end
     ns.db().keep[5] = total - 1
     local first = check5({ itemID = 5, quantity = 1, sendRunId = 41 })
     local second = check5({ itemID = 5, quantity = 1, sendRunId = 41 })
-    check(first == true and second == false, "a partly protected item lets only what is above its amount go, across stacks")
+    check(
+        first == true and second == false,
+        "a partly protected item lets only what is above its amount go, across stacks"
+    )
     ns.db().keep[5] = nil
 end
 do
     SaibaSelloutDB.mailImported = nil
     ns.db().mailLog = { { t = 100, from = "Tester", to = "Alt", itemID = 7, link = "|Hitem:7|h[y]|h", count = 3 } }
-    SaibaSelloutDB.rulesets["RPPvP Alliance"] = { mailLog = { { t = 90, from = "Other", to = "Alt", itemID = 7, count = 1 } } }
+    SaibaSelloutDB.rulesets["RPPvP Alliance"] =
+        { mailLog = { { t = 90, from = "Other", to = "Alt", itemID = 7, count = 1 } } }
     ns.offerMailImport()
     local row, other
-    for _, r in ipairs(ssd.offered or {}) do if r.sentAt == 100 then row = r else other = r end end
-    check(row and row.recipientName == "Alt" and row.quantity == 3 and row.ruleset == "PvE" and row.faction == "Horde"
-        and row.senderCharacterFullName == "Tester-PvE", "the old mail log is offered to the library with its ruleset")
-    check(other and other.ruleset == "RPPvP" and other.faction == "Alliance" and other.senderCharacterFullName == "Other-RPPvP",
-        "another ruleset's key is read as the library's word and faction")
+    for _, r in ipairs(ssd.offered or {}) do
+        if r.sentAt == 100 then
+            row = r
+        else
+            other = r
+        end
+    end
+    check(
+        row
+            and row.recipientName == "Alt"
+            and row.quantity == 3
+            and row.ruleset == "PvE"
+            and row.faction == "Horde"
+            and row.senderCharacterFullName == "Tester-PvE",
+        "the old mail log is offered to the library with its ruleset"
+    )
+    check(
+        other
+            and other.ruleset == "RPPvP"
+            and other.faction == "Alliance"
+            and other.senderCharacterFullName == "Other-RPPvP",
+        "another ruleset's key is read as the library's word and faction"
+    )
     SaibaSelloutDB.rulesets["RPPvP Alliance"] = nil
     check(SaibaSelloutDB.mailImported, "and after a yes it is no longer read from the old log")
     ns.db().mailLog = {}
@@ -1042,13 +1840,35 @@ end
 -- the auction record is Going Rate's
 do
     local now = time()
-    gr.postLog = { { itemId = 4, itemName = "Silk Robe", quantity = 1, postedAt = now - 200,
-        outcome = "sold", endedAt = now - 100, soldQuantity = 1, amountReceived = 5225 } }
-    gr.sales = { { itemId = 4, itemName = "Silk Robe", quantity = 1, soldQuantity = 1, amountReceived = 5225, outcome = "sold", endedAt = now - 100 },
-        { itemId = 4, itemName = "Silk Robe", quantity = 1, outcome = "expired", endedAt = now - 60 } }
+    gr.postLog = {
+        {
+            itemId = 4,
+            itemName = "Silk Robe",
+            quantity = 1,
+            postedAt = now - 200,
+            outcome = "sold",
+            endedAt = now - 100,
+            soldQuantity = 1,
+            amountReceived = 5225,
+        },
+    }
+    gr.sales = {
+        {
+            itemId = 4,
+            itemName = "Silk Robe",
+            quantity = 1,
+            soldQuantity = 1,
+            amountReceived = 5225,
+            outcome = "sold",
+            endedAt = now - 100,
+        },
+        { itemId = 4, itemName = "Silk Robe", quantity = 1, outcome = "expired", endedAt = now - 60 },
+    }
     gr.notify()
     local kinds = {}
-    for _, r in ipairs(ns.auctionLog()) do kinds[#kinds + 1] = r.kind .. ":" .. (r.received or "") end
+    for _, r in ipairs(ns.auctionLog()) do
+        kinds[#kinds + 1] = r.kind .. ":" .. (r.received or "")
+    end
     check(table.concat(kinds, ",") == "posted:,sold:5225,expired:", "posts and their ends come from Going Rate")
     check(gr.lastSeenBy == "me", "for this character, as Going Rate names it")
     fire("MAIL_INBOX_UPDATE")
@@ -1056,7 +1876,9 @@ do
     local robe = { name = "Silk Robe", itemID = 4, vendorUnit = 5000, ahUnit = 5500, count = 1 }
     local sales = gr.sales
     gr.sales = {}
-    for i = 1, 8 do gr.sales[i] = { itemId = 4, itemName = "Silk Robe", quantity = 1, outcome = "expired", endedAt = now - i } end
+    for i = 1, 8 do
+        gr.sales[i] = { itemId = 4, itemName = "Silk Robe", quantity = 1, outcome = "expired", endedAt = now - i }
+    end
     gr.notify()
     check(ns.failWarn(robe), "an item that keeps failing on Going Rate's record is flagged")
     gr.sales = sales
@@ -1069,58 +1891,111 @@ check(ns.where() == "mail", "mailbox reopened")
 fire("MAIL_CLOSED")
 
 do
-    local row = { itemID = 99, count = 31, stacks = { { itemID = 99, count = 11, bag = 0, slot = 1 }, { itemID = 99, count = 20, bag = 0, slot = 2 } } }
+    local row = {
+        itemID = 99,
+        count = 31,
+        stacks = { { itemID = 99, count = 11, bag = 0, slot = 1 }, { itemID = 99, count = 20, bag = 0, slot = 2 } },
+    }
     local plan = ns.mailPlan(row, 25)
-    check(#plan == 2 and plan[1].take == 20 and plan[2].take == 5, "a mail quantity takes whole stacks first, then part of the last")
+    check(
+        #plan == 2 and plan[1].take == 20 and plan[2].take == 5,
+        "a mail quantity takes whole stacks first, then part of the last"
+    )
 end
 
 -- the auction house: modern posting, one listing per click
 local posted, searched = {}, {}
-ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot) return { bag = bag, slot = slot } end }
-Enum = { ItemCommodityStatus = { Commodity = 2, Item = 1 }, AuctionHouseSortOrder = { Price = 0 },
-    BagIndex = { CharacterBankTab_1 = 6, Characterbanktab = -5 }, BankType = { Character = 0 } }
-C_Bank = { FetchMaxNumBankTabs = function() return 4 end, FetchPurchasedBankTabData = function() return { {}, {} } end,
-    CanPurchaseBankTab = function() return false end }
-C_Item.GetItemID = function(loc) return bagItems[loc.bag][loc.slot].itemID end
-C_Item.GetItemName = function(loc) return bagItems[loc.bag][loc.slot].name end
+ItemLocation = {
+    CreateFromBagAndSlot = function(_, bag, slot)
+        return { bag = bag, slot = slot }
+    end,
+}
+Enum = {
+    ItemCommodityStatus = { Commodity = 2, Item = 1 },
+    AuctionHouseSortOrder = { Price = 0 },
+    BagIndex = { CharacterBankTab_1 = 6, Characterbanktab = -5 },
+    BankType = { Character = 0 },
+}
+C_Bank = {
+    FetchMaxNumBankTabs = function()
+        return 4
+    end,
+    FetchPurchasedBankTabData = function()
+        return { {}, {} }
+    end,
+    CanPurchaseBankTab = function()
+        return false
+    end,
+}
+C_Item.GetItemID = function(loc)
+    return bagItems[loc.bag][loc.slot].itemID
+end
+C_Item.GetItemName = function(loc)
+    return bagItems[loc.bag][loc.slot].name
+end
 C_AuctionHouse = {
-    GetItemCommodityStatus = function() return 2 end,
+    GetItemCommodityStatus = function()
+        return 2
+    end,
     PostCommodity = function(loc, hours, qty, unit)
         posted[#posted + 1] = { qty = qty, unit = unit, hours = hours }
     end,
     PostItem = function() end,
-    GetItemKeyFromItem = function(loc) return { itemID = bagItems[loc.bag][loc.slot].itemID } end,
-    GetAvailablePostCount = function() return 7 end,
-    SendSearchQuery = function(key) searched[#searched + 1] = key.itemID end,
-    GetNumCommoditySearchResults = function() return 2 end,
-    GetCommoditySearchResultInfo = function(_, i) return i == 1 and { unitPrice = 5000, containsOwnerItem = true } or { unitPrice = 6000 } end,
+    GetItemKeyFromItem = function(loc)
+        return { itemID = bagItems[loc.bag][loc.slot].itemID }
+    end,
+    GetAvailablePostCount = function()
+        return 7
+    end,
+    SendSearchQuery = function(key)
+        searched[#searched + 1] = key.itemID
+    end,
+    GetNumCommoditySearchResults = function()
+        return 2
+    end,
+    GetCommoditySearchResultInfo = function(_, i)
+        return i == 1 and { unitPrice = 5000, containsOwnerItem = true } or { unitPrice = 6000 }
+    end,
 }
 ns.db().queue[5] = "always"
 fire("AUCTION_HOUSE_SHOW")
 check(ns.where() == "auction", "auction house open")
 ns.refresh()
-local function E() return entry("Smoldering Rune") end
+local function E()
+    return entry("Smoldering Rune")
+end
 check(E() ~= nil, "the queued item is in the bags")
 check(#searched == 0, "opening the auction house searches nothing until the gamer asks")
 check(#posted == 0 and ns.postBlock(E()) ~= nil, "no posting before the live price is in")
 do
     ns.checkPrice(E(), true)
     check(#searched == 1 and searched[1] == 5, "a price check searches the live price of that item")
-    check(grID(gr.checks[1].item) == 5 and gr.checks[1].options.urgent and gr.checks[1].options.force, "the item is asked for first in line")
+    check(
+        grID(gr.checks[1].item) == 5 and gr.checks[1].options.urgent and gr.checks[1].options.force,
+        "the item is asked for first in line"
+    )
     local b = gr.lastBait
-    check(b and b.maxListings == 15 and b.outlierMultiple == 3 and b.minJumpPercent == 5 and b.slopePercent == 50,
-        "the bait settings go to Going Rate")
+    check(
+        b and b.maxListings == 15 and b.outlierMultiple == 3 and b.minJumpPercent == 5 and b.slopePercent == 50,
+        "the bait settings go to Going Rate"
+    )
     gr.looks["5"].state = "waiting"
     gr.notify()
     local n = #gr.checks
     ns.checkPrice(E(), true)
-    check(#gr.checks == n + 1 and gr.checks[n + 1].options.urgent and not gr.checks[n + 1].options.force,
-        "an item still queued is moved to the front, not asked again")
+    check(
+        #gr.checks == n + 1 and gr.checks[n + 1].options.urgent and not gr.checks[n + 1].options.force,
+        "an item still queued is moved to the front, not asked again"
+    )
     gr.looks["5"].state = "checking"
     gr.notify()
     local realCount = C_AuctionHouse.GetNumCommoditySearchResults
-    C_AuctionHouse.GetNumCommoditySearchResults = function() return 0 end
-    for _ = 1, 3 do fire("COMMODITY_SEARCH_RESULTS_UPDATED", 5) end
+    C_AuctionHouse.GetNumCommoditySearchResults = function()
+        return 0
+    end
+    for _ = 1, 3 do
+        fire("COMMODITY_SEARCH_RESULTS_UPDATED", 5)
+    end
     C_AuctionHouse.GetNumCommoditySearchResults = realCount
     check(ns.priceState(E()) == "none", "three empty answers mean nobody is selling it")
     ns.checkPrice(E(), true)
@@ -1130,7 +2005,9 @@ check(ns.listingFor(E()) == 5999, "price follows the cheapest listing that is no
 do
     local e = E()
     local realCount = C_AuctionHouse.GetNumCommoditySearchResults
-    C_AuctionHouse.GetNumCommoditySearchResults = function() return 0 end
+    C_AuctionHouse.GetNumCommoditySearchResults = function()
+        return 0
+    end
     local before = #searched
     ns.checkPrice(e, true)
     fire("COMMODITY_SEARCH_RESULTS_UPDATED", 5)
@@ -1158,13 +2035,24 @@ check(not ns.postWaiting(), "the auction created confirms it")
 check(#posted == 1, "one post per call")
 check(posted[1].qty == 7, "a commodity posts with every stack at once")
 check(posted[1].unit ~= nil and posted[1].hours == 2, "listing has a price and the 8 hour code")
-check(gr.posts[1].bag == 0 and gr.posts[1].slot == 5 and gr.posts[1].hours == 8, "the post goes through Going Rate for 8 hours")
+check(
+    gr.posts[1].bag == 0 and gr.posts[1].slot == 5 and gr.posts[1].hours == 8,
+    "the post goes through Going Rate for 8 hours"
+)
 check(ns.deposit(E()) == 100 * 7 * 8, "the deposit is Going Rate's")
 do
     local realPost = GoingRate.API.Post
-    GoingRate.API.Post = function() return false, "Going Rate said no" end
-    check(ns.postOne(E()) == false and ns.postFailure == "Going Rate said no" and not ns.postWaiting(), "a post Going Rate refuses says why")
-    GoingRate.API.Post = function(_, _, _, _, _, done) done(true) return true end
+    GoingRate.API.Post = function()
+        return false, "Going Rate said no"
+    end
+    check(
+        ns.postOne(E()) == false and ns.postFailure == "Going Rate said no" and not ns.postWaiting(),
+        "a post Going Rate refuses says why"
+    )
+    GoingRate.API.Post = function(_, _, _, _, _, done)
+        done(true)
+        return true
+    end
     ns.Logic.setOverride(ns.db(), 5, "auction")
     check(ns.postOne(E()) == true and not ns.postWaiting(), "a post confirmed at once is done at once")
     check(ns.db().override[5] == nil, "and a pass through protection ends once it posts")
@@ -1187,9 +2075,15 @@ do
     local a = C_AuctionHouse
     local realStatus, realPost = a.GetItemCommodityStatus, a.PostItem
     local itemPosts = {}
-    a.GetItemCommodityStatus = function() return 1 end
-    a.GetNumItemSearchResults = function() return 1 end
-    a.GetItemSearchResultInfo = function() return { buyoutAmount = 500, quantity = 20 } end
+    a.GetItemCommodityStatus = function()
+        return 1
+    end
+    a.GetNumItemSearchResults = function()
+        return 1
+    end
+    a.GetItemSearchResultInfo = function()
+        return { buyoutAmount = 500, quantity = 20 }
+    end
     a.PostItem = function(loc, hours, qty, bid, buyout)
         itemPosts[#itemPosts + 1] = { qty = qty, buyout = buyout }
     end
@@ -1202,10 +2096,15 @@ do
     local unit = ns.listingFor(L)
     ns.postOne(L)
     fire("AUCTION_HOUSE_AUCTION_CREATED")
-    check(itemPosts[1] and itemPosts[1].buyout == unit and itemPosts[1].qty > 1, "an item posts its price each, not times the quantity")
+    check(
+        itemPosts[1] and itemPosts[1].buyout == unit and itemPosts[1].qty > 1,
+        "an item posts its price each, not times the quantity"
+    )
     a.GetItemCommodityStatus, a.PostItem = realStatus, realPost
     -- entries read while the stub said "item" keep that answer
-    for _, x in ipairs(ns.entries) do x.commodity = nil end
+    for _, x in ipairs(ns.entries) do
+        x.commodity = nil
+    end
     a.GetNumItemSearchResults, a.GetItemSearchResultInfo = nil, nil
 end
 
@@ -1213,11 +2112,18 @@ end
 do
     local e = E()
     local real = C_AuctionHouse.GetNumCommoditySearchResults
-    C_AuctionHouse.GetNumCommoditySearchResults = function() return 0 end
+    C_AuctionHouse.GetNumCommoditySearchResults = function()
+        return 0
+    end
     ns.checkPrice(e, true)
-    for _ = 1, 3 do fire("COMMODITY_SEARCH_RESULTS_UPDATED", 5) end
+    for _ = 1, 3 do
+        fire("COMMODITY_SEARCH_RESULTS_UPDATED", 5)
+    end
     check(ns.priceState(e) == "none", "no listings found")
-    check(ns.postBlock(e) == nil and ns.listingFor(e) ~= nil and ns.usingHistory(e), "an unlisted item with history is priced from history")
+    check(
+        ns.postBlock(e) == nil and ns.listingFor(e) ~= nil and ns.usingHistory(e),
+        "an unlisted item with history is priced from history"
+    )
     C_AuctionHouse.GetNumCommoditySearchResults = real
 end
 
@@ -1250,11 +2156,18 @@ __hook_BuybackItem(1)
 check(sale.back ~= nil, "buyback marks the sale")
 do
     local infoWas, idWas = GetMerchantItemInfo, GetMerchantItemID
-    GetMerchantItemInfo = function() return "Salt", nil, 50, 5 end
-    GetMerchantItemID = function() return 77 end
+    GetMerchantItemInfo = function()
+        return "Salt", nil, 50, 5
+    end
+    GetMerchantItemID = function()
+        return 77
+    end
     __hook_BuyMerchantItem(1, 10)
     local b = ns.db().bought[#ns.db().bought]
-    check(b and b.itemID == 77 and b.count == 10 and b.total == 100, "a vendor purchase is logged with what it cost for that many")
+    check(
+        b and b.itemID == 77 and b.count == 10 and b.total == 100,
+        "a vendor purchase is logged with what it cost for that many"
+    )
     GetMerchantItemInfo, GetMerchantItemID = infoWas, idWas
 end
 
@@ -1263,24 +2176,40 @@ fire("MERCHANT_SHOW")
 check(ns.skinName == "blizzard", "plain look without a skin addon")
 
 -- EllesmereUI facade arrives later and restyles
-ns.euiS = { GetPanelColor = function() return 0.05, 0.05, 0.05, 0.95 end, GetAccentColor = function() return 0.8, 0.1, 0.1 end,
-    GetFont = function() return "Fonts\\ARIALN.TTF", "" end, Button = function() end, Checkbox = function() end, EditBox = function() end }
+ns.euiS = {
+    GetPanelColor = function()
+        return 0.05, 0.05, 0.05, 0.95
+    end,
+    GetAccentColor = function()
+        return 0.8, 0.1, 0.1
+    end,
+    GetFont = function()
+        return "Fonts\\ARIALN.TTF", ""
+    end,
+    Button = function() end,
+    Checkbox = function() end,
+    EditBox = function() end,
+}
 ns.Skin.detect()
 check(ns.skinName == "ellesmere", "EllesmereUI look applied")
 check(ns.Skin.style.accent[1] == 0.8, "accent colour taken from EllesmereUI")
 
-
 -- keep an amount at the vendor: only the excess is sold, split off the stack
 do
     local saleCalls, pending = {}, nil
-    for k in pairs(used) do used[k] = nil end
+    for k in pairs(used) do
+        used[k] = nil
+    end
     bagItems[0][3] = nil
-    C_Container.SplitContainerItem = function(bag, slot, n) pending = { bag = bag, slot = slot, n = n } end
+    C_Container.SplitContainerItem = function(bag, slot, n)
+        pending = { bag = bag, slot = slot, n = n }
+    end
     C_Container.PickupContainerItem = function(bag, slot)
         if pending then
             local src = bagItems[pending.bag][pending.slot]
             src.count = src.count - pending.n
-            bagItems[bag][slot] = { itemID = src.itemID, name = src.name, quality = src.quality, count = pending.n, price = src.price }
+            bagItems[bag][slot] =
+                { itemID = src.itemID, name = src.name, quality = src.quality, count = pending.n, price = src.price }
             pending = nil
         end
     end
@@ -1295,7 +2224,11 @@ do
     ns.autoSell()
     flush()
     local linen
-    for _, c in ipairs(saleCalls) do if c.itemID == 1 then linen = c end end
+    for _, c in ipairs(saleCalls) do
+        if c.itemID == 1 then
+            linen = c
+        end
+    end
     check(linen and linen.count == 12, "keep 8 of 20 sells the other 12")
     check(bagItems[0][1].count == 8, "the stack left behind is the keep amount")
     local sold = d.sold[#d.sold]
@@ -1311,11 +2244,17 @@ do
     local B = ns.bags
     local function row(name)
         for _, r in ipairs(B.rows) do
-            if r:IsShown() and r.rec and r.rec.e and r.rec.e.name == name then return r end
+            if r:IsShown() and r.rec and r.rec.e and r.rec.e.name == name then
+                return r
+            end
         end
     end
     local function press(r, key, button)
-        for _, b in ipairs(r.acts) do if b.key == key then b:GetScript("OnClick")(b, button or "LeftButton") end end
+        for _, b in ipairs(r.acts) do
+            if b.key == key then
+                b:GetScript("OnClick")(b, button or "LeftButton")
+            end
+        end
     end
     local r = row("Smoldering Rune")
     check(r and #r.acts == 5, "each item row has five action buttons")
@@ -1325,18 +2264,35 @@ do
     local pick = ns.mailPick
     check(pick and pick:IsShown() and d.queue[5] == nil, "Mail with nobody picked asks who first")
     local names = {}
-    for _, b in ipairs(pick.rows) do if b:IsShown() then names[#names + 1] = b.name .. ":" .. b.why:GetText() end end
-    check(table.concat(names, ",") == "Crawlersmith:your character,Kyun:mailed it before,Bob:mailed it before",
-        "it lists your other characters, then who got it before")
+    for _, b in ipairs(pick.rows) do
+        if b:IsShown() then
+            names[#names + 1] = b.name .. ":" .. b.why:GetText()
+        end
+    end
+    check(
+        table.concat(names, ",") == "Crawlersmith:your character,Kyun:mailed it before,Bob:mailed it before",
+        "it lists your other characters, then who got it before"
+    )
     tipLines = {}
-    for _, b in ipairs(row("Smoldering Rune").acts) do if b.key == "mail" then b:GetScript("OnEnter")(b) end end
+    for _, b in ipairs(row("Smoldering Rune").acts) do
+        if b.key == "mail" then
+            b:GetScript("OnEnter")(b)
+        end
+    end
     local asked = false
-    for _, l in ipairs(tipLines) do if tostring(l):match("^No one is set to get") then asked = true end end
+    for _, l in ipairs(tipLines) do
+        if tostring(l):match("^No one is set to get") then
+            asked = true
+        end
+    end
     check(asked, "the Mail tooltip says nobody is set yet")
     pick.rows[3]:GetScript("OnClick")(pick.rows[3])
-    check(d.queue[5] == "mail" and not pick:IsShown() and ns.Logic.mailRecipients(d, 5)[1].name == "Bob",
-        "picking someone queues it once to them")
-    press(row("Smoldering Rune"), "mail"); press(row("Smoldering Rune"), "mail")
+    check(
+        d.queue[5] == "mail" and not pick:IsShown() and ns.Logic.mailRecipients(d, 5)[1].name == "Bob",
+        "picking someone queues it once to them"
+    )
+    press(row("Smoldering Rune"), "mail")
+    press(row("Smoldering Rune"), "mail")
     check(d.queue[5] == "mail" and not pick:IsShown(), "with someone picked, Mail just queues again")
     local kit = { itemID = 99, name = "Kit", count = 7 }
     ns.openMailPick(kit, nil, false, 7)
@@ -1352,34 +2308,54 @@ do
     pick.how:SetText("4")
     pick.remember:SetChecked(false)
     pick.rows[1]:GetScript("OnClick")(pick.rows[1])
-    check(pick.picked:GetText() == "Mail to Mira 4, Crawlersmith 4 |cffff8a1f(1 short)|r", "it lists who gets how many, and the shortfall")
+    check(
+        pick.picked:GetText() == "Mail to Mira 4, Crawlersmith 4 |cffff8a1f(1 short)|r",
+        "it lists who gets how many, and the shortfall"
+    )
     check(ns.Logic.mailRecipients(d, 99)[2].once == true, "Remember off makes it a one-off")
     pick:Hide()
     d.queue[99], d.mailFor[99] = nil, nil
-    press(row("Smoldering Rune"), "mail"); check(d.queue[5] == nil, "a second click takes it off")
-    press(row("Smoldering Rune"), "bank", "RightButton"); check(d.queue[5] == "bank:always", "right-click queues every visit")
-    press(row("Smoldering Rune"), "protect"); check(d.ignore[5] ~= nil and d.queue[5] == "bank:always", "Protect keeps a bank queue")
-    press(row("Smoldering Rune"), "protect"); press(row("Smoldering Rune"), "mail")
-    press(row("Smoldering Rune"), "protect"); check(d.ignore[5] ~= nil and d.queue[5] == nil, "Protect clears any other queue")
-    press(row("Smoldering Rune"), "vendor"); check(d.queue[5] == nil, "a protected item's buttons do nothing")
-    press(row("Smoldering Rune"), "bank"); check(d.queue[5] == "bank", "except Bank")
+    press(row("Smoldering Rune"), "mail")
+    check(d.queue[5] == nil, "a second click takes it off")
+    press(row("Smoldering Rune"), "bank", "RightButton")
+    check(d.queue[5] == "bank:always", "right-click queues every visit")
+    press(row("Smoldering Rune"), "protect")
+    check(d.ignore[5] ~= nil and d.queue[5] == "bank:always", "Protect keeps a bank queue")
+    press(row("Smoldering Rune"), "protect")
+    press(row("Smoldering Rune"), "mail")
+    press(row("Smoldering Rune"), "protect")
+    check(d.ignore[5] ~= nil and d.queue[5] == nil, "Protect clears any other queue")
+    press(row("Smoldering Rune"), "vendor")
+    check(d.queue[5] == nil, "a protected item's buttons do nothing")
     press(row("Smoldering Rune"), "bank")
-    press(row("Smoldering Rune"), "protect"); check(d.ignore[5] == nil, "Protect again unprotects")
+    check(d.queue[5] == "bank", "except Bank")
+    press(row("Smoldering Rune"), "bank")
+    press(row("Smoldering Rune"), "protect")
+    check(d.ignore[5] == nil, "Protect again unprotects")
     check(d.queue[5] == "mail", "and the mail queue it had before Protect comes back")
     d.queue[5] = nil
     local before = #d.sold
-    fire("MERCHANT_SHOW"); flush()
+    fire("MERCHANT_SHOW")
+    flush()
     local rune = row("Silk Robe")
-    if rune then press(rune, "vendor"); flush() end
+    if rune then
+        press(rune, "vendor")
+        flush()
+    end
     check(#d.sold > before, "Vendor at a vendor sells right away")
     fire("MERCHANT_CLOSED")
     local deposited = {}
-    C_Container.UseContainerItem = function(bag, slot) deposited[#deposited + 1] = bagItems[bag][slot].itemID end
+    C_Container.UseContainerItem = function(bag, slot)
+        deposited[#deposited + 1] = bagItems[bag][slot].itemID
+    end
     d.queue[5] = "bank"
-    BankFrame = Frame.new(); BankFrame:Show()
-    fire("BANKFRAME_OPENED"); flush()
+    BankFrame = Frame.new()
+    BankFrame:Show()
+    fire("BANKFRAME_OPENED")
+    flush()
     check(deposited[1] == 5 and d.queue[5] == nil, "an item queued once for the bank goes in when the bank opens")
-    BankFrame:Hide(); fire("BANKFRAME_CLOSED")
+    BankFrame:Hide()
+    fire("BANKFRAME_CLOSED")
     ns.toggleBags()
 end
 
@@ -1390,51 +2366,93 @@ do
     ns.toggleBags()
     local B = ns.bags
     local mail
-    for _, b in ipairs(B.footBtns) do if b.key == "mail" then mail = b end end
+    for _, b in ipairs(B.footBtns) do
+        if b.key == "mail" then
+            mail = b
+        end
+    end
     check(mail:IsShown() and mail.text:GetText() == "1", "the Mail count shows one queued item")
     mail:GetScript("OnClick")(mail)
     local names = {}
-    for _, rec in ipairs(B.data) do if rec.kind == "item" then names[#names + 1] = rec.e.name end end
+    for _, rec in ipairs(B.data) do
+        if rec.kind == "item" then
+            names[#names + 1] = rec.e.name
+        end
+    end
     check(#names == 1 and names[1] == "Smoldering Rune", "clicking it shows only that item")
     d.queue[5] = "bank"
     ns.updateBags()
     local still
-    for _, rec in ipairs(B.data) do if rec.kind == "item" and rec.e.name == "Smoldering Rune" then still = true end end
+    for _, rec in ipairs(B.data) do
+        if rec.kind == "item" and rec.e.name == "Smoldering Rune" then
+            still = true
+        end
+    end
     check(still, "queuing it for another action keeps its row in the filter")
     local faded
-    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.name == "Smoldering Rune" then faded = r.name.alpha end end
+    for _, r in ipairs(B.rows) do
+        if r:IsShown() and r.rec and r.rec.e and r.rec.e.name == "Smoldering Rune" then
+            faded = r.name.alpha
+        end
+    end
     check(faded and faded < 1, "and dims it")
     local wasQ, wasIgnore, wasFilter = d.queue[5], d.ignore[5], B.footFilter
     d.queue[5], d.ignore[5], B.footFilter = nil, true, nil
     ns.updateBags()
     local kept
-    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.name == "Smoldering Rune" then kept = r end end
-    check(kept and rawget(kept.icon, "alpha") == 1 and not kept.name:GetText():find("|cff8a8a8a", 1, true),
-        "away from a vendor, auction house or mailbox a protected item is not dimmed")
+    for _, r in ipairs(B.rows) do
+        if r:IsShown() and r.rec and r.rec.e and r.rec.e.name == "Smoldering Rune" then
+            kept = r
+        end
+    end
+    check(
+        kept and rawget(kept.icon, "alpha") == 1 and not kept.name:GetText():find("|cff8a8a8a", 1, true),
+        "away from a vendor, auction house or mailbox a protected item is not dimmed"
+    )
     local wasMerchant = ns.merchantOpen
     ns.merchantOpen = true
     ns.updateBags()
-    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.name == "Smoldering Rune" then kept = r end end
-    check(kept and rawget(kept.icon, "alpha") == 0.5 and kept.name:GetText():find("|cff8a8a8a", 1, true),
-        "at a vendor a protected item with nothing spare is dimmed to half, its name grey")
+    for _, r in ipairs(B.rows) do
+        if r:IsShown() and r.rec and r.rec.e and r.rec.e.name == "Smoldering Rune" then
+            kept = r
+        end
+    end
+    check(
+        kept and rawget(kept.icon, "alpha") == 0.5 and kept.name:GetText():find("|cff8a8a8a", 1, true),
+        "at a vendor a protected item with nothing spare is dimmed to half, its name grey"
+    )
     ns.merchantOpen = wasMerchant
     local wasArea = d.bags.area
     d.bags.area = "gfas:auction"
     ns.Logic.setOverride(d, 5, "auction")
     ns.updateBags()
     local passRow
-    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.name == "Smoldering Rune" then passRow = r end end
-    check(passRow and rawget(passRow.icon, "alpha") == 1 and passRow.name:GetText():find("pass", 1, true)
-        and not passRow.name:GetText():find("|cff8a8a8a", 1, true), "with a pass to post it, it shows undimmed at the auction house, marked pass")
+    for _, r in ipairs(B.rows) do
+        if r:IsShown() and r.rec and r.rec.e and r.rec.e.name == "Smoldering Rune" then
+            passRow = r
+        end
+    end
+    check(
+        passRow
+            and rawget(passRow.icon, "alpha") == 1
+            and passRow.name:GetText():find("pass", 1, true)
+            and not passRow.name:GetText():find("|cff8a8a8a", 1, true),
+        "with a pass to post it, it shows undimmed at the auction house, marked pass"
+    )
     d.override[5], d.bags.area = nil, wasArea
     d.queue[5], d.ignore[5], B.footFilter = wasQ, wasIgnore, wasFilter
     ns.updateBags()
     mail:GetScript("OnClick")(mail)
     check(#B.data > 2, "clicking again shows everything")
     B.moneyHit:GetScript("OnEnter")(B.moneyHit)
-    check(B.moneyTip and B.moneyTip:IsShown() and B.moneyTip.rows.total.q:GetText() ~= nil, "hovering the money shows what is waiting")
-    check(B.moneyTip.session:GetText():find("This session:", 1, true) and B.sessionTotals.sold.items > 0,
-        "and at its foot what was sold this session")
+    check(
+        B.moneyTip and B.moneyTip:IsShown() and B.moneyTip.rows.total.q:GetText() ~= nil,
+        "hovering the money shows what is waiting"
+    )
+    check(
+        B.moneyTip.session:GetText():find("This session:", 1, true) and B.sessionTotals.sold.items > 0,
+        "and at its foot what was sold this session"
+    )
     B.moneyHit:GetScript("OnLeave")(B.moneyHit)
     d.queue = {}
     ns.toggleBags()
@@ -1451,11 +2469,19 @@ do
     d.bags.area = "gfas:protected"
     ns.updateBags()
     local names = {}
-    for _, rec in ipairs(B.data) do if rec.kind == "item" then names[#names + 1] = rec.e.name end end
+    for _, rec in ipairs(B.data) do
+        if rec.kind == "item" then
+            names[#names + 1] = rec.e.name
+        end
+    end
     check(table.concat(names, ",") == "Smoldering Rune", "Protected shows only protected items")
     check(B.data[1] and B.data[1].kind ~= "item", "under their category headers")
     local filter
-    for _, b in ipairs(B.sideButtons) do if b:IsShown() and not rawget(b, "isArea") and not rawget(b, "isHeading") then filter = filter or b end end
+    for _, b in ipairs(B.sideButtons) do
+        if b:IsShown() and not rawget(b, "isArea") and not rawget(b, "isHeading") then
+            filter = filter or b
+        end
+    end
     filter:GetScript("OnClick")(filter)
     check(d.bags.area == "gfas:protected" and d.bags.selected == filter.key, "a category filters within the area")
     filter:GetScript("OnClick")(filter)
@@ -1476,13 +2502,26 @@ do
     local empty
     for _, b in ipairs(B.sideButtons) do
         local k = rawget(b, "key")
-        if b:IsShown() and k and not rawget(b, "isArea") and not rawget(b, "isHeading") and k ~= filter.key and (B.counts[k] or 0) > 0 and not empty then empty = k end
+        if
+            b:IsShown()
+            and k
+            and not rawget(b, "isArea")
+            and not rawget(b, "isHeading")
+            and k ~= filter.key
+            and (B.counts[k] or 0) > 0
+            and not empty
+        then
+            empty = k
+        end
     end
     check(empty, "some category holds no protected item")
     d.bags.selected = empty
     d.bags.area = "gfas:protected"
     ns.updateBags()
-    check(d.bags.selected == nil and #B.data > 0, "switching to a view with nothing in the filter's category clears the filter")
+    check(
+        d.bags.selected == nil and #B.data > 0,
+        "switching to a view with nothing in the filter's category clears the filter"
+    )
     d.bags.area = "gfas:protected"
     d.bags.selected = filter.key
     ns.updateBags()
@@ -1490,9 +2529,17 @@ do
     d.bags.selected = nil
     do
         local e5
-        for _, e in ipairs(ns.entries) do if e.itemID == 5 then e5 = e end end
+        for _, e in ipairs(ns.entries) do
+            if e.itemID == 5 then
+                e5 = e
+            end
+        end
         local function listed()
-            for _, rec in ipairs(B.data) do if rec.kind == "item" and rec.e.itemID == 5 then return true end end
+            for _, rec in ipairs(B.data) do
+                if rec.kind == "item" and rec.e.itemID == 5 then
+                    return true
+                end
+            end
         end
         check(e5 and d.ignore[5] ~= nil, "item 5 is fully protected for the view checks")
         local wasQ, wasAuto = d.queue[5], d.auto[5]
@@ -1507,18 +2554,35 @@ do
             ns.updateBags()
             check(listed(), "and in the Auction view")
             local inQueue
-            for _, q in ipairs(B.postQueue or {}) do if q.itemID == 5 then inQueue = true end end
+            for _, q in ipairs(B.postQueue or {}) do
+                if q.itemID == 5 then
+                    inQueue = true
+                end
+            end
             check(not inQueue, "but stays off the post queue, even when queued")
             local r5
-            for _, x in ipairs(B.rows) do if x:IsShown() and x.rec and x.rec.kind == "item" and x.rec.e.itemID == 5 and not x.rec.stack then r5 = x end end
+            for _, x in ipairs(B.rows) do
+                if x:IsShown() and x.rec and x.rec.kind == "item" and x.rec.e.itemID == 5 and not x.rec.stack then
+                    r5 = x
+                end
+            end
             ns.Logic.setQueue(d, 5, nil)
             B.postProtected(r5)
-            check(ns.protectConfirm:IsShown() and not B.postNextE, "a right-click on it at the auction house asks first")
+            check(
+                ns.protectConfirm:IsShown() and not B.postNextE,
+                "a right-click on it at the auction house asks first"
+            )
             ns.protectConfirm.yes:GetScript("OnClick")(ns.protectConfirm.yes)
-            check(d.override[5] == "auction" and B.postNextE and B.postNextE.itemID == 5 and ns.available(B.postNextE) > 0,
-                "Yes queues it and it posts next, all of it")
+            check(
+                d.override[5] == "auction" and B.postNextE and B.postNextE.itemID == 5 and ns.available(B.postNextE) > 0,
+                "Yes queues it and it posts next, all of it"
+            )
             inQueue = false
-            for _, q in ipairs(B.postQueue or {}) do if q.itemID == 5 then inQueue = true end end
+            for _, q in ipairs(B.postQueue or {}) do
+                if q.itemID == 5 then
+                    inQueue = true
+                end
+            end
             check(inQueue, "and with the pass it is in the post queue")
             ns.Logic.setQueue(d, 5, "vendor")
             check(d.override[5] == nil, "the pass ends when it leaves the auction queue")
@@ -1532,39 +2596,67 @@ do
     ns.Logic.setIgnored(d, 5, false)
     d.bags.area = "gfas:history"
     ns.updateBags()
-    check(B.data[1] and B.data[1].kind == "parent" and B.data[1].node.name == "Today", "History groups by day, today first")
+    check(
+        B.data[1] and B.data[1].kind == "parent" and B.data[1].node.name == "Today",
+        "History groups by day, today first"
+    )
     local soldRow
-    for _, rec in ipairs(B.data) do if rec.how == "Sold to vendor" then soldRow = rec end end
+    for _, rec in ipairs(B.data) do
+        if rec.how == "Sold to vendor" then
+            soldRow = rec
+        end
+    end
     check(#d.sold > 0 and soldRow, "History lists what was sold")
     local tools = B.histTools
     check(tools:IsShown() and tools.group.text:GetText() == "Group: Day", "History shows its Group button over Actions")
     tools.group:GetScript("OnClick")(tools.group, "LeftButton")
     check(tools.group.menu:IsShown() and #tools.group.items == 3, "Group opens its list of Day, Category and None")
     tools.group.items[3]:GetScript("OnClick")(tools.group.items[3], "LeftButton")
-    check(d.bags.histGroup == "none" and B.data[1].kind == "log" and tools.group.text:GetText() == "Group: None",
-        "picking None shows the flat list")
-    check(B.logCell({ gold = -250 }, "profit") == "|cffe06060-" .. ns.Logic.plainMoney(250) .. "|r",
-        "a sale below vendor shows what it lost, in red")
+    check(
+        d.bags.histGroup == "none" and B.data[1].kind == "log" and tools.group.text:GetText() == "Group: None",
+        "picking None shows the flat list"
+    )
+    check(
+        B.logCell({ gold = -250 }, "profit") == "|cffe06060-" .. ns.Logic.plainMoney(250) .. "|r",
+        "a sale below vendor shows what it lost, in red"
+    )
     local lossy = { itemID = 990, count = 1, vendorUnit = 500, ahUnit = 100 }
     local realProfit = ns.Logic.profitEa
-    ns.Logic.profitEa = function() return -250 end
-    check(B.itemCell(lossy, "profit") == B.logCell({ gold = -250 }, "profit"), "and a loss reads the same in the item list")
+    ns.Logic.profitEa = function()
+        return -250
+    end
+    check(
+        B.itemCell(lossy, "profit") == B.logCell({ gold = -250 }, "profit"),
+        "and a loss reads the same in the item list"
+    )
     ns.Logic.profitEa = realProfit
-    check(B.logCell({ gold = 0 }, "profit"):find("-", 1, true) and B.logCell({}, "profit"):find("-", 1, true),
-        "and nothing known or nothing gained is a dash")
+    check(
+        B.logCell({ gold = 0 }, "profit"):find("-", 1, true) and B.logCell({}, "profit"):find("-", 1, true),
+        "and nothing known or nothing gained is a dash"
+    )
     B.query = "auction"
     ns.updateBags()
     local allAuction = #B.data > 0
-    for _, rec in ipairs(B.data) do if rec.kind == "log" and rec.event.place ~= "auction" then allAuction = false end end
+    for _, rec in ipairs(B.data) do
+        if rec.kind == "log" and rec.event.place ~= "auction" then
+            allAuction = false
+        end
+    end
     check(allAuction, "the History search matches where an item went, such as the auction house")
     B.query = ""
     ns.updateBags()
     check(B.headButtons[#B.headButtons].label:GetText() == "Item", "and its header reads Item")
     local atAuction
-    for _, rec in ipairs(B.data) do if rec.how == "Sold at auction" and rec.gold == 5225 and rec.itemID == 4 then atAuction = true end end
+    for _, rec in ipairs(B.data) do
+        if rec.how == "Sold at auction" and rec.gold == 5225 and rec.itemID == 4 then
+            atAuction = true
+        end
+    end
     check(atAuction, "and what sold at auction, from Going Rate")
     local soldWas = {}
-    for i, r in ipairs(d.sold) do soldWas[i] = r end
+    for i, r in ipairs(d.sold) do
+        soldWas[i] = r
+    end
     local realAfter = C_Timer.After
     C_Timer.After = function() end
     tools.clear:GetScript("OnClick")(tools.clear)
@@ -1572,7 +2664,9 @@ do
     tools.clear:GetScript("OnClick")(tools.clear)
     check(#d.sold == 0, "and the second clears Vendored history")
     C_Timer.After = realAfter
-    for i, r in ipairs(soldWas) do d.sold[i] = r end
+    for i, r in ipairs(soldWas) do
+        d.sold[i] = r
+    end
     d.bags.histGroup = nil
     d.bags.area = "gfas:protected"
     -- the prices below are the stored ones; the live checks made earlier would be newer and win
@@ -1580,25 +2674,51 @@ do
     gr.notify()
     fire("AUCTION_HOUSE_SHOW")
     ns.updateBags()
-    check(d.bags.area == "gfas:auction" and ns.activity.state().view == "auction" and ns.activity.state().sections.auction == "Sell",
-        "the auction house opens Activity on Auction: Sell and Inventory on its Auction view")
+    check(
+        d.bags.area == "gfas:auction"
+            and ns.activity.state().view == "auction"
+            and ns.activity.state().sections.auction == "Sell",
+        "the auction house opens Activity on Auction: Sell and Inventory on its Auction view"
+    )
     check(ns.activity.LISTS["auction:Sell"] == nil, "Sell has no list of its own; Inventory's Auction view is the list")
     -- Inventory's own list is the Sell list now
-    local sell = setmetatable({}, { __index = function(_, k) return k == "data" and B.data or k == "rows" and B.rows or nil end })
+    local sell = setmetatable({}, {
+        __index = function(_, k)
+            return k == "data" and B.data or k == "rows" and B.rows or nil
+        end,
+    })
     local bound = false
-    for _, rec in ipairs(sell.data) do if rec.kind == "item" and rec.e.bound then bound = true end end
+    for _, rec in ipairs(sell.data) do
+        if rec.kind == "item" and rec.e.bound then
+            bound = true
+        end
+    end
     check(not bound, "Auction leaves out bound items")
     local sellable = {}
-    for _, rec in ipairs(sell.data) do if rec.kind == "item" and not rec.stack then sellable[#sellable + 1] = rec.e end end
+    for _, rec in ipairs(sell.data) do
+        if rec.kind == "item" and not rec.stack then
+            sellable[#sellable + 1] = rec.e
+        end
+    end
     check(#sellable >= 2, "something to queue")
     local secs = {}
-    for _, rec in ipairs(sell.data) do if rec.section then secs[#secs + 1] = rec.node.name end end
-    check(secs[#secs] == "Other Auctionable Items" or secs[#secs] == "Recommended for Auction", "unqueued items sit in their own sections, with headers")
+    for _, rec in ipairs(sell.data) do
+        if rec.section then
+            secs[#secs + 1] = rec.node.name
+        end
+    end
+    check(
+        secs[#secs] == "Other Auctionable Items" or secs[#secs] == "Recommended for Auction",
+        "unqueued items sit in their own sections, with headers"
+    )
     local function recommendedIDs()
         local ids, inRec = {}, false
         for _, rec in ipairs(sell.data) do
-            if rec.section then inRec = rec.node.name == "Recommended for Auction"
-            elseif inRec and rec.kind == "item" and not rec.stack then ids[rec.e.itemID] = rec.e.count end
+            if rec.section then
+                inRec = rec.node.name == "Recommended for Auction"
+            elseif inRec and rec.kind == "item" and not rec.stack then
+                ids[rec.e.itemID] = rec.e.count
+            end
         end
         return ids
     end
@@ -1626,41 +2746,70 @@ do
     ns.priceTick()
     check(#searched == before, "a fresh price is left alone")
     local realTime = time
-    time = function() return realTime() + 16 end
+    time = function()
+        return realTime() + 16
+    end
     ns.priceTick()
     time = realTime
-    check(#searched == before + 1 and searched[#searched] == B.postNextE.itemID, "after 15 s waiting it is checked again")
+    check(
+        #searched == before + 1 and searched[#searched] == B.postNextE.itemID,
+        "after 15 s waiting it is checked again"
+    )
     check(ns.listingFor(B.postNextE) ~= nil, "and the old price stays usable while it is")
     fire("COMMODITY_SEARCH_RESULTS_UPDATED", B.postNextE.itemID)
     local P = ns.postPanel
     ns.updateBags()
-    check(P and P:IsShown() and P.name:GetText():find(B.postNextE.name, 1, true), "the post panel shows the item posting next")
+    check(
+        P and P:IsShown() and P.name:GetText():find(B.postNextE.name, 1, true),
+        "the post panel shows the item posting next"
+    )
     check(P.gold:GetText() ~= "" or P.silver:GetText() ~= "" or P.copper:GetText() ~= "", "with its price filled in")
-    check(P.tiers[1]:IsShown() and P.tiers[1].tier.price == 5000 and P.tiers[1].price:GetText():find("yours", 1, true), "the lowest listings are listed, yours marked")
+    check(
+        P.tiers[1]:IsShown() and P.tiers[1].tier.price == 5000 and P.tiers[1].price:GetText():find("yours", 1, true),
+        "the lowest listings are listed, yours marked"
+    )
     check(P.tiers[2].lit:IsShown(), "and the cheapest that is not yours is the one followed")
     do
         local A = C_AuctionHouse
         local n, info = A.GetNumCommoditySearchResults, A.GetCommoditySearchResultInfo
         local out = { 9000, 4000, 6000 }
-        A.GetNumCommoditySearchResults = function() return 3 end
+        A.GetNumCommoditySearchResults = function()
+            return 3
+        end
         -- the cheapest holds most of what is listed, so it is the market, not bait
-        A.GetCommoditySearchResultInfo = function(_, i) return { unitPrice = out[i], quantity = i == 2 and 5 or 1 } end
+        A.GetCommoditySearchResultInfo = function(_, i)
+            return { unitPrice = out[i], quantity = i == 2 and 5 or 1 }
+        end
         ns.recheckNext()
         fire("COMMODITY_SEARCH_RESULTS_UPDATED", B.postNextE.itemID)
         A.GetNumCommoditySearchResults, A.GetCommoditySearchResultInfo = n, info
         local got = {}
-        for i = 1, 3 do got[i] = P.tiers[i].tier and P.tiers[i].tier.price end
-        check(table.concat(got, ",") == "4000,6000,9000" and select(2, ns.priceState(B.postNextE)) == 4000,
-            "listings that come back out of order are sorted, and the cheapest is followed")
+        for i = 1, 3 do
+            got[i] = P.tiers[i].tier and P.tiers[i].tier.price
+        end
+        check(
+            table.concat(got, ",") == "4000,6000,9000" and select(2, ns.priceState(B.postNextE)) == 4000,
+            "listings that come back out of order are sorted, and the cheapest is followed"
+        )
         out = { 1000, 6000 }
         local qty = { 1, 20 }
-        A.GetNumCommoditySearchResults = function() return 2 end
-        A.GetCommoditySearchResultInfo = function(_, i) return { unitPrice = out[i], quantity = qty[i] } end
+        A.GetNumCommoditySearchResults = function()
+            return 2
+        end
+        A.GetCommoditySearchResultInfo = function(_, i)
+            return { unitPrice = out[i], quantity = qty[i] }
+        end
         ns.recheckNext()
         fire("COMMODITY_SEARCH_RESULTS_UPDATED", B.postNextE.itemID)
         A.GetNumCommoditySearchResults, A.GetCommoditySearchResultInfo = n, info
-        check(select(2, ns.priceState(B.postNextE)) == 6000 and P.tiers[1].hook:IsShown() and P.tiers[1].strikeP:IsShown()
-            and P.tiers[2].lit:IsShown() and not P.tiers[2].hook:IsShown(), "a bait listing is struck, hooked and passed over")
+        check(
+            select(2, ns.priceState(B.postNextE)) == 6000
+                and P.tiers[1].hook:IsShown()
+                and P.tiers[1].strikeP:IsShown()
+                and P.tiers[2].lit:IsShown()
+                and not P.tiers[2].hook:IsShown(),
+            "a bait listing is struck, hooked and passed over"
+        )
         ns.recheckNext()
         fire("COMMODITY_SEARCH_RESULTS_UPDATED", B.postNextE.itemID)
     end
@@ -1669,12 +2818,17 @@ do
     P.copper:SetText("")
     P.gold:GetScript("OnTextChanged")(P.gold, true)
     check(ns.listingFor(B.postNextE) == 20000 and P.how:GetText() == "Typed by you", "a typed price is used as it is")
-    check(P.copper.up and P.copper.down and P.gold.up and P.qty.up, "the quantity and each coin box have up and down buttons")
+    check(
+        P.copper.up and P.copper.down and P.gold.up and P.qty.up,
+        "the quantity and each coin box have up and down buttons"
+    )
     P.copper.up:GetScript("OnClick")(P.copper.up)
     check(ns.listingFor(B.postNextE) == 20001 and P.copper:GetText() == "1", "copper up adds a copper")
     P.silver:GetScript("OnMouseWheel")(P.silver, -1)
-    check(ns.listingFor(B.postNextE) == 19901 and P.gold:GetText() == "1" and P.silver:GetText() == "99",
-        "the wheel down over silver takes a silver, borrowing from the gold")
+    check(
+        ns.listingFor(B.postNextE) == 19901 and P.gold:GetText() == "1" and P.silver:GetText() == "99",
+        "the wheel down over silver takes a silver, borrowing from the gold"
+    )
     P.gold.down:GetScript("OnClick")(P.gold.down)
     P.gold.down:GetScript("OnClick")(P.gold.down)
     check(ns.listingFor(B.postNextE) == 1, "stepping below nothing stops at one copper")
@@ -1686,11 +2840,17 @@ do
         P.qty.up:GetScript("OnClick")(P.qty.up)
         check(ns.saleQty(e) == most, "the quantity never steps past what can be posted")
         P.qty:GetScript("OnMouseWheel")(P.qty, -1)
-        check(most == 1 or (ns.saleQty(e) == most - 1 and P.qty:GetText() == tostring(most - 1)), "and the wheel steps it down")
+        check(
+            most == 1 or (ns.saleQty(e) == most - 1 and P.qty:GetText() == tostring(most - 1)),
+            "and the wheel steps it down"
+        )
         ns.sale(e).qty = was
     end
     P.tiers[1]:GetScript("OnClick")(P.tiers[1])
-    check(ns.sale(B.postNextE).price == nil and ns.pickedPrice(B.postNextE) == 5000, "clicking a listing follows it instead")
+    check(
+        ns.sale(B.postNextE).price == nil and ns.pickedPrice(B.postNextE) == 5000,
+        "clicking a listing follows it instead"
+    )
     d.keep[1] = nil
     local wasNext, postedBefore = B.postNextE.itemID, #posted
     do
@@ -1699,16 +2859,24 @@ do
         e.vendorUnit = 1000000
         local shown
         local realShow = StaticPopup_Show
-        StaticPopup_Show = function(which) shown = which end
+        StaticPopup_Show = function(which)
+            shown = which
+        end
         GoingForASong_Post()
         StaticPopup_Show = realShow
-        check(shown == "GOINGFORASONG_POST_LOSS" and #posted == postedBefore, "a price under the vendor's asks before posting")
+        check(
+            shown == "GOINGFORASONG_POST_LOSS" and #posted == postedBefore,
+            "a price under the vendor's asks before posting"
+        )
         ns.postRefresh()
         check(P.note:GetText():find("Below vendor price", 1, true), "and warns in the panel")
         e.vendorUnit = vendor
     end
     GoingForASong_Post()
-    check(#posted == postedBefore + 1 and B.postNextE and B.postNextE.itemID == wasNext, "Post waits on the auction house before moving on")
+    check(
+        #posted == postedBefore + 1 and B.postNextE and B.postNextE.itemID == wasNext,
+        "Post waits on the auction house before moving on"
+    )
     fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED")
     check(B.postNextE.itemID == wasNext, "a dropped post stays queued")
     check(P.note:GetText():find("Not posted", 1, true) and P.note:IsShown(), "and says so in the price list")
@@ -1717,24 +2885,38 @@ do
     local function abovePost(r)
         for _, a in ipairs(rawget(r, "anchors") or {}) do
             if a.point:find("BOTTOM") then
-                if a.rel == P.post then return a.y or 0 end
+                if a.rel == P.post then
+                    return a.y or 0
+                end
                 local h = a.relPoint:find("TOP") and (rawget(a.rel, "h") or (a.rel:GetText() ~= "" and 28 or 0)) or 0
                 return abovePost(a.rel) + h + (a.y or 0)
             end
         end
     end
     local function rowsAt()
-        return table.concat({ abovePost(P.profitL), abovePost(P.vals.profit), abovePost(P.vals.get), abovePost(P.vals.deposit) }, ",")
+        return table.concat(
+            { abovePost(P.profitL), abovePost(P.vals.profit), abovePost(P.vals.get), abovePost(P.vals.deposit) },
+            ","
+        )
     end
     local noteRows = rowsAt()
     check(rawget(P, "status") == nil, "there is no notice line above Post")
     -- a clock behind the real one, so the hold has long ended when the real clock is put back
     local realAfter, realTime, later, now = C_Timer.After, GetTime, {}, -10
-    C_Timer.After = function(_, fn) later[#later + 1] = fn end
-    GetTime = function() return now end
-    C_AuctionHouse.IsThrottledMessageSystemReady = function() return false end
+    C_Timer.After = function(_, fn)
+        later[#later + 1] = fn
+    end
+    GetTime = function()
+        return now
+    end
+    C_AuctionHouse.IsThrottledMessageSystemReady = function()
+        return false
+    end
     ns.postRefresh()
-    check(P.post.text:GetText() == "Scanning..." and P.post.enabled == false, "a scan greys Post and it reads Scanning...")
+    check(
+        P.post.text:GetText() == "Scanning..." and P.post.enabled == false,
+        "a scan greys Post and it reads Scanning..."
+    )
     check(not P.note:IsShown() and P.noteRows == 0, "with no scan notice in the price list")
     check(rowsAt() == noteRows, "the Profit, You get and Deposit rows stay put")
     GoingForASong_Post()
@@ -1744,13 +2926,18 @@ do
     ns.postRefresh()
     check(P.post.text:GetText() == "Scanning...", "it stays Scanning... in the gap between a scan's queries")
     now = now + 0.2
-    for _, fn in ipairs(later) do fn() end
+    for _, fn in ipairs(later) do
+        fn()
+    end
     check(P.post.text:GetText() == "Post" and P.post.enabled, "and goes back to Post once the scan has ended")
     check(not P.note:IsShown(), "pressing Post mid-scan leaves no notice behind")
     C_Timer.After, GetTime = realAfter, realTime
     GoingForASong_Post()
     fire("AUCTION_HOUSE_AUCTION_CREATED")
-    check(#posted == postedBefore + 2 and B.postNextE and B.postNextE.itemID ~= wasNext, "Post posts it and moves on to the next")
+    check(
+        #posted == postedBefore + 2 and B.postNextE and B.postNextE.itemID ~= wasNext,
+        "Post posts it and moves on to the next"
+    )
     check(B.posted == 1, "and counts it")
     B.done = {}
     B.posted = 0
@@ -1759,7 +2946,10 @@ do
     do
         local id = B.postNextE.itemID
         P.vendor:GetScript("OnClick")(P.vendor)
-        check(ns.Logic.queueOf(d, id) == "vendor" and B.postNextE.itemID ~= id, "Vendor moves the item to the vendor queue and on to the next")
+        check(
+            ns.Logic.queueOf(d, id) == "vendor" and B.postNextE.itemID ~= id,
+            "Vendor moves the item to the vendor queue and on to the next"
+        )
         ns.Logic.setQueue(d, id, "auction")
         ns.updateBags()
         id = B.postNextE.itemID
@@ -1771,25 +2961,48 @@ do
     local first = sell.data[1]
     check(first and first.kind ~= "item", "the queue's rows start with a header")
     local lit
-    for _, r in ipairs(sell.rows) do if r:IsShown() and r.next:IsShown() then lit = r end end
+    for _, r in ipairs(sell.rows) do
+        if r:IsShown() and r.next:IsShown() then
+            lit = r
+        end
+    end
     check(lit and lit.rec.e == B.postNextE, "the item posting next is lit")
     local other
-    for _, r in ipairs(sell.rows) do if r:IsShown() and r.rec.kind == "item" and r.rec.e.itemID ~= B.postNextE.itemID and r.rec.inSection == "gfas:sec:queued" then other = other or r end end
+    for _, r in ipairs(sell.rows) do
+        if
+            r:IsShown()
+            and r.rec.kind == "item"
+            and r.rec.e.itemID ~= B.postNextE.itemID
+            and r.rec.inSection == "gfas:sec:queued"
+        then
+            other = other or r
+        end
+    end
     check(other and other.rec.pick and not other.slot:IsShown(), "an Auction row takes its clicks from its bag slot")
     local pickedID = other.rec.e.itemID
     local lifted
     local realPickup = C_Container.PickupContainerItem
-    C_Container.PickupContainerItem = function(bag, slot) lifted = true end
+    C_Container.PickupContainerItem = function(bag, slot)
+        lifted = true
+    end
     B.onRowClick(other, "LeftButton")
     check(lifted and B.postNextE.itemID ~= pickedID, "left-click picks it up")
     -- the check asked when it was last up next has given up, so the right-click asks again
-    for _, l in pairs(gr.looks) do if l.itemID == pickedID then l.state = "failed" end end
+    for _, l in pairs(gr.looks) do
+        if l.itemID == pickedID then
+            l.state = "failed"
+        end
+    end
     gr.notify()
     B.onRowClick(other, "RightButton")
     check(B.postNextE.itemID == pickedID, "right-click on a queued row makes it post next")
     check(searched[#searched] == pickedID, "and checks its price")
     lifted = false
-    for _, r in ipairs(sell.rows) do if r:IsShown() and r.rec.kind == "item" and r.rec.e.itemID == pickedID then r.scripts.OnDragStart(r) end end
+    for _, r in ipairs(sell.rows) do
+        if r:IsShown() and r.rec.kind == "item" and r.rec.e.itemID == pickedID then
+            r.scripts.OnDragStart(r)
+        end
+    end
     C_Container.PickupContainerItem = realPickup
     check(lifted, "and dragging it still picks it up")
     B.chosenNext = nil
@@ -1798,7 +3011,11 @@ do
     B.skipNext()
     check(B.postNextE.itemID ~= was.itemID, "Skip moves on to the next")
     local tagged
-    for _, r in ipairs(sell.rows) do if r:IsShown() and r.rec.e and r.rec.e.itemID == was.itemID then tagged = r.name:GetText():find("skipped", 1, true) end end
+    for _, r in ipairs(sell.rows) do
+        if r:IsShown() and r.rec.e and r.rec.e.itemID == was.itemID then
+            tagged = r.name:GetText():find("skipped", 1, true)
+        end
+    end
     check(tagged, "a skipped item says so")
     ns.Logic.setQueue(d, sellable[1].itemID, nil)
     ns.Logic.setQueue(d, sellable[2].itemID, nil)
@@ -1816,7 +3033,9 @@ do
     ns.toggleBags()
     local B = ns.bags
     local sorted
-    C_Container.SortBags = function() sorted = true end
+    C_Container.SortBags = function()
+        sorted = true
+    end
     B.sortBtn:GetScript("OnClick")(B.sortBtn)
     check(sorted, "Sort Items asks the game to sort")
     B.bagBtn:GetScript("OnClick")(B.bagBtn)
@@ -1826,11 +3045,23 @@ do
     local row
     for _, r in ipairs(B.rows) do
         local e = r.rec and r.rec.e
-        if r:IsShown() and e and e.quality > 0 and (e.vendorUnit or 0) > 0 and not d.ignore[e.itemID]
-            and (d.keep[e.itemID] or 0) < (e.count or 1) then row = row or r end
+        if
+            r:IsShown()
+            and e
+            and e.quality > 0
+            and (e.vendorUnit or 0) > 0
+            and not d.ignore[e.itemID]
+            and (d.keep[e.itemID] or 0) < (e.count or 1)
+        then
+            row = row or r
+        end
     end
     local vendor
-    for _, b in ipairs(row.acts) do if b.key == "vendor" then vendor = b end end
+    for _, b in ipairs(row.acts) do
+        if b.key == "vendor" then
+            vendor = b
+        end
+    end
     vendor:GetScript("OnClick")(vendor, "RightButton")
     check(d.auto[row.rec.e.itemID] == true, "right-click Vendor puts the item on the Auto-Sell List")
     vendor:GetScript("OnClick")(vendor, "RightButton")
@@ -1845,14 +3076,18 @@ do
     EUI_Bags = nil
     ContainerFrame1 = Frame.new(UIParent)
     local clock = GetTime
-    GetTime = function() return 50 end
+    GetTime = function()
+        return 50
+    end
     ns.followBags()
     check(ContainerFrame1:GetParent() ~= UIParent, "the game's bag frames are parked")
     __hook_ToggleAllBags()
     check(GoingForASongBags:IsShown(), "the bag key opens this window")
     __hook_ToggleBackpack()
     check(GoingForASongBags:IsShown(), "the same key press reaching ToggleBackpack does not close it again")
-    GetTime = function() return 99 end
+    GetTime = function()
+        return 99
+    end
     __hook_ToggleAllBags()
     check(not GoingForASongBags:IsShown(), "a second press closes it")
     __hook_OpenAllBags(MerchantFrame)
@@ -1869,13 +3104,19 @@ do
     local item, header
     for _, r in ipairs(B.rows) do
         if r:IsShown() and r.rec then
-            if r.rec.kind == "item" then item = item or r else header = header or r end
+            if r.rec.kind == "item" then
+                item = item or r
+            else
+                header = header or r
+            end
         end
     end
     local slot = item and item.slot
     check(slot and slot.btn.template == "ContainerFrameItemButtonTemplate", "an item row has a bag-slot button")
-    check(slot and slot:GetID() == item.rec.e.bag and slot.btn:GetID() == item.rec.e.slot,
-        "the button points at the row's bag and slot")
+    check(
+        slot and slot:GetID() == item.rec.e.bag and slot.btn:GetID() == item.rec.e.slot,
+        "the button points at the row's bag and slot"
+    )
     check(slot and slot.btn:IsShown(), "the button is shown")
     check(header and not header.slot:IsShown(), "a group row hides its button")
     inCombat = true
@@ -1894,9 +3135,14 @@ do
     ns.toggleBags()
     local B = ns.bags
     local r
-    for _, x in ipairs(B.rows) do if x:IsShown() and x.slot and x.rec and x.rec.e and x.rec.e.itemID == 1 then r = x end end
+    for _, x in ipairs(B.rows) do
+        if x:IsShown() and x.slot and x.rec and x.rec.e and x.rec.e.itemID == 1 then
+            r = x
+        end
+    end
     local inv = { ["0:1"] = 20 }
-    local info, freeSlots, numFree = C_Container.GetContainerItemInfo, C_Container.GetContainerFreeSlots, C_Container.GetContainerNumFreeSlots
+    local info, freeSlots, numFree =
+        C_Container.GetContainerItemInfo, C_Container.GetContainerFreeSlots, C_Container.GetContainerNumFreeSlots
     local split, pick = C_Container.SplitContainerItem, C_Container.PickupContainerItem
     local held
     C_Container.GetContainerItemInfo = function(bag, slot)
@@ -1904,17 +3150,44 @@ do
         return c and { itemID = 1, stackCount = c, isLocked = false } or nil
     end
     C_Container.GetContainerFreeSlots = function(bag)
-        if bag ~= 1 then return {} end
+        if bag ~= 1 then
+            return {}
+        end
         local out = {}
-        for s2 = 1, 4 do if not inv["1:" .. s2] then out[#out + 1] = s2 end end
+        for s2 = 1, 4 do
+            if not inv["1:" .. s2] then
+                out[#out + 1] = s2
+            end
+        end
         return out
     end
-    C_Container.GetContainerNumFreeSlots = function(bag) return #C_Container.GetContainerFreeSlots(bag), 0 end
-    C_Container.SplitContainerItem = function(bag, slot, n) inv[bag .. ":" .. slot] = inv[bag .. ":" .. slot] - n; held = n end
-    C_Container.PickupContainerItem = function(bag, slot) if held then inv[bag .. ":" .. slot] = held; held = nil end end
-    C_Item.GetItemMaxStackSizeByID = function() return 20 end
+    C_Container.GetContainerNumFreeSlots = function(bag)
+        return #C_Container.GetContainerFreeSlots(bag), 0
+    end
+    C_Container.SplitContainerItem = function(bag, slot, n)
+        inv[bag .. ":" .. slot] = inv[bag .. ":" .. slot] - n
+        held = n
+    end
+    C_Container.PickupContainerItem = function(bag, slot)
+        if held then
+            inv[bag .. ":" .. slot] = held
+            held = nil
+        end
+    end
+    C_Item.GetItemMaxStackSizeByID = function()
+        return 20
+    end
     local ssfShown = true
-    StackSplitFrame = { owner = r.slot.btn, maxStack = 20, IsShown = function() return ssfShown end, Hide = function() ssfShown = false end }
+    StackSplitFrame = {
+        owner = r.slot.btn,
+        maxStack = 20,
+        IsShown = function()
+            return ssfShown
+        end,
+        Hide = function()
+            ssfShown = false
+        end,
+    }
     r.slot.btn:GetScript("PostClick")(r.slot.btn)
     check(not ssfShown, "the game's split popup gives way")
     local d = B.splitBox
@@ -1936,7 +3209,8 @@ do
     d.auto:GetScript("OnClick")(d.auto)
     check(inv["0:1"] == 3 and inv["1:2"] == 4 and inv["1:4"] == 4, "Auto Split repeats until 4 or less is left")
     ns.toggleBags()
-    C_Container.GetContainerItemInfo, C_Container.GetContainerFreeSlots, C_Container.GetContainerNumFreeSlots = info, freeSlots, numFree
+    C_Container.GetContainerItemInfo, C_Container.GetContainerFreeSlots, C_Container.GetContainerNumFreeSlots =
+        info, freeSlots, numFree
     C_Container.SplitContainerItem, C_Container.PickupContainerItem = split, pick
     StackSplitFrame = nil
 end
@@ -1945,14 +3219,20 @@ end
 do
     ns.toggleBags()
     local B = ns.bags
-    GetCursorInfo = function() return "item", 999 end
+    GetCursorInfo = function()
+        return "item", 999
+    end
     lockedGear[1] = true
     ns.updateDrop()
     check(ns.dropSlot() == 1, "the held item came from the head slot")
     local headRow, other
     for _, r in ipairs(B.rows) do
         if r:IsShown() and r.rec and r.rec.e then
-            if r.rec.e.itemID == 1 then headRow = r else other = other or r end
+            if r.rec.e.itemID == 1 then
+                headRow = r
+            else
+                other = other or r
+            end
         end
     end
     -- lit here means not faded for the held item (0.35); a protected item's own dim is 0.5
@@ -1960,29 +3240,45 @@ do
     check(other and (rawget(other.icon, "alpha") or 1) < 1, "the rest dim")
     check(B.dropWin and B.dropWin:IsShown(), "a Drop here window shows")
     local placed
-    local freeSlots, numFree, pick = C_Container.GetContainerFreeSlots, C_Container.GetContainerNumFreeSlots, C_Container.PickupContainerItem
-    C_Container.GetContainerFreeSlots = function(bag) return bag == 2 and { 4 } or {} end
-    C_Container.GetContainerNumFreeSlots = function(bag) return bag == 2 and 1 or 0, 0 end
-    C_Container.PickupContainerItem = function(bag, slot) placed = bag .. ":" .. slot end
+    local freeSlots, numFree, pick =
+        C_Container.GetContainerFreeSlots, C_Container.GetContainerNumFreeSlots, C_Container.PickupContainerItem
+    C_Container.GetContainerFreeSlots = function(bag)
+        return bag == 2 and { 4 } or {}
+    end
+    C_Container.GetContainerNumFreeSlots = function(bag)
+        return bag == 2 and 1 or 0, 0
+    end
+    C_Container.PickupContainerItem = function(bag, slot)
+        placed = bag .. ":" .. slot
+    end
     B.dropWin:GetScript("OnClick")(B.dropWin)
     check(placed == "2:4", "a click there puts it in the first free slot")
-    C_Container.GetContainerFreeSlots, C_Container.GetContainerNumFreeSlots, C_Container.PickupContainerItem = freeSlots, numFree, pick
+    C_Container.GetContainerFreeSlots, C_Container.GetContainerNumFreeSlots, C_Container.PickupContainerItem =
+        freeSlots, numFree, pick
     lockedGear[1] = nil
-    GetCursorInfo = function() return nil end
+    GetCursorInfo = function()
+        return nil
+    end
     ns.updateDrop()
     check(ns.dropSlot() == nil, "letting go ends the dim")
     check(not B.dropWin:IsShown(), "and the window")
-    GetCursorInfo = function() return "item", 1 end
+    GetCursorInfo = function()
+        return "item", 1
+    end
     local info = C_Container.GetContainerItemInfo
     C_Container.GetContainerItemInfo = function(bag, slot)
         local i = info(bag, slot)
-        if i and i.itemID == 1 then i.isLocked = true end
+        if i and i.itemID == 1 then
+            i.isLocked = true
+        end
         return i
     end
     ns.updateDrop()
     check(not B.dropWin:IsShown(), "an item picked up from the bags gets no window")
     C_Container.GetContainerItemInfo = info
-    GetCursorInfo = function() return nil end
+    GetCursorInfo = function()
+        return nil
+    end
     ns.updateDrop()
     ns.toggleBags()
 end
@@ -1993,14 +3289,24 @@ do
     local B = ns.bags
     local d = ns.db()
     local r
-    for _, x in ipairs(B.rows) do if x:IsShown() and x.slot and x.rec and x.rec.e then r = r or x end end
+    for _, x in ipairs(B.rows) do
+        if x:IsShown() and x.slot and x.rec and x.rec.e then
+            r = r or x
+        end
+    end
     local id = r.rec.e.itemID
     d.ignore[id] = { by = "test" }
     local de = CreateFrame("Button", "FojjiCoreQuickDisenchant", UIParent, "SecureActionButtonTemplate")
-    function de:GetPoint() return "TOPLEFT", self.anchor end
+    function de:GetPoint()
+        return "TOPLEFT", self.anchor
+    end
     ns.guardQuickDE()
     -- the stub's hooksecurefunc only records the hook, so the test calls it as the game would
-    local function place(owner) de.anchor = owner; hooked.SetAllPoints(de, owner); de:Show() end
+    local function place(owner)
+        de.anchor = owner
+        hooked.SetAllPoints(de, owner)
+        de:Show()
+    end
     place(r.slot.btn)
     check(not de:IsShown(), "no Alt+click disenchant over a protected item")
     d.ignore[id] = nil
@@ -2015,14 +3321,27 @@ do
     ns.toggleBags()
     local B = ns.bags
     local vend
-    for _, b in ipairs(B.headButtons) do if b.key == "vendor" then vend = b end end
+    for _, b in ipairs(B.headButtons) do
+        if b.key == "vendor" then
+            vend = b
+        end
+    end
     local acts
-    for _, b in ipairs(B.headButtons) do if b.key == "actions" then acts = b end end
-    check(type(rawget(vend, "grip")) == "table" and rawget(acts, "grip") == nil, "value columns have a grip, Actions none")
+    for _, b in ipairs(B.headButtons) do
+        if b.key == "actions" then
+            acts = b
+        end
+    end
+    check(
+        type(rawget(vend, "grip")) == "table" and rawget(acts, "grip") == nil,
+        "value columns have a grip, Actions none"
+    )
     local g = vend.grip
     local cx = 500
     local gcp = GetCursorPosition
-    GetCursorPosition = function() return cx, 400 end
+    GetCursorPosition = function()
+        return cx, 400
+    end
     g:GetScript("OnMouseDown")(g)
     cx = 460
     g:GetScript("OnUpdate")(g)
@@ -2039,7 +3358,10 @@ do
     local vendorCol, countCol = { "vendor", "Vendor", 96 }, { "count", "#", 50 }
     ns.db().bags.colWidths.count = 30
     B.fitColumns(3000)
-    check(B.colW(vendorCol) == 96 and B.colW(countCol) == 60, "a wide list keeps its widths, and # keeps room for its stacks line")
+    check(
+        B.colW(vendorCol) == 96 and B.colW(countCol) == 60,
+        "a wide list keeps its widths, and # keeps room for its stacks line"
+    )
     B.fitColumns(900)
     local v = B.colW(vendorCol)
     check(v < 96 and v >= 64, "a narrow list shrinks the value columns before the names")
@@ -2056,14 +3378,24 @@ do
     ns.toggleBags()
     local B = ns.bags
     local r
-    for _, x in ipairs(B.rows) do if x:IsShown() and x.rec and x.rec.kind == "item" then r = r or x end end
+    for _, x in ipairs(B.rows) do
+        if x:IsShown() and x.rec and x.rec.kind == "item" then
+            r = r or x
+        end
+    end
     local e = r.rec.e
     local cd = r.icon.cd
-    rawset(cd, "SetCooldown", function(self, _, dur) self.dur = dur end)
-    rawset(cd, "Clear", function(self) self.dur = nil end)
+    rawset(cd, "SetCooldown", function(self, _, dur)
+        self.dur = dur
+    end)
+    rawset(cd, "Clear", function(self)
+        self.dur = nil
+    end)
     local dur = 300
     C_Container.GetContainerItemCooldown = function(bag, slot)
-        if bag == e.bag and slot == e.slot then return 100, dur, 1 end
+        if bag == e.bag and slot == e.slot then
+            return 100, dur, 1
+        end
         return 0, 0, 1
     end
     fire("BAG_UPDATE_COOLDOWN")
@@ -2077,28 +3409,48 @@ end
 
 -- an item the character cannot use has a red icon, as on the game's own bags
 do
-    C_TooltipInfo = { GetBagItem = function(bag, slot)
-        if bag == 0 and slot == 5 then
-            return { lines = { { leftText = "Smoldering Rune" }, { leftText = "Requires Level 40", leftColor = { r = 1, g = 0.13, b = 0.13 } } } }
-        end
-        return { lines = { { leftText = "x" } } }
-    end }
+    C_TooltipInfo = {
+        GetBagItem = function(bag, slot)
+            if bag == 0 and slot == 5 then
+                return {
+                    lines = {
+                        { leftText = "Smoldering Rune" },
+                        { leftText = "Requires Level 40", leftColor = { r = 1, g = 0.13, b = 0.13 } },
+                    },
+                }
+            end
+            return { lines = { { leftText = "x" } } }
+        end,
+    }
     ns.refresh()
     ns.toggleBags()
     local rune, other
     for _, x in ipairs(ns.bags.rows) do
         local e = x:IsShown() and x.rec and x.rec.kind == "item" and x.rec.e
-        if e and e.itemID == 5 then rune = x elseif e and not other then other = x end
+        if e and e.itemID == 5 then
+            rune = x
+        elseif e and not other then
+            other = x
+        end
     end
     local vc = rune and rawget(rune.icon.tex, "vc")
     check(vc and vc[1] == 1 and vc[2] < 0.2, "an unusable item's icon is red")
     local ov = other and rawget(other.icon.tex, "vc")
     check(ov and ov[2] == 1, "a usable item's icon is not tinted")
     ns.toggleBags()
-    C_TooltipInfo = { GetHyperlink = function(link)
-        return { lines = { { leftText = link }, { leftText = link == "locked" and "Requires Level 40" or "Use: x",
-            leftColor = link == "locked" and { r = 1, g = 0.13, b = 0.13 } or { r = 0, g = 1, b = 0 } } } }
-    end }
+    C_TooltipInfo = {
+        GetHyperlink = function(link)
+            return {
+                lines = {
+                    { leftText = link },
+                    {
+                        leftText = link == "locked" and "Requires Level 40" or "Use: x",
+                        leftColor = link == "locked" and { r = 1, g = 0.13, b = 0.13 } or { r = 0, g = 1, b = 0 },
+                    },
+                },
+            }
+        end,
+    }
     check(ns.cannotUseLink("locked") and not ns.cannotUseLink("fine"), "a saved copy's item is checked from its link")
     C_TooltipInfo = nil
     ns.refresh()
@@ -2110,18 +3462,29 @@ do
     local B = ns.bags
     local d = ns.db()
     local r
-    for _, x in ipairs(B.rows) do if x:IsShown() and x.slot and x.rec and x.rec.e then r = r or x end end
+    for _, x in ipairs(B.rows) do
+        if x:IsShown() and x.slot and x.rec and x.rec.e then
+            r = r or x
+        end
+    end
     local id = r.rec.e.itemID
     d.ignore[id] = { by = "test" }
     ns.updateBags()
     check(not (r.guard and r.guard:IsShown()), "away from a vendor its clicks are its own")
-    MerchantFrame:Show(); ns.merchantOpen = true
+    MerchantFrame:Show()
+    ns.merchantOpen = true
     ns.updateBags()
     check(r.guard and r.guard:IsShown(), "at a vendor a guard takes its clicks")
     local said, chat
     local p = print
-    print = function(m) chat = m end
-    UIErrorsFrame = { AddMessage = function(_, m) said = m end }
+    print = function(m)
+        chat = m
+    end
+    UIErrorsFrame = {
+        AddMessage = function(_, m)
+            said = m
+        end,
+    }
     r.guard:GetScript("OnClick")(r.guard, "LeftButton")
     check(said == "Protected" and chat == nil, "and a left-click says Protected at the top of the screen, not in chat")
     UIErrorsFrame = nil
@@ -2130,7 +3493,9 @@ do
     check(ns.protectConfirm and ns.protectConfirm:IsShown(), "a right-click asks before selling it")
     local realSell0 = ns.sellItem
     local sold0
-    ns.sellItem = function(e) sold0 = e end
+    ns.sellItem = function(e)
+        sold0 = e
+    end
     ns.protectConfirm.yes:GetScript("OnClick")(ns.protectConfirm.yes)
     check(sold0 and sold0.itemID == id, "Yes sells it")
     check(d.ignore[id] ~= nil and d.override[id] == "vendor", "keeping its protection, passed through this once")
@@ -2143,15 +3508,21 @@ do
     check(r.guard:IsShown(), "a partly protected item is guarded at a vendor too")
     local realSell = ns.sellItem
     local sold
-    ns.sellItem = function(e) sold = e end
+    ns.sellItem = function(e)
+        sold = e
+    end
     said = nil
-    print = function(m) said = m end
+    print = function(m)
+        said = m
+    end
     r.guard:GetScript("OnClick")(r.guard, "RightButton")
     check(not sold and ns.protectConfirm:IsShown(), "holding no more than its amount, a right-click asks first")
     ns.protectConfirm:Hide()
     d.keep[id] = held - 1
     local cursor
-    ShowContainerSellCursor = function(bag, slot) cursor = bag .. ":" .. slot end
+    ShowContainerSellCursor = function(bag, slot)
+        cursor = bag .. ":" .. slot
+    end
     r.guard:GetScript("OnEnter")(r.guard)
     check(cursor == nil, "and keeps the hand cursor")
     if held > 1 then
@@ -2165,7 +3536,8 @@ do
     print = p
     ns.sellItem = realSell
     d.keep[id] = nil
-    MerchantFrame:Hide(); ns.merchantOpen = false
+    MerchantFrame:Hide()
+    ns.merchantOpen = false
     ns.updateBags()
     check(not r.guard:IsShown(), "unprotected: no guard")
     ns.toggleBags()
@@ -2182,7 +3554,11 @@ do
     B.state().area = "gfas:mail"
     ns.updateBags()
     local r
-    for _, x in ipairs(B.rows) do if x:IsShown() and x.slot and x.rec and x.rec.e then r = r or x end end
+    for _, x in ipairs(B.rows) do
+        if x:IsShown() and x.slot and x.rec and x.rec.e then
+            r = r or x
+        end
+    end
     local id = r.rec.e.itemID
     d.ignore[id] = { by = "test" }
     ns.updateBags()
@@ -2190,10 +3566,14 @@ do
     SendMailFrame:Show()
     check(r.guard and r.guard:IsShown(), "opening the Send tab puts the guards on at once")
     local realAttach, put = ns.attachToMail, nil
-    ns.attachToMail = function(row, n) put = { id = row.itemID, n = n } end
+    ns.attachToMail = function(row, n)
+        put = { id = row.itemID, n = n }
+    end
     r.guard:GetScript("OnClick")(r.guard, "RightButton")
-    check(not put and ns.protectConfirm:IsShown() and ns.protectConfirm.text:GetText():find("Mail the protected", 1, true),
-        "a right-click asks before mailing it")
+    check(
+        not put and ns.protectConfirm:IsShown() and ns.protectConfirm.text:GetText():find("Mail the protected", 1, true),
+        "a right-click asks before mailing it"
+    )
     ns.protectConfirm.yes:GetScript("OnClick")(ns.protectConfirm.yes)
     local held = r.rec.e.count or 1
     check(put and put.id == id and put.n == held and d.ignore[id] ~= nil, "Yes attaches it and it stays protected")
@@ -2203,7 +3583,10 @@ do
         ns.updateBags()
         put = nil
         r.guard:GetScript("OnClick")(r.guard, "RightButton")
-        check(put and put.n == 1 and not ns.protectConfirm:IsShown(), "above its amount only the rest goes in, with no box")
+        check(
+            put and put.n == 1 and not ns.protectConfirm:IsShown(),
+            "above its amount only the rest goes in, with no box"
+        )
         -- the row still says the old count after part of it went into the mail: the bags decide
         r.rec.e.count = held + 5
         put = nil
@@ -2221,8 +3604,17 @@ do
     ns.attachToMail = realAttach
     d.ignore[id] = true
     local held, sounds = nil, 0
-    UIErrorsFrame = { AddMessage = function(_, msg, _, _, _, _, hold) errorLine, held = msg, hold end }
-    SOUNDKIT, PlaySound = { IG_QUEST_FAILED = 847 }, function(kit) if kit == 847 then sounds = sounds + 1 end end
+    UIErrorsFrame = {
+        AddMessage = function(_, msg, _, _, _, _, hold)
+            errorLine, held = msg, hold
+        end,
+    }
+    SOUNDKIT, PlaySound =
+        { IG_QUEST_FAILED = 847 }, function(kit)
+            if kit == 847 then
+                sounds = sounds + 1
+            end
+        end
     errorLine = nil
     ns.attachToMail(ns.stackedRow(r.rec.e), 1)
     check(errorLine == "Protected in Going for a Song.", "a mail hold says why in the red error line")
@@ -2243,7 +3635,9 @@ do
     local realCat = api.GetItemCategory
     api.GetItemCategory = function(item)
         local key, name = realCat(item)
-        if key == "junk" then return "miscellaneous", "Miscellaneous" end
+        if key == "junk" then
+            return "miscellaneous", "Miscellaneous"
+        end
         return key, name
     end
     catListeners[1]()
@@ -2256,7 +3650,11 @@ do
         B.sideOffset = 0
         for _ = 1, 30 do
             B.drawSide()
-            for _, b in ipairs(B.sideButtons) do if b:IsShown() and rawget(b, "key") then out[rawget(b, "key")] = true end end
+            for _, b in ipairs(B.sideButtons) do
+                if b:IsShown() and rawget(b, "key") then
+                    out[rawget(b, "key")] = true
+                end
+            end
             B.sideOffset = (B.sideOffset or 0) + 1
         end
         return out
@@ -2265,36 +3663,68 @@ do
         B.sideOffset = 0
         for _ = 1, 30 do
             B.drawSide()
-            for _, b in ipairs(B.sideButtons) do if b:IsShown() and rawget(b, "key") == key then return b end end
+            for _, b in ipairs(B.sideButtons) do
+                if b:IsShown() and rawget(b, "key") == key then
+                    return b
+                end
+            end
             B.sideOffset = (B.sideOffset or 0) + 1
         end
     end
     local shownNow = side()
-    check(not shownNow.junk and not shownNow["custom:1"] and not shownNow["gfas:reset"], "empty categories hide while nothing is held")
+    check(
+        not shownNow.junk and not shownNow["custom:1"] and not shownNow["gfas:reset"],
+        "empty categories hide while nothing is held"
+    )
     local filed, cleared
     local realCursor, realClear = GetCursorInfo, ClearCursor
-    api.SetItemCategory = function(item, key) filed = item .. ">" .. key; return true end
-    GetCursorInfo = function() return "item", 42, "[Rag]" end
-    ClearCursor = function() cleared = true end
+    api.SetItemCategory = function(item, key)
+        filed = item .. ">" .. key
+        return true
+    end
+    GetCursorInfo = function()
+        return "item", 42, "[Rag]"
+    end
+    ClearCursor = function()
+        cleared = true
+    end
     B.drawSide()
     shownNow = side()
-    check(shownNow.junk and shownNow["custom:1"] and shownNow["gfas:reset"], "holding an item shows them all, with Reset Category")
+    check(
+        shownNow.junk and shownNow["custom:1"] and shownNow["gfas:reset"],
+        "holding an item shows them all, with Reset Category"
+    )
     local junkBtn = button("junk")
     local p0 = print
     local chat, top, sounds = 0, nil, 0
-    print = function() chat = chat + 1 end
-    UIErrorsFrame = { AddMessage = function(_, msg) top = msg end }
-    SOUNDKIT, PlaySound = { IG_QUEST_FAILED = 847 }, function() sounds = sounds + 1 end
+    print = function()
+        chat = chat + 1
+    end
+    UIErrorsFrame = {
+        AddMessage = function(_, msg)
+            top = msg
+        end,
+    }
+    SOUNDKIT, PlaySound = { IG_QUEST_FAILED = 847 }, function()
+        sounds = sounds + 1
+    end
     junkBtn:GetScript("OnReceiveDrag")(junkBtn)
     check(filed == "42>junk" and cleared, "dropping an item on a category files it there in Songbook")
-    check(top == "Moved [Rag] to Junk." and chat == 0 and sounds == 0, "a notice at the top says where it went, with no chat line or sound")
+    check(
+        top == "Moved [Rag] to Junk." and chat == 0 and sounds == 0,
+        "a notice at the top says where it went, with no chat line or sound"
+    )
     UIErrorsFrame, SOUNDKIT, PlaySound = nil, nil, nil
     local misc = button("miscellaneous")
     local unpinned
-    api.RemoveItemCategory = function(item) unpinned = item end
+    api.RemoveItemCategory = function(item)
+        unpinned = item
+    end
     filed = nil
     check(misc, "Miscellaneous is in the sidebar")
-    if misc then misc:GetScript("OnReceiveDrag")(misc) end
+    if misc then
+        misc:GetScript("OnReceiveDrag")(misc)
+    end
     check(unpinned == 42 and filed == nil, "a drop on Miscellaneous hands the item back to Songbook's rules")
     unpinned = nil
     local reset = button("gfas:reset")
@@ -2313,12 +3743,18 @@ end
 do
     local B = ns.bags
     check(B.hearthBtn == nil, "no Hearthstone button is built for a character without one")
-    C_Item.GetItemCount = function(id) return id == 6948 and 1 or 0 end
+    C_Item.GetItemCount = function(id)
+        return id == 6948 and 1 or 0
+    end
     fire("BAG_UPDATE_DELAYED")
     check(B.hearthBtn ~= nil, "it is built once a Hearthstone is in the bags")
     local pinned = true
-    B.hearthBtn.SetAllPoints = function() pinned = true end
-    B.hearthBtn.ClearAllPoints = function() pinned = false end
+    B.hearthBtn.SetAllPoints = function()
+        pinned = true
+    end
+    B.hearthBtn.ClearAllPoints = function()
+        pinned = false
+    end
     ns.toggleBags()
     ns.syncHearth()
     check(B.hearthBtn and B.hearthBtn:IsShown(), "the Hearthstone button shows with the window")
@@ -2340,9 +3776,15 @@ end
 do
     ns.toggleBags()
     local B = ns.bags
-    local function shown() return B.sideCount end
+    local function shown()
+        return B.sideCount
+    end
     local parent
-    for _, b in ipairs(B.sideButtons) do if b:IsShown() and b.fold:IsShown() then parent = parent or b end end
+    for _, b in ipairs(B.sideButtons) do
+        if b:IsShown() and b.fold:IsShown() then
+            parent = parent or b
+        end
+    end
     if parent then
         local before = shown()
         parent.fold:GetScript("OnClick")(parent.fold)
@@ -2358,46 +3800,81 @@ end
 -- the bank opens its own window of the bank's items, with no Actions column
 do
     local savedEnum, slots, free = Enum, C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots
-    C_Container.GetContainerNumFreeSlots = function(bag) if bag == 6 then return 2, 0 end return free(bag) end
+    C_Container.GetContainerNumFreeSlots = function(bag)
+        if bag == 6 then
+            return 2, 0
+        end
+        return free(bag)
+    end
 
-    bagItems[6] = { { itemID = 11, name = "Wool Cloth", quality = 1, count = 20, price = 33 },
-        { itemID = 12, name = "Iron Ore", quality = 1, count = 10, price = 25 } }
-    C_Container.GetContainerNumSlots = function(bag) if bag == 6 then return 4 end return slots(bag) end
+    bagItems[6] = {
+        { itemID = 11, name = "Wool Cloth", quality = 1, count = 20, price = 33 },
+        { itemID = 12, name = "Iron Ore", quality = 1, count = 10, price = 25 },
+    }
+    C_Container.GetContainerNumSlots = function(bag)
+        if bag == 6 then
+            return 4
+        end
+        return slots(bag)
+    end
     fire("BANKFRAME_OPENED")
     local K = ns.bank
     check(K.frame and K.frame:IsShown(), "the bank opens its own window")
     check(ns.bags.frame:IsShown(), "and the bags with it")
     local items = 0
-    for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
+    for _, r in ipairs(K.rows or {}) do
+        if r:IsShown() and r.rec and r.rec.kind == "item" then
+            items = items + 1
+        end
+    end
     check(items == 2, "listing the bank's items")
     check(K.rows[1] and #K.rows[1].acts == 0, "with no action buttons")
-    check(K.titleText:GetText():find("Bank", 1, true) and K.freeText:GetText() == "2 / 4 Slots", "and its slots in the title")
+    check(
+        K.titleText:GetText():find("Bank", 1, true) and K.freeText:GetText() == "2 / 4 Slots",
+        "and its slots in the title"
+    )
     check(K.bagBtn and not K.bagBar:IsShown(), "the bank has a Bags icon")
     K.bagBtn:GetScript("OnClick")(K.bagBtn)
     local slotsShown = 0
-    for _, b in ipairs(K.bagBar.slots) do if b:IsShown() then slotsShown = slotsShown + 1 end end
+    for _, b in ipairs(K.bagBar.slots) do
+        if b:IsShown() then
+            slotsShown = slotsShown + 1
+        end
+    end
     check(K.bagBar:IsShown() and slotsShown == 3, "showing the bank's bag slots")
-    GetCursorInfo = function() return "item", 999 end
+    GetCursorInfo = function()
+        return "item", 999
+    end
     ns.updateDrop()
     check(K.dropWin and K.dropWin:IsShown(), "holding an item shows the bank's Drop here")
     local placed
     local freeSlots, pick = C_Container.GetContainerFreeSlots, C_Container.PickupContainerItem
-    C_Container.GetContainerFreeSlots = function(bag) return bag == 6 and { 3 } or {} end
-    C_Container.PickupContainerItem = function(bag, slot) placed = bag .. ":" .. slot end
+    C_Container.GetContainerFreeSlots = function(bag)
+        return bag == 6 and { 3 } or {}
+    end
+    C_Container.PickupContainerItem = function(bag, slot)
+        placed = bag .. ":" .. slot
+    end
     K.dropWin:GetScript("OnClick")(K.dropWin)
     check(placed == "6:3", "a click there puts it in the first free bank slot")
     C_Container.GetContainerFreeSlots, C_Container.PickupContainerItem = freeSlots, pick
-    GetCursorInfo = function() return "item", 11 end
+    GetCursorInfo = function()
+        return "item", 11
+    end
     local info = C_Container.GetContainerItemInfo
     C_Container.GetContainerItemInfo = function(bag, slot)
         local i = info(bag, slot)
-        if i and i.itemID == 11 then i.isLocked = true end
+        if i and i.itemID == 11 then
+            i.isLocked = true
+        end
         return i
     end
     ns.updateDrop()
     check(not K.dropWin:IsShown(), "an item picked up from the bank gets no bank box")
     C_Container.GetContainerItemInfo = info
-    GetCursorInfo = function() return nil end
+    GetCursorInfo = function()
+        return nil
+    end
     ns.updateDrop()
     fire("BANKFRAME_CLOSED")
     check(not K.frame:IsShown(), "it closes with the bank")
@@ -2407,7 +3884,9 @@ do
 
     do
         local B = ns.bags
-        if not B.frame:IsShown() then ns.toggleBags() end
+        if not B.frame:IsShown() then
+            ns.toggleBags()
+        end
         B.update()
         B.state().area = "gfas:cheapest"
         B.update()
@@ -2416,7 +3895,9 @@ do
         for _, r in ipairs(p and p.rows or {}) do
             if r:IsShown() then
                 shown = shown + 1
-                if r.e.itemID == 2 then set = true end
+                if r.e.itemID == 2 then
+                    set = true
+                end
             end
         end
         check(p and p:IsShown() and shown > 0, "Cheapest lists the stacks to destroy first over the item list")
@@ -2425,22 +3906,38 @@ do
         bagItems[0][2].set = nil
         B.update()
         local boundRow
-        for _, r in ipairs(p.rows) do if r:IsShown() and r.e and r.e.itemID == 2 then boundRow = r end end
-        check(boundRow and boundRow.name:GetText():find("Soulbound", 1, true), "soulbound gear out of a set is listed, marked Soulbound")
+        for _, r in ipairs(p.rows) do
+            if r:IsShown() and r.e and r.e.itemID == 2 then
+                boundRow = r
+            end
+        end
+        check(
+            boundRow and boundRow.name:GetText():find("Soulbound", 1, true),
+            "soulbound gear out of a set is listed, marked Soulbound"
+        )
         bagItems[0][2].set = feral
         B.update()
         local first = p.rows[1]
         local tip = {}
         local add = GameTooltip.AddLine
-        GameTooltip.AddLine = function(_, line) tip[#tip + 1] = line end
+        GameTooltip.AddLine = function(_, line)
+            tip[#tip + 1] = line
+        end
         first:GetScript("OnEnter")(first)
         GameTooltip.AddLine = add
         check(table.concat(tip, "\n"):find("Worth: ", 1, true), "pointing at a row shows how its Worth is worked out")
         local id = first.e.itemID
         first.act:GetScript("OnClick")(first.act)
         local still = false
-        for _, r in ipairs(p.rows) do if r:IsShown() and r.e and r.e.itemID == id then still = true end end
-        check(not still and ns.db().makeRoomIgnore[id] and ns.db().ignore[id] == nil, "Ignore hides it here without protecting it")
+        for _, r in ipairs(p.rows) do
+            if r:IsShown() and r.e and r.e.itemID == id then
+                still = true
+            end
+        end
+        check(
+            not still and ns.db().makeRoomIgnore[id] and ns.db().ignore[id] == nil,
+            "Ignore hides it here without protecting it"
+        )
         p.ignoredBtn:GetScript("OnClick")(p.ignoredBtn)
         check(p.rows[1]:IsShown() and p.rows[1].ignored and p.rows[1].ignored.id == id, "Ignored lists it")
         p.rows[1].act:GetScript("OnClick")(p.rows[1].act)
@@ -2457,10 +3954,17 @@ do
         local wasShown = ns.bags.frame:IsShown()
         ns.toggleBags()
         local after = GoingForASongDebug.bagToggles()
-        check(after.count == before.count + 1 and after.lastResult == (wasShown and "hidden" or "shown") and after.lastInCombat == false,
-            "the debug global counts each bag toggle and what it did")
+        check(
+            after.count == before.count + 1
+                and after.lastResult == (wasShown and "hidden" or "shown")
+                and after.lastInCombat == false,
+            "the debug global counts each bag toggle and what it did"
+        )
         after.count = 99
-        check(GoingForASongDebug.bagToggles().count == before.count + 1, "and hands out a copy, so checks cannot change it")
+        check(
+            GoingForASongDebug.bagToggles().count == before.count + 1,
+            "and hands out a copy, so checks cannot change it"
+        )
         ns.toggleBags()
         local lines = GoingForASongDebug.worthOf(0, 1)
         check(lines and lines[#lines]:find("^Worth: "), "the debug global explains one slot's Worth")
@@ -2469,28 +3973,64 @@ do
     -- the Hearthstone is protected and anchored along the divider's chain; a bare texture there breaks the build
     check(rawget(ns.bags.topDivider, "line"), "the top bar divider is a frame, not a texture")
     -- Syndicator holds the bank as it was last seen
-    _G.Syndicator = { API = {
-        GetAllCharacters = function() return { "Me-Realm" } end,
-        GetByCharacterFullName = function() return { details = {}, money = 0, bags = {}, bankTabs = { { slots = {
-            { itemID = 11, itemCount = 20, itemLink = "item:11" }, { itemID = 12, itemCount = 10, itemLink = "item:12" }, {}, {} } } } } end,
-        GetCurrentCharacter = function() return "Me-Realm" end,
-    } }
+    _G.Syndicator = {
+        API = {
+            GetAllCharacters = function()
+                return { "Me-Realm" }
+            end,
+            GetByCharacterFullName = function()
+                return {
+                    details = {},
+                    money = 0,
+                    bags = {},
+                    bankTabs = {
+                        {
+                            slots = {
+                                { itemID = 11, itemCount = 20, itemLink = "item:11" },
+                                { itemID = 12, itemCount = 10, itemLink = "item:12" },
+                                {},
+                                {},
+                            },
+                        },
+                    },
+                }
+            end,
+            GetCurrentCharacter = function()
+                return "Me-Realm"
+            end,
+        },
+    }
     ns.setBagsShown(true)
     ns.bank.toggle()
     check(K.frame:IsShown() and K.offline, "away from the banker it opens the bank as Syndicator last saw it")
     items = 0
-    for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
+    for _, r in ipairs(K.rows or {}) do
+        if r:IsShown() and r.rec and r.rec.kind == "item" then
+            items = items + 1
+        end
+    end
     check(items == 2, "listing what the bank held")
-    check(K.freeText:GetText() == "2 / 4 Slots (all bags)" and K.visit:GetText() == "Last visit: unknown", "with its slots, and no visit time yet")
+    check(
+        K.freeText:GetText() == "2 / 4 Slots (all bags)" and K.visit:GetText() == "Last visit: unknown",
+        "with its slots, and no visit time yet"
+    )
     check(K.money:GetText() == "", "the bank footer leaves the gold to the bag window")
     check(rawget(K.sortBtn, "alpha") == 0.35, "with Sort greyed")
     local slotShown = false
-    for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.slot and r.slot:IsShown() then slotShown = true end end
+    for _, r in ipairs(K.rows or {}) do
+        if r:IsShown() and r.slot and r.slot:IsShown() then
+            slotShown = true
+        end
+    end
     check(not slotShown, "and no slots to click")
-    GetCursorInfo = function() return "item", 999 end
+    GetCursorInfo = function()
+        return "item", 999
+    end
     ns.updateDrop()
     check(not (K.dropWin and K.dropWin:IsShown()), "and no bank Drop here")
-    GetCursorInfo = function() return nil end
+    GetCursorInfo = function()
+        return nil
+    end
     ns.updateDrop()
     ns.bank.toggle()
     check(not K.frame:IsShown(), "a second toggle closes it again")
@@ -2500,13 +4040,26 @@ end
 
 -- Switch character shows another character's bags from Syndicator, with nothing to click
 do
-    local alt = { details = { character = "Altie", className = "MAGE" }, money = 123456,
-        bags = { { { itemID = 11, itemCount = 5, itemLink = "item:11", quality = 1 }, {}, {} } }, bankTabs = {}, bank = {} }
-    _G.Syndicator = { API = {
-        GetAllCharacters = function() return { "Me-Realm", "Altie-Realm" } end,
-        GetByCharacterFullName = function(k) return k == "Altie-Realm" and alt or { details = {}, bags = {} } end,
-        GetCurrentCharacter = function() return "Me-Realm" end,
-    } }
+    local alt = {
+        details = { character = "Altie", className = "MAGE" },
+        money = 123456,
+        bags = { { { itemID = 11, itemCount = 5, itemLink = "item:11", quality = 1 }, {}, {} } },
+        bankTabs = {},
+        bank = {},
+    }
+    _G.Syndicator = {
+        API = {
+            GetAllCharacters = function()
+                return { "Me-Realm", "Altie-Realm" }
+            end,
+            GetByCharacterFullName = function(k)
+                return k == "Altie-Realm" and alt or { details = {}, bags = {} }
+            end,
+            GetCurrentCharacter = function()
+                return "Me-Realm"
+            end,
+        },
+    }
     local B = ns.bags
     ns.setBagsShown(true)
     local list = ns.otherCharacters("bags")
@@ -2519,17 +4072,29 @@ do
     for _, r in ipairs(B.rows or {}) do
         if r:IsShown() and r.rec and r.rec.kind == "item" then
             items = items + 1
-            for _, a in ipairs(r.acts) do if a:IsShown() then acts = acts + 1 end end
-            if r.slot and r.slot:IsShown() then slots = slots + 1 end
+            for _, a in ipairs(r.acts) do
+                if a:IsShown() then
+                    acts = acts + 1
+                end
+            end
+            if r.slot and r.slot:IsShown() then
+                slots = slots + 1
+            end
         end
     end
     check(items == 1 and acts > 0 and slots == 0, "an alt's bags list its items with their buttons greyed")
-    check(B.titleText:GetText():find("Altie", 1, true) and B.freeText:GetText() == "2 Slots Free (all bags)", "titled with the alt's name and free slots")
+    check(
+        B.titleText:GetText():find("Altie", 1, true) and B.freeText:GetText() == "2 Slots Free (all bags)",
+        "titled with the alt's name and free slots"
+    )
     check(rawget(B.sortBtn, "alpha") == 0.35, "Sort greys while looking at an alt")
     check(B.money:GetText() == ns.Logic.money(123456), "the footer shows the alt's gold")
     ns.setBagsShown(false)
     ns.setBagsShown(true)
-    check(B.viewing == nil and rawget(B.sortBtn, "alpha") == 1 and not B.offline, "closing and opening again shows your own bags")
+    check(
+        B.viewing == nil and rawget(B.sortBtn, "alpha") == 1 and not B.offline,
+        "closing and opening again shows your own bags"
+    )
     ns.closeSwitchMenu()
     ns.setBagsShown(false)
     _G.Syndicator = nil
@@ -2539,53 +4104,115 @@ end
 do
     local gslots = { [1] = { [1] = { id = 1, count = 20 }, [5] = { id = 4, count = 1 } } }
     local stored, picked, popped
-    GetNumGuildBankTabs = function() return 1 end
-    GetGuildBankTabInfo = function(t) return "Mats", 133784, true, true, 20, 12 end
-    GetGuildBankItemLink = function(t, s) local it = gslots[t] and gslots[t][s]; return it and ("item:" .. it.id) or nil end
-    GetGuildBankItemInfo = function(t, s) local it = gslots[t] and gslots[t][s]; if it then return 100, it.count, false, false, 1 end end
-    GetGuildBankMoney = function() return 2401200 end
-    GetGuildBankWithdrawMoney = function() return 500000 end
-    CanWithdrawGuildBankMoney = function() return true end
-    GetGuildInfo = function() return "Samurai Clan" end
+    GetNumGuildBankTabs = function()
+        return 1
+    end
+    GetGuildBankTabInfo = function(t)
+        return "Mats", 133784, true, true, 20, 12
+    end
+    GetGuildBankItemLink = function(t, s)
+        local it = gslots[t] and gslots[t][s]
+        return it and ("item:" .. it.id) or nil
+    end
+    GetGuildBankItemInfo = function(t, s)
+        local it = gslots[t] and gslots[t][s]
+        if it then
+            return 100, it.count, false, false, 1
+        end
+    end
+    GetGuildBankMoney = function()
+        return 2401200
+    end
+    GetGuildBankWithdrawMoney = function()
+        return 500000
+    end
+    CanWithdrawGuildBankMoney = function()
+        return true
+    end
+    GetGuildInfo = function()
+        return "Samurai Clan"
+    end
     QueryGuildBankTab, QueryGuildBankLog, QueryGuildBankText = function() end, function() end, function() end
-    GetCurrentGuildBankTab, SetCurrentGuildBankTab = function() return 1 end, function() end
-    PickupGuildBankItem = function(t, s) picked = t .. ":" .. s end
-    AutoStoreGuildBankItem = function(t, s) stored = t .. ":" .. s end
-    GetNumGuildBankMoneyTransactions = function() return 1 end
-    GetGuildBankMoneyTransaction = function() return "deposit", "Crawler", 10000, 0, 0, 1, 2 end
-    GetNumGuildBankTransactions = function() return 1 end
-    GetGuildBankTransaction = function() return "withdraw", "Crawler", "item:1", 5, 1, nil, 0, 0, 0, 3 end
-    GetGuildBankText = function() return "Mats only, please." end
+    GetCurrentGuildBankTab, SetCurrentGuildBankTab = function()
+        return 1
+    end, function() end
+    PickupGuildBankItem = function(t, s)
+        picked = t .. ":" .. s
+    end
+    AutoStoreGuildBankItem = function(t, s)
+        stored = t .. ":" .. s
+    end
+    GetNumGuildBankMoneyTransactions = function()
+        return 1
+    end
+    GetGuildBankMoneyTransaction = function()
+        return "deposit", "Crawler", 10000, 0, 0, 1, 2
+    end
+    GetNumGuildBankTransactions = function()
+        return 1
+    end
+    GetGuildBankTransaction = function()
+        return "withdraw", "Crawler", "item:1", 5, 1, nil, 0, 0, 0, 3
+    end
+    GetGuildBankText = function()
+        return "Mats only, please."
+    end
     StaticPopupDialogs.GUILDBANK_DEPOSIT = {}
     local realShow = StaticPopup_Show
-    StaticPopup_Show = function(which) popped = which end
+    StaticPopup_Show = function(which)
+        popped = which
+    end
 
     GuildBankFrame = Frame.new()
     GuildBankFrame:Show()
     fire("GUILDBANKFRAME_OPENED")
     local G = ns.guild
-    check(G.frame and G.frame:IsShown() and ns.bags.frame:IsShown(), "the guild bank opens its own window, and the bags")
-    check(GuildBankFrame:IsShown() and rawget(GuildBankFrame, "alpha") == 0, "the game's guild bank stays shown, but invisible")
-    check(G.titleText:GetText() == "Samurai Clan's Bank" and G.freeText:GetText() == "2 / 98 Slots", "titled with the guild and its slots")
+    check(
+        G.frame and G.frame:IsShown() and ns.bags.frame:IsShown(),
+        "the guild bank opens its own window, and the bags"
+    )
+    check(
+        GuildBankFrame:IsShown() and rawget(GuildBankFrame, "alpha") == 0,
+        "the game's guild bank stays shown, but invisible"
+    )
+    check(
+        G.titleText:GetText() == "Samurai Clan's Bank" and G.freeText:GetText() == "2 / 98 Slots",
+        "titled with the guild and its slots"
+    )
     local items, row = 0, nil
     for _, r in ipairs(G.rows or {}) do
-        if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1; row = row or r end
+        if r:IsShown() and r.rec and r.rec.kind == "item" then
+            items = items + 1
+            row = row or r
+        end
     end
     check(items == 2 and #row.acts == 0, "listing the guild's items with no action buttons")
     row:GetScript("OnClick")(row, "RightButton")
     check(stored and stored:match("^1:"), "a right-click takes the item to the bags")
-    check(G.allowText:GetText():find("Daily Withdraw Allowance: 12 of 20 items left", 1, true), "the footer says what can still be withdrawn today")
+    check(
+        G.allowText:GetText():find("Daily Withdraw Allowance: 12 of 20 items left", 1, true),
+        "the footer says what can still be withdrawn today"
+    )
     check(G.money:GetText():find("Guild:", 1, true), "and shows the guild's gold")
     local realCash = GetGuildBankWithdrawMoney
-    GetGuildBankWithdrawMoney = function() return 18446744073709551615 end
+    GetGuildBankWithdrawMoney = function()
+        return 18446744073709551615
+    end
     G.drawFoot()
-    check(G.allowText:GetText():find("No Limit on money", 1, true), "the guild master's unlimited withdraw reads as no limit")
+    check(
+        G.allowText:GetText():find("No Limit on money", 1, true),
+        "the guild master's unlimited withdraw reads as no limit"
+    )
     GetGuildBankWithdrawMoney = realCash
     G.depositMoneyBtn:GetScript("OnClick")(G.depositMoneyBtn)
     check(popped == "GUILDBANK_DEPOSIT", "Deposit money opens the game's deposit box")
     G.tabBtn:GetScript("OnClick")(G.tabBtn)
     local shown = 0
-    for _, b in ipairs(G.tabBar.slots) do if b:IsShown() then shown = shown + 1 end end
+    for _, b in ipairs(G.tabBar.slots) do
+        if b:IsShown() then
+            shown = shown + 1
+        end
+    end
     check(G.tabBar:IsShown() and shown == 6, "Tabs shows every tab, bought or not")
     ns.db().guild.area = "gfas:moneylog"
     G.update()
@@ -2598,49 +4225,115 @@ do
     check(G.infoText:IsShown() and G.infoText:GetText() == "Mats only, please.", "Info shows the tab's text")
     ns.db().guild.area = nil
     G.update()
-    GetCursorInfo = function() return "item", 999 end
+    GetCursorInfo = function()
+        return "item", 999
+    end
     ns.updateDrop()
     check(G.dropWin and G.dropWin:IsShown(), "holding an item shows the guild bank's Drop here")
     G.dropWin:GetScript("OnClick")(G.dropWin)
     check(picked == "1:2", "a click there puts it in the first free guild slot")
-    GetCursorInfo = function() return nil end
+    GetCursorInfo = function()
+        return nil
+    end
     ns.updateDrop()
     G.frame:Hide()
-    check(not ns.guildOpen and ns.bags.frame:IsShown(), "closing the window with its X ends the visit and leaves the bags open")
+    check(
+        not ns.guildOpen and ns.bags.frame:IsShown(),
+        "closing the window with its X ends the visit and leaves the bags open"
+    )
     ns.setBagsShown(false)
     fire("GUILDBANKFRAME_OPENED")
     fire("GUILDBANKFRAME_CLOSED")
-    check(not ns.guildOpen and not G.frame:IsShown() and not ns.bags.frame:IsShown(), "leaving the guild bank closes it, and the bags it opened")
+    check(
+        not ns.guildOpen and not G.frame:IsShown() and not ns.bags.frame:IsShown(),
+        "leaving the guild bank closes it, and the bags it opened"
+    )
     gslots = {}
-    IsInGuild = function() return true end
+    IsInGuild = function()
+        return true
+    end
     local guilds = {
-        ["Samurai Clan-Realm"] = { money = 2401200, details = { guild = "Samurai Clan", visited = true }, bank = { { slots = {
-            { itemID = 1, itemCount = 20, itemLink = "item:1" }, {}, {}, { itemID = 4, itemCount = 1, itemLink = "item:4" } } } } },
-        ["Other Clan-Realm"] = { money = 5000, details = { guild = "Other Clan", visited = true }, bank = { { slots = {
-            { itemID = 4, itemCount = 1, itemLink = "item:4" }, {} } } } },
+        ["Samurai Clan-Realm"] = {
+            money = 2401200,
+            details = { guild = "Samurai Clan", visited = true },
+            bank = {
+                {
+                    slots = {
+                        { itemID = 1, itemCount = 20, itemLink = "item:1" },
+                        {},
+                        {},
+                        { itemID = 4, itemCount = 1, itemLink = "item:4" },
+                    },
+                },
+            },
+        },
+        ["Other Clan-Realm"] = {
+            money = 5000,
+            details = { guild = "Other Clan", visited = true },
+            bank = {
+                {
+                    slots = {
+                        { itemID = 4, itemCount = 1, itemLink = "item:4" },
+                        {},
+                    },
+                },
+            },
+        },
     }
-    _G.Syndicator = { API = {
-        GetAllCharacters = function() return {} end,
-        GetByCharacterFullName = function() return nil end,
-        GetAllGuilds = function() return { "Samurai Clan-Realm", "Other Clan-Realm" } end,
-        GetByGuildFullName = function(k) return guilds[k] end,
-        GetCurrentGuild = function() return "Samurai Clan-Realm" end,
-    } }
+    _G.Syndicator = {
+        API = {
+            GetAllCharacters = function()
+                return {}
+            end,
+            GetByCharacterFullName = function()
+                return nil
+            end,
+            GetAllGuilds = function()
+                return { "Samurai Clan-Realm", "Other Clan-Realm" }
+            end,
+            GetByGuildFullName = function(k)
+                return guilds[k]
+            end,
+            GetCurrentGuild = function()
+                return "Samurai Clan-Realm"
+            end,
+        },
+    }
     ns.noteVisit("guild")
     ns.setBagsShown(true)
     ns.guild.toggle()
     items = 0
-    for _, r in ipairs(G.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
-    check(G.frame:IsShown() and G.offline and items == 2, "away from the guild bank, it shows as Syndicator last saw it")
-    check(G.visit:GetText():find("^Last visit: %a+ %d+, %d+:%d+$") and rawget(G.tabBtn, "alpha") == 0.35, "the footer says when you last visited, with Tabs greyed")
-    check(G.money:GetText():find("Guild:", 1, true) and rawget(G.depositMoneyBtn, "alpha") == 0.35, "the saved gold shows, money buttons greyed")
+    for _, r in ipairs(G.rows or {}) do
+        if r:IsShown() and r.rec and r.rec.kind == "item" then
+            items = items + 1
+        end
+    end
+    check(
+        G.frame:IsShown() and G.offline and items == 2,
+        "away from the guild bank, it shows as Syndicator last saw it"
+    )
+    check(
+        G.visit:GetText():find("^Last visit: %a+ %d+, %d+:%d+$") and rawget(G.tabBtn, "alpha") == 0.35,
+        "the footer says when you last visited, with Tabs greyed"
+    )
+    check(
+        G.money:GetText():find("Guild:", 1, true) and rawget(G.depositMoneyBtn, "alpha") == 0.35,
+        "the saved gold shows, money buttons greyed"
+    )
     local others = ns.otherCharacters("guild")
-    check(#others == 1 and others[1].key == "Other Clan-Realm" and others[1].label == "Other Clan", "Switch character lists another guild bank by its guild's name")
+    check(
+        #others == 1 and others[1].key == "Other Clan-Realm" and others[1].label == "Other Clan",
+        "Switch character lists another guild bank by its guild's name"
+    )
     check(G.switchBtn, "the guild bank window has Switch character")
     G.viewing = "Other Clan-Realm"
     G.update()
     items = 0
-    for _, r in ipairs(G.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
+    for _, r in ipairs(G.rows or {}) do
+        if r:IsShown() and r.rec and r.rec.kind == "item" then
+            items = items + 1
+        end
+    end
     check(items == 1 and G.titleText:GetText() == "Other Clan's Bank", "showing that guild bank under its guild's name")
     check(G.money:GetText():find("Guild:", 1, true), "with that guild's gold")
     G.frame:Hide()
@@ -2658,26 +4351,41 @@ do
     d.bags.area, d.bags.selected = nil, nil
     fire("MERCHANT_SHOW")
     ns.updateBags()
-    check(d.bags.area == nil and ns.activity.state().view == "vendor" and ns.activity.state().sections.vendor == "Sell",
-        "a merchant opens Activity on Vendor: Sell, leaving Inventory's view alone")
+    check(
+        d.bags.area == nil and ns.activity.state().view == "vendor" and ns.activity.state().sections.vendor == "Sell",
+        "a merchant opens Activity on Vendor: Sell, leaving Inventory's view alone"
+    )
     local vsell = placeList("vendor:Sell")
     local secs = {}
-    for _, rec in ipairs(vsell.data) do if rec.section then secs[#secs + 1] = rec.node.name end end
+    for _, rec in ipairs(vsell.data) do
+        if rec.section then
+            secs[#secs + 1] = rec.node.name
+        end
+    end
     local last = secs[#secs]
-    check(last == "Other Sellable Items" or last == "Recommended for Vendor", "Vendor sorts what a vendor buys into its sections")
+    check(
+        last == "Other Sellable Items" or last == "Recommended for Vendor",
+        "Vendor sorts what a vendor buys into its sections"
+    )
     local target
     for _, e in ipairs(ns.entries) do
-        if not target and (e.vendorUnit or 0) > 0 and not e.bound and d.ignore[e.itemID] == nil then target = e end
+        if not target and (e.vendorUnit or 0) > 0 and not e.bound and d.ignore[e.itemID] == nil then
+            target = e
+        end
     end
     local realBuyback = buybackList
     buybackList = { { id = target.itemID, qty = 1 } }
     ns.updateBags()
     local panel, brow = B.buybackPanel, B.buybackRows and B.buybackRows[1]
-    check(panel and panel:IsShown() and brow and brow:IsShown() and brow.sale and brow.sale.itemID == target.itemID,
-        "the merchant's buyback list sits in a panel beside the window")
+    check(
+        panel and panel:IsShown() and brow and brow:IsShown() and brow.sale and brow.sale.itemID == target.itemID,
+        "the merchant's buyback list sits in a panel beside the window"
+    )
     local bought
     local realBuy = BuybackItem
-    BuybackItem = function(i) bought = i end
+    BuybackItem = function(i)
+        bought = i
+    end
     brow:GetScript("OnClick")(brow, "LeftButton")
     BuybackItem = realBuy
     check(bought == 1, "clicking a buyback row buys it back")
@@ -2686,8 +4394,15 @@ do
     ctrlDown, shiftDown = false, false
     check(chatOpened == brow.sale.link and chatKind == "SAY", "Ctrl+Shift+click sends the item's link to chat")
     local inserted
-    local box = { SetAttribute = function() end, Insert = function(_, t) inserted = t end }
-    ChatEdit_ChooseBoxForSend = function() return box end
+    local box = {
+        SetAttribute = function() end,
+        Insert = function(_, t)
+            inserted = t
+        end,
+    }
+    ChatEdit_ChooseBoxForSend = function()
+        return box
+    end
     ChatEdit_ActivateChat, ChatEdit_UpdateHeader = function() end, function() end
     SlashCmdList.GOINGFORASONG("preview")
     chatOpened = nil
@@ -2695,7 +4410,10 @@ do
     brow:GetScript("OnClick")(brow, "LeftButton")
     ctrlDown, shiftDown = false, false
     SlashCmdList.GOINGFORASONG("preview")
-    check(inserted == brow.sale.link and chatOpened == nil and not d.opts.linkPreview, "/gfas preview puts the link in the chat box instead of sending it")
+    check(
+        inserted == brow.sale.link and chatOpened == nil and not d.opts.linkPreview,
+        "/gfas preview puts the link in the chat box instead of sending it"
+    )
     buybackList = {}
     ns.updateBags()
     check(not brow:IsShown(), "an empty buyback list leaves no rows")
@@ -2706,27 +4424,41 @@ do
         for _, e in ipairs(entries) do
             if e.itemID == target.itemID then
                 e.repair = 10
-                if ageOf(e) <= 900 then return { e }, {} end
+                if ageOf(e) <= 900 then
+                    return { e }, {}
+                end
                 return {}, { e }
             end
         end
         return {}, {}
     end
-    CanMerchantRepair = function() return true end
+    CanMerchantRepair = function()
+        return true
+    end
     local realAge = ns.ahAge
-    ns.ahAge = function() return 60 end
+    ns.ahAge = function()
+        return 60
+    end
     ns.updateBags()
     local function hasSection(name)
-        for _, rec in ipairs(vsell.data) do if rec.section and rec.node.name == name then return true end end
+        for _, rec in ipairs(vsell.data) do
+            if rec.section and rec.node.name == name then
+                return true
+            end
+        end
     end
     check(#B.repairFresh == 1 and hasSection("Repair for Auction"), "queued gear worth repairing gets its own section")
     local shown = #popups
     ns.offerRepairs()
     check(popups[#popups] == "GOINGFORASONG_REPAIR" and #popups == shown + 1, "its Repair button asks before spending")
-    ns.ahAge = function() return 16 * 60 end
+    ns.ahAge = function()
+        return 16 * 60
+    end
     ns.updateBags()
-    check(#B.repairFresh == 0 and B.repairStale[ns.BagLogic.stackKey(target)] and hasSection("Repair for Auction"),
-        "an old price leaves it out of the button and says so")
+    check(
+        #B.repairFresh == 0 and B.repairStale[ns.BagLogic.stackKey(target)] and hasSection("Repair for Auction"),
+        "an old price leaves it out of the button and says so"
+    )
     ns.ahAge = realAge
     ns.Logic.toRepair = realToRepair
     CanMerchantRepair = nil
@@ -2735,20 +4467,26 @@ do
     check(not B.buybackPanel:IsShown(), "closing the merchant closes the buyback panel")
     -- Protect an amount: Protect on a stackable item opens the Protect box
     local realStack = C_Item.GetItemMaxStackSizeByID
-    C_Item.GetItemMaxStackSizeByID = function() return 20 end
+    C_Item.GetItemMaxStackSizeByID = function()
+        return 20
+    end
     d.bags.area = nil
     ns.updateBags()
     local krow
     for _, r in ipairs(B.rows) do
-        if not krow and r:IsShown() and r.rec and r.rec.kind == "item" and not r.rec.stack then krow = r end
+        if not krow and r:IsShown() and r.rec and r.rec.kind == "item" and not r.rec.stack then
+            krow = r
+        end
     end
     local id = krow.rec.e.itemID
     B.onAction(krow, "protect", "LeftButton")
     local box = B.protectBox
     check(box and box:IsShown() and d.ignore[id] == nil, "Protect on a stackable item asks how many")
     box.amount:SetValue(999)
-    check(box.amount:GetValue() == box.total and rawget(box.info, "text") == "0 can be sold, mailed or posted.",
-        "Protect stops at the count, and says how many are left free")
+    check(
+        box.amount:GetValue() == box.total and rawget(box.info, "text") == "0 can be sold, mailed or posted.",
+        "Protect stops at the count, and says how many are left free"
+    )
     box.amount:GetScript("OnMouseWheel")(box.amount, -1)
     check(box.amount:GetValue() == box.total - 1 or box.total == 1, "and the mouse wheel steps it")
     box.eb:SetText("1")
@@ -2757,12 +4495,19 @@ do
     d.bags.area = "gfas:protected"
     ns.updateBags()
     local listed = false
-    for _, rec in ipairs(B.data) do if rec.kind == "item" and rec.e.itemID == id then listed = true end end
+    for _, rec in ipairs(B.data) do
+        if rec.kind == "item" and rec.e.itemID == id then
+            listed = true
+        end
+    end
     check(listed, "a partly protected item is in the Protected view")
     d.bags.area = nil
     ns.updateBags()
     local realUnqueue, setAsides = ns.Logic.unqueueRisky, 0
-    ns.Logic.unqueueRisky = function(...) setAsides = setAsides + 1; return realUnqueue(...) end
+    ns.Logic.unqueueRisky = function(...)
+        setAsides = setAsides + 1
+        return realUnqueue(...)
+    end
     B.onAction(krow, "protect", "LeftButton")
     box.all:GetScript("OnClick")(box.all)
     check(d.ignore[id] ~= nil and d.keep[id] == nil, "All protects the whole item")
@@ -2770,7 +4515,9 @@ do
     B.onAction(krow, "protect", "LeftButton")
     box.clear:GetScript("OnClick")(box.clear)
     check(d.ignore[id] == nil and d.keep[id] == nil, "Unprotect takes it off")
-    C_Item.GetItemMaxStackSizeByID = function() return 1 end
+    C_Item.GetItemMaxStackSizeByID = function()
+        return 1
+    end
     setAsides = 0
     B.onAction(krow, "protect", "LeftButton")
     check(d.ignore[id] ~= nil and not box:IsShown(), "an item that cannot stack is protected at once")
@@ -2787,14 +4534,15 @@ do
     ns.Logic.setIgnored(d, id, true)
     B.onAction(krow, "protect", "LeftButton")
     lift.everywhere:GetScript("OnClick")(lift.everywhere)
-    check(d.ignore[id] == nil and SaibaSelloutDB.protect[id] == nil,
-        "On all characters lifts it everywhere")
+    check(d.ignore[id] == nil and SaibaSelloutDB.protect[id] == nil, "On all characters lifts it everywhere")
     ns.Logic.setIgnoreScope(d, id, "all", d.charName)
     B.onAction(krow, "protect", "LeftButton")
     lift.cancel:GetScript("OnClick")(lift.cancel)
     check(d.ignore[id] ~= nil and not lift:IsShown(), "Cancel leaves it protected")
     ns.Logic.setIgnoreScope(d, id, "none", d.charName)
-    C_Item.GetItemMaxStackSizeByID = function() return 20 end
+    C_Item.GetItemMaxStackSizeByID = function()
+        return 20
+    end
     ns.Logic.setIgnoreScope(d, id, "all", d.charName)
     B.onAction(krow, "protect", "LeftButton")
     box.amount:SetValue(1)
@@ -2805,14 +4553,20 @@ do
     d.keep[id] = nil
     ns.Logic.setIgnoreScope(d, id, "none", d.charName)
     B.onAction(krow, "protect", "LeftButton")
-    check(box.here:GetChecked() and box.forever:GetChecked() and not box.everywhere:GetChecked(),
-        "the Protect box starts on this character, until unprotected")
-    check(rawget(box.days, "alpha") == 0.4 and rawget(box.levels, "alpha") == 0.4 and rawget(box.whoBtn, "alpha") == 0.4,
-        "the day and level boxes and Choose... are greyed until their choice is picked")
+    check(
+        box.here:GetChecked() and box.forever:GetChecked() and not box.everywhere:GetChecked(),
+        "the Protect box starts on this character, until unprotected"
+    )
+    check(
+        rawget(box.days, "alpha") == 0.4 and rawget(box.levels, "alpha") == 0.4 and rawget(box.whoBtn, "alpha") == 0.4,
+        "the day and level boxes and Choose... are greyed until their choice is picked"
+    )
     box.everywhere:GetScript("OnClick")(box.everywhere)
     box.daysRadio:GetScript("OnClick")(box.daysRadio)
-    check(box.everywhere:GetChecked() and not box.here:GetChecked() and rawget(box.days, "alpha") == 1,
-        "picking For wakes its day box")
+    check(
+        box.everywhere:GetChecked() and not box.here:GetChecked() and rawget(box.days, "alpha") == 1,
+        "picking For wakes its day box"
+    )
     box.days:SetValue(5)
     box.days:GetScript("OnMouseWheel")(box.days, -1)
     box.days.down:GetScript("OnClick")(box.days.down)
@@ -2827,20 +4581,35 @@ do
     box.days:SetValue(3)
     box.all:GetScript("OnClick")(box.all)
     local v = SaibaSelloutDB.protect[id]
-    check(v and v.mode == "all" and v.untilAt and v.untilAt - time() > 2 * 86400 and v.untilAt - time() <= 3 * 86400,
-        "All protects it on all characters for 3 days")
+    check(
+        v and v.mode == "all" and v.untilAt and v.untilAt - time() > 2 * 86400 and v.untilAt - time() <= 3 * 86400,
+        "All protects it on all characters for 3 days"
+    )
     B.onAction(krow, "protect", "LeftButton")
-    check(box.everywhere:GetChecked() and box.daysRadio:GetChecked() and box.days:GetValue() == 3,
-        "reopening shows where it is protected and the days left")
+    check(
+        box.everywhere:GetChecked() and box.daysRadio:GetChecked() and box.days:GetValue() == 3,
+        "reopening shows where it is protected and the days left"
+    )
     local was = v.untilAt
     v.untilAt = was - 100
     box.all:GetScript("OnClick")(box.all)
-    check(SaibaSelloutDB.protect[id].untilAt == was - 100, "saving again without touching How long keeps the timer running")
+    check(
+        SaibaSelloutDB.protect[id].untilAt == was - 100,
+        "saving again without touching How long keeps the timer running"
+    )
     tipLines = {}
     B.frame:Show()
-    for _, b in ipairs(krow.acts) do if b.key == "protect" then b:GetScript("OnEnter")(b) end end
+    for _, b in ipairs(krow.acts) do
+        if b.key == "protect" then
+            b:GetScript("OnEnter")(b)
+        end
+    end
     local said = false
-    for _, l in ipairs(tipLines) do if tostring(l):match("^Protected: All characters, 3 days") then said = true end end
+    for _, l in ipairs(tipLines) do
+        if tostring(l):match("^Protected: All characters, 3 days") then
+            said = true
+        end
+    end
     check(said, "the Protect tooltip says where and how long")
     box:Hide()
     ns.Logic.setIgnoreScope(d, id, "none", d.charName)
@@ -2849,40 +4618,65 @@ do
     box.levels:SetValue(2)
     box.all:GetScript("OnClick")(box.all)
     v = SaibaSelloutDB.protect[id]
-    check(v and v.mode == "only" and v.untilLevel == (UnitLevel and UnitLevel("player") or 1) + 2 and v.levelOf == "Tester-PvE",
-        "Until I gain 2 levels counts on this character")
+    check(
+        v
+            and v.mode == "only"
+            and v.untilLevel == (UnitLevel and UnitLevel("player") or 1) + 2
+            and v.levelOf == "Tester-PvE",
+        "Until I gain 2 levels counts on this character"
+    )
     ns.Logic.setIgnoreScope(d, id, "none", d.charName)
     SaibaSelloutDB.profiles.Alt = ns.Logic.fillProfile({})
     B.onAction(krow, "protect", "LeftButton")
     box.someRadio:GetScript("OnClick")(box.someRadio)
-    check(box.someRadio:GetChecked() and box.whoBtn.text:GetText() == "Choose..." and rawget(box.whoBtn, "alpha") == 1,
-        "Some characters wakes Choose..., with nobody chosen yet")
+    check(
+        box.someRadio:GetChecked() and box.whoBtn.text:GetText() == "Choose..." and rawget(box.whoBtn, "alpha") == 1,
+        "Some characters wakes Choose..., with nobody chosen yet"
+    )
     box.all:GetScript("OnClick")(box.all)
     check(box:IsShown() and d.ignore[id] == nil, "All with nobody chosen waits for a choice")
     box.whoBtn:GetScript("OnClick")(box.whoBtn)
     local altRow
-    for _, b in ipairs(box.pick.rows) do if b:IsShown() and b.name == "Alt" then altRow = b end end
+    for _, b in ipairs(box.pick.rows) do
+        if b:IsShown() and b.name == "Alt" then
+            altRow = b
+        end
+    end
     check(box.pick:IsShown() and altRow, "Choose... lists every character")
     altRow:SetChecked(true)
     altRow:GetScript("OnClick")(altRow)
     check(box.whoBtn.text:GetText() == "Alt", "ticking a character names it")
     box.all:GetScript("OnClick")(box.all)
-    check(ns.Logic.covers(SaibaSelloutDB.protect[id], "?Alt") and d.ignore[id] == nil and not box.pick:IsShown(),
-        "All protects it on the chosen characters only")
+    check(
+        ns.Logic.covers(SaibaSelloutDB.protect[id], "?Alt") and d.ignore[id] == nil and not box.pick:IsShown(),
+        "All protects it on the chosen characters only"
+    )
     B.onAction(krow, "protect", "LeftButton")
-    check(box.someRadio:GetChecked() and box.whoBtn.text:GetText() == "Alt",
-        "reopening shows who it is protected for")
+    check(box.someRadio:GetChecked() and box.whoBtn.text:GetText() == "Alt", "reopening shows who it is protected for")
     box:Hide()
     tipLines = {}
-    for _, b in ipairs(krow.acts) do if b.key == "protect" then b:GetScript("OnEnter")(b) end end
+    for _, b in ipairs(krow.acts) do
+        if b.key == "protect" then
+            b:GetScript("OnEnter")(b)
+        end
+    end
     said = false
-    for _, l in ipairs(tipLines) do if l == "Protected on: Alt" then said = true end end
+    for _, l in ipairs(tipLines) do
+        if l == "Protected on: Alt" then
+            said = true
+        end
+    end
     check(said, "the Protect tooltip names the other characters it is protected on")
     ns.Logic.setIgnoreScope(d, id, "none", d.charName)
     SaibaSelloutDB.profiles.Alt = nil
-    C_Item.GetItemMaxStackSizeByID = function() return 1 end
+    C_Item.GetItemMaxStackSizeByID = function()
+        return 1
+    end
     B.onAction(krow, "protect", "RightButton")
-    check(box:IsShown() and d.ignore[id] == nil, "right-click Protect on an item that cannot stack opens the Protect box")
+    check(
+        box:IsShown() and d.ignore[id] == nil,
+        "right-click Protect on an item that cannot stack opens the Protect box"
+    )
     box:Hide()
     C_Item.GetItemMaxStackSizeByID = realStack
     SlashCmdList.GOINGFORASONG("debug click")
@@ -2893,39 +4687,58 @@ end
 
 do
     local B = ns.bags
-    if not B.frame:IsShown() then ns.toggleBags() end
+    if not B.frame:IsShown() then
+        ns.toggleBags()
+    end
     ns.Logic.setIgnored(ns.db(), 5, true)
     ns.db().bags.area, ns.db().bags.selected = "gfas:protected", nil
     fire("BAG_UPDATE_DELAYED")
     local v = GoingForASong_ViewState(5)
     SlashCmdList.GOINGFORASONG("debug view 5")
-    check(v.area == "gfas:protected" and v.inBags and v.inScan and v.inList and v.categoryInSidebar and v.protected,
-        "the view state says where a protected item shows")
+    check(
+        v.area == "gfas:protected" and v.inBags and v.inScan and v.inList and v.categoryInSidebar and v.protected,
+        "the view state says where a protected item shows"
+    )
     check(v.lastUpdate and v.lastRescan, "and when the window was last rebuilt")
     check(v.spare == 0 and v.sellable == false, "a protected item has nothing spare to sell")
     ns.Logic.setIgnored(ns.db(), 5, false)
     local keepWas = ns.db().keep[1]
     ns.Logic.setKeep(ns.db(), 1, 5)
     v = GoingForASong_ViewState(1)
-    check(v.protected == false and v.keep == 5 and v.held > 5 and v.spare == v.held - 5 and v.sellable,
-        "a kept amount is not protected: the rest is spare to sell")
+    check(
+        v.protected == false and v.keep == 5 and v.held > 5 and v.spare == v.held - 5 and v.sellable,
+        "a kept amount is not protected: the rest is spare to sell"
+    )
     ns.db().keep[1] = keepWas
 end
 
 -- the Protected and Auto-Sell lists show what you are not carrying too
 do
     local B, d = ns.bags, ns.db()
-    if not B.frame:IsShown() then ns.toggleBags() end
+    if not B.frame:IsShown() then
+        ns.toggleBags()
+    end
     ns.Logic.setIgnored(d, 777, true)
     d.auto[778] = true
     d.bags.area = "gfas:protected"
     ns.updateBags()
     local function ruleRow(id)
-        for _, rec in ipairs(B.data) do if rec.rule and rec.itemID == id then return rec end end
+        for _, rec in ipairs(B.data) do
+            if rec.rule and rec.itemID == id then
+                return rec
+            end
+        end
     end
     local head = false
-    for _, rec in ipairs(B.data) do if rec.kind == "parent" and rec.node.name == "Not in your bags" then head = true end end
-    check(head and ruleRow(777) and ruleRow(777).how == "This character", "Protected lists items not in your bags, with who they are protected for")
+    for _, rec in ipairs(B.data) do
+        if rec.kind == "parent" and rec.node.name == "Not in your bags" then
+            head = true
+        end
+    end
+    check(
+        head and ruleRow(777) and ruleRow(777).how == "This character",
+        "Protected lists items not in your bags, with who they are protected for"
+    )
     B.ruleClick(ruleRow(777), B.frame)
     check(d.ignore[777] == nil, "clicking one stops protecting it")
     d.bags.area = "gfas:autosell"
@@ -2934,10 +4747,15 @@ do
     B.ruleClick(ruleRow(778), B.frame)
     check(d.auto[778] == nil, "clicking one takes it off the Auto-Sell List")
     local realCursor, realClear = GetCursorInfo, ClearCursor
-    GetCursorInfo = function() return "item", 779, "|Hitem:779|h[Thing]|h" end
+    GetCursorInfo = function()
+        return "item", 779, "|Hitem:779|h[Thing]|h"
+    end
     ClearCursor = function() end
     check(B.fileDropped({ key = "gfas:autosell" }) and d.auto[779], "dropping an item on Auto-Sell adds it")
-    check(B.fileDropped({ key = "gfas:protected" }) and d.ignore[779] ~= nil, "dropping an item on Protected protects it")
+    check(
+        B.fileDropped({ key = "gfas:protected" }) and d.ignore[779] ~= nil,
+        "dropping an item on Protected protects it"
+    )
     GetCursorInfo, ClearCursor = realCursor, realClear
     ns.Logic.setIgnored(d, 779, false)
     d.auto[779] = nil
@@ -2948,7 +4766,9 @@ end
 -- the Settings panel writes what it shows, fades a box while the setting above it is off, and applies at once
 do
     local B, o = ns.bags, ns.db().opts
-    if not B.frame:IsShown() then ns.toggleBags() end
+    if not B.frame:IsShown() then
+        ns.toggleBags()
+    end
     check(B.settingsBtn ~= nil, "the top bar has a Settings cog")
     B.settingsBtn:GetScript("OnClick")(B.settingsBtn)
     local p = ns.settingsPanel
@@ -2957,7 +4777,9 @@ do
         for _, sec in ipairs(ns.SETTINGS) do
             for _, it in ipairs(sec.widgets) do
                 local r = it.row
-                if r.check == key or (r.choice and r.choice.key == key) or r.num == key then return it end
+                if r.check == key or (r.choice and r.choice.key == key) or r.num == key then
+                    return it
+                end
             end
         end
     end
@@ -2984,14 +4806,23 @@ do
         d.items[n]:GetScript("OnClick")(d.items[n], "LeftButton")
         check(not d.menu:IsShown(), "a pick closes it")
     end
-    check(rawget(rule.w, "cycle") == nil and #rule.w.choice.items == 2, "Price is a list of its two choices, not a cycler")
+    check(
+        rawget(rule.w, "cycle") == nil and #rule.w.choice.items == 2,
+        "Price is a list of its two choices, not a cycler"
+    )
     pick(rule, 1)
-    check(o.postRule == "lowest" and rule.w.choice.text:GetText() == "Lowest found", "picking Lowest found saves it and shows it")
+    check(
+        o.postRule == "lowest" and rule.w.choice.text:GetText() == "Lowest found",
+        "picking Lowest found saves it and shows it"
+    )
     local under = find("postUndercutNum")
     check(under.w.check == nil and under.box ~= nil, "the undercut amount sits in a box under Price")
     check(under.w.choice.enabled == false and under.w.num.on == false, "the box is faded while Price is Lowest found")
     pick(rule, 2)
-    check(o.postRule == "undercut" and under.w.choice.enabled == true and under.w.num.on == true, "picking Undercut wakes the box")
+    check(
+        o.postRule == "undercut" and under.w.choice.enabled == true and under.w.num.on == true,
+        "picking Undercut wakes the box"
+    )
     local scale = find("bagScale")
     B.state().pos = { left = 100, top = 800 }
     pick(scale, 3)
@@ -3005,15 +4836,21 @@ do
     o.bagScale = 1.3
     ns.applyScale()
     local a1 = B.frame.anchors[1]
-    check(a1.point == "TOPLEFT" and math.abs(a1.x * 1.3 - (UIParent:GetWidth() - 40 - 500)) < 0.01
-        and math.abs(a1.y * 1.3 - (90 + 600)) < 0.01,
-        "a window never moved keeps its top-left corner when the scale changes")
+    check(
+        a1.point == "TOPLEFT"
+            and math.abs(a1.x * 1.3 - (UIParent:GetWidth() - 40 - 500)) < 0.01
+            and math.abs(a1.y * 1.3 - (90 + 600)) < 0.01,
+        "a window never moved keeps its top-left corner when the scale changes"
+    )
     o.bagScale = 1
     ns.applyScale()
     B.state().pos, B.state().size = nil, sizeWas
     local prof = find("auctionProfit")
     pick(prof, 2)
-    check(o.auctionProfit == "gain" and prof.w.choice.text:GetText() == "Above vendor", "Auction sales show picks Above vendor")
+    check(
+        o.auctionProfit == "gain" and prof.w.choice.text:GetText() == "Above vendor",
+        "Auction sales show picks Above vendor"
+    )
     o.auctionProfit = "received"
     local stale = find("staleNum")
     local sn = stale.w.num
@@ -3034,16 +4871,26 @@ do
     o.staleNum = 3
     local limit
     for _, sec in ipairs(ns.SETTINGS) do
-        for _, it in ipairs(sec.widgets) do if it.row.choice and it.row.choice.key == "limitMode" then limit = it end end
+        for _, it in ipairs(sec.widgets) do
+            if it.row.choice and it.row.choice.key == "limitMode" then
+                limit = it
+            end
+        end
     end
     check(limit.w.num.hi == 1000, "a percent limit goes up to 1000")
     pick(limit, 2)
-    check(o.limitMode == "amount" and limit.w.num.eb:GetText() == tostring(o.limitCopper) and limit.w.num.hi == 999999,
-        "the limit box follows Percent or Amount, range and all")
+    check(
+        o.limitMode == "amount" and limit.w.num.eb:GetText() == tostring(o.limitCopper) and limit.w.num.hi == 999999,
+        "the limit box follows Percent or Amount, range and all"
+    )
     o.limitMode = "percent"
     local who
     for _, sec in ipairs(ns.SETTINGS) do
-        for _, it in ipairs(sec.widgets) do if it.row.name == "mailTo" then who = it end end
+        for _, it in ipairs(sec.widgets) do
+            if it.row.name == "mailTo" then
+                who = it
+            end
+        end
     end
     who.w.name:SetText("  Alt ")
     who.w.name:GetScript("OnEnterPressed")(who.w.name)
@@ -3059,36 +4906,56 @@ do
     ns.db().bags.area = nil
     ns.updateBags()
     local vendorHead
-    for _, h in ipairs(B.headButtons) do if h.key == "vendor" then vendorHead = h end end
+    for _, h in ipairs(B.headButtons) do
+        if h.key == "vendor" then
+            vendorHead = h
+        end
+    end
     vendorHead:GetScript("OnClick")(vendorHead, "RightButton")
     local m = B.colMenu
     local V, R = 5, 3
-    check(m and m:IsShown() and m.checks[V]:GetChecked(), "right-clicking a header lists the columns, shown ones ticked")
-    check(not m.checks[R]:GetChecked() and B.colHidden("req") and not B.colHidden("tags") and not B.colHidden("ilvl"),
-        "Tags and iLvl show at first, Required level does not")
+    check(
+        m and m:IsShown() and m.checks[V]:GetChecked(),
+        "right-clicking a header lists the columns, shown ones ticked"
+    )
+    check(
+        not m.checks[R]:GetChecked() and B.colHidden("req") and not B.colHidden("tags") and not B.colHidden("ilvl"),
+        "Tags and iLvl show at first, Required level does not"
+    )
     check(B.colW({ "tags", "Tags", 110, true }, true) == 0, "History and the logs have no Tags, iLvl or Required level")
     m.checks[R]:SetChecked(true)
     m.checks[R]:GetScript("OnClick")(m.checks[R])
     check(not B.colHidden("req"), "ticking Required level shows it")
     m.checks[V]:SetChecked(false)
     m.checks[V]:GetScript("OnClick")(m.checks[V])
-    check(B.state().hiddenCols.vendor and B.colW({ "vendor", "Vendor", 96 }) == 0 and not vendorHead:IsShown(), "unticking hides the column")
+    check(
+        B.state().hiddenCols.vendor and B.colW({ "vendor", "Vendor", 96 }) == 0 and not vendorHead:IsShown(),
+        "unticking hides the column"
+    )
     m.reset:GetScript("OnClick")(m.reset)
-    check(B.state().hiddenCols == nil and vendorHead:IsShown() and B.colHidden("req"), "Reset Columns puts every column back as it started")
+    check(
+        B.state().hiddenCols == nil and vendorHead:IsShown() and B.colHidden("req"),
+        "Reset Columns puts every column back as it started"
+    )
     ns.setBagsShown(false)
 end
 
 -- Middle-click protects a row's item, and Alt+click queues what is recommended
 do
     local B, d = ns.bags, ns.db()
-    if not B.frame:IsShown() then ns.toggleBags() end
+    if not B.frame:IsShown() then
+        ns.toggleBags()
+    end
     d.bags.area = nil
     ns.updateBags()
     local row, act
     for _, r in ipairs(B.rows) do
         local e = r:IsShown() and r.rec and r.rec.kind == "item" and not r.rec.stack and r.rec.e
         local rec = e and d.ignore[e.itemID] == nil and ns.recommendation(e)
-        if rec == "auction" or rec == "vendor" then row, act = r, rec break end
+        if rec == "auction" or rec == "vendor" then
+            row, act = r, rec
+            break
+        end
     end
     local e = row.rec.e
     local qWas, amtWas = d.queue[e.itemID], d.queueAmt[e.itemID]
@@ -3097,7 +4964,11 @@ do
     check(d.ignore[e.itemID] ~= nil, "Middle-click protects the item")
     ns.Logic.setIgnored(d, e.itemID, false)
     ns.updateBags()
-    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.itemID == e.itemID and not r.rec.stack then row = r end end
+    for _, r in ipairs(B.rows) do
+        if r:IsShown() and r.rec and r.rec.e and r.rec.e.itemID == e.itemID and not r.rec.stack then
+            row = r
+        end
+    end
     altDown = true
     row:GetScript("OnClick")(row, "LeftButton")
     altDown = false
@@ -3105,14 +4976,22 @@ do
     d.queue[e.itemID], d.queueAmt[e.itemID] = qWas, amtWas
     local ageWas = ns.ahAge
     d.opts.staleOn = true
-    ns.ahAge = function() return 30 * 86400 end
+    ns.ahAge = function()
+        return 30 * 86400
+    end
     local _, oldSub = B.itemCell({ itemID = 990, count = 1, ahUnit = 100 }, "ah")
     local _, noneSub = B.itemCell({ itemID = 991, count = 1 }, "ah")
-    ns.ahAge = function() return 60 end
+    ns.ahAge = function()
+        return 60
+    end
     local _, freshSub = B.itemCell({ itemID = 990, count = 1, ahUnit = 100 }, "ah")
     ns.ahAge = ageWas
-    check(oldSub:find("no recent price", 1, true) and noneSub:find("no recent price", 1, true) and not freshSub:find("no recent price", 1, true),
-        "an item with no price, or one too old to trust, says no recent price in its Auction column")
+    check(
+        oldSub:find("no recent price", 1, true)
+            and noneSub:find("no recent price", 1, true)
+            and not freshSub:find("no recent price", 1, true),
+        "an item with no price, or one too old to trust, says no recent price in its Auction column"
+    )
     d.bags.area = nil
     ns.setBagsShown(false)
 end
@@ -3120,27 +4999,44 @@ end
 -- a Mail click on cloth queues it to the one other tailor, marked guessed
 do
     local B, d = ns.bags, ns.db()
-    GetProfessions = function() return 1, nil, nil, nil, 2 end
-    GetProfessionInfo = function(i) if i == 1 then return "Mining", 0, 75, 150, 0, 0, 186 end return "Cooking", 0, 40, 75, 0, 0, 185 end
+    GetProfessions = function()
+        return 1, nil, nil, nil, 2
+    end
+    GetProfessionInfo = function(i)
+        if i == 1 then
+            return "Mining", 0, 75, 150, 0, 0, 186
+        end
+        return "Cooking", 0, 40, 75, 0, 0, 185
+    end
     ns.recordProfessions()
     check(d.professions[186] == 75 and d.professions[185] == 40, "this character's professions are kept in its profile")
     SaibaSelloutDB.profiles.Stitch = ns.Logic.fillProfile({ professions = { [197] = 60 } })
     local realInstant = C_Item.GetItemInfoInstant
     C_Item.GetItemInfoInstant = function(id)
-        if id == 1 then return 1, "Tradeskill", "Cloth", "", 0, 7, 5 end
+        if id == 1 then
+            return 1, "Tradeskill", "Cloth", "", 0, 7, 5
+        end
         return realInstant(id)
     end
-    if not B.frame:IsShown() then ns.toggleBags() end
+    if not B.frame:IsShown() then
+        ns.toggleBags()
+    end
     d.bags.area = nil
     ns.updateBags()
     local row
-    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.itemID == 1 and not r.rec.stack then row = r end end
+    for _, r in ipairs(B.rows) do
+        if r:IsShown() and r.rec and r.rec.e and r.rec.e.itemID == 1 and not r.rec.stack then
+            row = r
+        end
+    end
     local qWas, forWas = d.queue[1], d.mailFor[1]
     d.queue[1], d.mailFor[1] = nil, nil
     B.onAction(row, "mail", "LeftButton")
     local list = d.mailFor[1] or {}
-    check(list[1] and list[1].name == "Stitch" and list[1].guessed and ns.Logic.queueOf(d, 1) == "mail",
-        "Mail on cloth queues it to your one tailor, guessed")
+    check(
+        list[1] and list[1].name == "Stitch" and list[1].guessed and ns.Logic.queueOf(d, 1) == "mail",
+        "Mail on cloth queues it to your one tailor, guessed"
+    )
     check(not (ns.mailPick and ns.mailPick:IsShown()), "without asking")
     d.queue[1], d.mailFor[1] = nil, nil
     B.onAction(row, "mail", "RightButton")
@@ -3149,7 +5045,10 @@ do
     local qBefore, forBefore = d.queue[1], d.mailFor[1]
     check(GoingForASongDebug.mailGuess(1) == "Stitch", "the debug global gives the same guess by itemID")
     check(d.queue[1] == qBefore and d.mailFor[1] == forBefore, "and changes nothing")
-    check(GoingForASongDebug.mailGuess("1") == nil and GoingForASongDebug.mailGuess(nil) == nil, "anything but an itemID gets nil")
+    check(
+        GoingForASongDebug.mailGuess("1") == nil and GoingForASongDebug.mailGuess(nil) == nil,
+        "anything but an itemID gets nil"
+    )
     d.queue[1], d.mailFor[1] = qWas, forWas
     C_Item.GetItemInfoInstant = realInstant
     SaibaSelloutDB.profiles.Stitch = nil
@@ -3160,51 +5059,86 @@ end
 -- Battle.net friends: suggested as Mail to, with the professions they shared
 do
     local sent = {}
-    BNGetNumFriends = function() return 1 end
+    BNGetNumFriends = function()
+        return 1
+    end
     C_BattleNet = C_BattleNet or {}
-    C_BattleNet.GetFriendNumGameAccounts = function() return 1 end
-    C_BattleNet.GetFriendGameAccountInfo = function() return { isOnline = true, clientProgram = "WoW", characterName = "Mira", realmName = "", gameAccountID = 42 } end
-    BNSendGameData = function(id, prefix, text) sent[#sent + 1] = { id, prefix, text } end
+    C_BattleNet.GetFriendNumGameAccounts = function()
+        return 1
+    end
+    C_BattleNet.GetFriendGameAccountInfo = function()
+        return { isOnline = true, clientProgram = "WoW", characterName = "Mira", realmName = "", gameAccountID = 42 }
+    end
+    BNSendGameData = function(id, prefix, text)
+        sent[#sent + 1] = { id, prefix, text }
+    end
     SaibaSelloutDB.shareProfessions, ns.shareAsked = nil, nil
     local asked = 0
     local realShow = StaticPopup_Show
-    StaticPopup_Show = function(which) if which == "GOINGFORASONG_SHARE_PROFESSIONS" then asked = asked + 1 end end
+    StaticPopup_Show = function(which)
+        if which == "GOINGFORASONG_SHARE_PROFESSIONS" then
+            asked = asked + 1
+        end
+    end
     ns.tellFriends()
     ns.tellFriends()
     check(asked == 1 and #sent == 0, "sharing professions asks first, once, and sends nothing until a yes")
     ns.heardFriend("GFAS", "P1:197", 42)
-    check(#sent == 0 and ns.bnetWhy("Mira") == "Battle.net friend, Tailoring", "a friend's share still shows, with no answer sent")
+    check(
+        #sent == 0 and ns.bnetWhy("Mira") == "Battle.net friend, Tailoring",
+        "a friend's share still shows, with no answer sent"
+    )
     local dialog = StaticPopupDialogs.GOINGFORASONG_SHARE_PROFESSIONS
     check(dialog.noCancelOnEscape, "Escape closes the question without answering it")
     dialog.OnCancel(nil, nil, "override")
     check(SaibaSelloutDB.shareProfessions == nil, "nor does another popup taking its place")
     dialog.OnCancel(nil, nil, "clicked")
     ns.tellFriends()
-    check(SaibaSelloutDB.shareProfessions == false and #sent == 0 and asked == 1, "after a no, nothing goes and it does not ask again")
+    check(
+        SaibaSelloutDB.shareProfessions == false and #sent == 0 and asked == 1,
+        "after a no, nothing goes and it does not ask again"
+    )
     StaticPopup_Show = realShow
     StaticPopupDialogs.GOINGFORASONG_SHARE_PROFESSIONS.OnAccept()
     check(SaibaSelloutDB.shareProfessions == true, "a yes turns on Share professions")
-    check(sent[1] and sent[1][1] == 42 and sent[1][2] == "GFAS" and sent[1][3]:match("^P1:"), "your professions go to online Battle.net friends")
+    check(
+        sent[1] and sent[1][1] == 42 and sent[1][2] == "GFAS" and sent[1][3]:match("^P1:"),
+        "your professions go to online Battle.net friends"
+    )
     ns.heardFriend("GFAS", "P1:197", 42)
     check(#sent == 1, "once a session")
     check(ns.bnetWhy("Mira") == "Battle.net friend, Tailoring", "what a friend shared shows beside their name")
-    check(SaibaSelloutDB.friendProfessions.mira and ns.bnetWhy("MIRA-RPPvP") == "Battle.net friend, Tailoring",
-        "a friend's share is keyed by the mail library's name form")
+    check(
+        SaibaSelloutDB.friendProfessions.mira and ns.bnetWhy("MIRA-RPPvP") == "Battle.net friend, Tailoring",
+        "a friend's share is keyed by the mail library's name form"
+    )
     ns.openMailPick(entry("Linen Cloth"), nil, false)
     local found
-    for _, r in ipairs(ns.mailPick.rows) do if r:IsShown() and r.name == "Mira" then found = r.why:GetText() end end
+    for _, r in ipairs(ns.mailPick.rows) do
+        if r:IsShown() and r.name == "Mira" then
+            found = r.why:GetText()
+        end
+    end
     check(found == "Battle.net friend, Tailoring", "Mail to lists Battle.net friends playing now")
     ns.mailPick:Hide()
     local names = {}
-    for _, c in ipairs(ns.nameCandidates()) do names[c.name] = c.why end
+    for _, c in ipairs(ns.nameCandidates()) do
+        names[c.name] = c.why
+    end
     check(names.Mira == "Battle.net friend, Tailoring", "and so do the names suggested as you type")
     local function setting(key)
         for _, sec in ipairs(ns.SETTINGS) do
-            for _, it in ipairs(sec.widgets or {}) do if it.row.check == key then return it.w.check end end
+            for _, it in ipairs(sec.widgets or {}) do
+                if it.row.check == key then
+                    return it.w.check
+                end
+            end
         end
     end
     local realTell, tells = ns.tellFriends, 0
-    ns.tellFriends = function() tells = tells + 1 end
+    ns.tellFriends = function()
+        tells = tells + 1
+    end
     local grey, share = setting("grayOn"), setting("shareProfessions")
     local greyWas = ns.db().opts.grayOn
     grey:SetChecked(not greyWas)
@@ -3218,12 +5152,18 @@ do
     ns.tellFriends = realTell
     local before = #sent
     local profsWas = ns.db().professions
-    GetProfessions = function() return 1 end
-    GetProfessionInfo = function() return "Tailoring", nil, 50, 300, 0, 0, 197 end
+    GetProfessions = function()
+        return 1
+    end
+    GetProfessionInfo = function()
+        return "Tailoring", nil, 50, 300, 0, 0, 197
+    end
     ns.db().professions = { [197] = 50 }
     ns.recordProfessions()
     check(#sent == before, "friends are not told again while the professions are the same")
-    GetProfessionInfo = function() return "Mining", nil, 50, 300, 0, 0, 186 end
+    GetProfessionInfo = function()
+        return "Mining", nil, 50, 300, 0, 0, 186
+    end
     ns.recordProfessions()
     check(#sent == before + 1 and sent[#sent][3] == "P1:186", "a change of professions tells friends again")
     GetProfessions, GetProfessionInfo = nil, nil
@@ -3237,24 +5177,44 @@ do
     local d = ns.db()
     SaibaSelloutDB.profiles.Kaz = ns.Logic.fillProfile({ professions = { [333] = 90 } })
     local realInstant, realInfo = C_Item.GetItemInfoInstant, C_Item.GetItemInfo
-    C_Item.GetItemInfoInstant = function(id) if id == 2 then return 2, "Armor", "Cloth", "INVTYPE_CHEST", 0, 4, 1 end return realInstant(id) end
-    C_Item.GetItemInfo = function(id) if id == 2 then return "Robe", "|Hitem:2|h[Robe]|h", 2 end return realInfo(id) end
+    C_Item.GetItemInfoInstant = function(id)
+        if id == 2 then
+            return 2, "Armor", "Cloth", "INVTYPE_CHEST", 0, 4, 1
+        end
+        return realInstant(id)
+    end
+    C_Item.GetItemInfo = function(id)
+        if id == 2 then
+            return "Robe", "|Hitem:2|h[Robe]|h", 2
+        end
+        return realInfo(id)
+    end
     ns.openMailPick({ itemID = 2, name = "Robe", count = 1 }, nil, false)
     local first = ns.mailPick.rows[1]
-    check(first.name == "Kaz" and first.why:GetText() == "to disenchant, your Enchanter", "Mail to offers your Enchanter first for gear")
+    check(
+        first.name == "Kaz" and first.why:GetText() == "to disenchant, your Enchanter",
+        "Mail to offers your Enchanter first for gear"
+    )
     local forWas, qWas = d.mailFor[2], d.queue[2]
     first:GetScript("OnClick")(first)
-    check(ns.Logic.mailLine(ns.Logic.mailRecipients(d, 2), 1) == "Disenchant: mail to Kaz (Enchanter)", "picking it queues it to be disenchanted")
+    check(
+        ns.Logic.mailLine(ns.Logic.mailRecipients(d, 2), 1) == "Disenchant: mail to Kaz (Enchanter)",
+        "picking it queues it to be disenchanted"
+    )
     d.mailFor[2], d.queue[2] = forWas, qWas
     SaibaSelloutDB.disenchanter = "Dee"
     ns.openMailPick({ itemID = 2, name = "Robe", count = 1 }, nil, false)
     first = ns.mailPick.rows[1]
     first:GetScript("OnClick")(first)
-    check(ns.Logic.mailLine(ns.Logic.mailRecipients(d, 2), 1) == "Disenchant: mail to Dee (Disenchanter)",
-        "one set in Settings shows as your Disenchanter")
+    check(
+        ns.Logic.mailLine(ns.Logic.mailRecipients(d, 2), 1) == "Disenchant: mail to Dee (Disenchanter)",
+        "one set in Settings shows as your Disenchanter"
+    )
     SaibaSelloutDB.disenchanter = nil
     d.mailFor[2], d.queue[2] = forWas, qWas
-    if ns.mailPick:IsShown() then ns.mailPick:Hide() end
+    if ns.mailPick:IsShown() then
+        ns.mailPick:Hide()
+    end
     C_Item.GetItemInfoInstant, C_Item.GetItemInfo = realInstant, realInfo
     SaibaSelloutDB.profiles.Kaz = nil
 end
@@ -3264,64 +5224,179 @@ do
     check(tipHooks[0] == T.onItem, "every item tooltip, on any tooltip frame, gets Going for a Song's lines")
     local now = time()
     local prices = { [10] = { 48, now - 3 * 86400 }, [20] = { 150, now } }
-    local look = { now = now, money = ns.Logic.plainMoney,
-        price = function(_, id) local got = prices[id]; if got then return got[1], got[2] end end,
+    local look = {
+        now = now,
+        money = ns.Logic.plainMoney,
+        price = function(_, id)
+            local got = prices[id]
+            if got then
+                return got[1], got[2]
+            end
+        end,
         disenchant = function(_, id)
-            if id ~= 30 then return nil end
-            return { results = {
-                { materialItemId = 20, materialName = "Strange Dust", chancePercent = 80, minQuantity = 1, maxQuantity = 2, averageQuantity = 1.5 },
-                { materialItemId = 21, materialName = "Lesser Magic Essence", chancePercent = 20, minQuantity = 1, maxQuantity = 1, averageQuantity = 1 },
-            } }
-        end }
-    local function plain(text) return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+            if id ~= 30 then
+                return nil
+            end
+            return {
+                results = {
+                    {
+                        materialItemId = 20,
+                        materialName = "Strange Dust",
+                        chancePercent = 80,
+                        minQuantity = 1,
+                        maxQuantity = 2,
+                        averageQuantity = 1.5,
+                    },
+                    {
+                        materialItemId = 21,
+                        materialName = "Lesser Magic Essence",
+                        chancePercent = 20,
+                        minQuantity = 1,
+                        maxQuantity = 1,
+                        averageQuantity = 1,
+                    },
+                },
+            }
+        end,
+    }
+    local function plain(text)
+        return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+    end
     local lines = T.lines({ itemID = 10, count = 20, vendor = 13 }, {}, look)
-    check(#lines == 2 and lines[1][1] == "Vendor" and lines[1][2] == "13c" and plain(lines[2][1]) == "Auction  3 days old" and lines[2][2] == "48c",
-        "a stack's tooltip shows one line per source with the price each, the auction age on its label once older than a day")
+    check(
+        #lines == 2
+            and lines[1][1] == "Vendor"
+            and lines[1][2] == "13c"
+            and plain(lines[2][1]) == "Auction  3 days old"
+            and lines[2][2] == "48c",
+        "a stack's tooltip shows one line per source with the price each, the auction age on its label once older than a day"
+    )
     lines = T.lines({ itemID = 10, count = 20, vendor = 13, shift = true }, {}, look)
-    check(#lines == 2 and lines[1][1] == "Vendor x20" and lines[1][2] == "2s 60c" and plain(lines[2][1]) == "Auction x20  3 days old" and lines[2][2] == "9s 60c",
-        "with Shift held the same lines show the stack total and the label gains the count, no extra lines")
-    check(T.lines({ itemID = 10, count = 1, vendor = 13, shift = true }, {}, look)[1][1] == "Vendor",
-        "Shift changes nothing where there is no stack")
-    check(T.lines({ itemID = 20, count = 1, vendor = 13 }, { tipVendor = false }, look)[1][1] == "Auction",
-        "a price seen within the day carries no age")
+    check(
+        #lines == 2
+            and lines[1][1] == "Vendor x20"
+            and lines[1][2] == "2s 60c"
+            and plain(lines[2][1]) == "Auction x20  3 days old"
+            and lines[2][2] == "9s 60c",
+        "with Shift held the same lines show the stack total and the label gains the count, no extra lines"
+    )
+    check(
+        T.lines({ itemID = 10, count = 1, vendor = 13, shift = true }, {}, look)[1][1] == "Vendor",
+        "Shift changes nothing where there is no stack"
+    )
+    check(
+        T.lines({ itemID = 20, count = 1, vendor = 13 }, { tipVendor = false }, look)[1][1] == "Auction",
+        "a price seen within the day carries no age"
+    )
     local digit = 10
-    local function gaps(text) local n = 0; for w in text:gmatch("media\\blank:1:(%d+)|t") do n = n + tonumber(w) end; return n end
-    local function icons(text) local got = {}; for name in text:gmatch("UI%-(%a+)Icon") do got[#got + 1] = name end; return table.concat(got, " ") end
-    local function digits(text) return (text:gsub("|T.-|t", ""):gsub(" ", "")) end
-    check(gaps(T.column(9, digit)) == 10 and gaps(T.column(26, digit)) == 0 and digits(T.column(9, digit)) == "9" and icons(T.column(26, digit)) == "Copper",
-        "a one-digit value is padded by one digit's width, so 9c and 26c take the same room")
-    check(digits(T.column(400, digit)) == "400" and icons(T.column(400, digit)) == "Silver Copper" and gaps(T.column(400, digit)) == 10,
-        "below the first part every field is two digits, zero-filled: 4s 00c")
-    check(digits(T.column(1234505, digit)) == "1234505" and icons(T.column(1234505, digit)) == "Gold Silver Copper" and gaps(T.column(1234505, digit)) == 0,
-        "gold, silver and copper each take their own field")
-    check(T.column(-15, digit):find("^%-15") ~= nil and T.column(-5, digit):find("|t%-5") ~= nil,
-        "a loss keeps its minus beside its digits, after the padding")
+    local function gaps(text)
+        local n = 0
+        for w in text:gmatch("media\\blank:1:(%d+)|t") do
+            n = n + tonumber(w)
+        end
+        return n
+    end
+    local function icons(text)
+        local got = {}
+        for name in text:gmatch("UI%-(%a+)Icon") do
+            got[#got + 1] = name
+        end
+        return table.concat(got, " ")
+    end
+    local function digits(text)
+        return (text:gsub("|T.-|t", ""):gsub(" ", ""))
+    end
+    check(
+        gaps(T.column(9, digit)) == 10
+            and gaps(T.column(26, digit)) == 0
+            and digits(T.column(9, digit)) == "9"
+            and icons(T.column(26, digit)) == "Copper",
+        "a one-digit value is padded by one digit's width, so 9c and 26c take the same room"
+    )
+    check(
+        digits(T.column(400, digit)) == "400"
+            and icons(T.column(400, digit)) == "Silver Copper"
+            and gaps(T.column(400, digit)) == 10,
+        "below the first part every field is two digits, zero-filled: 4s 00c"
+    )
+    check(
+        digits(T.column(1234505, digit)) == "1234505"
+            and icons(T.column(1234505, digit)) == "Gold Silver Copper"
+            and gaps(T.column(1234505, digit)) == 0,
+        "gold, silver and copper each take their own field"
+    )
+    check(
+        T.column(-15, digit):find("^%-15") ~= nil and T.column(-5, digit):find("|t%-5") ~= nil,
+        "a loss keeps its minus beside its digits, after the padding"
+    )
     lines = T.lines({ itemID = 40, count = 1, vendor = 0 }, {}, look)
-    check(#lines == 2 and lines[1][2] == "does not buy it" and lines[1][3] == "unknown" and lines[2][2] == "no price seen" and lines[2][3] == "unknown",
-        "with their toggles on, the vendor and auction lines show even when the value is unknown, greyed")
+    check(
+        #lines == 2
+            and lines[1][2] == "does not buy it"
+            and lines[1][3] == "unknown"
+            and lines[2][2] == "no price seen"
+            and lines[2][3] == "unknown",
+        "with their toggles on, the vendor and auction lines show even when the value is unknown, greyed"
+    )
     lines = T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false }, look)
-    check(#lines == 3 and lines[1][1] == "Disenchant" and lines[1][2] == "",
-        "gear gets a Disenchant heading with no total on the right")
-    check(lines[2][1] == "   (80%) Strange Dust x1-2" and lines[2][2] == "1s 50c" and lines[2][3] == "material",
-        "then each material with its chance before its name and its auction price each on the right")
-    check(lines[3][1] == "   (20%) Lesser Magic Essence x1" and lines[3][2] == "no price seen" and lines[3][3] == "material unknown",
-        "an unpriced material is still listed and says so")
-    check(gaps(T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false },
-        { price = look.price, disenchant = look.disenchant, money = ns.Logic.plainMoney, chance = function(p) return "[" .. p .. "]" end })[2][1]) == 0,
-        "the chance field comes from the look, so the game pads it to a fixed width")
+    check(
+        #lines == 3 and lines[1][1] == "Disenchant" and lines[1][2] == "",
+        "gear gets a Disenchant heading with no total on the right"
+    )
+    check(
+        lines[2][1] == "   (80%) Strange Dust x1-2" and lines[2][2] == "1s 50c" and lines[2][3] == "material",
+        "then each material with its chance before its name and its auction price each on the right"
+    )
+    check(
+        lines[3][1] == "   (20%) Lesser Magic Essence x1"
+            and lines[3][2] == "no price seen"
+            and lines[3][3] == "material unknown",
+        "an unpriced material is still listed and says so"
+    )
+    check(gaps(T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false }, {
+        price = look.price,
+        disenchant = look.disenchant,
+        money = ns.Logic.plainMoney,
+        chance = function(p)
+            return "[" .. p .. "]"
+        end,
+    })[2][1]) == 0, "the chance field comes from the look, so the game pads it to a fixed width")
     local off = { tipVendor = false, tipAuction = false }
-    check(#T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false, tipMaterials = false }, look) == 0,
-        "with the materials off the heading goes too, as it has nothing under it")
-    check(#T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false, tipDisenchant = false }, look) == 0,
-        "and the disenchant block")
-    check(#T.lines({ itemID = 10, count = 1, vendor = 13 }, off, look) == 0, "an item that cannot be disenchanted gets no Disenchant lines")
+    check(
+        #T.lines(
+                { itemID = 30, count = 1, vendor = 0 },
+                { tipVendor = false, tipAuction = false, tipMaterials = false },
+                look
+            ) == 0,
+        "with the materials off the heading goes too, as it has nothing under it"
+    )
+    check(
+        #T.lines(
+                { itemID = 30, count = 1, vendor = 0 },
+                { tipVendor = false, tipAuction = false, tipDisenchant = false },
+                look
+            ) == 0,
+        "and the disenchant block"
+    )
+    check(
+        #T.lines({ itemID = 10, count = 1, vendor = 13 }, off, look) == 0,
+        "an item that cannot be disenchanted gets no Disenchant lines"
+    )
     prices[20] = nil
     lines = T.lines({ itemID = 30, count = 1, vendor = 0 }, { tipVendor = false, tipAuction = false }, look)
-    check(#lines == 3 and lines[2][2] == "no price seen" and lines[3][2] == "no price seen", "with no material priced, each material says so")
+    check(
+        #lines == 3 and lines[2][2] == "no price seen" and lines[3][2] == "no price seen",
+        "with no material priced, each material says so"
+    )
     prices[20] = { 150, now }
-    check(#T.lines({ itemID = 10, count = 1, vendor = 13 }, { tipVendor = false, tipAuction = false }, look) == 0,
-        "and the vendor and auction lines")
-    check(T.sellPriceHidden and linePreCalls[11] == T.skipSellPrice, "the game's Sell Price line is skipped through its line hook")
+    check(
+        #T.lines({ itemID = 10, count = 1, vendor = 13 }, { tipVendor = false, tipAuction = false }, look) == 0,
+        "and the vendor and auction lines"
+    )
+    check(
+        T.sellPriceHidden and linePreCalls[11] == T.skipSellPrice,
+        "the game's Sell Price line is skipped through its line hook"
+    )
     local optsWas = ns.db().opts.tipVendor
     ns.db().opts.tipVendor = nil
     check(T.skipSellPrice() == true, "while the Vendor lines are on, so the vendor price is never shown twice")
@@ -3332,18 +5407,32 @@ do
     local added = {}
     local addWas = GameTooltip.AddDoubleLine
     local addLineWas = GameTooltip.AddLine
-    GameTooltip.AddDoubleLine = function(_, left, right) added[#added + 1] = left end
-    GameTooltip.AddLine = function(_, line) added[#added + 1] = line end
+    GameTooltip.AddDoubleLine = function(_, left, right)
+        added[#added + 1] = left
+    end
+    GameTooltip.AddLine = function(_, line)
+        added[#added + 1] = line
+    end
     T.onItem(GameTooltip, { id = id })
     T.onItem(GameTooltip, nil)
     T.onItem(GameTooltip, { id = "secret" })
     GameTooltip.AddDoubleLine, GameTooltip.AddLine = addWas, addLineWas
-    check(added[1] == " " and added[2] == "Vendor",
-        "a bag item's tooltip gets a gap, then its vendor line; tooltips without a usable item id are left alone")
+    check(
+        added[1] == " " and added[2] == "Vendor",
+        "a bag item's tooltip gets a gap, then its vendor line; tooltips without a usable item id are left alone"
+    )
     local refreshed = 0
-    local tip = { IsShown = function() return true end, RefreshData = function() refreshed = refreshed + 1 end }
+    local tip = {
+        IsShown = function()
+            return true
+        end,
+        RefreshData = function()
+            refreshed = refreshed + 1
+        end,
+    }
     T.stackTip = tip
-    T.onModifier("LSHIFT"); T.onModifier("LALT")
+    T.onModifier("LSHIFT")
+    T.onModifier("LALT")
     T.stackTip = nil
     T.onModifier("RSHIFT")
     check(refreshed == 1, "pressing or letting go of Shift redraws a stack's tooltip while it is up, and nothing else")
@@ -3353,48 +5442,122 @@ do
     local C = ns.Crafting
     local now = time()
     local auction = { [101] = { 30, now }, [102] = { 200, now - 3 * 86400 }, [200] = { 500, now } }
-    local look = { now = now,
-        auction = function(_, id) local got = auction[id]; if got then return got[1], got[2] end end,
-        vendorBuy = function(id) if id == 103 then return 10 end if id == 101 then return 40 end end,
-        vendorSell = function(id) if id == 201 then return 90 end end }
+    local look = {
+        now = now,
+        auction = function(_, id)
+            local got = auction[id]
+            if got then
+                return got[1], got[2]
+            end
+        end,
+        vendorBuy = function(id)
+            if id == 103 then
+                return 10
+            end
+            if id == 101 then
+                return 40
+            end
+        end,
+        vendorSell = function(id)
+            if id == 201 then
+                return 90
+            end
+        end,
+    }
     local money = ns.Logic.plainMoney
-    local function plain(text) return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
-    local s = C.summary({ { itemID = 101, quantity = 2 }, { itemID = 103, quantity = 3 } }, { itemID = 200, count = 2 }, look)
-    check(s.cost == 90 and s.unpriced == 0, "cost to craft is each reagent's quantity times the cheaper of its auction and vendor price")
-    check(s.sells == 1000 and s.profit == 860, "sells for is the product's auction price times how many one craft makes; profit is after the cut")
+    local function plain(text)
+        return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+    end
+    local s = C.summary(
+        { { itemID = 101, quantity = 2 }, { itemID = 103, quantity = 3 } },
+        { itemID = 200, count = 2 },
+        look
+    )
+    check(
+        s.cost == 90 and s.unpriced == 0,
+        "cost to craft is each reagent's quantity times the cheaper of its auction and vendor price"
+    )
+    check(
+        s.sells == 1000 and s.profit == 860,
+        "sells for is the product's auction price times how many one craft makes; profit is after the cut"
+    )
     local lines = C.lines(s, money)
-    check(lines[1][1] == "Cost to craft" and lines[1][2] == "90c" and lines[3][3] == "good", "a craft with every price known shows cost, sells for and a green profit")
+    check(
+        lines[1][1] == "Cost to craft" and lines[1][2] == "90c" and lines[3][3] == "good",
+        "a craft with every price known shows cost, sells for and a green profit"
+    )
     s = C.summary({ { itemID = 102, quantity = 1 }, { itemID = 104, quantity = 1 } }, { itemID = 201, count = 1 }, look)
     lines = C.lines(s, money)
-    check(plain(lines[1][1]) == "Cost to craft  3 days old" and plain(lines[1][2]) == "at least 2s 0c",
-        "a reagent with no price makes the cost a floor, and a price older than a day shows its age")
+    check(
+        plain(lines[1][1]) == "Cost to craft  3 days old" and plain(lines[1][2]) == "at least 2s 0c",
+        "a reagent with no price makes the cost a floor, and a price older than a day shows its age"
+    )
     check(plain(lines[2][1]) == "1 reagent has no price", "and says how many reagents have no price")
-    check(s.sells == 90 and s.profit == -110 and lines[4][3] == "bad" and plain(lines[4][2]) == "-1s 10c",
-        "a product with no auction price falls back to its vendor price, with no cut; a loss shows red even with a reagent unpriced, as the cost is only a floor")
-    check(C.lines(s, money, function(n) return "loss " .. n end)[4][2] == "loss -110",
-        "given its own loss format, the window's column puts the minus beside the digits")
+    check(
+        s.sells == 90 and s.profit == -110 and lines[4][3] == "bad" and plain(lines[4][2]) == "-1s 10c",
+        "a product with no auction price falls back to its vendor price, with no cut; a loss shows red even with a reagent unpriced, as the cost is only a floor"
+    )
+    check(C.lines(s, money, function(n)
+        return "loss " .. n
+    end)[4][2] == "loss -110", "given its own loss format, the window's column puts the minus beside the digits")
     s = C.summary({ { itemID = 101, quantity = 1 } }, { itemID = 999, count = 1 }, look)
     check(plain(C.lines(s, money)[2][2]) == "no price seen", "a product with no price at all says so")
     local store = {}
-    GetMerchantNumItems = function() return 2 end
-    GetMerchantItemID = function(i) return i == 1 and 103 or 105 end
-    GetMerchantItemInfo = function(i) if i == 1 then return "Salt", nil, 50, 5 end return "Token", nil, 0, 1, nil, nil, nil, true end
+    GetMerchantNumItems = function()
+        return 2
+    end
+    GetMerchantItemID = function(i)
+        return i == 1 and 103 or 105
+    end
+    GetMerchantItemInfo = function(i)
+        if i == 1 then
+            return "Salt", nil, 50, 5
+        end
+        return "Token", nil, 0, 1, nil, nil, nil, true
+    end
     C.recordMerchant(store, now)
-    check(store[103] and store[103].unitPrice == 10 and not store[105], "a vendor's prices are kept per unit when its window opens; items bought with tokens are not")
+    check(
+        store[103] and store[103].unitPrice == 10 and not store[105],
+        "a vendor's prices are kept per unit when its window opens; items bought with tokens are not"
+    )
     GetMerchantNumItems, GetMerchantItemID, GetMerchantItemInfo = nil, nil, nil
     local form = CreateFrame("Frame")
     form.Reagents = CreateFrame("Frame")
-    form.reagentSlots = { [0] = { { Name = { GetFont = function() return "Fonts\\Skin.ttf", 13, "" end } } } }
+    form.reagentSlots = {
+        [0] = {
+            {
+                Name = {
+                    GetFont = function()
+                        return "Fonts\\Skin.ttf", 13, ""
+                    end,
+                },
+            },
+        },
+    }
     form.Init = function() end
-    form.GetRecipeInfo = function() return { recipeID = 7 } end
-    C_TradeSkillUI = { GetRecipeSchematic = function() return { quantityMin = 1, outputItemID = 200,
-        reagentSlotSchematics = { { reagents = { { itemID = 101 } }, quantityRequired = 2 } } } end }
+    form.GetRecipeInfo = function()
+        return { recipeID = 7 }
+    end
+    C_TradeSkillUI = {
+        GetRecipeSchematic = function()
+            return {
+                quantityMin = 1,
+                outputItemID = 200,
+                reagentSlotSchematics = { { reagents = { { itemID = 101 } }, quantityRequired = 2 } },
+            }
+        end,
+    }
     ProfessionsFrame = { CraftingPage = { SchematicForm = form } }
     C.attach()
     hooked.Init()
-    check(C.attached and C.shown == 3, "the professions window's recipe gets the cost, sells for and profit lines when a recipe is shown")
-    check(C.panelFont and C.panelFont[1] == "Fonts\\Skin.ttf" and C.panelFont[2] == 13,
-        "the lines take the font of the window's own reagent names, so a skin's font carries over")
+    check(
+        C.attached and C.shown == 3,
+        "the professions window's recipe gets the cost, sells for and profit lines when a recipe is shown"
+    )
+    check(
+        C.panelFont and C.panelFont[1] == "Fonts\\Skin.ttf" and C.panelFont[2] == 13,
+        "the lines take the font of the window's own reagent names, so a skin's font carries over"
+    )
     ns.db().opts.craftCost = false
     C.shown = nil
     hooked.Init()
@@ -3409,14 +5572,20 @@ do
     -- the Activity panel as it is before it is first opened
     ns.db().activity = nil
     A.sync()
-    f.GetLeft = function() return 100 end
-    f.GetTop = function() return 700 end
+    f.GetLeft = function()
+        return 100
+    end
+    f.GetTop = function()
+        return 700
+    end
     f.w, f.h = 1020, 600
     local screenWas = { UIParent.w, UIParent.h }
     UIParent.w, UIParent.h = 2560, 1440
     do
         local shownWas, whereWas = f:IsShown(), ns.where
-        ns.where = function() return nil end
+        ns.where = function()
+            return nil
+        end
         f:Show()
         B.update()
         check(A.button:IsShown(), "away from every place, Inventory has the Activity button")
@@ -3424,8 +5593,10 @@ do
         A.state().open, A.state().view, A.state().sections.vendor = true, "vendor", "Auto-Sell"
         A.sync()
         B.update()
-        check(auto.frame:IsVisible() and auto.data ~= nil and not A.banner:IsShown(),
-            "away, the Auto-Sell list still shows, with no Away banner since it changes anywhere")
+        check(
+            auto.frame:IsVisible() and auto.data ~= nil and not A.banner:IsShown(),
+            "away, the Auto-Sell list still shows, with no Away banner since it changes anywhere"
+        )
         local vs = A.LISTS["vendor:Sell"]
         local d = ns.db()
         local e1 = ns.entries and ns.entries[1]
@@ -3434,13 +5605,30 @@ do
         A.paintTabs()
         B.update()
         local queued
-        for _, rec in ipairs(vs.t.data or {}) do if rec.kind == "item" and rec.e.itemID == e1.itemID then queued = true end end
-        check(vs.t.away and queued and vs.t.cols.unqueue and not vs.t.cols.actions and A.banner:IsShown()
-            and A.banner.text.text:find("^Queued to sell") and A.awayEdge:IsShown() and vs.queue:IsShown()
-            and vs.queue.action.alpha == 0.45 and not A.gameButton:IsShown(),
-            "away, Vendor: Sell is its queue: an Away banner and blue frame, Remove from queue, and Sell queued greyed")
+        for _, rec in ipairs(vs.t.data or {}) do
+            if rec.kind == "item" and rec.e.itemID == e1.itemID then
+                queued = true
+            end
+        end
+        check(
+            vs.t.away
+                and queued
+                and vs.t.cols.unqueue
+                and not vs.t.cols.actions
+                and A.banner:IsShown()
+                and A.banner.text.text:find("^Queued to sell")
+                and A.awayEdge:IsShown()
+                and vs.queue:IsShown()
+                and vs.queue.action.alpha == 0.45
+                and not A.gameButton:IsShown(),
+            "away, Vendor: Sell is its queue: an Away banner and blue frame, Remove from queue, and Sell queued greyed"
+        )
         local sec
-        for _, b in ipairs(A.secTabs) do if b.name == "Buyback" then sec = b end end
+        for _, b in ipairs(A.secTabs) do
+            if b.name == "Buyback" then
+                sec = b
+            end
+        end
         check(sec and sec.alpha == 0.45, "the Buyback tab is greyed away, as it only works at a vendor")
         B.unqueue({ e = e1 }, "gfas:vendor")
         check(d.queue[e1.itemID] == nil, "Remove from queue takes it off")
@@ -3448,33 +5636,69 @@ do
         A.state().open = false
         A.sync()
         ns.where = whereWas
-        if not shownWas then f:Hide() end
+        if not shownWas then
+            f:Hide()
+        end
     end
     local bp = A.button and (rawget(A.button, "anchors") or {})[1]
-    check(A.button and A.button:IsShown() and bp and bp.point == "TOPLEFT" and bp.relPoint == "TOPRIGHT" and B.gutter == nil,
-        "the Activity button is a tab outside Inventory's right edge, and the list runs to the edge")
+    check(
+        A.button
+            and A.button:IsShown()
+            and bp
+            and bp.point == "TOPLEFT"
+            and bp.relPoint == "TOPRIGHT"
+            and B.gutter == nil,
+        "the Activity button is a tab outside Inventory's right edge, and the list runs to the edge"
+    )
     A.toggle()
     local s = A.state()
     local bp2 = (rawget(A.button, "anchors") or {})[1]
-    check(s.open and s.docked and (s.side or "right") == "right" and A.button:IsShown() and bp2 and bp2.rel == A.frame,
-        "docked on the right, the tab rides on the open panel's outer edge")
+    check(
+        s.open and s.docked and (s.side or "right") == "right" and A.button:IsShown() and bp2 and bp2.rel == A.frame,
+        "docked on the right, the tab rides on the open panel's outer edge"
+    )
     local anchor = A.frame.anchors and A.frame.anchors[1]
-    check(A.frame:IsShown() and s.docked and s.side == "right" and anchor and anchor.point == "TOPLEFT" and anchor.rel == f and anchor.relPoint == "TOPRIGHT"
-        and A.frame.anchors[2] and A.frame.anchors[2].point == "BOTTOMLEFT" and A.frame.anchors[2].relPoint == "BOTTOMRIGHT",
-        "the button opens the Activity panel docked on the right of Inventory the first time, sharing its top and bottom edges")
+    check(
+        A.frame:IsShown()
+            and s.docked
+            and s.side == "right"
+            and anchor
+            and anchor.point == "TOPLEFT"
+            and anchor.rel == f
+            and anchor.relPoint == "TOPRIGHT"
+            and A.frame.anchors[2]
+            and A.frame.anchors[2].point == "BOTTOMLEFT"
+            and A.frame.anchors[2].relPoint == "BOTTOMRIGHT",
+        "the button opens the Activity panel docked on the right of Inventory the first time, sharing its top and bottom edges"
+    )
     check(A.button.active:IsShown(), "and shows pressed while it is open")
-    A.frame.GetLeft = function() return 1400 end
-    A.frame.GetTop = function() return 900 end
+    A.frame.GetLeft = function()
+        return 1400
+    end
+    A.frame.GetTop = function()
+        return 900
+    end
     A.frame.w, A.frame.h = 800, 600
     local top = A.frame.anchors and nil
-    for _, child in ipairs(frames) do if child.parent == A.frame and child.scripts.OnDragStart then top = child end end
+    for _, child in ipairs(frames) do
+        if child.parent == A.frame and child.scripts.OnDragStart then
+            top = child
+        end
+    end
     top.scripts.OnDragStart(top, "RightButton")
     check(not s.docked and A.moving == "activity", "a right-drag on its title separates the panel")
     top.scripts.OnDragStop(top)
-    check(not s.docked and s.pos and s.pos.left == 1400, "let go away from Inventory, it stays separated where it was put")
+    check(
+        not s.docked and s.pos and s.pos.left == 1400,
+        "let go away from Inventory, it stays separated where it was put"
+    )
     top.scripts.OnDragStart(top, "LeftButton")
-    A.frame.GetLeft = function() return 1130 end
-    A.frame.GetTop = function() return 700 end
+    A.frame.GetLeft = function()
+        return 1130
+    end
+    A.frame.GetTop = function()
+        return 700
+    end
     top.scripts.OnDragStop(top)
     check(s.docked and s.side == "right", "brought within 20 units of Inventory's edge, it snaps back docked")
     A.toggle()
@@ -3482,117 +5706,245 @@ do
     A.state().view = "auction"
     A.state().sections.auction = "History"
     A.toggle()
-    check(A.bodyTitle.text == "Auction: History" and A.secRow:IsShown() and A.LISTS["auction:History"].t.source ~= nil,
-        "each view has its section tabs, History among them")
+    check(
+        A.bodyTitle.text == "Auction: History" and A.secRow:IsShown() and A.LISTS["auction:History"].t.source ~= nil,
+        "each view has its section tabs, History among them"
+    )
     do
         local d = ns.db()
         local soldWas, postsWas, boughtWas = d.sold, GoingRate.API.GetPosts, d.bought
         d.bought = {}
         d.sold = { { t = time() - 60, itemID = 5, name = "Broken Fang", count = 5, total = 85, back = time() - 30 } }
-        GoingRate.API.GetPosts = function() return { { auctionId = 1, itemId = 7, itemName = "Copper Bar", quantity = 18, deposit = 60, postedAt = time() - 90 } } end
+        GoingRate.API.GetPosts = function()
+            return {
+                {
+                    auctionId = 1,
+                    itemId = 7,
+                    itemName = "Copper Bar",
+                    quantity = 18,
+                    deposit = 60,
+                    postedAt = time() - 90,
+                },
+            }
+        end
         local invShown2 = f:IsShown()
         f:Show()
         A.state().sections.auction = "History"
         A.paintTabs()
         B.update()
         local hows = {}
-        for _, r in ipairs(A.LISTS["auction:History"].t.data or {}) do if r.kind == "log" then hows[#hows + 1] = r.how end end
+        for _, r in ipairs(A.LISTS["auction:History"].t.data or {}) do
+            if r.kind == "log" then
+                hows[#hows + 1] = r.how
+            end
+        end
         check(#hows == 1 and hows[1] == "Posted", "Auction: History lists the auction house's events only")
         A.state().view, A.state().sections.vendor = "vendor", "History"
         A.paintTabs()
         B.update()
         hows = {}
-        for _, r in ipairs(A.LISTS["vendor:History"].t.data or {}) do if r.kind == "log" then hows[#hows + 1] = r.how end end
-        check(#hows == 2 and hows[1] == "Bought back" and hows[2] == "Sold to vendor", "Vendor: History has the sale and its buyback as two lines")
+        for _, r in ipairs(A.LISTS["vendor:History"].t.data or {}) do
+            if r.kind == "log" then
+                hows[#hows + 1] = r.how
+            end
+        end
+        check(
+            #hows == 2 and hows[1] == "Bought back" and hows[2] == "Sold to vendor",
+            "Vendor: History has the sale and its buyback as two lines"
+        )
         B.state().area = "gfas:history"
         B.update()
         local seen = {}
-        for _, r in ipairs(B.data or {}) do if r.kind == "log" then seen[r.event and r.event.place or "none"] = true end end
-        check(seen.vendor and seen.auction and seen.mail and not seen.none, "and Inventory's History shows every place's events together")
+        for _, r in ipairs(B.data or {}) do
+            if r.kind == "log" then
+                seen[r.event and r.event.place or "none"] = true
+            end
+        end
+        check(
+            seen.vendor and seen.auction and seen.mail and not seen.none,
+            "and Inventory's History shows every place's events together"
+        )
         B.state().area = nil
         A.state().view = "auction"
         d.sold, GoingRate.API.GetPosts, d.bought = soldWas, postsWas, boughtWas
-        if not invShown2 then f:Hide() end
+        if not invShown2 then
+            f:Hide()
+        end
     end
     local invShown = f:IsShown()
     f:Show()
     A.state().sections.auction = "Buy"
     A.paintTabs()
-    check(not A.bodyTitle:IsShown() and ns.buy.panel and ns.buy.panel.buyBtn.alpha == 0.45 and ns.buy.list.frame:IsVisible(),
-        "Auction: Buy has its search, results and buy panel, with Buy greyed away from the auction house")
+    check(
+        not A.bodyTitle:IsShown()
+            and ns.buy.panel
+            and ns.buy.panel.buyBtn.alpha == 0.45
+            and ns.buy.list.frame:IsVisible(),
+        "Auction: Buy has its search, results and buy panel, with Buy greyed away from the auction house"
+    )
     do
         local names = {}
-        for _, b in ipairs(ns.buy.cats) do names[#names + 1] = b.text:GetText() end
-        check(table.concat(names, ",") == "Weapons,Armor,Containers,Consumables,Trade Goods,Ammo,Recipes,Quest Items,Miscellaneous",
-            "Buy lists the categories this client's auction house offers")
+        for _, b in ipairs(ns.buy.cats) do
+            names[#names + 1] = b.text:GetText()
+        end
+        check(
+            table.concat(names, ",")
+                == "Weapons,Armor,Containers,Consumables,Trade Goods,Ammo,Recipes,Quest Items,Miscellaneous",
+            "Buy lists the categories this client's auction house offers"
+        )
         local coins = ns.buy.panel.coins
-        check(coins[1].coin and coins[1].coin.texture == "Interface\\MoneyFrame\\UI-GoldIcon" and coins[3].coin.texture == "Interface\\MoneyFrame\\UI-CopperIcon",
-            "the bid boxes show gold, silver and copper coins")
+        check(
+            coins[1].coin
+                and coins[1].coin.texture == "Interface\\MoneyFrame\\UI-GoldIcon"
+                and coins[3].coin.texture == "Interface\\MoneyFrame\\UI-CopperIcon",
+            "the bid boxes show gold, silver and copper coins"
+        )
         check(ns.buy.list.emptyText():find("^Type a name and press Enter"), "an empty Buy list says how to search")
     end
     do
-        local ls = { { kind = "commodity", itemId = 7, quantity = 5, unitPrice = 48 }, { kind = "commodity", itemId = 7, quantity = 30, unitPrice = 52, ownedQuantity = 10 } }
+        local ls = {
+            { kind = "commodity", itemId = 7, quantity = 5, unitPrice = 48 },
+            { kind = "commodity", itemId = 7, quantity = 30, unitPrice = 52, ownedQuantity = 10 },
+        }
         local total, top, got = ns.buy.cost(ls, 20)
-        check(total == 5 * 48 + 15 * 52 and top == 52 and got == 20, "buying 20 takes the cheapest first and skips your own listings")
+        check(
+            total == 5 * 48 + 15 * 52 and top == 52 and got == 20,
+            "buying 20 takes the cheapest first and skips your own listings"
+        )
         local _, _, most = ns.buy.cost(ls, 99)
         check(most == 25, "and stops at what others have up")
-        local below, units, low = ns.auctions.undercut({ { unitPrice = 40, quantity = 3, listingCount = 2 }, { unitPrice = 41, isMine = true, quantity = 1 },
-            { unitPrice = 10, isBait = true, quantity = 1 }, { unitPrice = 60, quantity = 9 } }, 47)
+        local below, units, low = ns.auctions.undercut({
+            { unitPrice = 40, quantity = 3, listingCount = 2 },
+            { unitPrice = 41, isMine = true, quantity = 1 },
+            { unitPrice = 10, isBait = true, quantity = 1 },
+            { unitPrice = 60, quantity = 9 },
+        }, 47)
         check(below == 2 and units == 3 and low == 40, "an undercut counts listings under yours, not your own or bait")
-        check(ns.auctions.timeLeft({ postedAt = 1000, durationHours = 8 }, 1000 + 3 * 3600) == "about 5 hours"
-            and ns.auctions.timeLeft({ postedAt = 1000, durationHours = 2 }, 1000 + 3 * 3600) == "ended or about to",
-            "time left counts down from the post")
+        check(
+            ns.auctions.timeLeft({ postedAt = 1000, durationHours = 8 }, 1000 + 3 * 3600) == "about 5 hours"
+                and ns.auctions.timeLeft({ postedAt = 1000, durationHours = 2 }, 1000 + 3 * 3600)
+                    == "ended or about to",
+            "time left counts down from the post"
+        )
         local api = GoingRate.API
         local was = { api.GetMyAuctions, api.GetLatestListings }
-        api.GetMyAuctions = function() return { { auctionId = 9, itemId = 7, itemName = "Linen Cloth", quantity = 40, unitPrice = 47, postedAt = time() - 3600, durationHours = 8 } } end
-        api.GetLatestListings = function() return { observedAt = time() - 60, tiers = { { unitPrice = 44, quantity = 45, listingCount = 3 } } } end
+        api.GetMyAuctions = function()
+            return {
+                {
+                    auctionId = 9,
+                    itemId = 7,
+                    itemName = "Linen Cloth",
+                    quantity = 40,
+                    unitPrice = 47,
+                    postedAt = time() - 3600,
+                    durationHours = 8,
+                },
+            }
+        end
+        api.GetLatestListings = function()
+            return { observedAt = time() - 60, tiers = { { unitPrice = 44, quantity = 45, listingCount = 3 } } }
+        end
         A.state().sections.auction = "Auctions"
         A.paintTabs()
         B.update()
         local rows = ns.auctions.list.data or {}
-        check(#rows == 1 and rows[1].cells.profit[1]:find("3 listings, 45 units below") and rows[1].button.label == "Cancel" and not rows[1].button.enabled
-            and ns.auctions.bar.text.text == "1 of 1 auctions undercut" and ns.auctions.bar.check.alpha == 0.45
-            and ns.auctions.list.heads and ns.auctions.list.heads[7] and ns.auctions.list.heads[7].w == 222,
-            "Auction: Auctions lists yours with time left and undercut, Cancel and Check undercuts greyed away")
+        check(
+            #rows == 1
+                and rows[1].cells.profit[1]:find("3 listings, 45 units below")
+                and rows[1].button.label == "Cancel"
+                and not rows[1].button.enabled
+                and ns.auctions.bar.text.text == "1 of 1 auctions undercut"
+                and ns.auctions.bar.check.alpha == 0.45
+                and ns.auctions.list.heads
+                and ns.auctions.list.heads[7]
+                and ns.auctions.list.heads[7].w == 222,
+            "Auction: Auctions lists yours with time left and undercut, Cancel and Check undercuts greyed away"
+        )
         api.GetMyAuctions, api.GetLatestListings = was[1], was[2]
         A.state().sections.auction = "Buy"
         A.paintTabs()
         local asked
         api.FindStored = function(q, fn)
             asked = q
-            fn({ { item = 7, itemId = 7, itemName = "Linen Cloth", itemString = "item:7", lowestUnitPrice = 50, observedAt = time() - 7200 } },
-                { matchCount = 3, unnamedCount = 2 })
+            fn({
+                {
+                    item = 7,
+                    itemId = 7,
+                    itemName = "Linen Cloth",
+                    itemString = "item:7",
+                    lowestUnitPrice = 50,
+                    observedAt = time() - 7200,
+                },
+            }, { matchCount = 3, unnamedCount = 2 })
             return true
         end
         ns.buy.box:SetText("")
         ns.buy.search(nil)
-        check(asked == nil and ns.buy.status:GetText() == "Type a name or pick a category.", "away, an empty search asks for words or a category")
+        check(
+            asked == nil and ns.buy.status:GetText() == "Type a name or pick a category.",
+            "away, an empty search asks for words or a category"
+        )
         ns.buy.box:SetText("lin")
         ns.buy.search(nil)
         local st = ns.buy.status:GetText()
-        check(asked and asked.text == "lin" and #ns.buy.results == 1 and ns.buy.results[1].cells.ah[2] == "seen 2h 0m ago"
-            and st:find("Prices from the last scan, 2h 0m ago. 1 of 3 shown", 1, true) and st:find("no name yet", 1, true),
-            "away, Buy reads Going Rate's stored prices, with their age, a count and the unnamed note")
+        check(
+            asked
+                and asked.text == "lin"
+                and #ns.buy.results == 1
+                and ns.buy.results[1].cells.ah[2] == "seen 2h 0m ago"
+                and st:find("Prices from the last scan, 2h 0m ago. 1 of 3 shown", 1, true)
+                and st:find("no name yet", 1, true),
+            "away, Buy reads Going Rate's stored prices, with their age, a count and the unnamed note"
+        )
         ns.buy.results[1].onClick(ns.buy.results[1])
-        check(ns.buy.panel.info:GetText():find("2h 0m ago", 1, true) and ns.buy.panel.buyBtn.alpha == 0.45, "and a pick shows that price, Buy still greyed")
+        check(
+            ns.buy.panel.info:GetText():find("2h 0m ago", 1, true) and ns.buy.panel.buyBtn.alpha == 0.45,
+            "and a pick shows that price, Buy still greyed"
+        )
         api.FindStored = nil
         local whereWas, searchWas, listWas = ns.where, api.Search, api.GetListings
-        ns.where = function() return "auction" end
+        ns.where = function()
+            return "auction"
+        end
         asked = nil
-        api.Search = function(q, fn) asked = q; fn({ { item = 7, itemId = 7, itemName = "Linen Cloth", quantity = 35, lowestUnitPrice = 48 } }, true); return true end
-        api.GetListings = function(_, fn) fn(ls, "ready"); return true end
+        api.Search = function(q, fn)
+            asked = q
+            fn({ { item = 7, itemId = 7, itemName = "Linen Cloth", quantity = 35, lowestUnitPrice = 48 } }, true)
+            return true
+        end
+        api.GetListings = function(_, fn)
+            fn(ls, "ready")
+            return true
+        end
         ns.buy.box:SetText("linen")
         ns.buy.search(7)
         local res = ns.buy.results
-        check(asked and asked.text == "linen" and asked.categories[1].classId == 7 and #res == 1 and res[1].cells.count == "35",
-            "at the auction house, Search asks Going Rate with the words and category, and lists what comes back")
+        check(
+            asked
+                and asked.text == "linen"
+                and asked.categories[1].classId == 7
+                and #res == 1
+                and res[1].cells.count == "35",
+            "at the auction house, Search asks Going Rate with the words and category, and lists what comes back"
+        )
         res[1].onClick(res[1])
         ns.buy.panel.qty:SetValue(20)
-        check(ns.buy.order and ns.buy.order.kind == "commodity" and ns.buy.order.quantity == 20 and ns.buy.order.top == 52 and ns.buy.panel.buyBtn.alpha == 1,
-            "picking one reads its listings, and Buy is ready for 20 at up to 52c each")
+        check(
+            ns.buy.order
+                and ns.buy.order.kind == "commodity"
+                and ns.buy.order.quantity == 20
+                and ns.buy.order.top == 52
+                and ns.buy.panel.buyBtn.alpha == 1,
+            "picking one reads its listings, and Buy is ready for 20 at up to 52c each"
+        )
         ns.buy.setBid(12345)
-        check(ns.buy.bidAmount() == 12345 and ns.buy.panel.coins[1].eb.text == "1" and ns.buy.panel.coins[2].eb.text == "23"
-            and ns.buy.panel.coins[3].eb.text == "45", "a bid is three coin steppers: gold, silver and copper")
+        check(
+            ns.buy.bidAmount() == 12345
+                and ns.buy.panel.coins[1].eb.text == "1"
+                and ns.buy.panel.coins[2].eb.text == "23"
+                and ns.buy.panel.coins[3].eb.text == "45",
+            "a bid is three coin steppers: gold, silver and copper"
+        )
         ns.where, api.Search, api.GetListings = whereWas, searchWas, listWas
         A.state().sections.auction = "Buy"
     end
@@ -3601,10 +5953,16 @@ do
         A.paintTabs()
         local v = A.settings.vendor
         local sec = v.sections[1]
-        check(#v.sections == 1 and sec.title == "Selling" and v.frame:IsVisible() and not A.bodyTitle:IsShown(),
-            "Vendor: Settings holds the Selling settings")
+        check(
+            #v.sections == 1 and sec.title == "Selling" and v.frame:IsVisible() and not A.bodyTitle:IsShown(),
+            "Vendor: Settings holds the Selling settings"
+        )
         local gray
-        for _, it in ipairs(sec.widgets) do if it.row.check == "grayOn" then gray = it.w.check end end
+        for _, it in ipairs(sec.widgets) do
+            if it.row.check == "grayOn" then
+                gray = it.w.check
+            end
+        end
         ns.db().opts.grayOn = true
         v.paint()
         check(gray and gray.checked, "with the same rows as the cog, showing what is set")
@@ -3613,82 +5971,163 @@ do
         local heads, reset = {}, nil
         for _, sc in ipairs(ns.SETTINGS) do
             heads[sc.title] = sc.head:IsShown()
-            for _, it in ipairs(sc.widgets) do if it.w.button then reset = it.w.button end end
+            for _, it in ipairs(sc.widgets) do
+                if it.w.button then
+                    reset = it.w.button
+                end
+            end
         end
-        check(heads.Selling == false and heads.Posting == false and heads.Mail == false and heads.Window ~= false and reset,
-            "the cog keeps Inventory, window and general settings, and gains Reset window layout")
+        check(
+            heads.Selling == false
+                and heads.Posting == false
+                and heads.Mail == false
+                and heads.Window ~= false
+                and reset,
+            "the cog keeps Inventory, window and general settings, and gains Reset window layout"
+        )
         local st = A.state()
         st.docked, st.side, st.size = false, "left", { w = 900, h = 700 }
         reset.scripts.OnClick(reset)
-        check(st.docked and st.size == nil and st.pos == nil and st.side ~= "left",
-            "Reset window layout docks the Activity panel beside Inventory again at its first size")
+        check(
+            st.docked and st.size == nil and st.pos == nil and st.side ~= "left",
+            "Reset window layout docks the Activity panel beside Inventory again at its first size"
+        )
         A.state().view, A.state().sections.mail = "mail", "Inbox"
         A.paintTabs()
         local ib = A.LISTS["mail:Inbox"]
-        check(ib.t.away and ib.t.frame:IsShown() and ib.queue:IsShown() and ib.queue.title.text == "Inbox" and ib.queue.action.alpha == 0.45
-            and A.banner.text.text:find("^Your mail as last seen"),
-            "away, the Inbox is the mail as last seen, with Open All and Take Matching greyed")
+        check(
+            ib.t.away
+                and ib.t.frame:IsShown()
+                and ib.queue:IsShown()
+                and ib.queue.title.text == "Inbox"
+                and ib.queue.action.alpha == 0.45
+                and A.banner.text.text:find("^Your mail as last seen"),
+            "away, the Inbox is the mail as last seen, with Open All and Take Matching greyed"
+        )
         check(A.banner.when.text == "never seen on this character", "an inbox never read says so")
         ssd.inboxAt = time() - 3 * 3600
         A.paintTabs()
         check(A.banner.when.text == "as last seen 3h 0m ago", "and one read before is dated by that read")
         ssd.inboxAt = nil
     end
-    if not invShown then f:Hide() end
+    if not invShown then
+        f:Hide()
+    end
     A.state().view = "bank"
-    A.toggle(); A.toggle()
+    A.toggle()
+    A.toggle()
     check(A.bodyTitle.text == "Bank" and not A.secRow:IsShown(), "and the bank has none")
     local bank = ns.bank.frame
-    check(bank and ns.bank.hosted and bank.parent == ns.bank.hosted and bank.parent.parent == A.body and bank:IsShown() and not A.bodyTitle:IsShown(),
-        "today's Bank window fills the Bank tab, opened as last seen when away")
+    check(
+        bank
+            and ns.bank.hosted
+            and bank.parent == ns.bank.hosted
+            and bank.parent.parent == A.body
+            and bank:IsShown()
+            and not A.bodyTitle:IsShown(),
+        "today's Bank window fills the Bank tab, opened as last seen when away"
+    )
     A.toggle()
     bank:Hide()
     do
         local whereWas, shownWas = ns.where, f:IsShown()
         f:Show()
-        ns.where = function() return "vendor" end
+        ns.where = function()
+            return "vendor"
+        end
         B.update()
         local bb = B.buybackPanel
         local s2 = A.state()
         local sell = A.LISTS["vendor:Sell"].t
-        check(s2.open and A.autoOpened and A.frame:IsShown() and s2.view == "vendor" and s2.sections.vendor == "Sell"
-            and sell.frame:IsVisible() and not A.bodyTitle:IsShown() and not B.sideButtons[1].name:find("Vendor"),
-            "arriving at a vendor opens the Activity panel on Vendor: Sell, its list drawn there, and Inventory stays the bag list")
-        check(sell.data and #sell.data > 0 and sell.rows[1] and sell.rows[1].target == sell, "the Sell list is drawn with Inventory's own rows")
-        check(bb and bb:IsShown() and bb.parent.parent == A.body and not bb.parent:IsShown(), "today's Buyback panel waits in the Buyback tab")
+        check(
+            s2.open
+                and A.autoOpened
+                and A.frame:IsShown()
+                and s2.view == "vendor"
+                and s2.sections.vendor == "Sell"
+                and sell.frame:IsVisible()
+                and not A.bodyTitle:IsShown()
+                and not B.sideButtons[1].name:find("Vendor"),
+            "arriving at a vendor opens the Activity panel on Vendor: Sell, its list drawn there, and Inventory stays the bag list"
+        )
+        check(
+            sell.data and #sell.data > 0 and sell.rows[1] and sell.rows[1].target == sell,
+            "the Sell list is drawn with Inventory's own rows"
+        )
+        check(
+            bb and bb:IsShown() and bb.parent.parent == A.body and not bb.parent:IsShown(),
+            "today's Buyback panel waits in the Buyback tab"
+        )
         local first
-        for _, r in ipairs(sell.rows) do if r:IsShown() and r.rec and r.rec.kind == "item" then first = first or r end end
-        check(first and first.acts[1]:IsShown() and sell.heads and sell.heads[#sell.heads - 1].text == "Actions",
-            "its rows keep the Actions buttons, under the same column titles")
+        for _, r in ipairs(sell.rows) do
+            if r:IsShown() and r.rec and r.rec.kind == "item" then
+                first = first or r
+            end
+        end
+        check(
+            first and first.acts[1]:IsShown() and sell.heads and sell.heads[#sell.heads - 1].text == "Actions",
+            "its rows keep the Actions buttons, under the same column titles"
+        )
         s2.sections.vendor = "Buyback"
         A.paintTabs()
         check(bb.parent:IsShown() and not A.bodyTitle:IsShown(), "and shows there when that tab is picked")
         B.paintBuyback()
         check(s2.sections.vendor == "Buyback", "a repaint at the vendor keeps the section picked")
-        ns.where = function() return nil end
+        ns.where = function()
+            return nil
+        end
         B.paintBuyback()
         B.update()
         check(not s2.open and not A.frame:IsShown(), "leaving the vendor closes the panel it opened")
         ns.where = whereWas
-        if not shownWas then f:Hide() end
+        if not shownWas then
+            f:Hide()
+        end
     end
     local shownWas = f:IsShown()
     f:Show()
     B.update()
-    check(B.viewPick and B.viewPick:IsShown() and B.viewPick.text.text == "All Items" and B.viewPick.chev.dir == "down",
-        "Inventory's sidebar starts with the View pick list, its name alone and the column's arrow")
+    check(
+        B.viewPick and B.viewPick:IsShown() and B.viewPick.text.text == "All Items" and B.viewPick.chev.dir == "down",
+        "Inventory's sidebar starts with the View pick list, its name alone and the column's arrow"
+    )
     local rowNames = {}
-    for _, b in ipairs(B.sideButtons or {}) do if b:IsShown() then rowNames[b.name] = true end end
-    check(not rowNames["All Items"] and not rowNames["Recent Items"] and not rowNames["Auto-Sell"] and not rowNames["History"] and rowNames["Categories"],
-        "its views and the old pinned areas leave the rows; Categories follow")
+    for _, b in ipairs(B.sideButtons or {}) do
+        if b:IsShown() then
+            rowNames[b.name] = true
+        end
+    end
+    check(
+        not rowNames["All Items"]
+            and not rowNames["Recent Items"]
+            and not rowNames["Auto-Sell"]
+            and not rowNames["History"]
+            and rowNames["Categories"],
+        "its views and the old pinned areas leave the rows; Categories follow"
+    )
     check(B.historyBtn:IsShown(), "the footer has History")
-    for _, it in ipairs(B.viewPick.items) do if it.text.text == "Cheapest" then it.scripts.OnClick(it) end end
+    for _, it in ipairs(B.viewPick.items) do
+        if it.text.text == "Cheapest" then
+            it.scripts.OnClick(it)
+        end
+    end
     local mr = B.makeRoomPanel
-    check(B.state().area == "gfas:cheapest" and mr and mr:IsShown() and mr.title.text == "Cheapest" and mr.parent == B.frame,
-        "Cheapest is a View: the destroy-first list fills the item list")
+    check(
+        B.state().area == "gfas:cheapest"
+            and mr
+            and mr:IsShown()
+            and mr.title.text == "Cheapest"
+            and mr.parent == B.frame,
+        "Cheapest is a View: the destroy-first list fills the item list"
+    )
     B.historyBtn.scripts.OnClick(B.historyBtn)
-    check(B.state().area == "gfas:history" and B.historyBtn.on:IsShown() and B.historyBtn.lit:IsShown() and not mr:IsShown(),
-        "the footer's History opens History, lit while it shows, and Cheapest gives its list back")
+    check(
+        B.state().area == "gfas:history"
+            and B.historyBtn.on:IsShown()
+            and B.historyBtn.lit:IsShown()
+            and not mr:IsShown(),
+        "the footer's History opens History, lit while it shows, and Cheapest gives its list back"
+    )
     check(B.historyBtn.scripts.OnEnter ~= nil, "History says what it is for")
     B.historyBtn.scripts.OnClick(B.historyBtn)
     check(B.state().area ~= "gfas:history" and not B.historyBtn.lit:IsShown(), "a second click goes back to the items")
@@ -3707,15 +6146,28 @@ do
         A.applied = nil
         A.sync()
         A.toggle()
-        check(st.size and st.size.w == 600 and st.size.h == 560 and st.rail and st.hiddenCols.tags and st.hiddenCols.profit and not st.hiddenCols.vendor,
-            "the first time on a screen too narrow for both at full size, Inventory opens compact with the sidebar as a rail")
-        check(A.state().size and A.state().size.w == 720 and A.state().size.h == 560, "and the Activity panel beside it at 720 x 560")
+        check(
+            st.size
+                and st.size.w == 600
+                and st.size.h == 560
+                and st.rail
+                and st.hiddenCols.tags
+                and st.hiddenCols.profit
+                and not st.hiddenCols.vendor,
+            "the first time on a screen too narrow for both at full size, Inventory opens compact with the sidebar as a rail"
+        )
+        check(
+            A.state().size and A.state().size.w == 720 and A.state().size.h == 560,
+            "and the Activity panel beside it at 720 x 560"
+        )
         A.toggle()
         st.size, st.rail, st.hiddenCols, st.newDesignOpened = keep.size, keep.rail, keep.hidden, keep.opened
         B.compactOpen = nil
         UIParent.w = 2560
     end
-    if not shownWas then f:Hide() end
+    if not shownWas then
+        f:Hide()
+    end
     f.GetLeft, f.GetTop = nil, nil
     UIParent.w, UIParent.h = screenWas[1], screenWas[2]
     ns.db().activity = nil
@@ -3725,7 +6177,9 @@ do
     local B, A, f = ns.bags, ns.activity, ns.bags.frame
     local whereWas, shownWas = ns.where, f:IsShown()
     local here
-    ns.where = function() return here end
+    ns.where = function()
+        return here
+    end
     f:Show()
     B.update()
     local st = B.state()
@@ -3734,7 +6188,9 @@ do
     B.update()
     check(st.area == "gfas:auction", "at the auction house Inventory shows its Auction view")
     local names = {}
-    for _, it in ipairs(B.viewPick.items or {}) do names[#names + 1] = it.text and it.text.text or "" end
+    for _, it in ipairs(B.viewPick.items or {}) do
+        names[#names + 1] = it.text and it.text.text or ""
+    end
     check(table.concat(names, ","):find("Auction", 1, true), "the View list offers Auction")
     here = nil
     B.update()
@@ -3752,14 +6208,19 @@ do
     st.area = "gfas:recent"
     A.sync()
     A.paintTabs()
-    check(A.pickButton:IsShown() and A.pickButton.text:GetText() == "Show Inventory's Auction view", "Sell with nothing picked offers Inventory's Auction view")
+    check(
+        A.pickButton:IsShown() and A.pickButton.text:GetText() == "Show Inventory's Auction view",
+        "Sell with nothing picked offers Inventory's Auction view"
+    )
     A.pickButton:GetScript("OnClick")(A.pickButton)
     check(st.area == "gfas:auction", "and its button shows it")
     here = nil
     B.update()
     ns.where = whereWas
     st.area = nil
-    if not shownWas then f:Hide() end
+    if not shownWas then
+        f:Hide()
+    end
 end
 
 do
@@ -3768,17 +6229,31 @@ do
     check(o.hideGameAuction == true, "Hide the game's auction window is on by default")
     local row
     for _, sec in ipairs(ns.SETTINGS) do
-        for _, r in ipairs(sec.rows) do if r.check == "hideGameAuction" then row = r; row.place = sec.place end end
+        for _, r in ipairs(sec.rows) do
+            if r.check == "hideGameAuction" then
+                row = r
+                row.place = sec.place
+            end
+        end
     end
-    check(row and row.place == "auction" and row.label == "Hide the game's auction window", "its setting is with the auction settings")
+    check(
+        row and row.place == "auction" and row.label == "Hide the game's auction window",
+        "its setting is with the auction settings"
+    )
     fire("AUCTION_HOUSE_SHOW")
-    check(AuctionHouseFrame:IsShown() and rawget(AuctionHouseFrame, "alpha") == 0, "the game's auction window is made invisible, still open")
+    check(
+        AuctionHouseFrame:IsShown() and rawget(AuctionHouseFrame, "alpha") == 0,
+        "the game's auction window is made invisible, still open"
+    )
     check(ns.where() == "auction", "and the auction house still counts as open")
     A.state().open = true
     A.state().view = "auction"
     A.sync()
     A.gameButton:GetScript("OnClick")(A.gameButton)
-    check(rawget(AuctionHouseFrame, "alpha") == 1 and not A.frame:IsShown(), "Show the game's window brings the game's auction window back")
+    check(
+        rawget(AuctionHouseFrame, "alpha") == 1 and not A.frame:IsShown(),
+        "Show the game's window brings the game's auction window back"
+    )
     fire("AUCTION_HOUSE_CLOSED")
     check(rawget(AuctionHouseFrame, "alpha") == 1 and A.gameVisit == nil, "closing puts it back to normal")
     o.hideGameAuction = false
@@ -3790,31 +6265,54 @@ do
     local api, started, state = GoingRate.API, {}, nil
     api.StartScan = function(kind)
         started[#started + 1] = kind
-        if #started > 1 then return false, "a full scan is allowed in 15 minutes", 900 end
+        if #started > 1 then
+            return false, "a full scan is allowed in 15 minutes", 900
+        end
         state = { kind = kind, doneCount = 0, totalCount = 200 }
         return true
     end
-    api.GetScanState = function() return state end
-    api.GetLastScan = function() return { fullAt = time() } end
+    api.GetScanState = function()
+        return state
+    end
+    api.GetLastScan = function()
+        return { fullAt = time() }
+    end
     A.state().view, A.state().sections.auction = "auction", "Buy"
     A.paintTabs()
     local scan = A.scanButton
-    check(scan:IsShown() and scan.text:GetText() == "Full scan", "at the auction house the Auction tab row has Full scan")
+    check(
+        scan:IsShown() and scan.text:GetText() == "Full scan",
+        "at the auction house the Auction tab row has Full scan"
+    )
     local hidden, hideWas = 0, GameTooltip.Hide
-    GameTooltip.Hide = function() hidden = hidden + 1 end
+    GameTooltip.Hide = function()
+        hidden = hidden + 1
+    end
     scan:GetScript("OnClick")(scan)
     GameTooltip.Hide = hideWas
     check(hidden == 1, "starting a full scan takes its tooltip down")
-    check(started[1] == "full" and scan.text:GetText() == "Full scan 0%" and rawget(scan, "enabled") == false,
-        "Full scan starts Going Rate's full scan and shows its progress")
+    check(
+        started[1] == "full" and scan.text:GetText() == "Full scan 0%" and rawget(scan, "enabled") == false,
+        "Full scan starts Going Rate's full scan and shows its progress"
+    )
     state.doneCount = 100
-    for _, fn in ipairs(gr.listeners) do fn() end
+    for _, fn in ipairs(gr.listeners) do
+        fn()
+    end
     check(scan.text:GetText() == "Full scan 50%", "progress follows Going Rate")
     state = nil
-    for _, fn in ipairs(gr.listeners) do fn() end
-    check(scan.text:GetText() == "Full scan" and rawget(scan, "enabled") == true, "and it is ready again when the scan ends")
+    for _, fn in ipairs(gr.listeners) do
+        fn()
+    end
+    check(
+        scan.text:GetText() == "Full scan" and rawget(scan, "enabled") == true,
+        "and it is ready again when the scan ends"
+    )
     scan:GetScript("OnClick")(scan)
-    check(scan.why == "a full scan is allowed in 15 minutes", "a refused scan keeps Going Rate's reason for the tooltip")
+    check(
+        scan.why == "a full scan is allowed in 15 minutes",
+        "a refused scan keeps Going Rate's reason for the tooltip"
+    )
     A.state().sections.auction = "Sell"
     A.paintTabs()
     check(scan:IsShown(), "Full scan is on every Auction tab, not only Buy")
@@ -3832,19 +6330,32 @@ do
     local before = #ns.entries
     local infoWas = C_Item.GetItemInfo
     C_Item.GetItemInfo = function(x)
-        if tonumber(tostring(x):match("%d+")) == 1 then return nil end
+        if tonumber(tostring(x):match("%d+")) == 1 then
+            return nil
+        end
         return infoWas(x)
     end
     ns.scan()
     C_Item.GetItemInfo = infoWas
     local robe
-    for _, e in ipairs(ns.entries) do if e.itemID == 1 then robe = e end end
-    check(#ns.entries == before and robe and robe.vendorUnit == 13,
-        "an item whose info is loading again keeps its last entry, so the list does not go partial")
+    for _, e in ipairs(ns.entries) do
+        if e.itemID == 1 then
+            robe = e
+        end
+    end
+    check(
+        #ns.entries == before and robe and robe.vendorUnit == 13,
+        "an item whose info is loading again keeps its last entry, so the list does not go partial"
+    )
 
     local e = ns.readSlot(0, 1)
-    gr.looks["1"] = { itemID = 1, state = "ready", attempt = 1, observedAt = time(),
-        tiers = { { unitPrice = 90, quantity = 1, isMine = false } } }
+    gr.looks["1"] = {
+        itemID = 1,
+        state = "ready",
+        attempt = 1,
+        observedAt = time(),
+        tiers = { { unitPrice = 90, quantity = 1, isMine = false } },
+    }
     grNotify()
     local unit, rec = ns.readSlot(0, 1).liveUnit, ns.recommendation(ns.readSlot(0, 1))
     check(unit ~= nil, "a checked item is grouped by its price")
@@ -3852,14 +6363,20 @@ do
         gr.looks["1"] = { itemID = 1, state = state, attempt = 1 }
         grNotify()
         local again = ns.readSlot(0, 1)
-        check(again.liveUnit == unit and ns.recommendation(again) == rec,
-            "while its check is " .. state .. " an item keeps its last price and its group")
+        check(
+            again.liveUnit == unit and ns.recommendation(again) == rec,
+            "while its check is " .. state .. " an item keeps its last price and its group"
+        )
     end
 
     local api, scanState, refreshes = GoingRate.API, { kind = "full", doneCount = 0, totalCount = 10 }, 0
     local changedWas = ns.priceChanged
-    ns.priceChanged = function() refreshes = refreshes + 1 end
-    api.GetScanState = function() return scanState end
+    ns.priceChanged = function()
+        refreshes = refreshes + 1
+    end
+    api.GetScanState = function()
+        return scanState
+    end
     local checksBefore = #(gr.checks or {})
     ns.checkPrice(e, true)
     check(#(gr.checks or {}) == checksBefore, "no price check is forced while a full scan runs")

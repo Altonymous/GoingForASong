@@ -5,7 +5,9 @@ local W, PAD, GAP, TIER_H, BOX_H, HEAD_H, FOOT_H = 300, 14, 14, 18, 28, 24, 24
 local BAIT_ICON = "Interface\\AddOns\\GoingForASong\\media\\Bait.png"
 local DURATIONS = { 2, 8, 24 }
 local COIN = {
-    g = "Interface\\MoneyFrame\\UI-GoldIcon", s = "Interface\\MoneyFrame\\UI-SilverIcon", c = "Interface\\MoneyFrame\\UI-CopperIcon",
+    g = "Interface\\MoneyFrame\\UI-GoldIcon",
+    s = "Interface\\MoneyFrame\\UI-SilverIcon",
+    c = "Interface\\MoneyFrame\\UI-CopperIcon",
 }
 
 local panel
@@ -19,10 +21,14 @@ local function busyLabel(block)
 end
 
 local function coins(n)
-    if not n then return "-" end
+    if not n then
+        return "-"
+    end
     if GetMoneyString then
         local ok, s = pcall(GetMoneyString, math.floor(n + 0.5), true)
-        if ok and s then return s end
+        if ok and s then
+            return s
+        end
     end
     return Logic.money(n)
 end
@@ -36,11 +42,17 @@ local function tip(frame, title, body, action)
     frame:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(title)
-        if body then GameTooltip:AddLine(body, 1, 1, 1, true) end
-        if action then GameTooltip:AddLine(keyHint(action)) end
+        if body then
+            GameTooltip:AddLine(body, 1, 1, 1, true)
+        end
+        if action then
+            GameTooltip:AddLine(keyHint(action))
+        end
         GameTooltip:Show()
     end)
-    frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    frame:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
 end
 
 local button = Skin.button
@@ -54,7 +66,9 @@ local function label(parent, text, size, role)
 end
 
 -- the item the panel is for: whatever posts next, read fresh each time since bag entries are rebuilt on every update
-local function current() return ns.bags and ns.bags.postNextE end
+local function current()
+    return ns.bags and ns.bags.postNextE
+end
 
 local function typedPrice()
     local g = tonumber(panel.gold:GetText()) or 0
@@ -75,21 +89,32 @@ end
 local function followed(e, tiers)
     local want = ns.pickedPrice(e)
     for i, t in ipairs(tiers or {}) do
-        if want and t.price == want then return i end
-        if not want and not t.mine and not t.bait then return i end
+        if want and t.price == want then
+            return i
+        end
+        if not want and not t.mine and not t.bait then
+            return i
+        end
     end
 end
 
 local function howWorkedOut(e, price, tiers, at)
-    if ns.sale(e).price then return "Typed by you" end
+    if ns.sale(e).price then
+        return "Typed by you"
+    end
     if ns.usingHistory(e) then
         local _, from = ns.marketPrice(e.link, e.itemID)
-        return (from == "full" or from == "browse") and "From your last auction house scan" or "From the last price seen"
+        return (from == "full" or from == "browse") and "From your last auction house scan"
+            or "From the last price seen"
     end
     local t = at and tiers[at]
-    if not (t and price) then return "" end
+    if not (t and price) then
+        return ""
+    end
     local under = t.price - price
-    if under > 0 then return coins(under) .. " under " .. coins(t.price) end
+    if under > 0 then
+        return coins(under) .. " under " .. coins(t.price)
+    end
     return "Matching " .. coins(t.price)
 end
 
@@ -121,7 +146,9 @@ local function paintTiers(e)
     local none = (state == "none" or state == "failed") and #tiers == 0
     panel.empty:SetShown(none or (#tiers == 0 and state ~= nil))
     panel.empty:SetText(none and "Nobody is selling this right now." or "Checking the auction house...")
-    panel.more:SetText(#tiers > max and ((offset + 1) .. "-" .. math.min(#tiers, offset + max) .. " of " .. #tiers) or "")
+    panel.more:SetText(
+        #tiers > max and ((offset + 1) .. "-" .. math.min(#tiers, offset + max) .. " of " .. #tiers) or ""
+    )
     return tiers, at
 end
 
@@ -132,31 +159,47 @@ local function belowVendor(e)
 end
 
 function ns.postAge()
-    if not (panel and panel:IsShown()) then return end
+    if not (panel and panel:IsShown()) then
+        return
+    end
     local e = current()
     local age = e and ns.priceAge(e)
     local state = e and ns.priceState(e)
-    if state == "checking" then panel.age:SetText("checking...")
-    elseif age then panel.age:SetText("checked " .. age .. "s ago")
-    else panel.age:SetText("not checked yet") end
+    if state == "checking" then
+        panel.age:SetText("checking...")
+    elseif age then
+        panel.age:SetText("checked " .. age .. "s ago")
+    else
+        panel.age:SetText("not checked yet")
+    end
 end
 
 function ns.postRefresh()
-    if not panel then return end
+    if not panel then
+        return
+    end
     local B = ns.bags
     local e = current()
     local on = ns.where() == "auction" and e and B and B.frame and B.frame:IsShown() and not B.offline
     panel:SetShown(on and true or false)
-    if not on then return end
+    if not on then
+        return
+    end
     panel.icon:SetTexture(e.icon)
-    local hex = e.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[e.quality] and ITEM_QUALITY_COLORS[e.quality].hex or "|cffffffff"
+    local hex = e.quality
+            and ITEM_QUALITY_COLORS
+            and ITEM_QUALITY_COLORS[e.quality]
+            and ITEM_QUALITY_COLORS[e.quality].hex
+        or "|cffffffff"
     panel.name:SetText(hex .. (e.name or "?") .. "|r")
     local keep = ns.keepOf(e)
     panel.name:ClearAllPoints()
     panel.name:SetPoint(keep > 0 and "BOTTOMLEFT" or "LEFT", panel.icon, "RIGHT", 10, keep > 0 and 2 or 0)
     panel.name:SetPoint("RIGHT", panel, "RIGHT", -PAD, 0)
     panel.keepLine:SetText(keep > 0 and ("Protected " .. keep) or "")
-    if not panel.qty:HasFocus() then panel.qty:SetText(tostring(ns.saleQty(e))) end
+    if not panel.qty:HasFocus() then
+        panel.qty:SetText(tostring(ns.saleQty(e)))
+    end
     local hours = ns.saleHours(e)
     for _, b in ipairs(panel.durations) do
         b.bg:SetColorTexture(unpack(b.hours == hours and Skin.style.tabOn or Skin.style.tabOff))
@@ -166,11 +209,18 @@ function ns.postRefresh()
     e.liveUnit = ns.listingFor(e)
     local price = e.liveUnit
     local typing = panel.gold:HasFocus() or panel.silver:HasFocus() or panel.copper:HasFocus()
-    if not typing then showPrice(price) end
+    if not typing then
+        showPrice(price)
+    end
     local block = ns.postBlock(e)
     local busy = busyLabel(block)
-    if failureFor ~= e.itemID then failure = nil end
-    local warn = not (failure or block) and belowVendor(e) and ("|cffffcc00Below vendor price (" .. coins(e.vendorUnit) .. " each): vendoring pays more.|r") or nil
+    if failureFor ~= e.itemID then
+        failure = nil
+    end
+    local warn = not (failure or block)
+            and belowVendor(e)
+            and ("|cffffcc00Below vendor price (" .. coins(e.vendorUnit) .. " each): vendoring pays more.|r")
+        or nil
     local note = not busy and (block or failure or warn) or nil
     panel.note:SetText(note or "")
     panel.note:SetShown(note ~= nil)
@@ -188,18 +238,25 @@ function ns.postRefresh()
     local ea = e.vendorUnit and Logic.profitEa(e, o)
     local profit = ea and math.floor(ea * qty + 0.5)
     panel.vals.profit:SetText(profit and ((profit >= 0 and "+" or "-") .. coins(math.abs(profit))) or "-")
-    if profit and profit < 0 then panel.vals.profit:SetTextColor(1, 0.4, 0.4) else panel.vals.profit:SetTextColor(0.4, 0.85, 0.4) end
+    if profit and profit < 0 then
+        panel.vals.profit:SetTextColor(1, 0.4, 0.4)
+    else
+        panel.vals.profit:SetTextColor(0.4, 0.85, 0.4)
+    end
     panel.post.text:SetText(busy or "Post")
     panel.post:SetEnabled(block == nil)
     panel.post.text:SetTextColor(unpack(block and Skin.style.dim or Skin.style.accent))
 end
 
 -- Post and Skip are also key bindings; a key press is a hardware event, which the auction house asks for.
-local NOT_POSTED = "Not posted: the auction house did not take it (a scan may be running). It is still queued; try again in a moment."
+local NOT_POSTED =
+    "Not posted: the auction house did not take it (a scan may be running). It is still queued; try again in a moment."
 
 local function postNow()
     local e = current()
-    if not (e and ns.where() == "auction") or ns.postWaiting() then return end
+    if not (e and ns.where() == "auction") or ns.postWaiting() then
+        return
+    end
     local function done(ok)
         if not ok then
             failure, failureFor = NOT_POSTED, e.itemID
@@ -231,7 +288,9 @@ StaticPopupDialogs.GOINGFORASONG_POST_LOSS = {
     text = "%s\n\nPosting at this price earns less than selling to a vendor. Post anyway?",
     button1 = "Post anyway",
     button2 = CANCEL,
-    OnAccept = function() postNow() end,
+    OnAccept = function()
+        postNow()
+    end,
     timeout = 0,
     whileDead = true,
     hideOnEscape = true,
@@ -239,9 +298,14 @@ StaticPopupDialogs.GOINGFORASONG_POST_LOSS = {
 
 function GoingForASong_Post()
     local e = current()
-    if not (e and ns.where() == "auction") then return end
+    if not (e and ns.where() == "auction") then
+        return
+    end
     if belowVendor(e) then
-        StaticPopup_Show("GOINGFORASONG_POST_LOSS", (e.name or "This item") .. ": " .. coins(ns.listingFor(e)) .. " each, a vendor pays " .. coins(e.vendorUnit))
+        StaticPopup_Show(
+            "GOINGFORASONG_POST_LOSS",
+            (e.name or "This item") .. ": " .. coins(ns.listingFor(e)) .. " each, a vendor pays " .. coins(e.vendorUnit)
+        )
         return
     end
     postNow()
@@ -250,7 +314,9 @@ end
 -- Vendor and Mail take the item off the auction queue and queue it once for that instead.
 local function sendTo(act)
     local e = current()
-    if not e then return end
+    if not e then
+        return
+    end
     local d = ns.db()
     Logic.doneOnce(d, e.itemID, "auction")
     Logic.setQueue(d, e.itemID, act)
@@ -259,7 +325,9 @@ local function sendTo(act)
 end
 
 function GoingForASong_Skip()
-    if current() and ns.bags.skipNext then ns.bags.skipNext() end
+    if current() and ns.bags.skipNext then
+        ns.bags.skipNext()
+    end
 end
 
 local function build()
@@ -297,14 +365,18 @@ local function build()
     p.qty:SetPoint("TOPLEFT", qtyL, "BOTTOMLEFT", 0, -4)
     p.qty:SetScript("OnTextChanged", function(self, byUser)
         local e = current()
-        if not (byUser and e) then return end
+        if not (byUser and e) then
+            return
+        end
         local n = tonumber(self:GetText())
         ns.sale(e).qty = n and n > 0 and math.min(n, ns.available(e)) or nil
         ns.postRefresh()
     end)
     local qtyUp = Skin.steps(p.qty, function(d)
         local e = current()
-        if not e then return end
+        if not e then
+            return
+        end
         ns.sale(e).qty = ns.saleQty(e) + d
         p.qty:ClearFocus()
         ns.postRefresh()
@@ -313,7 +385,11 @@ local function build()
     p.max:SetPoint("LEFT", qtyUp, "RIGHT", 4, 0)
     p.max:SetScript("OnClick", function()
         local e = current()
-        if e then ns.sale(e).qty = nil; p.qty:ClearFocus(); ns.postRefresh() end
+        if e then
+            ns.sale(e).qty = nil
+            p.qty:ClearFocus()
+            ns.postRefresh()
+        end
     end)
     tip(p.max, "Max", "Post everything above the amount you keep.")
     local durX = PAD + 52 + 16 + 4 + 44 + 12
@@ -327,7 +403,10 @@ local function build()
         b:SetPoint("TOPLEFT", durL, "BOTTOMLEFT", (i - 1) * segW, -4)
         b:SetScript("OnClick", function()
             local e = current()
-            if e then ns.sale(e).hours = h; ns.postRefresh() end
+            if e then
+                ns.sale(e).hours = h
+                ns.postRefresh()
+            end
         end)
         p.durations[i] = b
     end
@@ -338,16 +417,24 @@ local function build()
     local share = (inner - 12) / 3.3
     local x = 0
     -- a coin's step carries over, so copper past 99 adds a silver
-    for _, part in ipairs({ { "gold", "g", 6, share * 1.3, 10000 }, { "silver", "s", 2, share, 100 }, { "copper", "c", 2, share, 1 } }) do
+    for _, part in ipairs({
+        { "gold", "g", 6, share * 1.3, 10000 },
+        { "silver", "s", 2, share, 100 },
+        { "copper", "c", 2, share, 1 },
+    }) do
         local eb = editBox(p, part[4] - 16, part[3], BOX_H, 22)
         eb:SetPoint("TOPLEFT", priceL, "BOTTOMLEFT", x, -4)
         x = x + part[4] + 6
         Skin.steps(eb, function(d)
             local e = current()
-            if not e then return end
+            if not e then
+                return
+            end
             local price = (ns.listingFor(e) or 0) + d * part[5]
             ns.sale(e).price = math.max(1, math.min(price, 999999 * 10000 + 9999))
-            for _, o in ipairs({ p.gold, p.silver, p.copper }) do o:ClearFocus() end
+            for _, o in ipairs({ p.gold, p.silver, p.copper }) do
+                o:ClearFocus()
+            end
             ns.refresh()
         end)
         local icon = eb:CreateTexture(nil, "OVERLAY")
@@ -356,13 +443,19 @@ local function build()
         icon:SetPoint("RIGHT", -6, 0)
         eb:SetScript("OnTextChanged", function(_, byUser)
             local e = current()
-            if not (byUser and e) then return end
+            if not (byUser and e) then
+                return
+            end
             ns.sale(e).price = typedPrice()
             ns.refresh()
         end)
         eb:SetScript("OnTabPressed", function(self)
             local order = { p.gold, p.silver, p.copper }
-            for i, o in ipairs(order) do if o == self then order[i % 3 + 1]:SetFocus() end end
+            for i, o in ipairs(order) do
+                if o == self then
+                    order[i % 3 + 1]:SetFocus()
+                end
+            end
         end)
         p[part[1]] = eb
     end
@@ -378,11 +471,15 @@ local function build()
     tip(p.skip, "Skip", "Leave this item queued and go to the next.", "GOINGFORASONG_SKIP")
     p.vendor = button(p, "Vendor", third, BOX_H)
     p.vendor:SetPoint("LEFT", p.skip, "RIGHT", 6, 0)
-    p.vendor:SetScript("OnClick", function() sendTo("vendor") end)
+    p.vendor:SetScript("OnClick", function()
+        sendTo("vendor")
+    end)
     tip(p.vendor, "Vendor", "Take this item off the auction queue and queue it to sell at the next vendor.")
     p.mail = button(p, "Mail", third, BOX_H)
     p.mail:SetPoint("LEFT", p.vendor, "RIGHT", 6, 0)
-    p.mail:SetScript("OnClick", function() sendTo("mail") end)
+    p.mail:SetScript("OnClick", function()
+        sendTo("mail")
+    end)
     tip(p.mail, "Mail", "Take this item off the auction queue and queue it to mail at the next mailbox.")
     p.post = button(p, "Post", inner, 42, 16)
     p.post:SetPoint("BOTTOMLEFT", p.skip, "TOPLEFT", 0, 6)
@@ -436,7 +533,9 @@ local function build()
     p.recheck.icon:SetSize(14, 14)
     p.recheck.icon:SetPoint("CENTER")
     p.recheck.icon:SetTexture("Interface\\Buttons\\UI-RefreshButton")
-    p.recheck:SetScript("OnClick", function() ns.recheckNext() end)
+    p.recheck:SetScript("OnClick", function()
+        ns.recheckNext()
+    end)
     tip(p.recheck, "Check again", "Ask the auction house for this item's listings now.")
     p.age = Skin.fs(list, 11, "dim", "RIGHT")
     p.age:SetPoint("RIGHT", p.recheck, "LEFT", -6, 0)
@@ -482,7 +581,9 @@ local function build()
         r.strikeP, r.strikeQ = strike(r.price), strike(r.qty)
         r:SetScript("OnClick", function(self)
             local e = current()
-            if not (e and self.tier) then return end
+            if not (e and self.tier) then
+                return
+            end
             ns.pickPrice(e, self.tier.price)
             ns.refresh()
         end)
@@ -490,24 +591,38 @@ local function build()
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             if self.tier and self.tier.bait then
                 GameTooltip:AddLine("Looks like bait")
-                GameTooltip:AddLine("This listing is far under the next one up, likely placed to drag prices down, so it is not followed. Click it to follow it anyway.", 1, 1, 1, true)
+                GameTooltip:AddLine(
+                    "This listing is far under the next one up, likely placed to drag prices down, so it is not followed. Click it to follow it anyway.",
+                    1,
+                    1,
+                    1,
+                    true
+                )
             else
                 GameTooltip:AddLine("Follow this listing")
                 GameTooltip:AddLine("Price this item from this listing instead.", 1, 1, 1, true)
             end
             GameTooltip:Show()
         end)
-        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        r:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
         pool[i] = r
     end
     p.layoutRows = function()
         local h = list:GetHeight()
         local n = h and h > 0 and math.floor((h - HEAD_H - FOOT_H - 4) / TIER_H) or 8
         n = math.max(3, n)
-        for i = #pool + 1, n do addRow(i) end
+        for i = #pool + 1, n do
+            addRow(i)
+        end
         p.tiers = {}
         for i, r in ipairs(pool) do
-            if i <= n then p.tiers[i] = r else r:Hide() end
+            if i <= n then
+                p.tiers[i] = r
+            else
+                r:Hide()
+            end
         end
     end
     p.layoutRows()
@@ -516,15 +631,24 @@ local function build()
         offset = offset - delta
         ns.postRefresh()
     end)
-    list:SetScript("OnSizeChanged", function() p.layoutRows(); ns.postRefresh() end)
+    list:SetScript("OnSizeChanged", function()
+        p.layoutRows()
+        ns.postRefresh()
+    end)
     p:Hide()
     ns.activity.adopt(p, "auction", "Sell")
 end
 
 -- a new live price changes the rows (Auction, Profit, the recommendation), not just the panel
-ns.priceChanged = function() ns.refresh() end
-ns.onPriceTick = function() ns.postAge() end
+ns.priceChanged = function()
+    ns.refresh()
+end
+ns.onPriceTick = function()
+    ns.postAge()
+end
 
 function ns.postPanelInit()
-    if not panel and ns.bags and ns.bags.frame then build() end
+    if not panel and ns.bags and ns.bags.frame then
+        build()
+    end
 end

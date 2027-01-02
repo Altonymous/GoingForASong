@@ -3,17 +3,29 @@ local Skin = {}
 ns.Skin = Skin
 
 local BLIZZARD = {
-    bg = { 0.08, 0.065, 0.05, 1 }, border = { 0.35, 0.29, 0.16, 1 }, accent = { 1, 0.82, 0, 1 },
-    text = { 0.94, 0.9, 0.8, 1 }, dim = { 0.6, 0.55, 0.45, 1 },
-    rowA = { 0.11, 0.09, 0.07, 1 }, rowB = { 0.09, 0.075, 0.055, 1 }, hover = { 0.2, 0.16, 0.1, 1 },
-    header = { 0.16, 0.12, 0.07, 1 }, setrow = { 0.07, 0.2, 0.1, 1 },
-    tabOn = { 0.2, 0.15, 0.08, 1 }, tabOff = { 0.1, 0.08, 0.06, 1 }, field = { 0.04, 0.03, 0.02, 1 },
-    away = { 0.35, 0.6, 0.95, 1 }, awayBg = { 0.06, 0.1, 0.16, 1 },
-    font = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", fontFlag = "",
+    bg = { 0.08, 0.065, 0.05, 1 },
+    border = { 0.35, 0.29, 0.16, 1 },
+    accent = { 1, 0.82, 0, 1 },
+    text = { 0.94, 0.9, 0.8, 1 },
+    dim = { 0.6, 0.55, 0.45, 1 },
+    rowA = { 0.11, 0.09, 0.07, 1 },
+    rowB = { 0.09, 0.075, 0.055, 1 },
+    hover = { 0.2, 0.16, 0.1, 1 },
+    header = { 0.16, 0.12, 0.07, 1 },
+    setrow = { 0.07, 0.2, 0.1, 1 },
+    tabOn = { 0.2, 0.15, 0.08, 1 },
+    tabOff = { 0.1, 0.08, 0.06, 1 },
+    field = { 0.04, 0.03, 0.02, 1 },
+    away = { 0.35, 0.6, 0.95, 1 },
+    awayBg = { 0.06, 0.1, 0.16, 1 },
+    font = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF",
+    fontFlag = "",
 }
 
 local style = {}
-for k, v in pairs(BLIZZARD) do style[k] = v end
+for k, v in pairs(BLIZZARD) do
+    style[k] = v
+end
 Skin.style = style
 ns.skinName = "blizzard"
 
@@ -36,17 +48,23 @@ function Skin.fs(parent, size, role, justify)
     f:SetFont(style.font, size, style.fontFlag)
     local c = style[role or "text"]
     f:SetTextColor(c[1], c[2], c[3], c[4] or 1)
-    if justify then f:SetJustifyH(justify) end
+    if justify then
+        f:SetJustifyH(justify)
+    end
     texts[#texts + 1] = { f, size, role or "text" }
     return f
 end
 
 -- Blizzard-template widgets bring their own font; this puts them in the same one as the rest of the window.
 function Skin.font(fs, size, role, keepColor)
-    if not fs then return end
+    if not fs then
+        return
+    end
     fs:SetFont(style.font, size, style.fontFlag)
     local c = style[role or "text"]
-    if not keepColor then fs:SetTextColor(c[1], c[2], c[3], c[4] or 1) end
+    if not keepColor then
+        fs:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+    end
     texts[#texts + 1] = { fs, size, role or "text", keepColor }
 end
 
@@ -74,8 +92,12 @@ function Skin.editBox(parent, w, letters, h, rightInset)
     eb.bg = Skin.tex(eb, "BACKGROUND", "field")
     eb.bg:SetAllPoints()
     Skin.border(eb)
-    eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    eb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    eb:SetScript("OnEscapePressed", function(self)
+        self:ClearFocus()
+    end)
+    eb:SetScript("OnEnterPressed", function(self)
+        self:ClearFocus()
+    end)
     return eb
 end
 
@@ -94,11 +116,17 @@ function Skin.steps(eb, step)
     up:SetPoint("TOPLEFT", eb, "TOPRIGHT", 0, 0)
     local down = Skin.button(parent, "-", 16, h / 2, 9)
     down:SetPoint("BOTTOMLEFT", eb, "BOTTOMRIGHT", 0, 0)
-    up:SetScript("OnClick", function() step(1) end)
-    down:SetScript("OnClick", function() step(-1) end)
+    up:SetScript("OnClick", function()
+        step(1)
+    end)
+    down:SetScript("OnClick", function()
+        step(-1)
+    end)
     for _, w in ipairs({ eb, up, down }) do
         w:EnableMouseWheel(true)
-        w:SetScript("OnMouseWheel", function(_, delta) step(delta > 0 and 1 or -1) end)
+        w:SetScript("OnMouseWheel", function(_, delta)
+            step(delta > 0 and 1 or -1)
+        end)
     end
     eb.up, eb.down = up, down
     return up, down
@@ -119,7 +147,9 @@ function Skin.stepper(parent, w, lo, hi, onChange)
     function f.SetValue(_, n, quiet)
         n = math.max(f.lo, math.min(f.hi, math.floor(tonumber(n) or f.lo)))
         f.eb:SetText(tostring(n))
-        if onChange and not quiet then onChange(n) end
+        if onChange and not quiet then
+            onChange(n)
+        end
     end
     function f.SetRange(_, a, b)
         f.lo, f.hi = a, b
@@ -128,17 +158,31 @@ function Skin.stepper(parent, w, lo, hi, onChange)
     function f.SetOn(_, on)
         f.on = on
         f:SetAlpha(on and 1 or 0.4)
-        for _, w2 in ipairs({ f.eb, f.up, f.down }) do w2:EnableMouse(on) end
-        if not on then f.eb:ClearFocus() end
+        for _, w2 in ipairs({ f.eb, f.up, f.down }) do
+            w2:EnableMouse(on)
+        end
+        if not on then
+            f.eb:ClearFocus()
+        end
     end
-    local function step(d) if f.on ~= false then f:SetValue(f.GetValue() + d) end end
+    local function step(d)
+        if f.on ~= false then
+            f:SetValue(f.GetValue() + d)
+        end
+    end
     f.up, f.down = Skin.steps(f.eb, step)
     f:EnableMouseWheel(true)
-    f:SetScript("OnMouseWheel", function(_, delta) step(delta > 0 and 1 or -1) end)
-    f.eb:SetScript("OnTextChanged", function(self, byUser)
-        if byUser and onChange then onChange(f.GetValue()) end
+    f:SetScript("OnMouseWheel", function(_, delta)
+        step(delta > 0 and 1 or -1)
     end)
-    f.eb:SetScript("OnEditFocusLost", function() f:SetValue(f.GetValue()) end)
+    f.eb:SetScript("OnTextChanged", function(self, byUser)
+        if byUser and onChange then
+            onChange(f.GetValue())
+        end
+    end)
+    f.eb:SetScript("OnEditFocusLost", function()
+        f:SetValue(f.GetValue())
+    end)
     return f
 end
 
@@ -162,9 +206,17 @@ function Skin.arrow(parent, size)
     end
     function a.Point(dir)
         a.dir = dir
-        if a.tex then a.tex:SetRotation(TURN[dir]) else a.fs:SetText(GLYPH[dir]) end
+        if a.tex then
+            a.tex:SetRotation(TURN[dir])
+        else
+            a.fs:SetText(GLYPH[dir])
+        end
     end
-    function a.Lit(on) if a.tex then a.tex:SetAlpha(on and 0.9 or 0.4) end end
+    function a.Lit(on)
+        if a.tex then
+            a.tex:SetAlpha(on and 0.9 or 0.4)
+        end
+    end
     return a
 end
 
@@ -199,28 +251,46 @@ function Skin.dropdown(parent, w, choices, onPick)
         it.text = Skin.fs(it, 11, "text", "LEFT")
         it.text:SetPoint("LEFT", 6, 0)
         it.text:SetText(c[2])
-        it:SetScript("OnEnter", function() it.hl:Show() end)
-        it:SetScript("OnLeave", function() it.hl:Hide() end)
+        it:SetScript("OnEnter", function()
+            it.hl:Show()
+        end)
+        it:SetScript("OnLeave", function()
+            it.hl:Hide()
+        end)
         it:SetScript("OnClick", function()
             menu:Hide()
             b:SetValue(c[1])
-            if onPick then onPick(c[1]) end
+            if onPick then
+                onPick(c[1])
+            end
         end)
         b.items[i] = it
     end
     menu:Hide()
-    b:SetScript("OnClick", function() menu:SetShown(not menu:IsShown()) end)
-    b:SetScript("OnHide", function() menu:Hide() end)
+    b:SetScript("OnClick", function()
+        menu:SetShown(not menu:IsShown())
+    end)
+    b:SetScript("OnHide", function()
+        menu:Hide()
+    end)
     function b.SetValue(_, v)
         b.value = v
         local label = choices[1] and choices[1][2] or ""
-        for _, c in ipairs(choices) do if c[1] == v then label = c[2] end end
+        for _, c in ipairs(choices) do
+            if c[1] == v then
+                label = c[2]
+            end
+        end
         b.text:SetText(label)
     end
-    function b.GetValue() return b.value end
+    function b.GetValue()
+        return b.value
+    end
     function b.SetOn(_, on)
         b:SetEnabled(on)
-        if not on then menu:Hide() end
+        if not on then
+            menu:Hide()
+        end
     end
     return b
 end
@@ -238,8 +308,13 @@ function Skin.radio(parent, label, w)
     b.text = Skin.fs(b, 12, "text", "LEFT")
     b.text:SetPoint("LEFT", b.ring, "RIGHT", 6, 0)
     b.text:SetText(label)
-    function b.SetChecked(_, on) b.checked = on and true or false; b.dot:SetShown(on and true or false) end
-    function b.GetChecked() return b.checked end
+    function b.SetChecked(_, on)
+        b.checked = on and true or false
+        b.dot:SetShown(on and true or false)
+    end
+    function b.GetChecked()
+        return b.checked
+    end
     b:SetChecked(false)
     return b
 end
@@ -248,10 +323,18 @@ function Skin.radioGroup(buttons, onPick)
     local g = { buttons = buttons }
     function g.pick(key)
         g.value = key
-        for _, b in ipairs(buttons) do b:SetChecked(b.key == key) end
-        if onPick then onPick(key) end
+        for _, b in ipairs(buttons) do
+            b:SetChecked(b.key == key)
+        end
+        if onPick then
+            onPick(key)
+        end
     end
-    for _, b in ipairs(buttons) do b:SetScript("OnClick", function() g.pick(b.key) end) end
+    for _, b in ipairs(buttons) do
+        b:SetScript("OnClick", function()
+            g.pick(b.key)
+        end)
+    end
     return g
 end
 
@@ -261,8 +344,12 @@ function Skin.border(frame, role)
         local t = Skin.tex(frame, "BORDER", role)
         t:SetPoint(a, frame, a, 0, 0)
         t:SetPoint(b, frame, b, 0, 0)
-        if w then t:SetWidth(w) end
-        if h then t:SetHeight(h) end
+        if w then
+            t:SetWidth(w)
+        end
+        if h then
+            t:SetHeight(h)
+        end
     end
     line("TOPLEFT", "TOPRIGHT", nil, 1)
     line("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
@@ -271,25 +358,37 @@ function Skin.border(frame, role)
 end
 
 function Skin.repaint()
-    for _, p in ipairs(painted) do setColor(p[1], p[2]) end
+    for _, p in ipairs(painted) do
+        setColor(p[1], p[2])
+    end
     for _, t in ipairs(texts) do
         t[1]:SetFont(style.font, t[2], style.fontFlag)
         local c = style[t[3]]
-        if not t[4] then t[1]:SetTextColor(c[1], c[2], c[3], c[4] or 1) end
+        if not t[4] then
+            t[1]:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+        end
     end
 end
 
 local function skinWidget(kind, w)
     if ns.skinName == "ellesmere" and ns.euiS then
         local S = ns.euiS
-        if kind == "button" and S.Button then S.Button(w)
-        elseif kind == "check" and S.Checkbox then S.Checkbox(w)
-        elseif kind == "edit" and S.EditBox then S.EditBox(w) end
+        if kind == "button" and S.Button then
+            S.Button(w)
+        elseif kind == "check" and S.Checkbox then
+            S.Checkbox(w)
+        elseif kind == "edit" and S.EditBox then
+            S.EditBox(w)
+        end
     elseif ns.skinName == "elvui" and ns.elvS then
         local S = ns.elvS
-        if kind == "button" and S.HandleButton then S:HandleButton(w)
-        elseif kind == "check" and S.HandleCheckBox then S:HandleCheckBox(w)
-        elseif kind == "edit" and S.HandleEditBox then S:HandleEditBox(w) end
+        if kind == "button" and S.HandleButton then
+            S:HandleButton(w)
+        elseif kind == "check" and S.HandleCheckBox then
+            S:HandleCheckBox(w)
+        elseif kind == "edit" and S.HandleEditBox then
+            S:HandleEditBox(w)
+        end
     end
 end
 
@@ -300,7 +399,9 @@ function Skin.widget(kind, w)
 end
 
 local function copy(c, fallback)
-    if type(c) ~= "table" then return fallback end
+    if type(c) ~= "table" then
+        return fallback
+    end
     return { c[1] or fallback[1], c[2] or fallback[2], c[3] or fallback[3], c[4] or fallback[4] or 1 }
 end
 
@@ -308,7 +409,9 @@ local function useEllesmere(S)
     local ok, r, g, b, a = pcall(S.GetPanelColor)
     local panel = ok and { r, g, b, a } or BLIZZARD.bg
     local ar, ag, ab = 0.047, 0.824, 0.616
-    if S.GetAccentColor then ar, ag, ab = S.GetAccentColor() end
+    if S.GetAccentColor then
+        ar, ag, ab = S.GetAccentColor()
+    end
     -- the skin's colour, never its see-through: nameplates and unit frames behind an item list read as part of it
     style.bg = { panel[1] or 0.05, panel[2] or 0.05, panel[3] or 0.05, 1 }
     style.border = { 0.16, 0.18, 0.2, 1 }
@@ -323,17 +426,25 @@ local function useEllesmere(S)
     style.field = { 0.02, 0.02, 0.02, 1 }
     if S.GetFont then
         local path, flag = S.GetFont()
-        if path then style.font, style.fontFlag = path, flag or "" end
+        if path then
+            style.font, style.fontFlag = path, flag or ""
+        end
     end
     ns.skinName = "ellesmere"
 end
 
 local function useElvUI()
-    local ok, E = pcall(function() return unpack(_G.ElvUI) end)
-    if not (ok and E and E.GetModule) then return false end
+    local ok, E = pcall(function()
+        return unpack(_G.ElvUI)
+    end)
+    if not (ok and E and E.GetModule) then
+        return false
+    end
     local S = E:GetModule("Skins")
     local priv = E.private and E.private.skins and E.private.skins.blizzard
-    if not (S and priv and priv.enable) then return false end
+    if not (S and priv and priv.enable) then
+        return false
+    end
     local media = E.media or {}
     style.bg = copy(media.backdropfadecolor, { 0.06, 0.06, 0.06, 1 })
     style.bg[4] = 1
@@ -347,14 +458,18 @@ local function useElvUI()
     style.setrow = { 0.07, 0.18, 0.1, 1 }
     style.tabOn, style.tabOff = { 0.14, 0.14, 0.14, 1 }, { 0.08, 0.08, 0.08, 1 }
     style.field = { 0.04, 0.04, 0.04, 1 }
-    if media.normFont then style.font, style.fontFlag = media.normFont, "" end
+    if media.normFont then
+        style.font, style.fontFlag = media.normFont, ""
+    end
     ns.elvS = S
     ns.skinName = "elvui"
     return true
 end
 
 function Skin.detect()
-    for k, v in pairs(BLIZZARD) do style[k] = v end
+    for k, v in pairs(BLIZZARD) do
+        style[k] = v
+    end
     ns.skinName = "blizzard"
     if ns.euiS then
         useEllesmere(ns.euiS)
@@ -362,7 +477,9 @@ function Skin.detect()
         useElvUI()
     end
     Skin.repaint()
-    for _, w in ipairs(widgets) do skinWidget(w[1], w[2]) end
+    for _, w in ipairs(widgets) do
+        skinWidget(w[1], w[2])
+    end
 end
 
 if _G.EllesmereUI and _G.EllesmereUI.RegisterSkin then

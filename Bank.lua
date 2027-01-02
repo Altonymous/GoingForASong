@@ -8,52 +8,83 @@ local FOOT_H = 30
 -- an older client has the bank itself and its bag slots.
 function ns.bankBags()
     local out, idx = {}, Enum and Enum.BagIndex
-    if not idx then return out end
+    if not idx then
+        return out
+    end
     for i = 1, 9 do
         local id = idx["CharacterBankTab_" .. i]
-        if id then out[#out + 1] = id end
+        if id then
+            out[#out + 1] = id
+        end
     end
     if #out == 0 then
-        if idx.Bank then out[#out + 1] = idx.Bank end
+        if idx.Bank then
+            out[#out + 1] = idx.Bank
+        end
         for i = 1, 7 do
             local id = idx["BankBag_" .. i]
-            if id then out[#out + 1] = id end
+            if id then
+                out[#out + 1] = id
+            end
         end
     end
     return out
 end
 
-local function say(msg) ns.alert("Going for a Song: " .. msg) end
+local function say(msg)
+    ns.alert("Going for a Song: " .. msg)
+end
 
 local function sortBank()
-    if InCombatLockdown() then return say("the bank cannot be sorted in combat.") end
-    if GetCursorInfo and GetCursorInfo() then return say("put down the item on your cursor first.") end
+    if InCombatLockdown() then
+        return say("the bank cannot be sorted in combat.")
+    end
+    if GetCursorInfo and GetCursorInfo() then
+        return say("put down the item on your cursor first.")
+    end
     local C = C_Container
-    if C.SortBank and Enum.BankType then C.SortBank(Enum.BankType.Character)
-    elseif C.SortBankBags then C.SortBankBags()
-    else say("this client has no bank sort.") end
+    if C.SortBank and Enum.BankType then
+        C.SortBank(Enum.BankType.Character)
+    elseif C.SortBankBags then
+        C.SortBankBags()
+    else
+        say("this client has no bank sort.")
+    end
 end
 
 -- WoW Forever's character bank tabs are bag slots: a bought tab holds nothing until a bag goes in it. They sit
 -- in one holder container, slot 1 the bank itself, bag slots from 2.
-local function holder() return Enum and Enum.BagIndex and Enum.BagIndex.Characterbanktab end
+local function holder()
+    return Enum and Enum.BagIndex and Enum.BagIndex.Characterbanktab
+end
 
 local function bankBagsSupported()
-    return holder() and C_Bank and C_Bank.FetchMaxNumBankTabs and C_Bank.FetchPurchasedBankTabData and Enum.BankType
-        and true or false
+    return holder()
+            and C_Bank
+            and C_Bank.FetchMaxNumBankTabs
+            and C_Bank.FetchPurchasedBankTabData
+            and Enum.BankType
+            and true
+        or false
 end
 
 local function nextCost()
-    local data = C_Bank.CanPurchaseBankTab and C_Bank.CanPurchaseBankTab(Enum.BankType.Character)
-        and C_Bank.FetchNextPurchasableBankTabData and C_Bank.FetchNextPurchasableBankTabData(Enum.BankType.Character)
-    if not data then return nil end
+    local data = C_Bank.CanPurchaseBankTab
+        and C_Bank.CanPurchaseBankTab(Enum.BankType.Character)
+        and C_Bank.FetchNextPurchasableBankTabData
+        and C_Bank.FetchNextPurchasableBankTabData(Enum.BankType.Character)
+    if not data then
+        return nil
+    end
     return data.tabCost, data.canAfford
 end
 
 local function tip(owner, text, sub)
     GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
     GameTooltip:AddLine(text)
-    if sub then GameTooltip:AddLine(sub, 1, 1, 1, true) end
+    if sub then
+        GameTooltip:AddLine(sub, 1, 1, 1, true)
+    end
     GameTooltip:Show()
 end
 
@@ -75,7 +106,9 @@ local function bagSlot(bar, i)
     hl:SetAllPoints()
     hl:SetColorTexture(1, 1, 1, 0.15)
     local function pick(self)
-        if self.bought and not InCombatLockdown() then C_Container.PickupContainerItem(holder(), self.bagSlot) end
+        if self.bought and not InCombatLockdown() then
+            C_Container.PickupContainerItem(holder(), self.bagSlot)
+        end
     end
     b:SetScript("OnClick", pick)
     b:SetScript("OnDragStart", pick)
@@ -86,11 +119,12 @@ local function bagSlot(bar, i)
             GameTooltip:SetBagItem(holder(), self.bagSlot)
             GameTooltip:Show()
         else
-            tip(self, self.bought and "Bank bag slot" or "Not bought yet",
-                self.bought and "Drop a bag here." or nil)
+            tip(self, self.bought and "Bank bag slot" or "Not bought yet", self.bought and "Drop a bag here." or nil)
         end
     end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
     b:SetPoint("LEFT", bar, "LEFT", 6 + (i - 1) * 34, 0)
     return b
 end
@@ -99,16 +133,22 @@ end
 -- every slot not bought yet, and each buys the next one in line through the game's confirmation.
 local function buyButton(bar, i)
     bar.buys[i] = bar.buys[i] or false
-    if bar.buys[i] then return bar.buys[i] end
+    if bar.buys[i] then
+        return bar.buys[i]
+    end
     local buy = CreateFrame("Button", nil, bar, "BankPanelPurchaseButtonScriptTemplate")
     buy:SetAttribute("overrideBankType", Enum.BankType.Character)
     buy:SetScript("OnEnter", function(self)
         local cost, canAfford = nextCost()
         local money = cost and (GetMoneyString and GetMoneyString(cost, true) or tostring(cost)) or nil
-        if money and canAfford == false then money = "|cffff5555" .. money .. "|r" end
+        if money and canAfford == false then
+            money = "|cffff5555" .. money .. "|r"
+        end
         tip(self, "Buy the next bag slot", money)
     end)
-    buy:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    buy:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
     bar.buys[i] = buy
     return buy
 end
@@ -148,7 +188,9 @@ local function paintBar(bar)
         b.count:SetText(info and first and (C_Container.GetContainerNumFreeSlots(first + slotNo - 1) or 0) or "")
         b:Show()
     end
-    for i = n + 1, #bar.slots do bar.slots[i]:Hide() end
+    for i = n + 1, #bar.slots do
+        bar.slots[i]:Hide()
+    end
     placeBuys(bar)
     bar:SetWidth(12 + math.max(n, 1) * 34 - 4)
 end
@@ -166,7 +208,11 @@ local function buildBagBar(w, anchor)
     bar:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
     bar:RegisterEvent("BANK_TABS_CHANGED")
     bar:RegisterEvent("PLAYER_MONEY")
-    bar:SetScript("OnEvent", function(self) if self:IsShown() then paintBar(self) end end)
+    bar:SetScript("OnEvent", function(self)
+        if self:IsShown() then
+            paintBar(self)
+        end
+    end)
     bar:SetScript("OnShow", function(self)
         self:ClearAllPoints()
         self:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", (anchor:GetRight() or 0) - (f:GetLeft() or 0), 2)
@@ -182,21 +228,32 @@ function ns.buildBankBar(top, search, w)
         b:SetPoint("RIGHT", right, "LEFT", -10, 0)
         right = b
     end
-    w.sortBtn = ns.iconButton(top, "INV_Pet_Broom", "Sort Items", sortBank,
-        "Asks the game to sort your bank and fill partial stacks. Not in combat.")
+    w.sortBtn = ns.iconButton(
+        top,
+        "INV_Pet_Broom",
+        "Sort Items",
+        sortBank,
+        "Asks the game to sort your bank and fill partial stacks. Not in combat."
+    )
     place(w.sortBtn)
-    if not bankBagsSupported() then return ns.buildSwitch(top, w, "bank", place) end
-    local bagBtn = ns.iconButton(top, "INV_Misc_Bag_08", "Bags", nil, "Shows or hides your bank bags, to swap them or buy a slot.")
+    if not bankBagsSupported() then
+        return ns.buildSwitch(top, w, "bank", place)
+    end
+    local bagBtn =
+        ns.iconButton(top, "INV_Misc_Bag_08", "Bags", nil, "Shows or hides your bank bags, to swap them or buy a slot.")
     place(bagBtn)
     ns.buildSwitch(top, w, "bank", place)
     local bar = buildBagBar(w, bagBtn)
-    bagBtn:SetScript("OnClick", function() bar:SetShown(not bar:IsShown()) end)
+    bagBtn:SetScript("OnClick", function()
+        bar:SetShown(not bar:IsShown())
+    end)
     w.bagBtn, w.bagBar = bagBtn, bar
 end
 
 local function canDeposit()
     if C_Bank and C_Bank.AutoDepositItemsIntoBank and Enum.BankType then
-        return not C_Bank.DoesBankTypeSupportAutoDeposit or C_Bank.DoesBankTypeSupportAutoDeposit(Enum.BankType.Character)
+        return not C_Bank.DoesBankTypeSupportAutoDeposit
+            or C_Bank.DoesBankTypeSupportAutoDeposit(Enum.BankType.Character)
     end
     return _G.DepositReagentBank ~= nil
 end
@@ -233,15 +290,22 @@ end
 local parked = CreateFrame("Frame")
 parked:Hide()
 
-local function ours() return not _G.EUI_BankFrame end
+local function ours()
+    return not _G.EUI_BankFrame
+end
 
 local closing
 function ns.bankClosedByWindow()
-    if closing or not ns.bankOpen then return end
+    if closing or not ns.bankOpen then
+        return
+    end
     -- closing just this window leaves the bags as they are
     bank.openedBags = nil
-    if C_Bank and C_Bank.CloseBankFrame then C_Bank.CloseBankFrame()
-    elseif _G.CloseBankFrame then _G.CloseBankFrame() end
+    if C_Bank and C_Bank.CloseBankFrame then
+        C_Bank.CloseBankFrame()
+    elseif _G.CloseBankFrame then
+        _G.CloseBankFrame()
+    end
 end
 
 local f = CreateFrame("Frame")
@@ -249,29 +313,45 @@ f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("BANKFRAME_OPENED")
 f:RegisterEvent("BANKFRAME_CLOSED")
 f:SetScript("OnEvent", function(_, event)
-    if not ours() then return end
+    if not ours() then
+        return
+    end
     if event == "PLAYER_LOGIN" then
-        if BankFrame then BankFrame:SetParent(parked) end
+        if BankFrame then
+            BankFrame:SetParent(parked)
+        end
     elseif event == "BANKFRAME_OPENED" then
         -- Core sets this too, but the window must not read the bank as away if this handler runs first
         ns.bankOpen, ns.openedAt.bank = true, GetTime()
         bank.viewing = nil
-        if BankFrame then BankFrame:SetParent(parked) end
+        if BankFrame then
+            BankFrame:SetParent(parked)
+        end
         -- a parked bank frame never runs its OnShow, which is what opened the bags with it
         local bagsFrame = ns.bags.frame
         bank.openedBags = not (bagsFrame and bagsFrame:IsShown())
-        if bank.openedBags then ns.setBagsShown(true) end
+        if bank.openedBags then
+            ns.setBagsShown(true)
+        end
         bank.setShown(true)
         ns.noteVisit("bank")
         -- bank items arrive a moment after the bank opens
-        C_Timer.After(0.2, function() if bank.frame:IsShown() then bank.update() end end)
+        C_Timer.After(0.2, function()
+            if bank.frame:IsShown() then
+                bank.update()
+            end
+        end)
     elseif event == "BANKFRAME_CLOSED" then
         ns.noteVisit("bank")
         ns.bankOpen = false
         closing = true
-        if bank.frame then bank.frame:Hide() end
+        if bank.frame then
+            bank.frame:Hide()
+        end
         closing = false
-        if bank.openedBags then ns.setBagsShown(false) end
+        if bank.openedBags then
+            ns.setBagsShown(false)
+        end
         bank.openedBags = nil
     end
 end)

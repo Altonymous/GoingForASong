@@ -5,7 +5,10 @@ assert(loadfile("BagLogic.lua"))("GoingForASong", ns)
 local B = ns.BagLogic
 local fails = 0
 local function eq(a, b, msg)
-    if a ~= b then fails = fails + 1; print("FAIL " .. msg .. ": got " .. tostring(a) .. " want " .. tostring(b)) end
+    if a ~= b then
+        fails = fails + 1
+        print("FAIL " .. msg .. ": got " .. tostring(a) .. " want " .. tostring(b))
+    end
 end
 
 local cats = {
@@ -22,17 +25,26 @@ local cats = {
 }
 local tree = B.tree(cats)
 local keys = {}
-for i, n in ipairs(tree) do keys[i] = n.key end
-eq(table.concat(keys, ","), "field_kit,professions,quests,custom:1,junk,miscellaneous",
-    "top level in sidebar order, the player's own before Junk")
+for i, n in ipairs(tree) do
+    keys[i] = n.key
+end
+eq(
+    table.concat(keys, ","),
+    "field_kit,professions,quests,custom:1,junk,miscellaneous",
+    "top level in sidebar order, the player's own before Junk"
+)
 eq(tree[1].children[1].key, "camp", "children keep Songbook's order")
 eq(#tree[1].children, 2, "both children under Field Kit")
 eq(B.find(tree, "materials").name, "Materials", "find a child")
 local parentOf = {}
-for _, c in ipairs(cats) do parentOf[c.key] = c.parent end
+for _, c in ipairs(cats) do
+    parentOf[c.key] = c.parent
+end
 B.setInside(function(key, top)
     while key do
-        if key == top then return true end
+        if key == top then
+            return true
+        end
         key = parentOf[key]
     end
     return false
@@ -40,30 +52,52 @@ end)
 
 local function it(name, key, over)
     local e = { name = name, category = key, count = 1, vendorUnit = 10, bag = 0, slot = 1 }
-    for k, v in pairs(over or {}) do e[k] = v end
+    for k, v in pairs(over or {}) do
+        e[k] = v
+    end
     return e
 end
-local entries = { it("Tent", "camp"), it("Potion", "supplies", { count = 5 }), it("Bread", "supplies"),
-    it("Silk", "materials"), it("Odd", nil), it("Old", "custom:9") }
+local entries = {
+    it("Tent", "camp"),
+    it("Potion", "supplies", { count = 5 }),
+    it("Bread", "supplies"),
+    it("Silk", "materials"),
+    it("Odd", nil),
+    it("Old", "custom:9"),
+}
 local c = B.counts(entries, tree)
-eq(c.field_kit, 3, "parent count adds its children"); eq(c.supplies, 2, "child count"); eq(c.all, 6, "all items")
+eq(c.field_kit, 3, "parent count adds its children")
+eq(c.supplies, 2, "child count")
+eq(c.all, 6, "all items")
 
 local rows = B.rows(entries, tree, nil, nil, { hideEmpty = true })
-eq(rows[1].kind, "parent", "Field Kit header first"); eq(rows[1].count, 3, "with its count")
-eq(rows[2].kind, "category", "then Camp"); eq(rows[2].node.key, "camp", "Camp")
+eq(rows[1].kind, "parent", "Field Kit header first")
+eq(rows[1].count, 3, "with its count")
+eq(rows[2].kind, "category", "then Camp")
+eq(rows[2].node.key, "camp", "Camp")
 eq(rows[3].e.name, "Tent", "Camp's item")
-eq(rows[4].node.key, "supplies", "then Supplies"); eq(rows[5].e.name, "Bread", "sorted by name"); eq(rows[6].e.name, "Potion", "Potion after Bread")
+eq(rows[4].node.key, "supplies", "then Supplies")
+eq(rows[5].e.name, "Bread", "sorted by name")
+eq(rows[6].e.name, "Potion", "Potion after Bread")
 eq(rows[7].node.key, "professions", "Professions next")
 do
     local fieldKit = 0
-    for _, r in ipairs(B.rows(entries, tree, "field_kit", nil, { hideEmpty = true })) do if r.kind == "item" then fieldKit = fieldKit + 1 end end
+    for _, r in ipairs(B.rows(entries, tree, "field_kit", nil, { hideEmpty = true })) do
+        if r.kind == "item" then
+            fieldKit = fieldKit + 1
+        end
+    end
     eq(fieldKit, 3, "a picked category lists what Songbook says is inside it")
     eq(#B.shown(entries, tree, "field_kit"), 3, "and so do the footer counts")
-    B.setInside(function(key, top) return key == top end)
+    B.setInside(function(key, top)
+        return key == top
+    end)
     eq(#B.shown(entries, tree, "field_kit"), 0, "Songbook decides, not the sidebar tree")
     B.setInside(function(key, top)
         while key do
-            if key == top then return true end
+            if key == top then
+                return true
+            end
             key = parentOf[key]
         end
         return false
@@ -71,13 +105,19 @@ do
 end
 local last = rows[#rows]
 eq(last.kind, "item", "loading items at the end")
-eq(rows[#rows - 2].node.key, "gfas:loading", "under Loading"); eq(rows[#rows - 2].count, 2, "missing and unknown categories")
+eq(rows[#rows - 2].node.key, "gfas:loading", "under Loading")
+eq(rows[#rows - 2].count, 2, "missing and unknown categories")
 
 rows = B.rows(entries, tree, "field_kit", nil, { hideEmpty = true })
-eq(rows[1].node.key, "field_kit", "selecting a parent shows it"); eq(#rows, 6, "and only its categories, no Loading")
-rows = B.rows(entries, tree, "supplies", function(e) return e.name == "Potion" end, { hideEmpty = true })
-eq(#rows, 3, "search inside a category"); eq(rows[3].e.name, "Potion", "the match")
-eq(rows[1].node.key, "field_kit", "a picked sub-category keeps its main category's header"); eq(rows[1].count, 1, "counting what shows")
+eq(rows[1].node.key, "field_kit", "selecting a parent shows it")
+eq(#rows, 6, "and only its categories, no Loading")
+rows = B.rows(entries, tree, "supplies", function(e)
+    return e.name == "Potion"
+end, { hideEmpty = true })
+eq(#rows, 3, "search inside a category")
+eq(rows[3].e.name, "Potion", "the match")
+eq(rows[1].node.key, "field_kit", "a picked sub-category keeps its main category's header")
+eq(rows[1].count, 1, "counting what shows")
 eq(rows[2].depth, 1, "the sub-category sits under it as in All Items")
 rows = B.rows(entries, tree, nil, nil, { hideEmpty = true, collapsed = { field_kit = true } })
 eq(rows[2].node.key, "professions", "a collapsed header hides what is under it")
@@ -85,23 +125,35 @@ rows = B.rows(entries, tree, "supplies", nil, { sortKey = "count", descending = 
 eq(rows[3].e.name, "Potion", "sort by count, most first")
 do
     local recs = { Potion = "vendor", Bandage = "auction" }
-    ns.recommendation = function(e) return recs[e.name] end
-    local two = { { itemID = 1, category = "supplies", name = "Potion", count = 1 }, { itemID = 2, category = "supplies", name = "Bandage", count = 1 },
-        { itemID = 3, category = "supplies", name = "Aaa", count = 1 } }
+    ns.recommendation = function(e)
+        return recs[e.name]
+    end
+    local two = {
+        { itemID = 1, category = "supplies", name = "Potion", count = 1 },
+        { itemID = 2, category = "supplies", name = "Bandage", count = 1 },
+        { itemID = 3, category = "supplies", name = "Aaa", count = 1 },
+    }
     local r = B.rows(two, tree, "supplies", nil, { sortKey = "actions", descending = true })
-    eq(r[3].e.name, "Bandage", "sort by recommendation: auction first"); eq(r[4].e.name, "Potion", "then vendor")
+    eq(r[3].e.name, "Bandage", "sort by recommendation: auction first")
+    eq(r[4].e.name, "Potion", "then vendor")
     eq(r[5].e.name, "Aaa", "then nothing recommended")
     ns.recommendation = nil
 end
 do
     local tags = { Potion = { "Auction always" }, Bandage = { "Vendor once" } }
-    ns.db = function() return {} end
+    ns.db = function()
+        return {}
+    end
     ns.Logic = ns.Logic or {}
     local realTags = ns.Logic.tags
-    ns.Logic.tags = function(_, e) return tags[e.name] or {} end
-    local three = { { itemID = 1, category = "supplies", name = "Potion", count = 1, classID = 4, ilvl = 20 },
+    ns.Logic.tags = function(_, e)
+        return tags[e.name] or {}
+    end
+    local three = {
+        { itemID = 1, category = "supplies", name = "Potion", count = 1, classID = 4, ilvl = 20 },
         { itemID = 2, category = "supplies", name = "Bandage", count = 1, classID = 7, ilvl = 50 },
-        { itemID = 3, category = "supplies", name = "Aaa", count = 1, classID = 2, ilvl = 30 } }
+        { itemID = 3, category = "supplies", name = "Aaa", count = 1, classID = 2, ilvl = 30 },
+    }
     local r = B.rows(three, tree, "supplies", nil, { sortKey = "tags" })
     eq(r[3].e.name .. r[4].e.name .. r[5].e.name, "AaaPotionBandage", "sort by tags: untagged first, then by tag")
     r = B.rows(three, tree, "supplies", nil, { sortKey = "ilvl", descending = true })
@@ -114,37 +166,66 @@ rows = B.rows({}, tree, nil, nil, { hideEmpty = false })
 eq(rows[1].count, 0, "empty headers shown when asked")
 
 -- Gear Sets: a view on top of the categories
-local stree = B.tree(cats, { { id = 1, name = "Feral", icon = 5, items = { [10] = true, [11] = true } },
-    { id = 2, name = "Fishing", items = { [11] = true } } })
+local stree = B.tree(cats, {
+    { id = 1, name = "Feral", icon = 5, items = { [10] = true, [11] = true } },
+    { id = 2, name = "Fishing", items = { [11] = true } },
+})
 local skeys = {}
-for i, n in ipairs(stree) do skeys[i] = n.key end
-eq(table.concat(skeys, ","), "field_kit,professions,gfas:sets,quests,custom:1,junk,miscellaneous", "Gear Sets after the categories it borrows from")
-local gear = { it("Claws", "armor", { itemID = 10 }), it("Pole", "weapons", { itemID = 11 }), it("Tent", "camp", { itemID = 12 }) }
+for i, n in ipairs(stree) do
+    skeys[i] = n.key
+end
+eq(
+    table.concat(skeys, ","),
+    "field_kit,professions,gfas:sets,quests,custom:1,junk,miscellaneous",
+    "Gear Sets after the categories it borrows from"
+)
+local gear = {
+    it("Claws", "armor", { itemID = 10 }),
+    it("Pole", "weapons", { itemID = 11 }),
+    it("Tent", "camp", { itemID = 12 }),
+}
 local sc = B.counts(gear, stree)
-eq(sc["gfas:set:1"], 2, "a set counts its items"); eq(sc["gfas:set:2"], 1, "an item in two sets counts in each")
-eq(sc["gfas:sets"], 2, "Gear Sets counts each item once"); eq(sc.all, 3, "All Items unchanged")
+eq(sc["gfas:set:1"], 2, "a set counts its items")
+eq(sc["gfas:set:2"], 1, "an item in two sets counts in each")
+eq(sc["gfas:sets"], 2, "Gear Sets counts each item once")
+eq(sc.all, 3, "All Items unchanged")
 rows = B.rows(gear, stree, nil, nil, { hideEmpty = true })
 local seenSets = false
-for _, r in ipairs(rows) do if r.kind ~= "item" and r.node.view then seenSets = true end end
+for _, r in ipairs(rows) do
+    if r.kind ~= "item" and r.node.view then
+        seenSets = true
+    end
+end
 eq(seenSets, false, "All Items lists each item once, under its category")
 rows = B.rows(gear, stree, "gfas:sets", nil, { hideEmpty = true })
-eq(rows[1].node.key, "gfas:sets", "Gear Sets selected"); eq(rows[2].node.name, "Feral", "then each set")
-eq(rows[3].e.name, "Claws", "with its items"); eq(rows[5].node.name, "Fishing", "the second set")
-eq(rows[6].e.name, "Pole", "the pole shows in both sets"); eq(#rows, 6, "and nothing else")
+eq(rows[1].node.key, "gfas:sets", "Gear Sets selected")
+eq(rows[2].node.name, "Feral", "then each set")
+eq(rows[3].e.name, "Claws", "with its items")
+eq(rows[5].node.name, "Fishing", "the second set")
+eq(rows[6].e.name, "Pole", "the pole shows in both sets")
+eq(#rows, 6, "and nothing else")
 rows = B.rows(gear, stree, "gfas:set:2", nil, { hideEmpty = true })
-eq(#rows, 3, "one set selected, under Gear Sets"); eq(rows[1].node.key, "gfas:sets", "Gear Sets on top"); eq(rows[3].e.name, "Pole", "its item")
+eq(#rows, 3, "one set selected, under Gear Sets")
+eq(rows[1].node.key, "gfas:sets", "Gear Sets on top")
+eq(rows[3].e.name, "Pole", "its item")
 
 -- stacks of one item share a row; gear with another link keeps its own
-local merged = B.merge({ { itemID = 1, link = "a", name = "Potion", count = 3, bag = 0, slot = 2 },
+local merged = B.merge({
+    { itemID = 1, link = "a", name = "Potion", count = 3, bag = 0, slot = 2 },
     { itemID = 1, link = "a", name = "Potion", count = 5, bag = 1, slot = 4 },
-    { itemID = 2, link = "b1", name = "Sword", count = 1 }, { itemID = 2, link = "b2", name = "Sword", count = 1 } })
+    { itemID = 2, link = "b1", name = "Sword", count = 1 },
+    { itemID = 2, link = "b2", name = "Sword", count = 1 },
+})
 eq(#merged, 3, "two potion stacks become one row, two swords stay apart")
-eq(merged[1].count, 8, "the counts add up"); eq(merged[1].bag .. ":" .. merged[1].slot, "0:2", "the first stack stands for the row")
+eq(merged[1].count, 8, "the counts add up")
+eq(merged[1].bag .. ":" .. merged[1].slot, "0:2", "the first stack stands for the row")
 eq(#merged[1].stacks, 2, "the row knows its stacks")
 do
     local mtree = { { key = "potions", name = "Potions", children = {} } }
-    local m = B.merge({ { itemID = 1, link = "a", name = "Potion", count = 3, bag = 0, slot = 2, category = "potions" },
-        { itemID = 1, link = "a", name = "Potion", count = 5, bag = 1, slot = 4, category = "potions" } })
+    local m = B.merge({
+        { itemID = 1, link = "a", name = "Potion", count = 3, bag = 0, slot = 2, category = "potions" },
+        { itemID = 1, link = "a", name = "Potion", count = 5, bag = 1, slot = 4, category = "potions" },
+    })
     eq(#B.rows(m, mtree, nil, nil, {}), 2, "a merged row shows its stacks only when opened")
     local open = B.rows(m, mtree, nil, nil, { openStacks = { a = true } })
     eq(#open, 4, "opened, each stack gets a row under it")
@@ -158,15 +239,19 @@ do
     local qc = B.counts(q, tree)
     eq(qc.quests, 2, "Quests counts its own items and its sub-categories'")
     local qr = B.rows(q, tree, "quests", nil, { hideEmpty = true })
-    eq(qr[1].node.key, "quests", "Quests header"); eq(qr[2].e.name, "Letter", "its own item sits right under it")
-    eq(qr[3].node.key, "quest_starters", "then its sub-category"); eq(qr[4].e.name, "Note", "with its item")
+    eq(qr[1].node.key, "quests", "Quests header")
+    eq(qr[2].e.name, "Letter", "its own item sits right under it")
+    eq(qr[3].node.key, "quest_starters", "then its sub-category")
+    eq(qr[4].e.name, "Note", "with its item")
 end
 
 -- action buttons
 do
     local robe = { quality = 2, classID = 4, vendorUnit = 50 }
     local en, q, rec = B.actionState(robe, "auction", { rec = "auction", queued = "auction", always = true })
-    eq(en, true, "auction on"); eq(q, "always", "queued every visit"); eq(rec, true, "and recommended")
+    eq(en, true, "auction on")
+    eq(q, "always", "queued every visit")
+    eq(rec, true, "and recommended")
     eq((B.actionState({ bound = true }, "auction", {})), false, "a bound item cannot be auctioned")
     eq((B.actionState({ bound = true }, "mail", {})), false, "or mailed")
     eq((B.actionState({ vendorUnit = 0 }, "vendor", {})), false, "nothing to sell to a vendor")
@@ -181,8 +266,13 @@ do
     eq(B.needsConfirm("auction", { protected = true, queued = "auction" }), false, "nor to take it off the queue")
     eq(B.needsConfirm("bank", { protected = true }), false, "the bank never asks")
     local bankOn, bankQ = B.actionState(robe, "bank", { protected = true, queued = "bank" })
-    eq(bankOn, true, "protected: the bank still takes it"); eq(bankQ, "once", "and shows it queued")
-    eq(B.footMatch("bank", robe, { protected = true, queued = "bank" }), true, "the bank count includes a protected item")
+    eq(bankOn, true, "protected: the bank still takes it")
+    eq(bankQ, "once", "and shows it queued")
+    eq(
+        B.footMatch("bank", robe, { protected = true, queued = "bank" }),
+        true,
+        "the bank count includes a protected item"
+    )
     local _, _, _, pressed = B.actionState(robe, "protect", { protected = true })
     eq(pressed, true, "the padlock shows pressed")
     local _, q2 = B.actionState(robe, "mail", { queued = "bank" })
@@ -205,7 +295,11 @@ do
         [4] = { protected = true },
         [5] = { rec = "vendor" },
     }
-    local fc = B.footCounts(items, function(e) return ctx[e.itemID] end, function(v) return v * 0.95 end)
+    local fc = B.footCounts(items, function(e)
+        return ctx[e.itemID]
+    end, function(v)
+        return v * 0.95
+    end)
     eq(fc.auction.queued, 1, "a queued item counts under its action")
     eq(fc.auction.rec, 1, "and under its recommendation too")
     eq(fc.vendor.rec, 2, "queuing elsewhere leaves the recommendation; one that cannot be done is not counted")
@@ -227,15 +321,24 @@ do
     local recent = {}
     local last = B.trackRecent(recent, nil, { { itemID = 1, count = 5 }, { itemID = 2, count = 1 } })
     eq(#recent, 0, "the first read marks nothing")
-    last = B.trackRecent(recent, last, { { itemID = 1, count = 3 }, { itemID = 1, count = 3 }, { itemID = 2, count = 1 }, { itemID = 3, count = 1 } })
+    last = B.trackRecent(
+        recent,
+        last,
+        { { itemID = 1, count = 3 }, { itemID = 1, count = 3 }, { itemID = 2, count = 1 }, { itemID = 3, count = 1 } }
+    )
     eq(recent[1] ~= nil and #recent, 2, "a new item and a bigger stack are recent")
-    last = B.trackRecent(recent, last, { { itemID = 1, count = 6 }, { itemID = 2, count = 2 }, { itemID = 3, count = 1 } })
+    last =
+        B.trackRecent(recent, last, { { itemID = 1, count = 6 }, { itemID = 2, count = 2 }, { itemID = 3, count = 1 } })
     eq(recent[1], 2, "the newest gain goes first")
     eq(#recent, 3, "and an item is listed once")
-    for id = 10, 30 do last = B.trackRecent(recent, last, { { itemID = id, count = 1 } }) end
+    for id = 10, 30 do
+        last = B.trackRecent(recent, last, { { itemID = id, count = 1 } })
+    end
     eq(#recent, B.RECENT_MAX, "the list keeps the newest few")
-    local tree = B.tree({ { key = "junk", name = "Junk" } }, nil,
-        { { key = "gfas:recent", name = "Recent Items", items = { [7] = true } }, { key = "gfas:protected", name = "Protected", items = {} } })
+    local tree = B.tree({ { key = "junk", name = "Junk" } }, nil, {
+        { key = "gfas:recent", name = "Recent Items", items = { [7] = true } },
+        { key = "gfas:protected", name = "Protected", items = {} },
+    })
     eq(tree[1].key, "gfas:recent", "Recent Items heads the sidebar")
     eq(tree[2].key, "gfas:protected", "then Protected")
     local rows = B.rows({ { itemID = 7, category = "junk", name = "Rag" } }, tree, nil)
@@ -249,40 +352,78 @@ do
     local h = B.history(
         { { t = 30, name = "Rag", count = 2, total = 8 } },
         { { t = 20, name = "Ore", count = 5, to = "Alt", from = "Me" }, { t = 25, name = "Hide", from = "Other" } },
-        { { t = 10, kind = "posted", name = "Ring", count = 1, from = "Me" }, { t = 40, kind = "sold", name = "Ring", received = 500, from = "Me" },
-          { t = 5, kind = "expired", name = "Ring", from = "Me" }, { t = 50, kind = "sold", name = "Gem", received = 9, from = "Other" } },
-        "Me", { Ring = { itemID = 9, icon = 99 } })
+        {
+            { t = 10, kind = "posted", name = "Ring", count = 1, from = "Me" },
+            { t = 40, kind = "sold", name = "Ring", received = 500, from = "Me" },
+            { t = 5, kind = "expired", name = "Ring", from = "Me" },
+            { t = 50, kind = "sold", name = "Gem", received = 9, from = "Other" },
+        },
+        "Me",
+        { Ring = { itemID = 9, icon = 99 } }
+    )
     eq(#h, 4, "sales, own mail and auctions, not expiries or others' lines")
-    eq(h[1].how, "Sold at auction", "newest first"); eq(h[1].gold, 500, "with what it brought")
+    eq(h[1].how, "Sold at auction", "newest first")
+    eq(h[1].gold, 500, "with what it brought")
     eq(h[1].itemID, 9, "an auction row finds its item by name")
-    eq(h[2].how, "Sold", "a vendor sale"); eq(h[3].how, "Mailed to Alt", "mail names who got it")
+    eq(h[2].how, "Sold", "a vendor sale")
+    eq(h[3].how, "Mailed to Alt", "mail names who got it")
     eq(h[4].how, "Posted", "a posting")
-    local g = B.history({}, {}, { { t = 40, kind = "sold", name = "Ring", count = 2, received = 500, from = "Me" },
-        { t = 30, kind = "sold", name = "Odd", received = 50, from = "Me" } }, "Me", { Ring = { itemID = 9 } }, "gain",
-        function(name, id) return id == 9 and 100 or nil end)
+    local g = B.history(
+        {},
+        {},
+        {
+            { t = 40, kind = "sold", name = "Ring", count = 2, received = 500, from = "Me" },
+            { t = 30, kind = "sold", name = "Odd", received = 50, from = "Me" },
+        },
+        "Me",
+        { Ring = { itemID = 9 } },
+        "gain",
+        function(name, id)
+            return id == 9 and 100 or nil
+        end
+    )
     eq(g[1].gold, 300, "above vendor takes off what the vendor pays for each")
     eq(g[2].gold, nil, "and shows nothing when the vendor price is unknown")
-    local list = { { t = 300, name = "A", cat = "Cloth" }, { t = 200, name = "B", cat = "Ore" }, { t = 100, name = "C", cat = "Cloth" } }
-    local function byDay(r) return r.t >= 200 and "2026-12-31" or "2026-12-30", r.t >= 200 and "Today" or "Yesterday" end
+    local list = {
+        { t = 300, name = "A", cat = "Cloth" },
+        { t = 200, name = "B", cat = "Ore" },
+        { t = 100, name = "C", cat = "Cloth" },
+    }
+    local function byDay(r)
+        return r.t >= 200 and "2026-12-31" or "2026-12-30", r.t >= 200 and "Today" or "Yesterday"
+    end
     local rows = B.historyGroups(list, "day", {}, byDay)
     eq(#rows, 5, "a header for each day above its rows")
-    eq(rows[1].node.name, "Today", "newest day first"); eq(rows[1].count, 2, "counting its rows")
+    eq(rows[1].node.name, "Today", "newest day first")
+    eq(rows[1].count, 2, "counting its rows")
     eq(rows[4].node.name, "Yesterday", "then older days")
     rows = B.historyGroups(list, "day", { ["gfas:hist:2026-12-31"] = true }, byDay)
     eq(#rows, 3, "a folded day hides its rows")
-    rows = B.historyGroups(list, "category", {}, function(r) return r.cat, r.cat end)
-    eq(rows[1].node.name, "Cloth", "categories by name"); eq(rows[2].name, "A", "keeping the sort inside")
+    rows = B.historyGroups(list, "category", {}, function(r)
+        return r.cat, r.cat
+    end)
+    eq(rows[1].node.name, "Cloth", "categories by name")
+    eq(rows[2].name, "A", "keeping the sort inside")
     eq(B.historyGroups(list, "none", {}, byDay), list, "None keeps the flat list")
-    local tot = B.sessionTotals({ { t = 50, how = "Sold", count = 2, gold = 8 }, { t = 60, how = "Sold at auction", count = 1, gold = 500 },
-        { t = 70, how = "Mailed to Alt", count = 5 }, { t = 10, how = "Sold", count = 9, gold = 90 }, { t = 80, how = "Posted", count = 1 } }, 40)
-    eq(tot.sold.items, 2, "this session's vendor sales, not older ones"); eq(tot.sold.gold, 8, "with their gold")
-    eq(tot.auctioned.gold, 500, "auction sales"); eq(tot.mailed.items, 5, "and mail, not postings")
+    local tot = B.sessionTotals({
+        { t = 50, how = "Sold", count = 2, gold = 8 },
+        { t = 60, how = "Sold at auction", count = 1, gold = 500 },
+        { t = 70, how = "Mailed to Alt", count = 5 },
+        { t = 10, how = "Sold", count = 9, gold = 90 },
+        { t = 80, how = "Posted", count = 1 },
+    }, 40)
+    eq(tot.sold.items, 2, "this session's vendor sales, not older ones")
+    eq(tot.sold.gold, 8, "with their gold")
+    eq(tot.auctioned.gold, 500, "auction sales")
+    eq(tot.mailed.items, 5, "and mail, not postings")
 end
 
 do
     local e = { bag = 0, slot = 1, stacks = { { bag = 0, slot = 1 }, { bag = 1, slot = 4 } } }
     local locked = { ["0:1"] = true }
-    local function isLocked(b, sl) return locked[b .. ":" .. sl] end
+    local function isLocked(b, sl)
+        return locked[b .. ":" .. sl]
+    end
     local at = B.freeStack(e, isLocked)
     eq(at.bag .. ":" .. at.slot, "1:4", "a locked stack hands the button to the next one")
     eq(at.locked, false, "and the row stays bright")
@@ -292,8 +433,12 @@ do
     eq(B.freeStack({ bag = 2, slot = 3 }, isLocked).slot, 3, "a single stack is its own")
 end
 do
-    local list = { { bag = 0, family = 0, free = {} }, { bag = 1, family = 32, free = { 3 } },
-        { bag = 2, family = 0, free = { 5 } }, { bag = 3, family = 0, free = { 1 } } }
+    local list = {
+        { bag = 0, family = 0, free = {} },
+        { bag = 1, family = 32, free = { 3 } },
+        { bag = 2, family = 0, free = { 5 } },
+        { bag = 3, family = 0, free = { 1 } },
+    }
     eq(table.concat({ B.splitTarget(0, 0, list) }, ":"), "2:5", "a full bag sends the split to the first plain bag")
     eq(table.concat({ B.splitTarget(3, 0, list) }, ":"), "3:1", "its own bag first")
     eq(table.concat({ B.splitTarget(1, 32, list) }, ":"), "1:3", "a herb stays in the herb bag")
@@ -309,46 +454,84 @@ end
 do
     local bank = B.freeCounts({ { free = 0, slots = 28, family = 0 }, { free = 4, slots = 16, family = 8 } })
     eq(B.usedLabel(bank), "28 / 28 Slots + 4 profession free", "a full bank with room only in a profession bag")
-    eq(B.usedLabel(B.freeCounts({ { free = 10, slots = 28, family = 0 } })), "18 / 28 Slots", "a plain bank reads as before")
+    eq(
+        B.usedLabel(B.freeCounts({ { free = 10, slots = 28, family = 0 } })),
+        "18 / 28 Slots",
+        "a plain bank reads as before"
+    )
     eq(B.allBagsLabel("7 Slots Free"), "7 Slots Free (all bags)", "a count without bag families says so")
 end
 do
     local o = { cutOn = true }
-    eq(select(2, B.worth({ count = 4, vendorUnit = 25, ahUnit = 100 }, o)), "auction", "the auction wins when it pays more")
+    eq(
+        select(2, B.worth({ count = 4, vendorUnit = 25, ahUnit = 100 }, o)),
+        "auction",
+        "the auction wins when it pays more"
+    )
     eq(B.worth({ count = 4, vendorUnit = 25, ahUnit = 100 }, o), 380, "the whole stack, after the 5% cut")
     eq(B.worth({ count = 2, vendorUnit = 50, ahUnit = 40 }, o), 100, "the vendor wins when it pays more")
-    eq(select(2, B.worth({ count = 1, vendorUnit = 5, ahUnit = 900, bound = true }, o)), "vendor", "a bound item cannot be posted")
+    eq(
+        select(2, B.worth({ count = 1, vendorUnit = 5, ahUnit = 900, bound = true }, o)),
+        "vendor",
+        "a bound item cannot be posted"
+    )
     eq(B.worth({ count = 1, vendorUnit = 0 }, o), nil, "no vendor price and no auction price is not zero")
     eq(select(2, B.worth({ count = 1, vendorUnit = 0 }, o)), "no price", "it reads no price")
     eq(select(2, B.worth({ count = 1, vendorUnit = 10, classID = 12 }, o)), "quest", "a quest item is kept out")
     eq(select(2, B.worth({ count = 1, vendorUnit = 10, inSet = true }, o)), "in a set", "gear in a set is kept out")
     eq(select(2, B.worth({ count = 1, vendorUnit = 10 }, o, true)), "protected", "a protected item is kept out")
 
-    local bag = { { itemID = 1, name = "Linen", count = 20, vendorUnit = 1, bag = 0, slot = 1 },
+    local bag = {
+        { itemID = 1, name = "Linen", count = 20, vendorUnit = 1, bag = 0, slot = 1 },
         { itemID = 1, name = "Linen", count = 2, vendorUnit = 1, bag = 1, slot = 4 },
         { itemID = 2, name = "Tent", count = 1, vendorUnit = 500 },
         { itemID = 3, name = "Mystery", count = 1, vendorUnit = 0 },
         { itemID = 4, name = "Bread", count = 5, vendorUnit = 1, ahUnit = 10 },
         { itemID = 5, name = "Letter", count = 1, vendorUnit = 0, classID = 12 },
         { itemID = 6, name = "Set Boots", count = 1, vendorUnit = 2, inSet = true },
-        { itemID = 7, name = "Lucky Charm", count = 1, vendorUnit = 1 } }
-    local list = B.makeRoom(bag, o, function(id) return id == 7 end)
+        { itemID = 7, name = "Lucky Charm", count = 1, vendorUnit = 1 },
+    }
+    local list = B.makeRoom(bag, o, function(id)
+        return id == 7
+    end)
     local order = {}
-    for _, r in ipairs(list) do order[#order + 1] = r.e.name .. (r.worth and (":" .. r.worth) or "") end
-    eq(table.concat(order, ","), "Linen:2,Linen:20,Bread:47,Tent:500,Mystery",
-        "one row per stack, cheapest first, no price after; protected, quest and set gear left out")
+    for _, r in ipairs(list) do
+        order[#order + 1] = r.e.name .. (r.worth and (":" .. r.worth) or "")
+    end
+    eq(
+        table.concat(order, ","),
+        "Linen:2,Linen:20,Bread:47,Tent:500,Mystery",
+        "one row per stack, cheapest first, no price after; protected, quest and set gear left out"
+    )
     eq(list[3].won, "auction", "each row says which price won")
     eq(list[5].won, "no price", "and an unpriced stack says so")
-    local kept = B.makeRoom(bag, o, function(id) return id == 7 end, function(id) return id == 1 end)
+    local kept = B.makeRoom(bag, o, function(id)
+        return id == 7
+    end, function(id)
+        return id == 1
+    end)
     eq(kept[1].e.name, "Bread", "an ignored item leaves the list")
-    local money = function(c) return c .. "c" end
+    local money = function(c)
+        return c .. "c"
+    end
     local lines = B.worthLines({ count = 5, vendorUnit = 1, ahUnit = 10 }, o, 2 * 86400, money)
-    eq(table.concat(lines, " | "), "Vendor: 1c each x 5 = 5c | Auction: 10c each x 5 = 50c, less the 5% cut = 47c"
-        .. " | Auction price seen 2 days ago | Worth: 47c, the auction house pays more", "the tooltip shows the sum")
+    eq(
+        table.concat(lines, " | "),
+        "Vendor: 1c each x 5 = 5c | Auction: 10c each x 5 = 50c, less the 5% cut = 47c"
+            .. " | Auction price seen 2 days ago | Worth: 47c, the auction house pays more",
+        "the tooltip shows the sum"
+    )
     lines = B.worthLines({ count = 1, vendorUnit = 4, ahUnit = 900, bound = true }, o, nil, money)
-    eq(lines[2] .. " | " .. lines[3], "Auction: bound, cannot be posted | Worth: 4c, the vendor pays more", "a bound stack")
-    eq(B.worthLines({ count = 1, vendorUnit = 0 }, o, nil, money)[3], "Worth: no price, so it is listed after every priced stack",
-        "an unpriced stack")
+    eq(
+        lines[2] .. " | " .. lines[3],
+        "Auction: bound, cannot be posted | Worth: 4c, the vendor pays more",
+        "a bound stack"
+    )
+    eq(
+        B.worthLines({ count = 1, vendorUnit = 0 }, o, nil, money)[3],
+        "Worth: no price, so it is listed after every priced stack",
+        "an unpriced stack"
+    )
 end
 eq(B.slotTakes(5, "INVTYPE_ROBE"), true, "a robe swaps with a chest piece")
 eq(B.slotTakes(16, "INVTYPE_2HWEAPON"), true, "a two-hander takes the main hand")
@@ -356,7 +539,8 @@ eq(B.slotTakes(17, "INVTYPE_2HWEAPON"), false, "not the off hand")
 eq(B.slotTakes(12, "INVTYPE_FINGER"), true, "either ring slot")
 eq(B.slotTakes(1, ""), false, "a non-gear item never swaps")
 do
-    local a, b, c = { bag = 0, slot = 1, count = 20 }, { bag = 0, slot = 2, count = 5 }, { bag = 1, slot = 1, count = 8 }
+    local a, b, c =
+        { bag = 0, slot = 1, count = 20 }, { bag = 0, slot = 2, count = 5 }, { bag = 1, slot = 1, count = 8 }
     local p = B.splitPlan({ a, b, c }, 6, false)
     eq(p.mode, "split", "a stack bigger than the amount is split")
     eq(p.from, c, "Split takes the smallest stack bigger than it")
@@ -373,12 +557,16 @@ do
     eq(B.splitMax(6, 20), 5, "always one left behind")
 end
 do
-    local h = { { name = "b", t = 1, gold = 5, count = 1, how = "Sold" }, { name = "A", t = 3, count = 2, how = "Posted" },
-        { name = "c", t = 2, gold = 9, count = 2, how = "Mailed to X" } }
+    local h = {
+        { name = "b", t = 1, gold = 5, count = 1, how = "Sold" },
+        { name = "A", t = 3, count = 2, how = "Posted" },
+        { name = "c", t = 2, gold = 9, count = 2, how = "Mailed to X" },
+    }
     B.sortHistory(h, "name", false)
     eq(h[1].name .. h[2].name .. h[3].name, "Abc", "History by item name, any case")
     B.sortHistory(h, "profit", true)
-    eq(h[1].gold, 9, "by gold, most first"); eq(h[3].gold, nil, "no gold last")
+    eq(h[1].gold, 9, "by gold, most first")
+    eq(h[3].gold, nil, "no gold last")
     B.sortHistory(h, "count", true)
     eq(h[1].t .. h[2].t, "32", "equal counts stay newest first")
     eq(#B.sortHistory(h, nil), 3, "no column: left as built, newest first")
@@ -390,18 +578,40 @@ do
     local e3 = { itemID = 3, name = "Three", category = "a" }
     local queued = { [1] = true, [2] = true }
     local defs = {
-        { key = "q", name = "Queued", has = function(e) return queued[e.itemID] end },
-        { key = "r", name = "Recommended", has = function(e) return e.itemID ~= 2 end },
-        { key = "o", name = "Other", has = function() return true end },
+        {
+            key = "q",
+            name = "Queued",
+            has = function(e)
+                return queued[e.itemID]
+            end,
+        },
+        {
+            key = "r",
+            name = "Recommended",
+            has = function(e)
+                return e.itemID ~= 2
+            end,
+        },
+        {
+            key = "o",
+            name = "Other",
+            has = function()
+                return true
+            end,
+        },
     }
     local rows, order = B.sections({ e1, e2, e3 }, tree, nil, nil, { hideEmpty = true, collapsed = {} }, defs)
     local seq = {}
-    for _, r in ipairs(rows) do seq[#seq + 1] = r.kind == "item" and r.e.name or (r.node.key .. r.depth) end
+    for _, r in ipairs(rows) do
+        seq[#seq + 1] = r.kind == "item" and r.e.name or (r.node.key .. r.depth)
+    end
     eq(table.concat(seq, ","), "q0,a1,One,b1,Two,r0,a1,Three", "each section has a header that carries its categories")
     eq(#order.q .. #order.r .. #order.o, "210", "each item in its first section only; an empty section has no header")
     rows = B.sections({ e1, e2, e3 }, tree, nil, nil, { hideEmpty = true, collapsed = { q = true, r = true } }, defs)
     seq = {}
-    for _, r in ipairs(rows) do seq[#seq + 1] = r.kind == "item" and r.e.name or r.node.key end
+    for _, r in ipairs(rows) do
+        seq[#seq + 1] = r.kind == "item" and r.e.name or r.node.key
+    end
     eq(table.concat(seq, ","), "q,r", "a folded section keeps only its header")
     local skipped = {}
     eq(B.postNext(order.q, skipped).name, "One", "posting starts at the top of the queue")
@@ -424,12 +634,16 @@ end
 do
     eq(B.underLine({ boe = true }), "|cff4cff6aBinds when equipped|r", "an unbound BoE item says so under its name")
     eq(B.underLine({ bound = true }), "|cffa8a8a8Soulbound|r", "a bound item says Soulbound")
-    eq(B.underLine({ bound = true, bindText = "Account Bound" }), "|cffa8a8a8Account Bound|r",
-        "in the tooltip's own words")
+    eq(
+        B.underLine({ bound = true, bindText = "Account Bound" }),
+        "|cffa8a8a8Account Bound|r",
+        "in the tooltip's own words"
+    )
     eq(B.underLine({}), nil, "nothing for an item that does not bind")
 end
 do
-    local full = B.freeCounts({ { free = 0, family = 0 }, { free = 0, family = 0 }, { free = 8, family = 0, reagent = true } })
+    local full =
+        B.freeCounts({ { free = 0, family = 0 }, { free = 0, family = 0 }, { free = 8, family = 0, reagent = true } })
     eq(full.general, 0, "a full backpack with an empty reagent bag has no free slots")
     eq(full.reagent, 8, "the reagent bag's room is counted on its own")
     eq(B.freeLabel(full), "0 Slots Free + 8 reagent", "the title keeps the reagent bag apart")
@@ -439,16 +653,47 @@ do
     eq(B.freeLabel(B.freeCounts({ { free = 5, family = 0 } })), "5 Slots Free", "plain bags alone read as before")
 end
 do
-    local ev = B.historyEvents({ me = "Me-PvP",
+    local ev = B.historyEvents({
+        me = "Me-PvP",
         sold = { { t = 100, itemID = 5, name = "Broken Fang", count = 5, total = 85, back = 130 } },
-        posts = { { auctionId = 7, itemId = 9, itemName = "Copper Bar", quantity = 18, deposit = 60, postedAt = 200, character = "Me-PvP",
-            outcome = "sold", endedAt = 300, soldQuantity = 6, amountReceived = 1824 } },
-        purchases = { { purchaseId = 3, itemId = 11, itemName = "Silk Cloth", quantity = 10, totalPaid = 4900, purchasedAt = 50 } },
-        sent = { { sendRunId = "r1", sentAt = 250, recipientName = "Crawlersmith", moneyCopper = 5000,
-            attachments = { { itemId = 2589, quantity = 40 }, { itemId = 2592, quantity = 20 } } } },
-        received = { { receivedMailId = 4, senderName = "Mira", moneyCopper = 100, moneyTakenAt = 260,
-            attachments = { { itemId = 785, quantity = 2, takenAt = 261 }, { itemId = 786, quantity = 1 } } },
-            { receivedMailId = 5, auction = { kind = "sold" }, moneyCopper = 1824, moneyTakenAt = 310 } } })
+        posts = {
+            {
+                auctionId = 7,
+                itemId = 9,
+                itemName = "Copper Bar",
+                quantity = 18,
+                deposit = 60,
+                postedAt = 200,
+                character = "Me-PvP",
+                outcome = "sold",
+                endedAt = 300,
+                soldQuantity = 6,
+                amountReceived = 1824,
+            },
+        },
+        purchases = {
+            { purchaseId = 3, itemId = 11, itemName = "Silk Cloth", quantity = 10, totalPaid = 4900, purchasedAt = 50 },
+        },
+        sent = {
+            {
+                sendRunId = "r1",
+                sentAt = 250,
+                recipientName = "Crawlersmith",
+                moneyCopper = 5000,
+                attachments = { { itemId = 2589, quantity = 40 }, { itemId = 2592, quantity = 20 } },
+            },
+        },
+        received = {
+            {
+                receivedMailId = 4,
+                senderName = "Mira",
+                moneyCopper = 100,
+                moneyTakenAt = 260,
+                attachments = { { itemId = 785, quantity = 2, takenAt = 261 }, { itemId = 786, quantity = 1 } },
+            },
+            { receivedMailId = 5, auction = { kind = "sold" }, moneyCopper = 1824, moneyTakenAt = 310 },
+        },
+    })
     local byType, ids = {}, {}
     for _, e in ipairs(ev) do
         byType[e.eventType] = (byType[e.eventType] or 0) + 1
@@ -461,39 +706,118 @@ do
     eq(byType.mailTaken, 2, "only what was taken counts, and auction mail is left to the sale")
     eq(ev[1].eventType .. ":" .. ev[1].money, "auctionSold:1824", "newest first, money coming in is positive")
     local posted
-    for _, e in ipairs(ev) do if e.eventType == "auctionPosted" then posted = e end end
-    eq(posted.money .. ":" .. posted.characterKey .. ":" .. posted.place, "-60:Me-PvP:auction", "a post costs its deposit")
-    local rows = B.eventRows(ev, function() return "Thing", 1, 2 end, "mail")
+    for _, e in ipairs(ev) do
+        if e.eventType == "auctionPosted" then
+            posted = e
+        end
+    end
+    eq(
+        posted.money .. ":" .. posted.characterKey .. ":" .. posted.place,
+        "-60:Me-PvP:auction",
+        "a post costs its deposit"
+    )
+    local rows = B.eventRows(ev, function()
+        return "Thing", 1, 2
+    end, "mail")
     eq(#rows, 5, "a place's History shows only that place")
-    eq(#B.eventRows(ev, function() return "Thing", 1, 2 end, nil, "vendor", function(q, a, b) return (a .. " " .. b):lower():find(q, 1, true) ~= nil end), 2,
-        "searching a place's name narrows History to it")
+    eq(#B.eventRows(
+        ev,
+        function()
+            return "Thing", 1, 2
+        end,
+        nil,
+        "vendor",
+        function(q, a, b)
+            return (a .. " " .. b):lower():find(q, 1, true) ~= nil
+        end
+    ), 2, "searching a place's name narrows History to it")
     local gold
-    for _, r in ipairs(rows) do if r.name == "Gold" and r.gold == -5000 then gold = r end end
-    eq(gold and gold.how .. ":" .. tostring(gold.count), "Mailed to Crawlersmith:nil", "gold alone is a line of its own")
+    for _, r in ipairs(rows) do
+        if r.name == "Gold" and r.gold == -5000 then
+            gold = r
+        end
+    end
+    eq(
+        gold and gold.how .. ":" .. tostring(gold.count),
+        "Mailed to Crawlersmith:nil",
+        "gold alone is a line of its own"
+    )
 end
 do
-    local ev = B.historyEvents({ me = "Me-PvP", received = {
-        { receivedMailId = 8, auction = { kind = "won", invoice = { bidCopper = 700, otherPlayerName = "Tidepods" } },
-            attachments = { { itemId = 9, quantity = 3, takenAt = 400 } } },
-        { receivedMailId = 9, auction = { kind = "outbid" }, moneyCopper = 650, moneyTakenAt = 410 },
-        { receivedMailId = 10, senderName = "Tidepods", codCopper = 10000,
-            attachments = { { itemId = 5, quantity = 1, takenAt = 430 }, { itemId = 5, quantity = 1, takenAt = 420 } } } } })
+    local ev = B.historyEvents({
+        me = "Me-PvP",
+        received = {
+            {
+                receivedMailId = 8,
+                auction = { kind = "won", invoice = { bidCopper = 700, otherPlayerName = "Tidepods" } },
+                attachments = { { itemId = 9, quantity = 3, takenAt = 400 } },
+            },
+            { receivedMailId = 9, auction = { kind = "outbid" }, moneyCopper = 650, moneyTakenAt = 410 },
+            {
+                receivedMailId = 10,
+                senderName = "Tidepods",
+                codCopper = 10000,
+                attachments = {
+                    { itemId = 5, quantity = 1, takenAt = 430 },
+                    { itemId = 5, quantity = 1, takenAt = 420 },
+                },
+            },
+        },
+    })
     local got = {}
-    for _, e in ipairs(ev) do got[#got + 1] = e.eventType .. ":" .. e.money .. ":" .. e.observedAt end
-    eq(table.concat(got, ","), "mailTaken:0:430,mailTaken:0:420,codPaid:-10000:420,auctionOutbid:650:410,auctionWon:-700:400",
-        "a won auction pays its bid, an outbid refund comes back, and a COD is paid once, when its first item is taken")
-    local bought = B.historyEvents({ me = "Me-PvP", bought = { { t = 500, itemID = 77, name = "Salt", count = 10, total = 100 } } })[1]
-    eq(bought.eventType .. ":" .. bought.quantity .. ":" .. bought.money .. ":" .. bought.place, "vendorBought:10:-100:vendor",
-        "a vendor purchase is an event, its cost going out")
-    local won = { receivedMailId = 11, auction = { kind = "won", invoice = { bidCopper = 900 } }, attachments = { { itemId = 9, quantity = 1, takenAt = 600 } } }
-    local bid = B.historyEvents({ me = "Me-PvP", received = { won },
-        bids = { { bidId = 3, itemId = 9, itemName = "Thing", quantity = 1, amount = 900, placedAt = 550, sellerName = "Tidepods", character = "Me-PvP" },
-            { bidId = 4, itemId = 9, quantity = 1, amount = 1200, placedAt = 560 } } })
+    for _, e in ipairs(ev) do
+        got[#got + 1] = e.eventType .. ":" .. e.money .. ":" .. e.observedAt
+    end
+    eq(
+        table.concat(got, ","),
+        "mailTaken:0:430,mailTaken:0:420,codPaid:-10000:420,auctionOutbid:650:410,auctionWon:-700:400",
+        "a won auction pays its bid, an outbid refund comes back, and a COD is paid once, when its first item is taken"
+    )
+    local bought = B.historyEvents({
+        me = "Me-PvP",
+        bought = { { t = 500, itemID = 77, name = "Salt", count = 10, total = 100 } },
+    })[1]
+    eq(
+        bought.eventType .. ":" .. bought.quantity .. ":" .. bought.money .. ":" .. bought.place,
+        "vendorBought:10:-100:vendor",
+        "a vendor purchase is an event, its cost going out"
+    )
+    local won = {
+        receivedMailId = 11,
+        auction = { kind = "won", invoice = { bidCopper = 900 } },
+        attachments = { { itemId = 9, quantity = 1, takenAt = 600 } },
+    }
+    local bid = B.historyEvents({
+        me = "Me-PvP",
+        received = { won },
+        bids = {
+            {
+                bidId = 3,
+                itemId = 9,
+                itemName = "Thing",
+                quantity = 1,
+                amount = 900,
+                placedAt = 550,
+                sellerName = "Tidepods",
+                character = "Me-PvP",
+            },
+            { bidId = 4, itemId = 9, quantity = 1, amount = 1200, placedAt = 560 },
+        },
+    })
     got = {}
-    for _, e in ipairs(bid) do got[#got + 1] = e.eventType .. ":" .. e.money .. ":" .. e.observedAt .. ":" .. e.eventId end
-    eq(table.concat(got, ","), "auctionWon:0:600:receivedMail|11|1,bidPlaced:-1200:560:bid|4|1,bidPlaced:-900:550:bid|3|1",
-        "a bid pays when placed, and the auction it wins pays nothing more")
+    for _, e in ipairs(bid) do
+        got[#got + 1] = e.eventType .. ":" .. e.money .. ":" .. e.observedAt .. ":" .. e.eventId
+    end
+    eq(
+        table.concat(got, ","),
+        "auctionWon:0:600:receivedMail|11|1,bidPlaced:-1200:560:bid|4|1,bidPlaced:-900:550:bid|3|1",
+        "a bid pays when placed, and the auction it wins pays nothing more"
+    )
     eq(B.EVENT_HOW.bidPlaced, "Bid placed", "a bid reads Bid placed")
 end
-if fails == 0 then print("ok") else
-print(fails .. " failures") os.exit(1) end
+if fails == 0 then
+    print("ok")
+else
+    print(fails .. " failures")
+    os.exit(1)
+end
