@@ -65,6 +65,53 @@ function Logic.rekeyFriends(friends)
     return out
 end
 
+local function optionDefaults()
+    return {
+        grayOn = true,
+        autoOnOpen = true,
+        keepForever = true,
+        keepNum = 30,
+        keepUnit = "days",
+        limitMode = "percent",
+        limitPercent = 20,
+        limitCopper = 200,
+        basis = "item",
+        cutOn = true,
+        safety = false,
+        staleOn = true,
+        staleNum = 3,
+        staleUnit = "days",
+        mailTo = "",
+        hideGameMail = true,
+        hideGameAuction = true,
+        postRule = "undercut",
+        postUndercutNum = 1,
+        postUndercutUnit = "copper",
+        postHours = 8,
+        mailHistForever = true,
+        mailHistNum = 90,
+        mailHistUnit = "days",
+        auctionHistForever = true,
+        auctionHistNum = 90,
+        auctionHistUnit = "days",
+        auctionProfit = "received",
+        bagsHideEmpty = true,
+        keepFilter = false,
+        baitListings = 15,
+        baitOutlier = 3,
+        baitJump = 5,
+        baitSlope = 50,
+        repairFreshMins = 15,
+        linkPreview = false,
+        bagScale = 1,
+        tipVendor = true,
+        tipAuction = true,
+        tipDisenchant = true,
+        tipMaterials = true,
+        craftCost = true,
+    }
+end
+
 function Logic.profileDefaults()
     return {
         auto = {},
@@ -81,50 +128,7 @@ function Logic.profileDefaults()
         parked = {},
         mailFor = {},
         professions = {},
-        opts = {
-            grayOn = true,
-            autoOnOpen = true,
-            keepForever = true,
-            keepNum = 30,
-            keepUnit = "days",
-            limitMode = "percent",
-            limitPercent = 20,
-            limitCopper = 200,
-            basis = "item",
-            cutOn = true,
-            safety = false,
-            staleOn = true,
-            staleNum = 3,
-            staleUnit = "days",
-            mailTo = "",
-            hideGameMail = true,
-            hideGameAuction = true,
-            postRule = "undercut",
-            postUndercutNum = 1,
-            postUndercutUnit = "copper",
-            postHours = 8,
-            mailHistForever = true,
-            mailHistNum = 90,
-            mailHistUnit = "days",
-            auctionHistForever = true,
-            auctionHistNum = 90,
-            auctionHistUnit = "days",
-            auctionProfit = "received",
-            bagsHideEmpty = true,
-            keepFilter = false,
-            baitListings = 15,
-            baitOutlier = 3,
-            baitJump = 5,
-            baitSlope = 50,
-            repairFreshMins = 15,
-            linkPreview = false,
-            bagScale = 1,
-            tipVendor = true,
-            tipAuction = true,
-            tipDisenchant = true,
-            tipMaterials = true,
-            craftCost = true,
-        },
+        opts = optionDefaults(),
     }
 end
 
@@ -163,42 +167,38 @@ function Logic.fillAccount(db)
     return db
 end
 
-function Logic.fillProfile(p)
-    local d = Logic.profileDefaults()
-    if p.opts then
-        p.opts.clickLeft, p.opts.clickRight, p.opts.clickMiddle = nil, nil, nil
+local function migrateOpts(o)
+    o.clickLeft, o.clickRight, o.clickMiddle = nil, nil, nil
+    if o.staleDays and not o.staleNum then
+        o.staleNum, o.staleUnit = o.staleDays, "days"
     end
-    p.opts = p.opts or {}
-    if p.opts.staleDays and not p.opts.staleNum then
-        p.opts.staleNum, p.opts.staleUnit = p.opts.staleDays, "days"
+    o.staleDays = nil
+    if o.postRule == "same" then
+        o.postRule = "lowest"
+    elseif o.postRule == "copper" then
+        o.postRule = "undercut"
     end
-    p.opts.staleDays = nil
-    if p.opts.postRule == "same" then
-        p.opts.postRule = "lowest"
-    elseif p.opts.postRule == "copper" then
-        p.opts.postRule = "undercut"
+    if o.postRule == "percent" then
+        o.postRule, o.postUndercutUnit, o.postUndercutNum = "undercut", "percent", o.postPercent or 5
     end
-    if p.opts.postRule == "percent" then
-        p.opts.postRule, p.opts.postUndercutUnit, p.opts.postUndercutNum =
-            "undercut", "percent", p.opts.postPercent or 5
+    o.postPercent = nil
+    o.postAsk = nil
+    o.auctionMode, o.mailOn, o.postOn = nil, nil, nil
+end
+
+local function migrateHistory(o)
+    if o.histForever == nil then
+        return
     end
-    p.opts.postPercent = nil
-    p.opts.postAsk = nil
-    local o2 = p.opts
-    o2.auctionMode, o2.mailOn, o2.postOn = nil, nil, nil
-    if o2.histForever ~= nil then
-        for _, who in ipairs({ "mail", "auction" }) do
-            if o2[who .. "HistForever"] == nil then
-                o2[who .. "HistForever"], o2[who .. "HistNum"], o2[who .. "HistUnit"] =
-                    o2.histForever, o2.histNum, o2.histUnit
-            end
+    for _, who in ipairs({ "mail", "auction" }) do
+        if o[who .. "HistForever"] == nil then
+            o[who .. "HistForever"], o[who .. "HistNum"], o[who .. "HistUnit"] = o.histForever, o.histNum, o.histUnit
         end
-        o2.histForever, o2.histNum, o2.histUnit = nil, nil, nil
     end
-    for _, k in ipairs(ADVISOR_OPTS) do
-        o2[k] = nil
-    end
-    p.collapsed, p.lastTab = nil, nil
+    o.histForever, o.histNum, o.histUnit = nil, nil, nil
+end
+
+local function dropOldQueues(p)
     for id, q in pairs(p.queue or {}) do
         if tostring(q):match("^disenchant") then
             p.queue[id] = nil
@@ -213,6 +213,18 @@ function Logic.fillProfile(p)
     if p.guild then
         p.guild.saved = nil
     end
+end
+
+function Logic.fillProfile(p)
+    local d = Logic.profileDefaults()
+    p.opts = p.opts or {}
+    migrateOpts(p.opts)
+    migrateHistory(p.opts)
+    for _, k in ipairs(ADVISOR_OPTS) do
+        p.opts[k] = nil
+    end
+    p.collapsed, p.lastTab = nil, nil
+    dropOldQueues(p)
     local o = d.opts
     d.opts = nil
     fillMissing(p, d)
