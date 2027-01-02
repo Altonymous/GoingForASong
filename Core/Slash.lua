@@ -125,6 +125,8 @@ local API_NAMES = {
     "GetItemInfo",
     "GetItemCount",
     "GetItemCooldown",
+    "PutItemInBackpack",
+    "PutInBackpack",
 }
 
 local function apiExists(path)

@@ -76,7 +76,8 @@ local function bagSlot(bar, i)
             return
         end
         if self.bag == 0 then
-            return PutInBackpack()
+            local putBack = _G.PutItemInBackpack or _G.PutInBackpack
+            return putBack and putBack()
         end
         PutItemInBag(C_Container.ContainerIDToInventoryID(self.bag))
     end
