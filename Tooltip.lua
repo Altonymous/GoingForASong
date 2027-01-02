@@ -68,6 +68,55 @@ local function days(seconds)
     return d == 1 and "1 day old" or (d .. " days old")
 end
 
+local function vendorLine(add, item, money, times, suffix)
+    if (item.vendor or 0) > 0 then
+        add("Vendor" .. suffix, money(item.vendor * times))
+    else
+        add("Vendor", "does not buy it", "unknown")
+    end
+end
+
+local function auctionLine(add, item, look, money, times, suffix)
+    local unit, at = look.price(item.link, item.itemID)
+    if unit and unit > 0 then
+        local age = at and look.now and look.now - at
+        add(
+            "Auction" .. suffix .. (age and age > DAY and ("  " .. GREY .. days(age) .. "|r") or ""),
+            money(unit * times)
+        )
+    else
+        add("Auction", "no price seen", "unknown")
+    end
+end
+
+local function materialLine(add, r, look, money, pct)
+    local unit = look.price and look.price(nil, r.materialItemId)
+    local label = "   "
+        .. pct(r.chancePercent)
+        .. " "
+        .. (r.materialName or ("item " .. r.materialItemId))
+        .. " "
+        .. range(r)
+    if unit and unit > 0 then
+        add(label, money(unit), "material")
+    else
+        add(label, "no price seen", "material unknown")
+    end
+end
+
+local function disenchantLines(add, item, opts, look, money, pct)
+    local de = on(opts, "tipDisenchant")
+        and on(opts, "tipMaterials")
+        and look.disenchant
+        and look.disenchant(item.link, item.itemID)
+    if de and de.results and #de.results > 0 then
+        add("Disenchant", "")
+        for _, r in ipairs(de.results) do
+            materialLine(add, r, look, money, pct)
+        end
+    end
+end
+
 function Tooltip.lines(item, opts, look)
     local out = {}
     local money = look.money or Tooltip.coins
@@ -81,45 +130,12 @@ function Tooltip.lines(item, opts, look)
         out[#out + 1] = { label, value, style }
     end
     if on(opts, "tipVendor") then
-        if (item.vendor or 0) > 0 then
-            add("Vendor" .. suffix, money(item.vendor * times))
-        else
-            add("Vendor", "does not buy it", "unknown")
-        end
+        vendorLine(add, item, money, times, suffix)
     end
     if on(opts, "tipAuction") and look.price then
-        local unit, at = look.price(item.link, item.itemID)
-        if unit and unit > 0 then
-            local age = at and look.now and look.now - at
-            add(
-                "Auction" .. suffix .. (age and age > DAY and ("  " .. GREY .. days(age) .. "|r") or ""),
-                money(unit * times)
-            )
-        else
-            add("Auction", "no price seen", "unknown")
-        end
+        auctionLine(add, item, look, money, times, suffix)
     end
-    local de = on(opts, "tipDisenchant")
-        and on(opts, "tipMaterials")
-        and look.disenchant
-        and look.disenchant(item.link, item.itemID)
-    if de and de.results and #de.results > 0 then
-        add("Disenchant", "")
-        for _, r in ipairs(de.results) do
-            local unit = look.price and look.price(nil, r.materialItemId)
-            local label = "   "
-                .. pct(r.chancePercent)
-                .. " "
-                .. (r.materialName or ("item " .. r.materialItemId))
-                .. " "
-                .. range(r)
-            if unit and unit > 0 then
-                add(label, money(unit), "material")
-            else
-                add(label, "no price seen", "material unknown")
-            end
-        end
-    end
+    disenchantLines(add, item, opts, look, money, pct)
     return out
 end
 
@@ -212,39 +228,63 @@ local function digitWidth(tooltip)
     return Tooltip.digitWidthOf(name and _G[name .. "TextRight2"])
 end
 
-function Tooltip.onItem(tooltip, data)
-    if type(data) ~= "table" or not usable(data.id) or type(data.id) ~= "number" then
-        return
-    end
-    if not (tooltip and tooltip.AddDoubleLine) then
-        return
-    end
+local function tipItem(data, count)
     local link = usable(data.hyperlink) and type(data.hyperlink) == "string" and data.hyperlink or nil
     local vendor = select(11, C_Item.GetItemInfo(link or data.id))
+    return {
+        link = link,
+        itemID = data.id,
+        count = count,
+        vendor = type(vendor) == "number" and vendor or 0,
+        shift = IsShiftKeyDown and IsShiftKeyDown() or false,
+    }
+end
+
+local function tipLook(digit)
+    return {
+        price = price,
+        disenchant = disenchant,
+        now = time(),
+        money = function(n)
+            return Tooltip.column(n, digit)
+        end,
+        chance = function(p)
+            return chance(p, digit)
+        end,
+    }
+end
+
+local function addTipLine(tooltip, l, label)
+    local soft = l[3] and l[3]:find("material")
+    local grey = l[3] and l[3]:find("unknown")
+    tooltip:AddDoubleLine(
+        l[1],
+        l[2],
+        soft and 0.8 or label.r,
+        soft and 0.8 or label.g,
+        soft and 0.8 or label.b,
+        grey and 0.62 or 1,
+        grey and 0.62 or 1,
+        grey and 0.62 or 1
+    )
+end
+
+local function itemTipWanted(tooltip, data)
+    return type(data) == "table"
+        and usable(data.id)
+        and type(data.id) == "number"
+        and tooltip
+        and tooltip.AddDoubleLine
+        and true
+end
+
+function Tooltip.onItem(tooltip, data)
+    if not itemTipWanted(tooltip, data) then
+        return
+    end
     local opts = ns.db and ns.db() and ns.db().opts
     local count = countOf(tooltip)
-    local digit = digitWidth(tooltip)
-    local lines = Tooltip.lines(
-        {
-            link = link,
-            itemID = data.id,
-            count = count,
-            vendor = type(vendor) == "number" and vendor or 0,
-            shift = IsShiftKeyDown and IsShiftKeyDown() or false,
-        },
-        opts,
-        {
-            price = price,
-            disenchant = disenchant,
-            now = time(),
-            money = function(n)
-                return Tooltip.column(n, digit)
-            end,
-            chance = function(p)
-                return chance(p, digit)
-            end,
-        }
-    )
+    local lines = Tooltip.lines(tipItem(data, count), opts, tipLook(digitWidth(tooltip)))
     if #lines == 0 then
         return
     end
@@ -252,18 +292,7 @@ function Tooltip.onItem(tooltip, data)
     tooltip:AddLine(" ")
     local label = NORMAL_FONT_COLOR or { r = 1, g = 0.82, b = 0 }
     for _, l in ipairs(lines) do
-        local soft = l[3] and l[3]:find("material")
-        local grey = l[3] and l[3]:find("unknown")
-        tooltip:AddDoubleLine(
-            l[1],
-            l[2],
-            soft and 0.8 or label.r,
-            soft and 0.8 or label.g,
-            soft and 0.8 or label.b,
-            grey and 0.62 or 1,
-            grey and 0.62 or 1,
-            grey and 0.62 or 1
-        )
+        addTipLine(tooltip, l, label)
     end
 end
 

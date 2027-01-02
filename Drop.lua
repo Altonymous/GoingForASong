@@ -55,6 +55,40 @@ local function fromBank(itemID)
     return false
 end
 
+local function makeDropBox(where)
+    local box = CreateFrame("Button", nil, UIParent)
+    box:SetSize(220, 56)
+    box:SetFrameStrata("DIALOG")
+    box:RegisterForClicks("LeftButtonUp")
+    box.edge = box:CreateTexture(nil, "BACKGROUND")
+    box.edge:SetAllPoints()
+    box.edge:SetColorTexture(0.97, 0.82, 0, 1)
+    box.bg = box:CreateTexture(nil, "BORDER")
+    box.bg:SetPoint("TOPLEFT", 2, -2)
+    box.bg:SetPoint("BOTTOMRIGHT", -2, 2)
+    box.bg:SetColorTexture(0.18, 0.16, 0.05, 0.95)
+    box.text = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    box.text:SetPoint("CENTER")
+    box.text:SetText("Drop here\nto put it in your " .. where)
+    box:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Drop here")
+        GameTooltip:AddLine(
+            "Puts what you hold in your first free " .. (where == "bags" and "bag" or where) .. " slot.",
+            1,
+            1,
+            1,
+            true
+        )
+        GameTooltip:Show()
+    end)
+    box:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    box:Hide()
+    return box
+end
+
 local function dropBox(w, space, where, target)
     local box
     local function put()
@@ -75,38 +109,9 @@ local function dropBox(w, space, where, target)
         if box then
             return box
         end
-        box = CreateFrame("Button", nil, UIParent)
-        box:SetSize(220, 56)
-        box:SetFrameStrata("DIALOG")
-        box:RegisterForClicks("LeftButtonUp")
-        box.edge = box:CreateTexture(nil, "BACKGROUND")
-        box.edge:SetAllPoints()
-        box.edge:SetColorTexture(0.97, 0.82, 0, 1)
-        box.bg = box:CreateTexture(nil, "BORDER")
-        box.bg:SetPoint("TOPLEFT", 2, -2)
-        box.bg:SetPoint("BOTTOMRIGHT", -2, 2)
-        box.bg:SetColorTexture(0.18, 0.16, 0.05, 0.95)
-        box.text = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        box.text:SetPoint("CENTER")
-        box.text:SetText("Drop here\nto put it in your " .. where)
+        box = makeDropBox(where)
         box:SetScript("OnClick", put)
         box:SetScript("OnReceiveDrag", put)
-        box:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:AddLine("Drop here")
-            GameTooltip:AddLine(
-                "Puts what you hold in your first free " .. (where == "bags" and "bag" or where) .. " slot.",
-                1,
-                1,
-                1,
-                true
-            )
-            GameTooltip:Show()
-        end)
-        box:SetScript("OnLeave", function()
-            GameTooltip:Hide()
-        end)
-        box:Hide()
         w.dropWin = box
         return box
     end
@@ -132,17 +137,24 @@ local guildBox = dropBox(ns.guild, nil, "guild bank", function()
     end
 end)
 
+local function bankShown()
+    return ns.where() == "bank" and not ns.bank.offline and ns.bank.frame and ns.bank.frame:IsShown()
+end
+
+local function guildShown()
+    return ns.guildOpen and ns.guild.frame and ns.guild.frame:IsShown()
+end
+
 function ns.updateDrop()
     local kind, itemID = GetCursorInfo()
     local held = kind == "item" and itemID
     local open = bags.frame and bags.frame:IsShown()
-    local bankOpen = ns.where() == "bank" and not ns.bank.offline and ns.bank.frame and ns.bank.frame:IsShown()
+    local bankOpen = bankShown()
     local holding = open and not bags.offline and held and not fromBags(itemID)
     local from = holding and lockedGearSlot() or nil
     bagsBox(holding)
     bankBox(bankOpen and held and not fromBank(itemID))
-    local guildOpen = ns.guildOpen and ns.guild.frame and ns.guild.frame:IsShown()
-    guildBox(guildOpen and held and not ns.guildHeld(itemID))
+    guildBox(guildShown() and held and not ns.guildHeld(itemID))
     if from ~= dropFrom then
         dropFrom = from
         if open then

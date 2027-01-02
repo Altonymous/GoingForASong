@@ -42,18 +42,14 @@ local function waiting(i)
     job.pending = nil
 end
 
-local function stepGather()
+local function jobItem()
     local i = info(job.bag, job.slot)
-    if not i or i.itemID ~= job.itemID then
-        return stopJob()
+    if i and i.itemID == job.itemID then
+        return i
     end
-    if waiting(i) then
-        return
-    end
-    local need = job.size - i.stackCount
-    if need <= 0 then
-        return stopJob()
-    end
+end
+
+local function bestSource(need)
     local src, n
     for _, st in ipairs(job.sources) do
         local s = info(st.bag, st.slot)
@@ -64,6 +60,22 @@ local function stepGather()
             end
         end
     end
+    return src, n
+end
+
+local function stepGather()
+    local i = jobItem()
+    if not i then
+        return stopJob()
+    end
+    if waiting(i) then
+        return
+    end
+    local need = job.size - i.stackCount
+    if need <= 0 then
+        return stopJob()
+    end
+    local src, n = bestSource(need)
     if not src then
         return stopJob()
     end
@@ -79,6 +91,28 @@ local function stepGather()
     later()
 end
 
+local function freeTarget()
+    for _, t in ipairs(job.targets) do
+        local key = t.bag * 1000 + t.slot
+        if not job.used[key] and not info(t.bag, t.slot) then
+            job.used[key] = true
+            return t
+        end
+    end
+end
+
+local function splitInto(i, t)
+    ClearCursor()
+    C_Container.SplitContainerItem(job.bag, job.slot, job.size)
+    C_Container.PickupContainerItem(t.bag, t.slot)
+    if job.once then
+        return stopJob()
+    end
+    job.pending = i.stackCount - job.size
+    job.issuedAt = GetTime()
+    return later()
+end
+
 stepJob = function()
     if not job then
         return
@@ -89,8 +123,8 @@ stepJob = function()
     if job.sources then
         return stepGather()
     end
-    local i = info(job.bag, job.slot)
-    if not i or i.itemID ~= job.itemID then
+    local i = jobItem()
+    if not i then
         return stopJob()
     end
     if waiting(i) then
@@ -99,20 +133,9 @@ stepJob = function()
     if i.stackCount <= job.size then
         return stopJob()
     end
-    for _, t in ipairs(job.targets) do
-        local key = t.bag * 1000 + t.slot
-        if not job.used[key] and not info(t.bag, t.slot) then
-            job.used[key] = true
-            ClearCursor()
-            C_Container.SplitContainerItem(job.bag, job.slot, job.size)
-            C_Container.PickupContainerItem(t.bag, t.slot)
-            if job.once then
-                return stopJob()
-            end
-            job.pending = i.stackCount - job.size
-            job.issuedAt = GetTime()
-            return later()
-        end
+    local t = freeTarget()
+    if t then
+        return splitInto(i, t)
     end
     if next(job.used) == nil and UIErrorsFrame then
         UIErrorsFrame:AddMessage(ERR_INV_FULL or "Inventory is full.", 1, 0.1, 0.1)
@@ -197,23 +220,7 @@ local function button(parent, label, onClick)
     return b
 end
 
-local function build()
-    if dialog then
-        return dialog
-    end
-    local d = CreateFrame("Frame", nil, UIParent)
-    d:SetSize(206, 94)
-    d:SetFrameStrata("DIALOG")
-    d:SetClampedToScreen(true)
-    d:EnableMouse(true)
-    d:EnableMouseWheel(true)
-    d.bg = d:CreateTexture(nil, "BACKGROUND")
-    d.bg:SetAllPoints()
-    d.bg:SetColorTexture(0.067, 0.067, 0.067, 0.95)
-    Skin.border(d)
-    d.title = Skin.fs(d, 13, "text", "CENTER")
-    d.title:SetPoint("TOP", 0, -10)
-    d.title:SetText("Split Stack")
+local function buildClose(d)
     local close = CreateFrame("Button", nil, d)
     close:SetSize(14, 14)
     close:SetPoint("TOPRIGHT", -8, -8)
@@ -223,7 +230,9 @@ local function build()
     close:SetScript("OnClick", function()
         d:Hide()
     end)
+end
 
+local function buildAmount(d)
     local eb = CreateFrame("EditBox", nil, d)
     eb:SetSize(56, 22)
     eb:SetPoint("TOP", -8, -32)
@@ -265,7 +274,9 @@ local function build()
     d:SetScript("OnMouseWheel", function(self, delta)
         self:set(self:current() + delta)
     end)
+end
 
+local function buildButtons(d)
     d.split = button(d, "Split", function()
         doSplit(false)
     end)
@@ -289,6 +300,28 @@ local function build()
     d.auto:SetScript("OnLeave", function()
         GameTooltip:Hide()
     end)
+end
+
+local function build()
+    if dialog then
+        return dialog
+    end
+    local d = CreateFrame("Frame", nil, UIParent)
+    d:SetSize(206, 94)
+    d:SetFrameStrata("DIALOG")
+    d:SetClampedToScreen(true)
+    d:EnableMouse(true)
+    d:EnableMouseWheel(true)
+    d.bg = d:CreateTexture(nil, "BACKGROUND")
+    d.bg:SetAllPoints()
+    d.bg:SetColorTexture(0.067, 0.067, 0.067, 0.95)
+    Skin.border(d)
+    d.title = Skin.fs(d, 13, "text", "CENTER")
+    d.title:SetPoint("TOP", 0, -10)
+    d.title:SetText("Split Stack")
+    buildClose(d)
+    buildAmount(d)
+    buildButtons(d)
     d:Hide()
     dialog = d
     bags.splitBox = d

@@ -213,8 +213,35 @@ function Skin.arrow(parent, size)
     return a
 end
 
+local DROPDOWN_ITEM = 20
+
+local function dropdownItem(b, menu, w, i, c, onPick)
+    local it = CreateFrame("Button", nil, menu)
+    it:SetSize(w - 2, DROPDOWN_ITEM)
+    it:SetPoint("TOPLEFT", 1, -1 - (i - 1) * DROPDOWN_ITEM)
+    it.hl = Skin.tex(it, "BACKGROUND", "hover")
+    it.hl:SetAllPoints()
+    it.hl:Hide()
+    it.text = Skin.fs(it, 11, "text", "LEFT")
+    it.text:SetPoint("LEFT", 6, 0)
+    it.text:SetText(c[2])
+    it:SetScript("OnEnter", function()
+        it.hl:Show()
+    end)
+    it:SetScript("OnLeave", function()
+        it.hl:Hide()
+    end)
+    it:SetScript("OnClick", function()
+        menu:Hide()
+        b:SetValue(c[1])
+        if onPick then
+            onPick(c[1])
+        end
+    end)
+    return it
+end
+
 function Skin.dropdown(parent, w, choices, onPick)
-    local ITEM = 20
     local b = Skin.button(parent, "", w, 22, 11)
     b.text:ClearAllPoints()
     b.text:SetPoint("LEFT", 6, 0)
@@ -226,36 +253,14 @@ function Skin.dropdown(parent, w, choices, onPick)
     local menu = CreateFrame("Frame", nil, b)
     menu:SetFrameStrata("DIALOG")
     menu:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -1)
-    menu:SetSize(w, #choices * ITEM + 2)
+    menu:SetSize(w, #choices * DROPDOWN_ITEM + 2)
     menu:EnableMouse(true)
     local bg = Skin.tex(menu, "BACKGROUND", "bg")
     bg:SetAllPoints()
     Skin.border(menu)
     b.menu, b.items, b.choices = menu, {}, choices
     for i, c in ipairs(choices) do
-        local it = CreateFrame("Button", nil, menu)
-        it:SetSize(w - 2, ITEM)
-        it:SetPoint("TOPLEFT", 1, -1 - (i - 1) * ITEM)
-        it.hl = Skin.tex(it, "BACKGROUND", "hover")
-        it.hl:SetAllPoints()
-        it.hl:Hide()
-        it.text = Skin.fs(it, 11, "text", "LEFT")
-        it.text:SetPoint("LEFT", 6, 0)
-        it.text:SetText(c[2])
-        it:SetScript("OnEnter", function()
-            it.hl:Show()
-        end)
-        it:SetScript("OnLeave", function()
-            it.hl:Hide()
-        end)
-        it:SetScript("OnClick", function()
-            menu:Hide()
-            b:SetValue(c[1])
-            if onPick then
-                onPick(c[1])
-            end
-        end)
-        b.items[i] = it
+        b.items[i] = dropdownItem(b, menu, w, i, c, onPick)
     end
     menu:Hide()
     b:SetScript("OnClick", function()
@@ -478,24 +483,20 @@ function Skin.repaint()
     end
 end
 
+local EUI_SKIN = { button = "Button", check = "Checkbox", edit = "EditBox" }
+local ELV_SKIN = { button = "HandleButton", check = "HandleCheckBox", edit = "HandleEditBox" }
+
 local function skinWidget(kind, w)
     if ns.skinName == "ellesmere" and ns.euiS then
-        local S = ns.euiS
-        if kind == "button" and S.Button then
-            S.Button(w)
-        elseif kind == "check" and S.Checkbox then
-            S.Checkbox(w)
-        elseif kind == "edit" and S.EditBox then
-            S.EditBox(w)
+        local skin = ns.euiS[EUI_SKIN[kind]]
+        if skin then
+            skin(w)
         end
     elseif ns.skinName == "elvui" and ns.elvS then
         local S = ns.elvS
-        if kind == "button" and S.HandleButton then
-            S:HandleButton(w)
-        elseif kind == "check" and S.HandleCheckBox then
-            S:HandleCheckBox(w)
-        elseif kind == "edit" and S.HandleEditBox then
-            S:HandleEditBox(w)
+        local skin = S[ELV_SKIN[kind]]
+        if skin then
+            skin(S, w)
         end
     end
 end

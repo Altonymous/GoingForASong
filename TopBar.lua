@@ -168,7 +168,7 @@ local function hasHearth()
     return (count or 0) > 0
 end
 
-local function makeHearth(top, spot)
+local function hearthButton(spot)
     local b = CreateFrame("Button", "GoingForASongHearth", UIParent, "SecureActionButtonTemplate")
     b:SetAllPoints(spot)
     b:SetFrameStrata("DIALOG")
@@ -199,8 +199,10 @@ local function makeHearth(top, spot)
         GameTooltip:Hide()
     end)
     b:Hide()
-    bags.hearthBtn = b
+    return b
+end
 
+local function hearthGhost(spot, b)
     local ghost = CreateFrame("Frame", nil, spot)
     ghost:SetAllPoints(spot)
     ghost:SetFrameLevel((spot:GetFrameLevel() or 1) + 5)
@@ -234,19 +236,29 @@ local function makeHearth(top, spot)
         GameTooltip:Hide()
     end)
     ghost:Hide()
-    bags.hearthGhost = ghost
+    return ghost
+end
 
+local function hearthCooldown(b)
+    local get = C_Container.GetItemCooldown
+    if not get then
+        return
+    end
+    local start, dur = get(HEARTHSTONE)
+    if start and dur and dur > 0 then
+        b.cd:SetCooldown(start, dur)
+    else
+        b.cd:Clear()
+    end
+end
+
+local function makeHearth(top, spot)
+    local b = hearthButton(spot)
+    bags.hearthBtn = b
+    local ghost = hearthGhost(spot, b)
+    bags.hearthGhost = ghost
     local function cooldown()
-        local get = C_Container.GetItemCooldown
-        if not get then
-            return
-        end
-        local start, dur = get(HEARTHSTONE)
-        if start and dur and dur > 0 then
-            b.cd:SetCooldown(start, dur)
-        else
-            b.cd:Clear()
-        end
+        hearthCooldown(b)
     end
     local function sync()
         if InCombatLockdown() then
@@ -303,6 +315,44 @@ function ns.buildHearth(top, spot)
     end
 end
 
+local function keyringButton(top)
+    return iconButton(top, "INV_Misc_Key_13", "Keyring", function(self)
+        state().keyring = not state().keyring or nil
+        ns.updateBags()
+    end, function()
+        return ns.keyringShown() and "Your keys are in the list" or "Click to list your keys"
+    end)
+end
+
+local function bagsButton(top)
+    local bagBtn = iconButton(top, "INV_Misc_Bag_08", "Bags", nil, "Shows or hides your bags, to swap them.")
+    local bar = buildBagBar(bagBtn)
+    bagBtn:SetScript("OnClick", function(self)
+        bar:SetShown(not bar:IsShown())
+    end)
+    return bagBtn, bar
+end
+
+local function topDivider(top)
+    local d = CreateFrame("Frame", nil, top)
+    d:SetSize(1, ICON)
+    d.line = d:CreateTexture(nil, "ARTWORK")
+    d.line:SetAllPoints()
+    d.line:SetColorTexture(1, 1, 1, 0.2)
+    return d
+end
+
+local function watchSortInCombat(top, sort)
+    local watch = CreateFrame("Frame", nil, top)
+    watch:RegisterEvent("PLAYER_REGEN_DISABLED")
+    watch:RegisterEvent("PLAYER_REGEN_ENABLED")
+    watch:SetScript("OnEvent", function(_, event)
+        local fight = event == "PLAYER_REGEN_DISABLED"
+        sort:EnableMouse(not fight and not bags.offline)
+        sort.icon:SetAlpha(fight and 0.2 or 0.9)
+    end)
+end
+
 function ns.buildTopBar(top, search)
     local right = search
     local function place(b)
@@ -321,30 +371,15 @@ function ns.buildTopBar(top, search)
     place(sort)
 
     if hasKeyring() then
-        local key = iconButton(top, "INV_Misc_Key_13", "Keyring", function(self)
-            state().keyring = not state().keyring or nil
-            ns.updateBags()
-        end, function()
-            return ns.keyringShown() and "Your keys are in the list" or "Click to list your keys"
-        end)
-        bags.keyBtn = key
-        place(key)
+        bags.keyBtn = keyringButton(top)
+        place(bags.keyBtn)
     end
 
-    local bagBtn = iconButton(top, "INV_Misc_Bag_08", "Bags", nil, "Shows or hides your bags, to swap them.")
-    local bar = buildBagBar(bagBtn)
-    bagBtn:SetScript("OnClick", function(self)
-        bar:SetShown(not bar:IsShown())
-    end)
-    bags.bagBtn, bags.bagBar = bagBtn, bar
-    place(bagBtn)
+    bags.bagBtn, bags.bagBar = bagsButton(top)
+    place(bags.bagBtn)
 
     local function divider()
-        local d = CreateFrame("Frame", nil, top)
-        d:SetSize(1, ICON)
-        d.line = d:CreateTexture(nil, "ARTWORK")
-        d.line:SetAllPoints()
-        d.line:SetColorTexture(1, 1, 1, 0.2)
+        local d = topDivider(top)
         place(d)
         return d
     end
@@ -365,14 +400,6 @@ function ns.buildTopBar(top, search)
     bags.settingsBtn = cog
     place(cog)
 
-    local watch = CreateFrame("Frame", nil, top)
-    watch:RegisterEvent("PLAYER_REGEN_DISABLED")
-    watch:RegisterEvent("PLAYER_REGEN_ENABLED")
-    watch:SetScript("OnEvent", function(_, event)
-        local fight = event == "PLAYER_REGEN_DISABLED"
-        sort:EnableMouse(not fight and not bags.offline)
-        sort.icon:SetAlpha(fight and 0.2 or 0.9)
-    end)
-
+    watchSortInCombat(top, sort)
     return right
 end
