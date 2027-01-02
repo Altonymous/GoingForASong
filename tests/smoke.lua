@@ -827,7 +827,8 @@ end
 do
     local B = ns.bags
     ssd.inbox = {
-        { receivedMailId = 1, senderName = "Auction House", subject = "Auction successful: Copper Bar", kind = "auction", auction = { kind = "sold" },
+        { receivedMailId = 1, senderName = "Auction House", subject = "Auction successful: Copper Bar", kind = "auction",
+            auction = { kind = "sold", itemName = "Copper Bar", quantity = 3 }, firstSeenAt = time() - 3600,
             moneyCopper = 9287, moneyLeftCopper = 9287, expiresAt = time() + 29 * 86400, attachments = {} },
         { receivedMailId = 2, kind = "player", senderName = "Mira", subject = "herbs", moneyLeftCopper = 0, expiresAt = time() + 2 * 86400,
             attachments = { { slotIndex = 1, itemLink = "|Hitem:5|h[x]|h", quantity = 20 } } },
@@ -854,6 +855,13 @@ do
     local heads = {}
     for _, rec in ipairs(inboxList.data) do if rec.kind == "parent" then heads[#heads + 1] = rec.node.name end end
     check(table.concat(heads, ",") == "Auctions sold,From players,COD,From the game", "mail is grouped by kind")
+    local soldRow = inboxList.data[2]
+    check(soldRow.name:find("Copper Bar x3", 1, true) and soldRow.t == time() - 3600,
+        "a sale says which item sold, and When is when the mail was first seen, not when it expires")
+    local titles = {}
+    for _, fs in pairs(inboxList.heads or {}) do if fs:GetText() ~= "" then titles[#titles + 1] = fs:GetText() end end
+    table.sort(titles)
+    check(table.concat(titles, ",") == "Count,Gold,How,Seen", "the Inbox has Count, How, Seen and Gold and leaves the rest to the name")
     local kindOfName = {}
     local under
     for _, rec in ipairs(inboxList.data) do
@@ -882,8 +890,10 @@ do
     ssd.collect = nil
     ns.inboxFilter = "cod"
     ns.paintInboxPanel()
-    check(p.matching.enabled == false, "on COD it is off, as collecting never pays")
+    check(p.matching.enabled == false and p.matching.text:GetText() == "COD mail is taken by hand", "on COD it is off, as collecting never pays")
     ns.inboxFilter = nil
+    ns.paintInboxPanel()
+    check(p.matching.text:GetText() == "Take Matching: pick a kind above", "with All picked it says how to use it")
     ssd.collectRefuse = "A send is still going."
     p.openAll:GetScript("OnClick")(p.openAll)
     check(p.note:GetText() == "A send is still going.", "a refusal shows the library's reason")

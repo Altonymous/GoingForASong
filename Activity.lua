@@ -38,7 +38,8 @@ local LISTS = {
     ["auction:Sell"] = { area = "gfas:auction", at = "auction", cols = { count = true, ah = true, profit = true }, right = 316,
         away = { cols = { count = true, ah = true, unqueue = true }, action = "Post",
             note = "Queue from Inventory or remove here. Prices are as last seen and are checked again at the auction house." } },
-    ["mail:Inbox"] = { area = "gfas:inbox", at = "mail", cols = {}, right = 296,
+    ["mail:Inbox"] = { area = "gfas:inbox", at = "mail", cols = { count = true, vendor = true, ah = true, profit = true }, right = 296,
+        labels = { count = "Count", vendor = "How", ah = "Seen", profit = "Gold" }, widths = { count = 44, vendor = 110, ah = 92, profit = 84 },
         away = { cols = {}, title = "Inbox", action = "Open All", action2 = "Take Matching",
             note = "Your mail as last seen, kept across logins. Open All and Take Matching work at a mailbox." } },
     ["mail:Send"] = { area = "gfas:mail", at = "mail", cols = { count = true, vendor = true }, right = 296,
@@ -544,7 +545,6 @@ function Activity.build()
         local view, section = key:match("^(.-):(.+)$")
         local pane = paneFor(keyOf(view, section))
         l.t = ns.PlaceList.new(pane, l.area, l.cols, l.right)
-        l.t.logAll = l.area == "gfas:inbox"
         l.t.labels, l.t.widths = l.labels, l.widths
         if l.history then l.t.source = function() return ns.bags.eventHistory(l.history, "") end end
         if l.away then l.queue = Activity.queuePanel(pane, l.away, WHERE_LABEL[view]) end

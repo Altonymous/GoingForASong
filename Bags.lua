@@ -1120,11 +1120,10 @@ local function fillLog(r, rec, width)
     r.icon:SetAlpha(1)
     r.name:SetAlpha(1)
     local x = width
-    -- an Activity list of its own records (auction results, your auctions) picks its columns and fills them itself
-    local own = drawTarget and not drawTarget.logAll
     for c = #COLS, 1, -1 do
         local col, cl = COLS[c], r.cells[c]
-        local w = own and colShown(col) or colW(col, true)
+        -- an Activity list picks its own columns; History and the logs use every column
+        local w = drawTarget and colShown(col) or colW(col, true)
         x = x - w
         cl.main:ClearAllPoints()
         cl.sub:ClearAllPoints()
@@ -2070,19 +2069,18 @@ function bags.drawInto(t)
         t.offset = drawRows(t.list, t.rows, t.data or {}, t.offset)
         if t.head then
             -- the titles sit where fillRow puts each column's cells, counted from the right
-            local log = t.logAll
             t.heads = t.heads or {}
             local x = t.list:GetWidth()
             for c = #COLS, 1, -1 do
                 local col = COLS[c]
-                local w = log and colW(col, true) or colShown(col)
+                local w = colShown(col)
                 x = x - w
                 local fs = t.heads[c] or Skin.fs(t.head, 12, "dim", "RIGHT")
                 t.heads[c] = fs
                 fs:ClearAllPoints()
                 fs:SetPoint("LEFT", t.head, "LEFT", x, 0)
                 fs:SetWidth(math.max(1, w - 8))
-                fs:SetText(w > 0 and (t.labels and t.labels[col[1]] or log and HISTORY_HEAD[col[1]] or col[2]) or "")
+                fs:SetText(w > 0 and (t.labels and t.labels[col[1]] or col[2]) or "")
             end
         end
     end)

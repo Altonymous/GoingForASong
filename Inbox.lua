@@ -62,21 +62,24 @@ function ns.inboxRows(query)
                 local left = Logic.attachmentsLeft(m)
                 local cod = (m.codCopper or 0) > 0 and ("pay " .. Logic.plainMoney(m.codCopper) .. "  ") or ""
                 local open = ns.inboxOpen[m.receivedMailId]
-                out[#out + 1] = { kind = "log", mail = m, t = m.expiresAt or now, icon = icon or LETTER,
-                    quality = quality or 1, link = a and a.itemLink,
-                    name = (open and "- " or "+ ") .. (m.senderName or "?") .. "  |cff8898a8" .. (m.subject or "") .. "|r",
+                local sold = m.auction and m.auction.itemName
+                local what = sold and (sold .. ((m.auction.quantity or 1) > 1 and (" x" .. m.auction.quantity) or "")
+                    .. "  |cff8898a8" .. (m.senderName or "") .. "|r")
+                    or ((m.senderName or "?") .. "  |cff8898a8" .. (m.subject or "") .. "|r")
+                out[#out + 1] = { kind = "log", mail = m, t = m.firstSeenAt or now, icon = icon or LETTER,
+                    quality = quality or 1, link = a and a.itemLink, name = (open and "- " or "+ ") .. what,
                     count = left > 0 and left or nil, how = cod .. daysLeft(m, now),
                     gold = m.moneyLeftCopper or m.moneyCopper or 0 }
                 if open then
                     local text = ns.inboxText[m.receivedMailId]
                     if text and text ~= "" then
-                        out[#out + 1] = { kind = "log", mail = m, letter = text, t = m.expiresAt or now, icon = LETTER,
+                        out[#out + 1] = { kind = "log", mail = m, letter = text, t = m.firstSeenAt or now, icon = LETTER,
                             quality = 1, indent = 20, name = "|cffd8d0b8" .. text:gsub("%s+", " ") .. "|r", how = "" }
                     end
                     for _, att in pairs(m.attachments or {}) do
                         if not att.takenAt then
                             local aName, _, aQuality, _, _, _, _, _, _, aIcon = C_Item.GetItemInfo(att.itemLink or 0)
-                            out[#out + 1] = { kind = "log", mail = m, attachment = att, t = m.expiresAt or now,
+                            out[#out + 1] = { kind = "log", mail = m, attachment = att, t = m.firstSeenAt or now,
                                 icon = aIcon or LETTER, quality = aQuality or 1, link = att.itemLink, indent = 20,
                                 name = aName or att.itemLink or "?", count = att.quantity, how = "" }
                         end
@@ -329,6 +332,10 @@ function ns.paintInboxPanel()
         b:SetAlpha(ns.inboxFilter == f[1] and 1 or 0.6)
     end
     local matchable = ns.inboxFilter ~= nil and Logic.collectKinds(ns.inboxFilter) ~= nil
+    local picked
+    for _, f in ipairs(FILTERS) do if f[1] ~= nil and f[1] == ns.inboxFilter then picked = f[2] end end
+    p.matching.text:SetText(matchable and ("Take " .. picked) or picked and (picked .. " mail is taken by hand")
+        or "Take Matching: pick a kind above")
     p.matching:SetEnabled(matchable)
     p.matching:SetAlpha(matchable and 1 or 0.4)
     p.note:SetText((taking or SSD.IsCollecting()) and "Taking..." or (p.lastWhy or ("Never pays a COD, and leaves letters with only text unread. "
