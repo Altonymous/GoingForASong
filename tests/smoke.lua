@@ -416,7 +416,7 @@ TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) tipHooks[kind] 
 Enum = Enum or {}
 Enum.TooltipDataType = { Item = 0 }
 Enum.TooltipDataLineType = { SellPrice = 11 }
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "SidePanel.lua", "Bags.lua", "Dock.lua", "Activity.lua", "PlaceList.lua", "Buy.lua", "Auctions.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua", "Crafting.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "SidePanel.lua", "Bags.lua", "Dock.lua", "Activity.lua", "PlaceList.lua", "Buy.lua", "Auctions.lua", "History.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua", "Crafting.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -455,8 +455,8 @@ check(SaibaSelloutDB.protect[901] and SaibaSelloutDB.protect[901].mode == "all" 
 SaibaSelloutDB.protect[901], SaibaSelloutDB.protect[902] = nil, nil
 check(SaibaSelloutDB.rulesets["RPPvP Horde"] and SaibaSelloutDB.rulesets["RP PvP Horde"] == nil
     and SaibaSelloutDB.rulesetWords == true, "rulesets saved under the old words move to the mail library's words once")
-check(SaibaSelloutDB.rulesets["PvP Horde"].priceHist == nil and SaibaSelloutDB.rulesets["PvP Alliance"].priceHist[5],
-    "an empty old price table goes on login, one still waiting for Going Rate stays")
+check(SaibaSelloutDB.rulesets["PvP Horde"].priceHist == nil and SaibaSelloutDB.rulesets["PvP Alliance"].priceHist == nil,
+    "old saved prices are dropped on login: prices live in Going Rate")
 check(SaibaSelloutDB.rulesets["PvE Horde"].priceHist == nil, "a new market starts with no price table")
 SaibaSelloutDB.rulesets["RPPvP Horde"], SaibaSelloutDB.rulesets["PvP Horde"], SaibaSelloutDB.rulesets["PvP Alliance"] = nil, nil, nil
 check(SaibaSelloutDB and ns.db().opts.grayOn == true, "defaults filled, gray selling on")
@@ -1123,39 +1123,6 @@ do
     check(ns.ahUnitPrice(L.link, L.itemID) == 15, "an item never checked this visit has Going Rate's stored price")
     local price, from, at = ns.marketPrice(L.link, L.itemID)
     check(from == "full" and at and math.abs(time() - at - 60) <= 1, "and says where and when it was seen")
-end
-
--- the prices this addon saw before go over to Going Rate once, and are cleared only when it takes them
-do
-    local rs = SaibaSelloutDB.rulesets
-    local wasPvE = rs["PvE Horde"].priceHist
-    rs["PvE Horde"].priceHist = { [5] = { { t = 1000, p = 70 }, { t = 2000, p = 80 } } }
-    rs["Unknown Horde"] = { priceHist = { [5] = { { t = 1000, p = 1 } } } }
-    gr.imports = {}
-    gr.refuseImport = true
-    ns.offerPriceImport()
-    check(#gr.imports == 1 and gr.imports[1].market == "PvE Horde" and next(rs["PvE Horde"].priceHist),
-        "a market with no name is not offered, and a no keeps the prices")
-    gr.refuseImport, gr.imports = nil, {}
-    ns.offerPriceImport()
-    local row = gr.imports[1] and gr.imports[1].list[1]
-    check(row and row.item == 5 and #row.prices == 2 and row.prices[2].seenAt == 2000 and row.prices[2].unitPrice == 80
-        and gr.imports[1].source == "GoingForASong", "each price goes over with when it was seen")
-    check(rs["PvE Horde"].priceHist == nil, "and a yes drops them")
-    check(gr.importOptions and gr.importOptions.silent == true, "the hand-over is silent: Going Rate takes them without asking")
-    rs["PvE Horde"].priceHist = { [5] = { { t = 1000, p = 70 } } }
-    gr.syncRefuse = "already brought over from GoingForASong for US:PvE:Horde"
-    ns.offerPriceImport()
-    gr.syncRefuse = nil
-    local said = {}
-    local realPrint = print
-    print = function(...) said[#said + 1] = table.concat({ ... }, " ") end
-    SlashCmdList.GOINGFORASONG("debug")
-    print = realPrint
-    check(said[1] and said[1]:find("PvE Horde: already brought over", 1, true), "/gfas debug shows why Going Rate said no")
-    check(next(rs["PvE Horde"].priceHist), "and a no kept the prices")
-    rs["Unknown Horde"] = nil
-    rs["PvE Horde"].priceHist = wasPvE
 end
 
 -- an item (not a commodity) listing's buyout is a price each, both read and posted
@@ -3493,8 +3460,37 @@ do
     A.state().view = "auction"
     A.state().sections.auction = "History"
     A.toggle()
-    check(A.bodyTitle.text == "Auction: History" and A.bodyTitle:IsShown() and A.secRow:IsShown() and A.bodyNote.text:find("^Coming in build stage 7: "),
-        "each view has its section tabs, and an empty one says what is coming")
+    check(A.bodyTitle.text == "Auction: History" and A.secRow:IsShown() and A.LISTS["auction:History"].t.source ~= nil,
+        "each view has its section tabs, History among them")
+    do
+        local d = ns.db()
+        local soldWas, postsWas = d.sold, GoingRate.API.GetPosts
+        d.sold = { { t = time() - 60, itemID = 5, name = "Broken Fang", count = 5, total = 85, back = time() - 30 } }
+        GoingRate.API.GetPosts = function() return { { auctionId = 1, itemId = 7, itemName = "Copper Bar", quantity = 18, deposit = 60, postedAt = time() - 90 } } end
+        local invShown2 = f:IsShown()
+        f:Show()
+        A.state().sections.auction = "History"
+        A.paintTabs()
+        B.update()
+        local hows = {}
+        for _, r in ipairs(A.LISTS["auction:History"].t.data or {}) do if r.kind == "log" then hows[#hows + 1] = r.how end end
+        check(#hows == 1 and hows[1] == "Posted", "Auction: History lists the auction house's events only")
+        A.state().view, A.state().sections.vendor = "vendor", "History"
+        A.paintTabs()
+        B.update()
+        hows = {}
+        for _, r in ipairs(A.LISTS["vendor:History"].t.data or {}) do if r.kind == "log" then hows[#hows + 1] = r.how end end
+        check(#hows == 2 and hows[1] == "Bought back" and hows[2] == "Sold to vendor", "Vendor: History has the sale and its buyback as two lines")
+        B.state().area = "gfas:history"
+        B.update()
+        local seen = {}
+        for _, r in ipairs(B.data or {}) do if r.kind == "log" then seen[r.event and r.event.place or "none"] = true end end
+        check(seen.vendor and seen.auction and seen.mail and not seen.none, "and Inventory's History shows every place's events together")
+        B.state().area = nil
+        A.state().view = "auction"
+        d.sold, GoingRate.API.GetPosts = soldWas, postsWas
+        if not invShown2 then f:Hide() end
+    end
     local invShown = f:IsShown()
     f:Show()
     A.state().sections.auction = "Buy"

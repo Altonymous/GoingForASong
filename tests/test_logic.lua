@@ -755,10 +755,6 @@ do
 end
 
 do
-    local rs = { a = { priceHist = {} }, b = { priceHist = { [1] = { { t = 1, p = 1 } } } }, c = {} }
-    L.dropEmptyPrices(rs)
-    eq(rs.a.priceHist, nil, "an empty old price table goes")
-    eq(#rs.b.priceHist[1], 1, "old prices still waiting for Going Rate stay")
     eq(L.ruleDefaults().priceHist, nil, "a new market has no price table")
 end
 

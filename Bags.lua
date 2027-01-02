@@ -1935,6 +1935,19 @@ end
 local HIST_GROUPS = { { "day", "Group: Day" }, { "category", "Group: Category" }, { "none", "Group: None" } }
 
 -- Vendored history is this addon's own; auction and mail history belong to their libraries and stay
+local function itemInfo(item)
+    local name, _, quality, _, _, _, _, _, _, icon = C_Item.GetItemInfo(item)
+    return name, icon, quality
+end
+
+-- the new design's History, from the events where they are stored; place narrows it to one Activity view
+function bags.eventHistory(place, query)
+    local s = state()
+    local rows = BagLogic.eventRows(ns.historyEvents(), itemInfo, place, query, Logic.matches)
+    BagLogic.sortHistory(rows, s.histSort, s.histDesc)
+    return BagLogic.historyGroups(rows, s.histGroup or "day", s.collapsed, historyGroupOf(s.histGroup or "day"))
+end
+
 function bags.clearHistory()
     local d = db()
     for i = #d.sold, 1, -1 do d.sold[i] = nil end
@@ -2964,6 +2977,8 @@ function bags.update()
     if hasActs and ns.watchNext then ns.watchNext(ns.where() == "auction" and bags.postNextE or nil) end
     if s.area == "gfas:inbox" then
         bags.data = ns.inboxRows(query)
+    elseif s.area == "gfas:history" and newDesign() then
+        bags.data = bags.eventHistory(nil, query)
     elseif LOG_VIEWS[s.area] then
         local d = db()
         bags.data = {}

@@ -774,4 +774,100 @@ function BagLogic.underLine(e)
     if e.bound then return "|cffa8a8a8" .. (e.bindText or "Soulbound") .. "|r" end
 end
 
+-- History for the new design: one event per item or amount of money moved, read from where each is stored (vendor
+-- sales here, auctions in Going Rate, mail in Signed, Sealed, Delivered), never copied. money is copper, + in, - out.
+-- eventId is source | sourceKey | part, so one stored record can never give the same event twice.
+local HOW = { vendorSold = "Sold to vendor", vendorBoughtBack = "Bought back", auctionPosted = "Posted",
+    auctionSold = "Sold at auction", auctionExpired = "Expired", auctionCancelled = "Cancelled", auctionBought = "Bought",
+    mailSent = "Mailed to", mailTaken = "Taken from" }
+BagLogic.EVENT_HOW = HOW
+
+function BagLogic.historyEvents(src)
+    local out = {}
+    local function add(e)
+        e.eventId = e.source .. "|" .. tostring(e.sourceKey) .. "|" .. tostring(e.part or 1)
+        e.part = nil
+        e.characterKey = e.characterKey or src.me
+        out[#out + 1] = e
+    end
+    for i, r in ipairs(src.sold or {}) do
+        local key = tostring(r.t) .. ":" .. tostring(r.itemID) .. ":" .. i
+        add({ source = "vendorSale", sourceKey = key, observedAt = r.t, eventType = "vendorSold", place = "vendor",
+            itemId = r.itemID, itemLink = r.link, itemName = r.name, quantity = r.count or 1, money = r.total or 0 })
+        if r.back then
+            add({ source = "vendorSale", sourceKey = key, part = 2, observedAt = r.back, eventType = "vendorBoughtBack",
+                place = "vendor", itemId = r.itemID, itemLink = r.link, itemName = r.name, quantity = r.count or 1, money = -(r.total or 0) })
+        end
+    end
+    for _, p in ipairs(src.posts or {}) do
+        add({ source = "ownAuction", sourceKey = p.auctionId or p.postedAt, observedAt = p.postedAt, eventType = "auctionPosted",
+            place = "auction", itemId = p.itemId, itemName = p.itemName, quantity = p.quantity or 1, money = -(p.deposit or 0),
+            characterKey = p.character })
+        local ended = p.outcome and p.endedAt
+        if ended then
+            local sold = p.outcome == "sold"
+            add({ source = "ownAuction", sourceKey = p.auctionId or p.postedAt, part = 2, observedAt = p.endedAt,
+                eventType = sold and "auctionSold" or p.outcome == "expired" and "auctionExpired" or "auctionCancelled",
+                place = "auction", itemId = p.itemId, itemName = p.itemName,
+                quantity = sold and (p.soldQuantity or p.quantity) or p.quantity or 1, money = sold and (p.amountReceived or 0) or 0,
+                characterKey = p.character })
+        end
+    end
+    for _, b in ipairs(src.purchases or {}) do
+        add({ source = "purchase", sourceKey = b.purchaseId or b.purchasedAt, observedAt = b.purchasedAt, eventType = "auctionBought",
+            place = "auction", itemId = b.itemId, itemName = b.itemName, quantity = b.quantity or 1, money = -(b.totalPaid or 0),
+            counterparty = b.sellerName, characterKey = b.character })
+    end
+    for _, m in ipairs(src.sent or {}) do
+        local key = m.sendRunId or m.sentAt
+        for j, a in ipairs(m.attachments or {}) do
+            add({ source = "sentMail", sourceKey = key, part = j, observedAt = m.sentAt, eventType = "mailSent", place = "mail",
+                itemId = a.itemId, itemLink = a.itemLink, quantity = a.quantity or 1, money = 0, counterparty = m.recipientName })
+        end
+        if (m.moneyCopper or 0) > 0 then
+            add({ source = "sentMail", sourceKey = key, part = "money", observedAt = m.sentAt, eventType = "mailSent", place = "mail",
+                quantity = 0, money = -m.moneyCopper, counterparty = m.recipientName })
+        end
+    end
+    -- an auction house mail's gold is the sale Going Rate already gives, so only other mail counts as taken
+    for _, m in ipairs(src.received or {}) do
+        if not m.auction then
+            for j, a in ipairs(m.attachments or {}) do
+                if a.takenAt then
+                    add({ source = "receivedMail", sourceKey = m.receivedMailId, part = j, observedAt = a.takenAt, eventType = "mailTaken",
+                        place = "mail", itemId = a.itemId, itemLink = a.itemLink, quantity = a.quantity or 1, money = 0, counterparty = m.senderName })
+                end
+            end
+            if m.moneyTakenAt and (m.moneyCopper or 0) > 0 then
+                add({ source = "receivedMail", sourceKey = m.receivedMailId, part = "money", observedAt = m.moneyTakenAt, eventType = "mailTaken",
+                    place = "mail", quantity = 0, money = m.moneyCopper, counterparty = m.senderName })
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        if (a.observedAt or 0) ~= (b.observedAt or 0) then return (a.observedAt or 0) > (b.observedAt or 0) end
+        return a.eventId < b.eventId
+    end)
+    return out
+end
+
+-- History's list rows from events; info(itemId) gives name, icon and quality. place narrows them to one place.
+function BagLogic.eventRows(events, info, place, query, matches)
+    local rows = {}
+    for _, e in ipairs(events) do
+        if not place or e.place == place then
+            local name, icon, quality
+            if e.itemId or e.itemLink then name, icon, quality = info(e.itemLink or e.itemId) end
+            name = e.itemId and (e.itemName or name) or "Gold"
+            local how = HOW[e.eventType] .. (e.counterparty and (" " .. e.counterparty) or "")
+            if not query or query == "" or matches(query, name or "", how) then
+                rows[#rows + 1] = { kind = "log", t = e.observedAt or 0, name = name, itemID = e.itemId, link = e.itemLink,
+                    icon = e.itemId and icon or 133784, quality = quality, how = how,
+                    count = e.itemId and e.quantity or nil, gold = e.money ~= 0 and e.money or nil, event = e }
+            end
+        end
+    end
+    return rows
+end
+
 return BagLogic

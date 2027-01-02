@@ -18,11 +18,6 @@ Activity.VIEWS = {
     { key = "auction", name = "Auction", sections = { "Buy", "Sell", "Auctions", "History", "Settings" } },
     { key = "mail", name = "Mailbox", sections = { "Inbox", "Send", "History", "Settings" } },
 }
--- what each view will hold, so a look at an early build stage says what is coming
-local COMING = {
-    History = { 7, "What happened here: sales, posts, mail and buybacks, one line per item or amount of gold." },
-}
-
 -- where a view moved in as it is today shows, when it is not showing
 local WAITING = {
     bank = "Your bank opens here, at a banker or as last seen.",
@@ -69,6 +64,11 @@ local AT_ONLY = { ["vendor:Buyback"] = true }
 local function awayFrom(view)
     if view == "guild" then return not ns.guildOpen end
     return ns.where() ~= PLACE[view]
+end
+-- each place's History tab: the same events as the History window, narrowed to that place
+for view, place in pairs({ vendor = "vendor", auction = "auction", mail = "mail" }) do
+    LISTS[view .. ":History"] = { area = "gfas:history:" .. place, cols = { count = true, vendor = true, ah = true, profit = true },
+        history = place, labels = { count = "Count", vendor = "How", ah = "When", profit = "Gold" }, widths = { vendor = 200, ah = 110 } }
 end
 Activity.LISTS = LISTS
 -- arriving at a place opens the panel on that place's view
@@ -431,8 +431,7 @@ function Activity.paintTabs()
     Activity.body:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
     Activity.bodyTitle:SetText(view.name .. (pick and (": " .. pick) or ""))
     local key = keyOf(view.key, pick)
-    local coming = COMING[key] or COMING[pick or ""] or COMING[view.key]
-    Activity.bodyNote:SetText(coming and ("Coming in build stage " .. coming[1] .. ": " .. coming[2]) or WAITING[key] or "")
+    Activity.bodyNote:SetText(WAITING[key] or "")
     Activity.painting = true
     if f:IsShown() then openAway(key) end
     local filled = false
@@ -555,6 +554,8 @@ function Activity.build()
         local pane = paneFor(keyOf(view, section))
         l.t = ns.PlaceList.new(pane, l.area, l.cols, l.right)
         l.t.logAll = l.area == "gfas:inbox"
+        l.t.labels, l.t.widths = l.labels, l.widths
+        if l.history then l.t.source = function() return ns.bags.eventHistory(l.history, "") end end
         if l.away then l.queue = Activity.queuePanel(pane, l.away, WHERE_LABEL[view]) end
     end
     for _, view in ipairs({ "vendor", "auction", "mail" }) do

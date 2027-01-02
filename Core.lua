@@ -10,7 +10,7 @@ ns.stat = { scans = 0, sold = 0 }
 
 -- Settings, the ignore, auto-sell and warning lists belong to the character. History and prices are shared.
 local PROFILE_KEYS = { opts = true, auto = true, queue = true, queueAmt = true, keep = true, sold = true, bags = true, bank = true, guild = true, noGray = true, override = true, parked = true, mailFor = true, professions = true, makeRoomIgnore = true, activity = true }
-local RULE_KEYS = { mailLog = true, auctionLog = true, auctionSeen = true, known = true, lastScan = true, priceHist = true }
+local RULE_KEYS = { mailLog = true, auctionLog = true, auctionSeen = true, known = true, lastScan = true }
 
 -- The mail library owns the ruleset words, so every addon files a market the same way.
 function ns.rulesetName()
@@ -149,14 +149,9 @@ local function migrate()
             old[k] = nil
         end
     end
-    -- item listings were once divided by their stack size, so the prices recorded for them are far too low
-    for _, r in pairs(SaibaSelloutDB.rulesets or {}) do
-        if r.priceHist and not r.priceEach then
-            for k in pairs(r.priceHist) do if type(k) == "string" then r.priceHist[k] = nil end end
-            r.priceEach = true
-        end
-    end
-    Logic.dropEmptyPrices(old.rulesets)
+    -- prices live in Going Rate; the ones saved here before it are dropped rather than handed over
+    old.priceHist = nil
+    for _, r in pairs(SaibaSelloutDB.rulesets or {}) do r.priceHist, r.priceEach = nil, nil end
 end
 
 -- The one auction price of an item away from a live check: the cheapest listing that is neither yours nor bait
@@ -793,7 +788,6 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
         startCategories()
         if ns.followBags then ns.followBags() end
         C_Timer.After(5, function() if ns.offerMailImport then ns.offerMailImport() end end)
-        C_Timer.After(6, function() if ns.offerPriceImport then ns.offerPriceImport() end end)
     elseif event == "MERCHANT_SHOW" then
         ns.merchantOpen, ns.openedAt.vendor = true, GetTime()
         snapshotBuyback()
@@ -878,9 +872,7 @@ SlashCmdList.GOINGFORASONG = function(input)
 end
 
 function ns.debugStatus()
-    local last = ns.lastPriceImport
-    print("|cff66ccffGoing for a Song:|r market " .. ns.ruleKey() .. "; last price import: "
-        .. (last and (last.market .. ": " .. last.result) or "none this session"))
+    print("|cff66ccffGoing for a Song:|r market " .. ns.ruleKey())
 end
 
 -- why the bag window will not open in combat: any secure frame inside it, or pinned to it, locks it

@@ -386,33 +386,6 @@ end
 
 Logic.auctionRecord = function() return ns.auctionLog() end
 
--- The prices this addon saw before Going Rate go over to it once per market, silently as they are a technical detail;
--- they are cleared only once Going Rate has taken them.
-local IMPORT_SOURCE = "GoingForASong"
-function ns.offerPriceImport()
-    for market, rules in pairs(SaibaSelloutDB.rulesets or {}) do
-        local hist = rules.priceHist
-        -- a ruleset key from before the ruleset was known names no market
-        if hist and next(hist) and not market:match("^Unknown ") then
-            local list = {}
-            for item, seen in pairs(hist) do
-                local prices = {}
-                for _, r in ipairs(seen) do prices[#prices + 1] = { seenAt = r.t, unitPrice = r.p } end
-                if #prices > 0 then list[#list + 1] = { item = item, prices = prices } end
-            end
-            local called, taken, why = pcall(GR.AddPrices, IMPORT_SOURCE, market, list, function(count, refused)
-                if count then rules.priceHist = nil end
-                ns.lastPriceImport = { market = market, result = count and (count .. " taken") or (refused or "refused") }
-            end, { silent = true })
-            if not called or taken == false then
-                ns.lastPriceImport = { market = market, result = tostring(called and why or taken) }
-            elseif not ns.lastPriceImport or ns.lastPriceImport.market ~= market then
-                ns.lastPriceImport = { market = market, result = "waiting for the player's answer" }
-            end
-        end
-    end
-end
-
 function ns.vendorPriceFor(name, itemID)
     local info = itemID or name
     if not info then return nil end

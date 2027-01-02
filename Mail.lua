@@ -13,6 +13,8 @@ local function rulesetFilter(key)
     return { ruleset = ruleset, faction = faction ~= "" and faction or nil }
 end
 
+ns.mailFilter = rulesetFilter
+
 -- why this item itself cannot be mailed right now, whoever gets it, or nil
 function ns.mailItemBlock(e)
     if ns.where() ~= "mail" then return "Open the mailbox to mail this item." end

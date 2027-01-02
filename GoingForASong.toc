@@ -30,6 +30,7 @@ Activity.lua
 PlaceList.lua
 Buy.lua
 Auctions.lua
+History.lua
 TopBar.lua
 Drop.lua
 Split.lua

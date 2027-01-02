@@ -438,5 +438,36 @@ do
     eq(B.freeLabel(mixed), "12 Slots Free + 4 profession", "a profession bag shows apart")
     eq(B.freeLabel(B.freeCounts({ { free = 5, family = 0 } })), "5 Slots Free", "plain bags alone read as before")
 end
+do
+    local ev = B.historyEvents({ me = "Me-PvP",
+        sold = { { t = 100, itemID = 5, name = "Broken Fang", count = 5, total = 85, back = 130 } },
+        posts = { { auctionId = 7, itemId = 9, itemName = "Copper Bar", quantity = 18, deposit = 60, postedAt = 200, character = "Me-PvP",
+            outcome = "sold", endedAt = 300, soldQuantity = 6, amountReceived = 1824 } },
+        purchases = { { purchaseId = 3, itemId = 11, itemName = "Silk Cloth", quantity = 10, totalPaid = 4900, purchasedAt = 50 } },
+        sent = { { sendRunId = "r1", sentAt = 250, recipientName = "Crawlersmith", moneyCopper = 5000,
+            attachments = { { itemId = 2589, quantity = 40 }, { itemId = 2592, quantity = 20 } } } },
+        received = { { receivedMailId = 4, senderName = "Mira", moneyCopper = 100, moneyTakenAt = 260,
+            attachments = { { itemId = 785, quantity = 2, takenAt = 261 }, { itemId = 786, quantity = 1 } } },
+            { receivedMailId = 5, auction = { kind = "sold" }, moneyCopper = 1824, moneyTakenAt = 310 } } })
+    local byType, ids = {}, {}
+    for _, e in ipairs(ev) do
+        byType[e.eventType] = (byType[e.eventType] or 0) + 1
+        eq(ids[e.eventId], nil, "each eventId once: " .. e.eventId)
+        ids[e.eventId] = true
+    end
+    eq(#ev, 10, "one event per item or amount of gold moved")
+    eq(byType.mailSent, 3, "a mail with two items and gold is three events")
+    eq(byType.vendorBoughtBack, 1, "a buyback is its own event")
+    eq(byType.mailTaken, 2, "only what was taken counts, and auction mail is left to the sale")
+    eq(ev[1].eventType .. ":" .. ev[1].money, "auctionSold:1824", "newest first, money coming in is positive")
+    local posted
+    for _, e in ipairs(ev) do if e.eventType == "auctionPosted" then posted = e end end
+    eq(posted.money .. ":" .. posted.characterKey .. ":" .. posted.place, "-60:Me-PvP:auction", "a post costs its deposit")
+    local rows = B.eventRows(ev, function() return "Thing", 1, 2 end, "mail")
+    eq(#rows, 5, "a place's History shows only that place")
+    local gold
+    for _, r in ipairs(rows) do if r.name == "Gold" and r.gold == -5000 then gold = r end end
+    eq(gold and gold.how .. ":" .. tostring(gold.count), "Mailed to Crawlersmith:nil", "gold alone is a line of its own")
+end
 if fails == 0 then print("ok") else
 print(fails .. " failures") os.exit(1) end
