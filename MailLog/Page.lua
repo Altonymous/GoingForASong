@@ -29,11 +29,14 @@ end
 
 local function entryRow(e)
     local _, icon, quality = ns.itemInfo(e.link or e.itemID or 0)
+    if not e.itemID and e.itemName then
+        _, _, quality, _, _, _, _, _, _, icon = C_Item.GetItemInfo(e.itemName)
+    end
     local who = e.own and (e.who .. " " .. DIM .. "(yours)|r") or e.who
     return {
         kind = "log",
         indent = 16,
-        icon = e.itemID and icon or (e.what == "Gold" and GOLD_ICON or LETTER),
+        icon = icon or (e.what == "Gold" and GOLD_ICON or LETTER),
         quality = quality or 1,
         link = e.link or false,
         itemID = e.itemID or false,
@@ -75,7 +78,7 @@ ns.mailPage = Board.new({
     emptyLine = "Mail you collect or send shows here.",
     cols = { vendor = true, profit = true },
     labels = { vendor = "Who", profit = "Gold" },
-    widths = { vendor = 170, profit = 130 },
+    widths = { vendor = 170, profit = 160 },
     entries = function()
         return B.entries(ns.myMail())
     end,

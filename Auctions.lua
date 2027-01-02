@@ -25,11 +25,39 @@ function Auctions.undercut(tiers, unitPrice)
     return below, units, low
 end
 
-function Auctions.timeLeft(a, now)
-    if not (a.postedAt and a.durationHours) then
-        return ""
+local LEFT_BANDS = { "under 30 minutes", "under 2 hours", "under 12 hours", "over 12 hours" }
+local seenEnds, seenBands = {}, {}
+
+function Auctions.readGameTimes(now)
+    local ah = C_AuctionHouse
+    if not (ah and ah.GetNumOwnedAuctions and ah.GetOwnedAuctionInfo) then
+        return
     end
-    local left = a.postedAt + a.durationHours * 3600 - now
+    for i = 1, ah.GetNumOwnedAuctions() or 0 do
+        local info = ah.GetOwnedAuctionInfo(i)
+        if info and info.auctionID then
+            if info.timeLeftSeconds then
+                seenEnds[info.auctionID] = now + info.timeLeftSeconds
+            elseif info.timeLeft then
+                seenBands[info.auctionID] = LEFT_BANDS[info.timeLeft + 1]
+            end
+        end
+    end
+end
+
+local function endsAt(a)
+    if a.auctionId and seenEnds[a.auctionId] then
+        return seenEnds[a.auctionId]
+    end
+    return a.postedAt and a.durationHours and a.postedAt + a.durationHours * 3600
+end
+
+function Auctions.timeLeft(a, now)
+    local ends = endsAt(a)
+    if not ends then
+        return a.auctionId and seenBands[a.auctionId] or "not known yet"
+    end
+    local left = ends - now
     if left <= 0 then
         return "ended or about to"
     end
@@ -48,7 +76,7 @@ end
 
 local function undercutCell(a, look)
     if not look then
-        return "|cff8898a8-|r"
+        return "|cff8898a8not checked|r"
     end
     local below, _, low = Auctions.undercut(look.tiers, a.unitPrice or 0)
     if below == 0 then
@@ -108,6 +136,9 @@ function Auctions.rows()
     local api = GR()
     local mine = api and api.GetMyAuctions() or {}
     local here, now = atAH(), time()
+    if here then
+        Auctions.readGameTimes(now)
+    end
     local out, under, worth, checked = {}, 0, 0, nil
     Auctions.nextUndercut = nil
     for _, a in ipairs(mine) do
@@ -264,6 +295,9 @@ function Auctions.build(pane)
         { count = true, vendor = true, ah = true, profit = true, unqueue = true }
     )
     list.labels = { count = "Qty", vendor = "Price each", ah = "Time left", profit = "Undercut", unqueue = "" }
+    list.tips = {
+        profit = "How far below you the cheapest other seller is. A tick means nobody is below you; not checked means no look yet.",
+    }
     list.source = Auctions.rows
     list.widths = { count = 40, vendor = 100, ah = 110, profit = 90, unqueue = 40 }
     Auctions.list = list

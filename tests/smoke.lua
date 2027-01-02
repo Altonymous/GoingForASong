@@ -195,6 +195,9 @@ function Frame.SetPoint(self, point, rel, relPoint, x, y)
     list[#list + 1] = { point = point, rel = rel, relPoint = relPoint, x = x, y = y }
     self.anchors = list
 end
+function Frame.SetWordWrap(self, on)
+    self.wrap = on
+end
 function Frame.ClearAllPoints(self)
     self.anchors = nil
 end
@@ -1731,6 +1734,26 @@ do
         D2 .. "mail is grouped by kind"
     )
     check(#data == 5, D2 .. "every group starts folded")
+    do
+        local seenIcons, distinct = {}, 0
+        for _, rec in ipairs(data) do
+            if rec.group and not seenIcons[rec.icon] then
+                seenIcons[rec.icon] = true
+                distinct = distinct + 1
+            end
+        end
+        check(distinct == 5, D2 .. "each group has its own icon, not all envelopes")
+        local oneLine = #(IB.list.rows or {}) > 0
+        for _, r in ipairs(IB.list.rows or {}) do
+            for _, cl in ipairs(r.cells or {}) do
+                oneLine = oneLine and rawget(cl.main, "wrap") == false
+            end
+        end
+        check(
+            IB.list.widths.profit >= 150 and oneLine,
+            D2 .. "Why and Amount stay on one line each, with room for the coins"
+        )
+    end
     check(
         IB.top.head:GetText() == ns.Icons.coins(9287) .. " and 1 item waiting"
             and IB.top.line:GetText() == "6 mails. 3 expire soon, the first in 1 day.",
@@ -2128,6 +2151,23 @@ do
         data[3].name:find("Cash on Delivery", 1, true) and data[3].name:find("not paid yet", 1, true),
         D2 .. "Cash on Delivery you sent says not paid yet"
     )
+    do
+        local realInfo = C_Item.GetItemInfo
+        C_Item.GetItemInfo = function(item)
+            if item == "Thick Leather" then
+                return "Thick Leather", nil, 1, nil, nil, nil, nil, nil, nil, 134257
+            end
+            return realInfo(item)
+        end
+        local sold
+        for _, r in ipairs(H.rows()) do
+            if (r.name or ""):find("Thick Leather", 1, true) then
+                sold = r
+            end
+        end
+        C_Item.GetItemInfo = realInfo
+        check(sold and sold.icon == 134257, D2 .. "an auction mail row shows the item's icon, not an envelope")
+    end
     check(
         data[4].cells.vendor == "Sold" and data[4].cells.profit == ns.Icons.gain(388120),
         D2 .. "a sale is a green gain"
@@ -4699,6 +4739,31 @@ do
     ns.db().guild.area = "gfas:guildinfo"
     G.update()
     check(G.infoText:IsShown() and G.infoText:GetText() == "Mats only, please.", "Info shows the tab's text")
+    check(not G.empty:IsShown() and not G.head:IsShown(), "Info says only its text: no Nothing here, no column headers")
+    local sideNames = {}
+    for _, b in ipairs(G.sideButtons) do
+        if b:IsShown() then
+            sideNames[#sideNames + 1] = rawget(b, "name") or "?"
+        end
+    end
+    local order = table.concat(sideNames, ",")
+    check(
+        order:find("Log,Money log,Info", 1, true)
+            and order:find("Info", 1, true) < (order:find("Categories", 1, true) or math.huge),
+        "the guild's Log, Money log and Info sit above Categories, not in it"
+    )
+    GetNumGuildBankTabs = function()
+        return 0
+    end
+    ns.db().guild.area = nil
+    G.update()
+    check(
+        G.empty:IsShown() and G.empty:GetText() == "No tabs bought yet." and not G.head:IsShown(),
+        "a guild with no tabs says so once, with no column headers"
+    )
+    GetNumGuildBankTabs = function()
+        return 1
+    end
     ns.db().guild.area = nil
     G.update()
     GetCursorInfo = function()
@@ -6563,20 +6628,21 @@ do
         )
         check(data[5] and data[5].group and data[5].folded and #data == 5, D2 .. "older days are folded")
         check(data[1].cells.profit == ns.Icons.gain(3800 - 50 - 600), D2 .. "each day shows its net")
+        check(data[1].icon == false, D2 .. "a day row has no envelope icon")
         check(
-            data[2].name:find("Iron Ore", 1, true)
-                and data[2].name:find("Arrow-Up", 1, true)
+            data[2].name:find("Iron Ore sold", 1, true)
+                and not data[2].name:find("Arrow", 1, true)
                 and data[2].cells.count == "x40"
                 and data[2].cells.profit == ns.Icons.gain(3800),
-            D2 .. "a sale has the out arrow, its count and a green gain"
+            D2 .. "a sale says sold, with its count and a green gain, no arrow"
         )
         check(
             data[3].name:find("Sage's Sash did not sell", 1, true) and data[3].cells.profit == ns.Icons.cost(50),
             D2 .. "an auction that did not sell costs its deposit"
         )
         check(
-            data[4].name:find("Arrow-Down", 1, true) and data[4].cells.profit == ns.Icons.cost(600),
-            D2 .. "a purchase has the in arrow and a red cost"
+            data[4].name:find(" bought", 1, true) and data[4].cells.profit == ns.Icons.cost(600),
+            D2 .. "a purchase says bought, with a red cost"
         )
         check(H.top.sums[1]:GetText() == "Sold  " .. ns.Icons.gain(3800), D2 .. "Sold total")
         check(H.top.sums[2]:GetText() == "Bought  " .. ns.Icons.cost(600), D2 .. "Bought total")
@@ -6633,6 +6699,14 @@ do
         "Auction: Buy opens on its start screen, not an empty results list"
     )
     do
+        local b = ns.buy.box
+        local _, rel, _, x = b:GetPoint(1)
+        check(
+            b:GetNumPoints() == 1 and b.hint:IsShown() and b.hint:GetText() ~= "" and rel == ns.buy.top and x == 0,
+            "Buy's search box starts at the left edge with a hint"
+        )
+    end
+    do
         local found = ns.buy.matchTypes("leath")
         check(
             found[1] == "Armor, Leather" and ns.buy.typeOf("Armor, Leather")[3] == 2,
@@ -6669,6 +6743,25 @@ do
                     == "ended or about to",
             "time left counts down from the post"
         )
+        do
+            local realAH = C_AuctionHouse
+            C_AuctionHouse = {
+                GetNumOwnedAuctions = function()
+                    return 2
+                end,
+                GetOwnedAuctionInfo = function(i)
+                    return i == 1 and { auctionID = 501, timeLeftSeconds = 7200 } or { auctionID = 502, timeLeft = 3 }
+                end,
+            }
+            ns.auctions.readGameTimes(1000)
+            C_AuctionHouse = realAH
+            check(
+                ns.auctions.timeLeft({ auctionId = 501 }, 1000 + 1800) == "about 1 hour"
+                    and ns.auctions.timeLeft({ auctionId = 502 }, 1000) == "over 12 hours"
+                    and ns.auctions.timeLeft({ auctionId = 503 }, 1000) == "not known yet",
+                "time left comes from the game's own auctions when Going Rate has no duration"
+            )
+        end
         local api = GoingRate.API
         local was = { api.GetMyAuctions, api.GetLatestListings }
         api.GetMyAuctions = function()
@@ -6697,6 +6790,19 @@ do
         check(rows[1].tipLine == "Lowest: " .. ns.Icons.coins(44), D .. "the lowest price is in the row tooltip")
         check(rows[1].icon ~= nil and rows[1].cells.vendor == ns.Icons.coins(47), D .. "item icon and coin prices")
         check(rows[1].button.icon == "cancel" and not rows[1].button.enabled, D .. "Cancel is an icon, greyed away")
+        do
+            local hit
+            for _, h in pairs(ns.auctions.list.headHits or {}) do
+                hit = hit or h
+            end
+            if hit then
+                hit:GetScript("OnEnter")(hit)
+            end
+            check(
+                hit and table.concat(tipLines, " "):find("A tick means nobody is below you", 1, true),
+                D .. "the Undercut header explains the tick and not checked"
+            )
+        end
         check(
             ahTop.head:GetText() == "1 auction up, worth " .. ns.Icons.coins(1786) .. " after the cut"
                 and ahTop.checked:GetText():find("1 of 1 undercut", 1, true),

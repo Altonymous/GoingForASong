@@ -33,6 +33,26 @@ function Win.drawRows(bags, list, rows, data, offset)
     return offset
 end
 
+local function headTip(t, c, fs, text)
+    t.headHits = t.headHits or {}
+    local hit = t.headHits[c]
+    if not hit then
+        hit = CreateFrame("Frame", nil, t.head)
+        hit:EnableMouse(true)
+        hit:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine(self.tip, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        hit:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
+        t.headHits[c] = hit
+    end
+    hit.tip = text
+    hit:SetAllPoints(fs)
+end
+
 function Api.drawInto(bags, t)
     local outer = bags.drawTarget
     bags.drawTarget = t
@@ -52,6 +72,10 @@ function Api.drawInto(bags, t)
                 fs:SetPoint("LEFT", t.head, "LEFT", x, 0)
                 fs:SetWidth(math.max(1, w - 8))
                 fs:SetText(w > 0 and (t.labels and t.labels[col[1]] or col[2]) or "")
+                local tip = t.tips and t.tips[col[1]]
+                if tip then
+                    headTip(t, c, fs, tip)
+                end
             end
         end
     end)
@@ -90,7 +114,12 @@ function Api.drawList(bags)
     local data = bags.data or {}
     bags.rows = bags.rows or {}
     bags.offset = Win.drawRows(bags, bags.list, bags.rows, data, bags.offset)
-    bags.empty:SetShown(#data == 0)
+    local note = bags.emptyNote and bags.emptyNote()
+    bags.empty:SetText(note or "Nothing here.")
+    bags.empty:SetShown(#data == 0 and note ~= false)
+    if bags.isGuild then
+        bags.head:SetShown(#data > 0)
+    end
     for _, t in ipairs(bags.targets or {}) do
         if t.data and t.list:IsVisible() then
             bags.drawInto(t)

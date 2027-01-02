@@ -31,7 +31,8 @@ local function hideLogParts(bags, r)
     r.name:SetAlpha(1)
 end
 
-local function sizeCell(cl, w, shown)
+local function sizeCell(cl, w, shown, oneLine)
+    cl.main:SetWordWrap(not oneLine)
     cl.main:ClearAllPoints()
     cl.sub:ClearAllPoints()
     cl.main:SetShown(shown)
@@ -177,7 +178,7 @@ local function fillLogCells(bags, r, rec, width)
         local col, cl = bags.COLS[c], r.cells[c]
         local w = bags.drawTarget and Win.colShown(bags, col) or Win.colW(bags, col, true)
         x = x - w
-        sizeCell(cl, w, w > 0)
+        sizeCell(cl, w, w > 0, true)
         cl.main:SetAlpha(1)
         local main, sub = logCellText(rec, col[1])
         setCell(cl, r, x, main, sub)
@@ -195,14 +196,19 @@ end
 function Win.fillLog(bags, r, rec, width)
     hideLogParts(bags, r)
     local x = fillLogCells(bags, r, rec, width)
-    r.icon:Show()
     r.icon:ClearAllPoints()
     r.icon:SetPoint("LEFT", r, "LEFT", 10 + (rec.indent or 0), 0)
-    r.icon:Set(rec.icon, rec.quality, 1)
-    r.icon.tex:SetDesaturated(false)
     r.name:Show()
     r.name:ClearAllPoints()
-    r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
+    if rec.icon == false then
+        r.icon:Hide()
+        r.name:SetPoint("LEFT", r, "LEFT", 10 + (rec.indent or 0), 0)
+    else
+        r.icon:Show()
+        r.icon:Set(rec.icon, rec.quality, 1)
+        r.icon.tex:SetDesaturated(false)
+        r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
+    end
     r.name:SetPoint("RIGHT", r, "LEFT", x - 6, 0)
     r.name:SetText(Win.qualityHex(rec.quality) .. (rec.name or "?") .. "|r" .. (rec.tag or ""))
 end

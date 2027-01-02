@@ -153,6 +153,14 @@ function ns.buildGuildBar(top, search, w)
     )
     place(tabBtn)
     ns.buildSwitch(top, w, "guild", place)
+    w.freeText:SetPoint("RIGHT", right, "LEFT", -10, 0)
+    w.freeText:SetWordWrap(false)
+    function w.emptyNote()
+        if ns.db().guild.area == "gfas:guildinfo" then
+            return false
+        end
+        return not w.offline and not w.viewing and numTabs() == 0 and "No tabs bought yet." or nil
+    end
     local f = w.frame
     local bar = Skin.slotBar(f)
     bar.slots = {}

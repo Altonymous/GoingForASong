@@ -2319,10 +2319,10 @@ GoingForASongGuildBank | 3 | Button |  | 60x26 | # | nil | TOPRIGHT,Frame:nil,TO
 GoingForASongGuildBank | 3 | Button |  | nilx26 | Name | nil | TOPLEFT,Frame:nil,TOPLEFT,10,0;TOPRIGHT,Frame:nil,TOPRIGHT,-60,0 | OnClick
 GoingForASongGuildBank | 3 | region |  | 24x24 | nil | 134400 | LEFT,Button:nil,LEFT,10,0 | 
 GoingForASongGuildBank | 3 | region |  | 24x24 | nil | 134400 | LEFT,Button:nil,LEFT,10,0 | 
+GoingForASongGuildBank | 3 | region |  | 24x24 | nil | 134400 | LEFT,Button:nil,LEFT,10,0 | 
+GoingForASongGuildBank | 3 | region |  | 24x24 | nil | 134400 | LEFT,Button:nil,LEFT,26,0 | 
 GoingForASongGuildBank | 3 | region |  | 24x24 | nil | Interface\Icons\INV_Misc_Bag_## | LEFT,Button:nil,LEFT,10,0 | 
 GoingForASongGuildBank | 3 | region |  | 24x24 | nil | Interface\Icons\INV_Misc_Coin_## | LEFT,Button:nil,LEFT,10,0 | 
-GoingForASongGuildBank | 3 | region |  | 24x24 | nil | Interface\Icons\INV_Misc_Coin_## | LEFT,Button:nil,LEFT,10,0 | 
-GoingForASongGuildBank | 3 | region |  | 24x24 | nil | Interface\Icons\INV_Misc_Note_## | LEFT,Button:nil,LEFT,10,0 | 
 GoingForASongGuildBank | 3 | region |  | 24x24 | nil | Interface\Icons\INV_Misc_Note_## | LEFT,Button:nil,LEFT,10,0 | 
 GoingForASongGuildBank | 3 | region |  | 24x24 | nil | Interface\Icons\INV_Scroll_## | LEFT,Button:nil,LEFT,10,0 | 
 GoingForASongGuildBank | 3 | region |  | 2xnil | nil | nil | TOPLEFT,nil,nil,nil,nil;BOTTOMLEFT,nil,nil,nil,nil | 
@@ -2345,20 +2345,20 @@ GoingForASongGuildBank | 3 | region |  | nilxnil |  | nil | RIGHT,Button:nil,RIG
 GoingForASongGuildBank | 3 | region |  | nilxnil |  | nil | RIGHT,Button:nil,RIGHT,-22,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil |  | nil | RIGHT,Button:nil,RIGHT,-22,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil |  | nil | RIGHT,Button:nil,RIGHT,-22,0 | 
-GoingForASongGuildBank | 3 | region |  | nilxnil |  | nil | RIGHT,Button:nil,RIGHT,-22,0 | 
-GoingForASongGuildBank | 3 | region |  | nilxnil |  | nil | RIGHT,Button:nil,RIGHT,-22,0 | 
+GoingForASongGuildBank | 3 | region |  | nilxnil | 1 | nil | RIGHT,Button:nil,RIGHT,-22,0 | 
+GoingForASongGuildBank | 3 | region |  | nilxnil | 1 | nil | RIGHT,Button:nil,RIGHT,-22,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | 1 | nil | RIGHT,Button:nil,RIGHT,-22,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | 1 | nil | RIGHT,Button:nil,RIGHT,-22,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | < | nil |  | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | All Items | nil | LEFT,region:nil,RIGHT,8,0;RIGHT,Button:nil,RIGHT,-34,0 | 
+GoingForASongGuildBank | 3 | region |  | nilxnil | Armor | nil | LEFT,Button:nil,LEFT,26,0;RIGHT,Button:nil,RIGHT,-34,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | Categories | nil | LEFT,Button:nil,LEFT,10,0;RIGHT,Button:nil,RIGHT,-34,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | Deposit money | nil | CENTER,nil,nil,nil,nil | 
-GoingForASongGuildBank | 3 | region |  | nilxnil | Info | nil | LEFT,region:nil,RIGHT,8,0;RIGHT,Button:nil,RIGHT,-34,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | Info | nil | LEFT,region:nil,RIGHT,8,0;RIGHT,Button:nil,RIGHT,-34,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | Log | nil | LEFT,region:nil,RIGHT,8,0;RIGHT,Button:nil,RIGHT,-34,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | Mats only, please. | nil | TOPLEFT,Frame:nil,TOPLEFT,14,-12;RIGHT,Frame:nil,RIGHT,-14,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | Miscellaneous | nil | LEFT,Button:nil,LEFT,10,0;RIGHT,Button:nil,RIGHT,-34,0 | 
-GoingForASongGuildBank | 3 | region |  | nilxnil | Money log | nil | LEFT,region:nil,RIGHT,8,0;RIGHT,Button:nil,RIGHT,-34,0 | 
+GoingForASongGuildBank | 3 | region |  | nilxnil | Miscellaneous | nil | LEFT,Button:nil,LEFT,10,0;RIGHT,Button:nil,RIGHT,-34,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | Money log | nil | LEFT,region:nil,RIGHT,8,0;RIGHT,Button:nil,RIGHT,-34,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | Nothing here. | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | Withdraw money | nil | CENTER,nil,nil,nil,nil | 

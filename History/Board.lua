@@ -5,7 +5,6 @@ local D = ns.HistoryDays
 local Board = {}
 ns.HistoryBoard = Board
 
-local LETTER = "Interface\\Icons\\INV_Letter_15"
 local DIM = "|cff8898a8"
 
 Board.ARROW = {
@@ -35,7 +34,7 @@ local function dayRow(h, day, now)
         group = true,
         folded = folded,
         key = day.key,
-        icon = LETTER,
+        icon = false,
         quality = 1,
         name = (folded and "+ " or "- ") .. day.name,
         tag = "  " .. DIM .. #day.entries .. "|r",

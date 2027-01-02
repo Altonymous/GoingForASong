@@ -13,6 +13,9 @@ BagLogic.TOP_ORDER = {
     "gfas:inbox",
     "gfas:mail",
     "gfas:history",
+    "gfas:guildlog",
+    "gfas:moneylog",
+    "gfas:guildinfo",
     "field_kit",
     "fishing",
     "professions",
@@ -24,9 +27,6 @@ BagLogic.TOP_ORDER = {
     "keys",
     "junk",
     "miscellaneous",
-    "gfas:guildlog",
-    "gfas:moneylog",
-    "gfas:guildinfo",
 }
 
 local function categoryTop(categories)

@@ -48,7 +48,7 @@ local function buildList(pane, box)
     holder:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", 0, 0)
     local list = ns.PlaceList.new(holder, "gfas:inbox", { vendor = true, profit = true, unqueue = true })
     list.labels = { vendor = "Why", profit = "Amount", unqueue = "" }
-    list.widths = { vendor = 160, profit = 90, unqueue = 96 }
+    list.widths = { vendor = 160, profit = 150, unqueue = 96 }
     list.source = function()
         return Inbox.rows(Inbox.filter:GetText() or "")
     end

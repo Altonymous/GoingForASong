@@ -11,11 +11,15 @@ local function buildBox(top)
     local box = Skin.textBox(top, 240, 60, 24)
     box:SetPoint("LEFT", Buy.listsBtn, "RIGHT", 6, 0)
     box.dumpName = "search"
+    box.hint = Skin.fs(box, 12, "dim", "LEFT")
+    box.hint:SetPoint("LEFT", box, "LEFT", 8, 0)
+    box.hint:SetText("Item name, then Enter")
     box:SetScript("OnEnterPressed", function(self)
         self:ClearFocus()
         Buy.search()
     end)
     box:SetScript("OnTextChanged", function(self, byUser)
+        self.hint:SetShown((self:GetText() or "") == "")
         if byUser and (self:GetText() or "") == "" then
             Buy.showStart()
         end
@@ -104,6 +108,12 @@ end
 function Buy.paintTop()
     local results = Buy.mode == "results"
     Buy.listsBtn:SetShown(results)
+    Buy.box:ClearAllPoints()
+    if results then
+        Buy.box:SetPoint("LEFT", Buy.listsBtn, "RIGHT", 6, 0)
+    else
+        Buy.box:SetPoint("LEFT", Buy.top, "LEFT", 0, 0)
+    end
     Buy.stopBtn:SetShown(Buy.running and true or false)
     Buy.saveBtn:SetShown(results and not Buy.groupTitle)
     if not results then

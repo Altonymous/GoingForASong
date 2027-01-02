@@ -223,6 +223,16 @@ function Inbox.letterRow(m, text)
     }
 end
 
+local GROUP_ICONS = {
+    sold = 133784,
+    unsold = "Interface\\Icons\\INV_Misc_Bag_07",
+    bought = "Interface\\Icons\\INV_Misc_Bag_08",
+    own = "Interface\\Icons\\Ability_Rogue_Sprint",
+    player = LETTER,
+    cod = "Interface\\Icons\\INV_Misc_Coin_01",
+    game = "Interface\\Icons\\INV_Misc_Note_01",
+}
+
 function Inbox.groupRow(g, here)
     local folded = Inbox.folded(g.key)
     local rec = {
@@ -230,7 +240,7 @@ function Inbox.groupRow(g, here)
         group = true,
         folded = folded,
         key = g.key,
-        icon = LETTER,
+        icon = GROUP_ICONS[g.key] or LETTER,
         quality = 1,
         name = (folded and "+ " or "- ") .. g.name,
         tag = "  |cff8898a8" .. #g.mails .. "|r",

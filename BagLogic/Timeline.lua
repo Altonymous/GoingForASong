@@ -210,7 +210,9 @@ local function wonEvents(add, m, loggedBids)
     for j, a in ipairs(m.attachments or {}) do
         if a.takenAt then
             local seller = m.auction.invoice and m.auction.invoice.otherPlayerName or nil
-            add(mailItemEvent(m, j, a, "auctionWon", "auction", j == 1 and paid > 0 and -paid or 0, seller))
+            local ev = mailItemEvent(m, j, a, "auctionWon", "auction", j == 1 and paid > 0 and -paid or 0, seller)
+            ev.price = j == 1 and m.auction.invoice and m.auction.invoice.bidCopper or nil
+            add(ev)
         end
     end
 end

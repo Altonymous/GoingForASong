@@ -139,7 +139,11 @@ Icons.LIST = {
         "Vendor",
         "Opens the Activity window on vendors: pinned items and buyback.",
     },
-    cancel = { I .. "INV_Misc_Bone_HumanSkull_01", "Cancel", "Cancels this auction. The item comes back by mail." },
+    cancel = {
+        "Interface\\RaidFrame\\ReadyCheck-NotReady",
+        "Cancel",
+        "Cancels this auction. The item comes back by mail.",
+    },
     copyLink = { I .. "INV_Misc_Note_06", "Copy Link", "Shows the addon's page link, ready to copy." },
 }
 

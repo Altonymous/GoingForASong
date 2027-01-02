@@ -106,6 +106,7 @@ local function auctionEntry(m, at)
         who = sold and "Sold" or "Did not sell",
         kind = sold and "sold" or "didNotSell",
         what = (a.itemName or "?") .. " x" .. (a.quantity or 1),
+        itemName = a.itemName,
         itemID = false,
         link = false,
         items = 0,

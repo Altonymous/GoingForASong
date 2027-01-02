@@ -839,6 +839,7 @@ do
         "auctionWon:0:600:receivedMail|11|1,bidPlaced:-1200:560:bid|4|1,bidPlaced:-900:550:bid|3|1",
         "a bid pays when placed, and the auction it wins pays nothing more"
     )
+    eq(bid[1].price, 900, "the won auction still carries what was paid, to show it")
     eq(B.EVENT_HOW.bidPlaced, "Bid placed", "a bid reads Bid placed")
 end
 if fails == 0 then
