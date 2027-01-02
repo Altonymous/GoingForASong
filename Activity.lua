@@ -713,26 +713,10 @@ function Activity.build()
     local f = CreateFrame("Frame", "GoingForASongActivity", host)
     Activity.frame = f
     f:SetFrameLevel((host:GetFrameLevel() or 1) + 5)
-    f:EnableMouse(true)
-    f:SetMovable(true)
-    f:SetResizable(true)
-    f:SetClampedToScreen(true)
-    if f.SetResizeBounds then
-        f:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H)
-    elseif f.SetMinResize then
-        f:SetMinResize(MIN_W, MIN_H)
-    end
-    f.bg = Skin.tex(f, "BACKGROUND", "bg")
-    f.bg:SetAllPoints()
-    Skin.border(f)
+    Skin.window(f, MIN_W, MIN_H, MAX_W, MAX_H)
     f:Hide()
 
-    local top = CreateFrame("Frame", nil, f)
-    top:SetPoint("TOPLEFT", 1, -1)
-    top:SetPoint("TOPRIGHT", -1, -1)
-    top:SetHeight(TOP_H)
-    top:EnableMouse(true)
-    top:RegisterForDrag("LeftButton", "RightButton")
+    local top = Skin.titleBar(f, TOP_H)
     top:SetScript("OnDragStart", titleDragStart)
     top:SetScript("OnDragStop", titleDragStop)
     local rule = Skin.tex(top, "BORDER", "border")
@@ -901,12 +885,7 @@ function Activity.build()
     edge:Hide()
     Activity.awayEdge = edge
 
-    local sizer = CreateFrame("Button", nil, f)
-    sizer:SetSize(16, 16)
-    sizer:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
-    sizer:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
-    sizer:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-    sizer:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    local sizer = Skin.sizeGrip(f)
     sizer:SetScript("OnMouseDown", function()
         if not locked() then
             f:StartSizing("BOTTOMRIGHT")

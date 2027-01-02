@@ -3955,29 +3955,13 @@ local function window(bags, kind)
         bags.frame = f
         f:SetFrameStrata("HIGH")
         f:SetToplevel(true)
-        f:EnableMouse(true)
-        f:SetMovable(true)
-        f:SetResizable(true)
-        f:SetClampedToScreen(true)
-        if f.SetResizeBounds then
-            f:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H)
-        elseif f.SetMinResize then
-            f:SetMinResize(MIN_W, MIN_H)
-        end
+        Skin.window(f, MIN_W, MIN_H, MAX_W, MAX_H)
         if UISpecialFrames then
             tinsert(UISpecialFrames, name)
         end
-        f.bg = Skin.tex(f, "BACKGROUND", "bg")
-        f.bg:SetAllPoints()
-        Skin.border(f)
         f:Hide()
 
-        local top = CreateFrame("Frame", nil, f)
-        top:SetPoint("TOPLEFT", 1, -1)
-        top:SetPoint("TOPRIGHT", -1, -1)
-        top:SetHeight(TOP_H)
-        top:EnableMouse(true)
-        top:RegisterForDrag("LeftButton", "RightButton")
+        local top = Skin.titleBar(f, TOP_H)
         top:SetScript("OnDragStart", function(_, button)
             if state().locked or bags.hosted then
                 return
@@ -4524,13 +4508,8 @@ local function window(bags, kind)
             end
         end
 
-        local sizer = CreateFrame("Button", nil, f)
+        local sizer = Skin.sizeGrip(f)
         bags.sizer = sizer
-        sizer:SetSize(16, 16)
-        sizer:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
-        sizer:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
-        sizer:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-        sizer:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
         sizer:SetScript("OnMouseDown", function()
             if not state().locked then
                 f:StartSizing("BOTTOMRIGHT")

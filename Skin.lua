@@ -433,6 +433,38 @@ function Skin.dialog(parent)
     return f
 end
 
+function Skin.window(f, minW, minH, maxW, maxH)
+    f:SetMovable(true)
+    f:SetResizable(true)
+    f:SetClampedToScreen(true)
+    if f.SetResizeBounds then
+        f:SetResizeBounds(minW, minH, maxW, maxH)
+    elseif f.SetMinResize then
+        f:SetMinResize(minW, minH)
+    end
+    f.bg = Skin.panel(f)
+end
+
+function Skin.titleBar(f, height)
+    local top = CreateFrame("Frame", nil, f)
+    top:SetPoint("TOPLEFT", 1, -1)
+    top:SetPoint("TOPRIGHT", -1, -1)
+    top:SetHeight(height)
+    top:EnableMouse(true)
+    top:RegisterForDrag("LeftButton", "RightButton")
+    return top
+end
+
+function Skin.sizeGrip(f)
+    local sizer = CreateFrame("Button", nil, f)
+    sizer:SetSize(16, 16)
+    sizer:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
+    sizer:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
+    sizer:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    sizer:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    return sizer
+end
+
 function Skin.repaint()
     for _, p in ipairs(painted) do
         setColor(p[1], p[2])
