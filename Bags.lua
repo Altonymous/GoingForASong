@@ -1,7 +1,6 @@
 local _, ns = ...
 local Logic, BagLogic, Skin = ns.Logic, ns.BagLogic, ns.Skin
 
--- Free slots per bag, for BagLogic.splitTargets.
 function ns.bagSpace()
     local list = {}
     for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
@@ -16,7 +15,6 @@ function ns.bagSpace()
     return list
 end
 
--- GetItemInfo's isCraftingReagent; an item not yet known is kept out of the reagent bag.
 function ns.isReagent(itemID)
     local getInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
     return getInfo and select(17, getInfo(itemID)) == true or false
@@ -24,8 +22,6 @@ end
 
 local rowOfButton = setmetatable({}, { __mode = "k" })
 
--- FojjiCore's Quick Disenchant lays a secure Alt+click button over the bag slot under the tooltip; it knows
--- nothing of Protect, so over a protected row it is hidden again. It only shows out of combat.
 local deState = {}
 local function guardQuickDE()
     local de = _G.FojjiCoreQuickDisenchant
@@ -57,7 +53,6 @@ local function guardQuickDE()
 end
 local deWatch = CreateFrame("Frame")
 deWatch:RegisterEvent("MODIFIER_STATE_CHANGED")
--- Fojji makes its button on the first Alt press, in the same event, so the check waits a frame.
 deWatch:SetScript("OnEvent", function(self)
     C_Timer.After(0, function()
         guardQuickDE()
@@ -71,11 +66,9 @@ function ns.claimRowFrame(f, r)
     rowOfButton[f] = r
 end
 
--- The bag window and the bank window are one design; window() builds either, kind "bags" or "bank".
 local function window(bags, kind)
     local isBank = kind == "bank"
     local isGuild = kind == "guild"
-    -- only your own bags act on items; the bank and the guild bank just hold them
     local hasActs = kind == "bags"
     if hasActs then
         ns.onProtectedClick = function(r, act)
@@ -142,8 +135,6 @@ local function window(bags, kind)
         box.tex:SetDesaturated(box.held or false)
     end
 
-    -- Only live slots have a cooldown to ask for: alts, saved banks and guild bank slots are no container slots.
-    -- Anything up to 1.5 s is the global cooldown, which would flash every row at each cast.
     local function paintCooldown(r, e)
         local cd = r.icon and r.icon.cd
         if not cd then
@@ -160,7 +151,6 @@ local function window(bags, kind)
         end
     end
     local ACT_W = #BagLogic.ACTIONS * (ACT_SIZE + ACT_GAP) + 10
-    -- the fourth field marks a column of the item lists only: History and the logs have no use for it
     local COLS = {
         { "tags", "Tags", 110, true },
         { "ilvl", "iLvl", 44, true },
@@ -171,11 +161,9 @@ local function window(bags, kind)
         { "profit", "Profit", 90 },
     }
     local HIDDEN_AT_FIRST = { req = true }
-    -- nothing can be done to an item while it is in the bank, so the bank has no Actions column
     if hasActs then
         COLS[#COLS + 1] = { "actions", "Actions", ACT_W }
     end
-    -- only the Activity panel's away lists show it, beside each queued item
     if hasActs then
         COLS[#COLS + 1] = { "unqueue", "", 150, true }
     end
@@ -212,19 +200,16 @@ local function window(bags, kind)
         d[kind] = d[kind] or {}
         local s = d[kind]
         s.collapsed = s.collapsed or {}
-        -- a pinned view used to be saved as the sidebar pick; it is the area now, and the pick is a category filter
         if s.selected and AREAS[s.selected] then
             s.area, s.selected = s.selected, nil
         end
         return s
     end
 
-    -- Actions is as wide as its buttons, so only the value columns resize; Name takes whatever is left.
     local COL_MIN, COL_MAX = 30, 240
     local function resizable(col)
         return col[1] ~= "actions"
     end
-    -- all: History and the logs use every column, as their columns mean other things there
     local function colHidden(key)
         local s = state()
         local h = s.hiddenCols and s.hiddenCols[key]
@@ -235,9 +220,7 @@ local function window(bags, kind)
     end
     bags.colHidden = colHidden
 
-    -- the narrowest each column's text still fits at; # needs room for "2 stacks" under its count
     local COL_FLOOR = { tags = 60, ilvl = 34, req = 34, count = 60, vendor = 64, ah = 72, profit = 72 }
-    -- room Name keeps for the icon, the category indent and about twenty letters before the value columns give way
     local NAME_ROOM = 230
     local squeeze = 1
     local function baseW(col, all)
@@ -266,7 +249,6 @@ local function window(bags, kind)
     end
     bags.colW = colW
 
-    -- a narrow window shrinks the value columns toward their floors before it cuts item names
     function bags.fitColumns(width, all)
         squeeze = 1
         if not width or width <= 0 then
@@ -287,7 +269,6 @@ local function window(bags, kind)
         end
     end
 
-    -- The Activity panel's place lists are drawn with Inventory's own rows; while one draws, drawTarget is that list.
     local drawTarget
     local function areaNow()
         return drawTarget and drawTarget.area or state().area
@@ -299,7 +280,6 @@ local function window(bags, kind)
         if not drawTarget.cols[col[1]] then
             return 0
         end
-        -- a list's own width for a column whose text runs longer there, such as Undercut
         local own = drawTarget.widths and drawTarget.widths[col[1]]
         if own then
             return own
@@ -310,7 +290,6 @@ local function window(bags, kind)
 
     function bags.readBank()
         bags.offline = ns.where() ~= "bank"
-        -- away from the banker, the bank as Syndicator last saw it
         if bags.offline then
             local items, free, total = ns.characterItems(nil, "bank")
             bags.known = items ~= nil
@@ -361,7 +340,6 @@ local function window(bags, kind)
         return Logic.loss(n)
     end
 
-    -- Protect asks how many only of an item that can stack.
     local function stackable(e)
         local most = C_Item.GetItemMaxStackSizeByID and C_Item.GetItemMaxStackSizeByID(e.itemID)
         return (most or 1) > 1
@@ -384,7 +362,6 @@ local function window(bags, kind)
             return (e.reqLevel or 0) > 1 and tostring(e.reqLevel) or "", ""
         end
         if key == "vendor" then
-            -- the repair is paid before posting, so it sits under the vendor price that profit is measured against
             local repair = e.damaged and e.repair and not e.bound and ("|cffff9933repair|r " .. Logic.money(e.repair))
                 or nil
             if not e.vendorUnit or e.vendorUnit == 0 then
@@ -433,7 +410,6 @@ local function window(bags, kind)
         return name
     end
 
-    -- another character's items, as Syndicator or a saved bank copy last saw them; nothing in them can be clicked
     local function readOther()
         local items, free, total = ns.characterItems(bags.viewing, kind)
         if not items then
@@ -466,7 +442,6 @@ local function window(bags, kind)
             local n = C_Container.GetContainerNumSlots(bag) or 0
             for slot = 1, n do
                 local e = ns.readSlot(bag, slot)
-                -- the Hearthstone has its own button in the top bar
                 if e and not (bags.hearthBtn and e.itemID == ns.hearthID()) then
                     out[#out + 1] = e
                 end
@@ -506,11 +481,9 @@ local function window(bags, kind)
         if box.cd.SetHideCountdownNumbers then
             box.cd:SetHideCountdownNumbers(false)
         end
-        -- the game sizes its countdown for 36 px action buttons, too big for a row icon
         local cdText = box.cd.GetCountdownFontString and box.cd:GetCountdownFontString()
         if cdText then
             cdText:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
-            -- the template's own anchor leaves smaller text left of and below the middle
             cdText:ClearAllPoints()
             cdText:SetPoint("CENTER", box.tex, "CENTER", 1, 0)
             cdText:SetJustifyH("CENTER")
@@ -533,7 +506,6 @@ local function window(bags, kind)
         return box
     end
 
-    -- rec: the list row, when it is one stack of a merged item; its queue is that stack's share.
     local function actionContext(e, rec)
         local d = db()
         local protected = d.ignore[e.itemID] ~= nil
@@ -565,12 +537,10 @@ local function window(bags, kind)
         }
     end
 
-    -- Protect holds for the whole item, so a stack row leaves it to its item's row.
     local function wholeOnly(key)
         return key == "protect"
     end
 
-    -- the amount a partly protected item holds, on its Protect button
     local amtOf = setmetatable({}, { __mode = "k" })
 
     local function paintAction(b, e, ctx)
@@ -581,7 +551,6 @@ local function window(bags, kind)
         b.enabled = enabled
         b:SetAlpha(enabled and 1 or 0.25)
         b.tex:SetDesaturated(not enabled)
-        -- a queued action dims its icon under a mark, so the mark reads at a glance
         local shade = queued and 0.35 or (rec or pressed) and 1 or 0.75
         paintRec(b, rec and not queued)
         b.tex:SetVertexColor(shade, shade, shade)
@@ -589,7 +558,6 @@ local function window(bags, kind)
         if queued then
             local always = queued == "always"
             b.mark:SetTexture(always and QUEUE_ALWAYS or QUEUE_ONCE)
-            -- the refresh arrows are yellow in the game's art; green ties them to the once tick
             b.mark:SetDesaturated(always)
             if always then
                 b.mark:SetVertexColor(0.35, 1, 0.45)
@@ -607,7 +575,6 @@ local function window(bags, kind)
         end
     end
 
-    -- another character's item: the buttons stay, greyed and blank, since none of them can act on it
     local function restAction(b)
         b.enabled = false
         b:SetAlpha(0.25)
@@ -621,7 +588,6 @@ local function window(bags, kind)
         end
     end
 
-    -- what can be mailed: all of it, less any protected amount
     local function mailFree(e)
         return math.max(0, (e.count or 1) - (Logic.partProtect(db(), e.itemID) or 0))
     end
@@ -709,7 +675,6 @@ local function window(bags, kind)
         b.tex:SetPoint("TOPLEFT", 1, -1)
         b.tex:SetPoint("BOTTOMRIGHT", -1, 1)
         if a.key == "protect" then
-            -- the shield has a see-through outline, so without a backing the pressed edge colour fills the button
             b.back = b:CreateTexture(nil, "BORDER", nil, 1)
             b.back:SetPoint("TOPLEFT", 1, -1)
             b.back:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -744,8 +709,6 @@ local function window(bags, kind)
         return b
     end
 
-    -- /gfas debug click: what a bag-slot button sees on a click, to find why a right-click at a merchant does not sell.
-    -- Hooked only once asked for, so normal play never runs extra code on the game's button.
     local clickHooked = setmetatable({}, { __mode = "k" })
     local function say(...)
         print("|cff66ccffGoing for a Song:|r", ...)
@@ -800,7 +763,6 @@ local function window(bags, kind)
         say("logging bag-slot clicks until /reload: right-click an item at the merchant")
     end
 
-    -- Ctrl+Shift+click sends the link straight to chat; Shift is the split and Ctrl the dressing room.
     local function linkClick()
         return IsControlKeyDown() and IsShiftKeyDown()
     end
@@ -809,10 +771,7 @@ local function window(bags, kind)
         ns.sendLink(link)
     end
 
-    -- The game's own bag-slot button, so clicks, drags and modified clicks behave exactly as in the bags.
-    -- One built in combat is tainted (using its item is then blocked), so rows made in a fight get theirs later.
     local function addSlot(r)
-        -- a guild bank slot is no container slot: its rows pick up and store through the guild bank's own calls
         if isGuild or r.slot or InCombatLockdown() then
             return
         end
@@ -821,7 +780,6 @@ local function window(bags, kind)
         btn:SetAllPoints(slot)
         btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         btn:RegisterForDrag("LeftButton")
-        -- Only methods on the template's parts: writing its fields taints it.
         for _, key in ipairs({
             "NormalTexture",
             "IconBorder",
@@ -841,12 +799,10 @@ local function window(bags, kind)
         if btn.newitemglowAnim then
             btn.newitemglowAnim:Stop()
         end
-        -- the row's own highlight spans every column, so the button lights that instead of just itself
         local hl = btn:GetHighlightTexture()
         if hl then
             hl:SetAlpha(0)
         end
-        -- the slot takes no middle-click itself, so it is passed on to the row (Middle-click protects)
         btn:HookScript("OnMouseUp", function(_, button)
             if button == "MiddleButton" then
                 bags.onRowClick(r, button)
@@ -867,7 +823,6 @@ local function window(bags, kind)
         end
         slot.btn = btn
         rowOfButton[btn] = r
-        -- the game opens its split popup in the click itself; the window's own Split box takes its place after it
         if hasActs then
             btn:HookScript("PostClick", function(self)
                 if ns.takeSplit and not linkClick() then
@@ -875,7 +830,6 @@ local function window(bags, kind)
                 end
             end)
         end
-        -- the game still takes Ctrl+Shift for its split popup on a stack, so that is closed again
         btn:HookScript("PostClick", function()
             if not (linkClick() and r.rec and r.rec.e) then
                 return
@@ -947,7 +901,6 @@ local function window(bags, kind)
                 bags.onRowClick(self, "LeftButton")
             end)
         else
-            -- in the Auction view the row takes the clicks from its bag slot (whose right-click would open the Sell tab)
             r:SetScript("OnDragStart", function(self)
                 local e = self.rec and self.rec.pick and self.rec.e
                 if e and not InCombatLockdown() then
@@ -1006,7 +959,6 @@ local function window(bags, kind)
             end
         end)
         r.slot, r.guard, r.fold, r.hdrArrow = false, false, false, false
-        -- the tooltip's owner is the row itself when the name is hovered
         rowOfButton[r] = r
         addSlot(r)
         return r
@@ -1017,12 +969,10 @@ local function window(bags, kind)
         return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("EllesmereUI")
     end
 
-    -- the art points left: a half turn points it right (folded), a quarter turn down (open)
     local function turnArrow(t, open)
         t:SetRotation(open and math.pi / 2 or math.pi)
     end
 
-    -- The sidebar's fold chevron, shared by every fold so they read as one control.
     local function chevron(btn, size, tip)
         btn.arrow, btn.text = false, false
         if euiArrow() then
@@ -1063,7 +1013,6 @@ local function window(bags, kind)
         return t
     end
 
-    -- Above the slot button and the Protect guard, which both cover the left of the row.
     local function foldFor(r)
         if r.fold then
             return r.fold
@@ -1071,7 +1020,6 @@ local function window(bags, kind)
         local f = CreateFrame("Button", nil, r)
         f:SetFrameLevel((r:GetFrameLevel() or 1) + 25)
         f.arrow, f.text = false, false
-        -- the sidebar's EllesmereUI arrow, so both folds look alike; without it, a plain + or -
         if euiArrow() then
             f.arrow = f:CreateTexture(nil, "OVERLAY")
             f.arrow:SetSize(12, 12)
@@ -1139,7 +1087,6 @@ local function window(bags, kind)
     end
     bags.logCell, bags.itemCell = logCell, cell
 
-    -- Buttons only some rows need (Buy back, Repair), made on first use and kept per row.
     local extras = setmetatable({}, { __mode = "k" })
 
     local function extraButton(r, field, w, onClick)
@@ -1162,7 +1109,6 @@ local function window(bags, kind)
         return extras[r].keepLine
     end
 
-    -- Protection for every character can be lifted here only or everywhere; anything else is lifted here at once.
     local function liftBox()
         if bags.liftBox then
             return bags.liftBox
@@ -1211,7 +1157,6 @@ local function window(bags, kind)
         return f
     end
 
-    -- Lifts the item's whole-item protection, asking where when it is protected for every character, then runs andThen.
     function bags.liftProtection(e, anchor, andThen)
         local d = db()
         local function lift(where)
@@ -1267,7 +1212,6 @@ local function window(bags, kind)
         f.info = Skin.fs(f, 11, "dim", "LEFT")
         f.info:SetPoint("TOPLEFT", lbl, "BOTTOMLEFT", 0, -14)
         f.info:SetWidth(286)
-        -- Where and how long belong to All alone, so they sit in a box of their own under it; an amount is kept here for good
         local box = CreateFrame("Frame", nil, f)
         box:SetPoint("TOPLEFT", f.info, "BOTTOMLEFT", 0, -10)
         box:SetPoint("RIGHT", f, "RIGHT", -12, 0)
@@ -1407,7 +1351,6 @@ local function window(bags, kind)
             end
             return nil
         end
-        -- All is today's whole-item Protect, which also covers what is picked up later; an amount leaves the rest free
         local function save(n, all)
             local d = db()
             if all and f.where == "some" and not next(f.some) then
@@ -1528,7 +1471,6 @@ local function window(bags, kind)
         local x = width
         for c = #COLS, 1, -1 do
             local col, cl = COLS[c], r.cells[c]
-            -- an Activity list picks its own columns; History and the logs use every column
             local w = drawTarget and colShown(col) or colW(col, true)
             x = x - w
             cl.main:ClearAllPoints()
@@ -1623,11 +1565,8 @@ local function window(bags, kind)
             and ns.dropSlot
             and ns.dropSlot()
             and not BagLogic.slotTakes(ns.dropSlot(), select(4, C_Item.GetItemInfoInstant(rec.e.itemID)))
-        -- an item with nothing spare above its protected amount is dimmed a little, but only where it could be sold,
-        -- posted or mailed: out in the world protection stops nothing, so a dimmed row would only look broken
         local canAct = ns.merchantOpen or ns.ahOpen or SignedSealedDelivered.API.IsMailboxOpen()
         local allKept = isItem and hasActs and canAct and (ctx.protected or (ctx.partProtect or 0) >= (ctx.held or 1))
-        -- a pass through protection, said yes to, makes the item this view's to act on until the pass ends
         local passed = isItem and ctx.override ~= nil and ("gfas:" .. ctx.override) == areaNow()
         if passed then
             allKept = false
@@ -1675,7 +1614,6 @@ local function window(bags, kind)
                     local b = extraButton(r, "unqueueBtn", colShown(col) - 8, function(it)
                         bags.unqueue(it, r.target and r.target.area)
                     end)
-                    -- queue controls work away, in their own blue, where everything else waits for the place
                     b.text:SetText("|cff8cbcffRemove from queue|r")
                     b:ClearAllPoints()
                     b:SetPoint("LEFT", r, "LEFT", x + 4, 0)
@@ -1697,13 +1635,11 @@ local function window(bags, kind)
             end
         end
         local indent = 10 + (rec.depth or 0) * 16
-        -- the icon lines up with the name in its group's header, past the fold mark
         if not bags.markW then
             bags.markProbe = bags.markProbe or Skin.fs(r, 14, "text", "LEFT")
             bags.markProbe:SetText("- ")
             bags.markProbe:Hide()
             local w = math.floor((bags.markProbe:GetStringWidth() or 0) + 0.5)
-            -- the font can still be loading on the first draw, which measures 0
             if w > 0 then
                 bags.markW = w
             end
@@ -1742,7 +1678,6 @@ local function window(bags, kind)
                 return info and info.isLocked
             end)
             r.icon.held = at.locked
-            -- how it binds goes under the name; protection is in the Tags column
             local shown = hasActs and not rec.stack
             local under = BagLogic.underLine(e)
             local mailTo = shown
@@ -1761,7 +1696,6 @@ local function window(bags, kind)
                 k:SetPoint("RIGHT", r, "LEFT", x - 6, 0)
                 k:SetText(under)
                 k:Show()
-                -- the mail line opens the picker again, to choose someone else
                 if mailTo then
                     extras[r] = extras[r] or {}
                     local hit = extras[r].mailHit
@@ -1796,14 +1730,12 @@ local function window(bags, kind)
                     .. (db().opts.repairFreshMins or 15)
                     .. " min old: scan the auction house|r"
             end
-            -- nothing spare to act on: the name goes grey as well, as dimming alone is easy to miss
             r.name:SetText((allKept and "|cff8a8a8a" or qualityHex(e.quality)) .. label .. "|r" .. tag)
             paintHeld(r.icon)
             if ns.placeGuard then
                 ns.placeGuard(r, x, ctx.protected, ctx.partProtect)
             end
             rec.pick = hasActs and areaNow() == "gfas:auction" or false
-            -- a saved copy's slots are not there to click
             if r.slot and (bags.offline or rec.pick) then
                 if not InCombatLockdown() then
                     r.slot:Hide()
@@ -1815,7 +1747,6 @@ local function window(bags, kind)
                 r.slot:SetID(at.bag)
                 r.slot.btn:SetID(at.slot)
                 r.slot:Show()
-                -- The template starts its button hidden.
                 r.slot.btn:Show()
             end
         else
@@ -1911,7 +1842,6 @@ local function window(bags, kind)
         if hasActs and area == "gfas:mail" and button == "RightButton" and ns.attachToCurrentMail then
             return ns.attachToCurrentMail(e)
         end
-        -- the Activity panel's Auto-Sell list has no action buttons: a click there takes the item off the list
         if
             row.target
             and area == "gfas:autosell"
@@ -1955,7 +1885,6 @@ local function window(bags, kind)
         end
     end
 
-    -- Middle-click: the whole item, protected or not, as the Protect button does for an item that does not stack
     function bags.toggleProtect(row)
         local e = row.rec and row.rec.e
         if not e then
@@ -1969,7 +1898,6 @@ local function window(bags, kind)
         bags.update()
     end
 
-    -- Alt+click queues what is recommended, once (left) or every visit (right), without selling or posting it there and then
     function bags.queueRecommended(row, button)
         local e = row.rec and row.rec.e
         if not e then
@@ -2029,7 +1957,6 @@ local function window(bags, kind)
                 return ns.openMailPick(e, from or row, button == "RightButton", mailFree(e))
             end
             Logic.addMailRecipient(d, e.itemID, guess, nil, false, true)
-            -- a guess is not the gamer's pick, so it never becomes every visit; only the picker can make it so
             Logic.setQueue(d, e.itemID, "mail", false)
             bags.update()
             return
@@ -2042,7 +1969,6 @@ local function window(bags, kind)
                 else
                     Logic.setOverride(d, e.itemID, act)
                 end
-                -- a pass through protection is for one go, so it queues once whichever button asked
                 bags.onAction(row, act, remove and button or "LeftButton", from)
             end)
         end
@@ -2060,14 +1986,11 @@ local function window(bags, kind)
             bags.update()
             return
         end
-        -- the item's row queues all of it, so any part queued by amount gives way
         d.queueAmt[e.itemID] = nil
         Logic.cycleQueue(d, e.itemID, act, button, e)
         bags.update()
     end
 
-    -- A right-click on a protected item at the auction house posts it next, as on any other item, once the gamer has
-    -- said yes to the pass through protection; the pass lasts until it posts or leaves the queue.
     function bags.postProtected(row)
         local rec = row.rec
         local e = rec and rec.e
@@ -2125,10 +2048,8 @@ local function window(bags, kind)
         return kind == "item"
     end
 
-    -- An item dropped on a Songbook category is filed there; it goes back to its bag slot, since only its category changes.
     function bags.fileDropped(b)
         local key = b.key
-        -- dropping an item on Protected or Auto-Sell puts it on that list, carried or not
         if hasActs and (key == "gfas:protected" or key == "gfas:autosell") then
             local kind, itemID, link = GetCursorInfo()
             if kind ~= "item" or not itemID then
@@ -2168,7 +2089,6 @@ local function window(bags, kind)
         end
         ClearCursor()
         local item = link or "the item"
-        -- Songbook files nothing into its catch-all, so a drop there, or on Reset Category, hands it back to Songbook's rules
         if (key == RESET_KEY or key == "miscellaneous") and api.RemoveItemCategory then
             api.RemoveItemCategory(itemID)
             ns.notice(("%s is filed automatically again."):format(item))
@@ -2231,7 +2151,6 @@ local function window(bags, kind)
             end
             local s = state()
             if self.isArea then
-                -- All Items again is the way back to every category
                 if (s.area == self.key and not self.key) or not db().opts.keepFilter then
                     s.selected = nil
                 end
@@ -2288,7 +2207,6 @@ local function window(bags, kind)
         end
         bags.sideTitle:SetShown(not rail)
         local picker = hasActs and not rail
-        -- with the View pick list, its four views leave the rows; the rail keeps them as icons
         function sideArea(key)
             if not hasActs then
                 return true
@@ -2306,7 +2224,6 @@ local function window(bags, kind)
                 isArea = true,
             }
         end
-        -- while an item is held every category shows, empty ones too, so any of them can take the drop
         local dragging = hasActs and filingDrag()
         local hideEmpty = db().opts.bagsHideEmpty and not dragging
         local s0 = state()
@@ -2390,7 +2307,6 @@ local function window(bags, kind)
                 b.on:SetShown(on)
                 b.bar:SetShown(on)
                 b.icon:SetTexture(it.icon or 134400)
-                -- only Interface\Icons art has the rim the crop trims; a full path such as the quest "!" does not
                 local framed = type(it.icon) ~= "string" or it.icon:find("Icons", 1, true)
                 if framed then
                     b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -2413,7 +2329,6 @@ local function window(bags, kind)
                 Skin.font(b.label, it.heading and 12 or 14, it.heading and "dim" or "text")
                 b.hl:SetAlpha(it.heading and 0 or 1)
                 b.count:ClearAllPoints()
-                -- every count keeps clear of the fold arrow's column, so they all line up
                 b.count:SetPoint("RIGHT", b, "RIGHT", -22, 0)
                 b.count:SetText(it.total)
                 b.fold:SetShown(it.kids and not rail or false)
@@ -2465,7 +2380,6 @@ local function window(bags, kind)
             end)
             bags.viewPick:SetPoint("TOPLEFT", bags.side, "TOPLEFT", 8, -28 - 4)
             local vp = bags.viewPick
-            -- the same arrow as the column's and the folds', not the list's own letter
             vp.arrow:Hide()
             vp.chev = Skin.arrow(vp, 12)
             vp.chev.region:SetPoint("RIGHT", vp, "RIGHT", -6, 0)
@@ -2484,7 +2398,6 @@ local function window(bags, kind)
                 name = c[2]
             end
         end
-        -- a place's own area shows by name, though the pick list does not offer it
         if not name then
             for _, n in ipairs(bags.tree or {}) do
                 if n.key == area then
@@ -2497,7 +2410,6 @@ local function window(bags, kind)
         bags.viewPick:Show()
     end
 
-    -- one toggle for every category with sub-categories: Collapse all while any is open, else Expand all
     local function parents()
         local out = {}
         local function walk(list)
@@ -2560,7 +2472,6 @@ local function window(bags, kind)
 
     local HISTORY_HEAD = { name = "Item", count = "Count", vendor = "How", ah = "When", profit = "Gold", actions = "" }
 
-    -- the guild bank's logs share History's columns
     local LOG_VIEWS = { ["gfas:history"] = true, ["gfas:guildlog"] = true, ["gfas:moneylog"] = true }
     local function inHistory()
         return LOG_VIEWS[state().area] or false
@@ -2580,7 +2491,6 @@ local function window(bags, kind)
         end
     end
 
-    -- Right-click a column header: show or hide the value columns, or put every column back as it started
     local HIDEABLE = {
         { "tags", "Tags" },
         { "ilvl", "iLvl" },
@@ -2654,8 +2564,6 @@ local function window(bags, kind)
 
     local HIST_GROUPS = { { "day", "Group: Day" }, { "category", "Group: Category" }, { "none", "Group: None" } }
 
-    -- Vendored history is this addon's own; auction and mail history belong to their libraries and stay
-    -- the new design's History, from the events where they are stored; place narrows it to one Activity view
     function bags.eventHistory(place, query)
         local s = state()
         local rows = BagLogic.eventRows(ns.historyEvents(), ns.itemInfo, place, query, Logic.matches)
@@ -2671,7 +2579,6 @@ local function window(bags, kind)
         d.bought = {}
     end
 
-    -- Group and Clear sit over the Actions header, which History leaves empty
     local function historyTools(head)
         local t = CreateFrame("Frame", nil, head)
         t:SetAllPoints()
@@ -2782,7 +2689,6 @@ local function window(bags, kind)
         return offset
     end
 
-    -- t: a list of the Activity panel ({ list, area, cols, data, scroll, empty }), drawn with Inventory's rows
     function bags.drawInto(t)
         local outer = drawTarget
         drawTarget = t
@@ -2790,7 +2696,6 @@ local function window(bags, kind)
         local ok, err = pcall(function()
             t.offset = drawRows(t.list, t.rows, t.data or {}, t.offset)
             if t.head then
-                -- the titles sit where fillRow puts each column's cells, counted from the right
                 t.heads = t.heads or {}
                 local x = t.list:GetWidth()
                 for c = #COLS, 1, -1 do
@@ -2853,7 +2758,6 @@ local function window(bags, kind)
         return Logic.netAH(ahUnit, db().opts)
     end
 
-    -- Skip leaves the item queued and moves posting on to the next one.
     function bags.skipNext()
         local e = bags.postNextE
         if not e then
@@ -2869,8 +2773,6 @@ local function window(bags, kind)
         return "|T" .. icon .. ":14:14:0:0|t " .. (BreakUpLargeNumbers and BreakUpLargeNumbers(quantity) or quantity)
     end
 
-    -- EllesmereUI keeps its own list of footer currencies per character, apart from the game's backpack tracking;
-    -- showing that list keeps the two windows alike until the customization panel picks them.
     local function euiCurrencies()
         local eui = _G.EllesmereUI
         local order = eui and eui.CharData and eui.CharData("bagCurrency")
@@ -2917,7 +2819,6 @@ local function window(bags, kind)
         if bags.viewing then
             money = ns.characterMoney(bags.viewing, kind)
         end
-        -- the bank's gold is the character's, already in the bag window's footer
         if money and not isBank then
             bags.money:SetText(GetCoinTextureString and GetCoinTextureString(money) or Logic.money(money))
         else
@@ -3006,7 +2907,6 @@ local function window(bags, kind)
             for _, def in ipairs(TIP_ROWS) do
                 y = y - 17
                 if def[3] then
-                    -- a total sits under a rule, as in the mockup
                     y = y - 6
                     local rule = Skin.tex(tip, "BORDER", "border")
                     rule:SetHeight(1)
@@ -3081,8 +2981,6 @@ local function window(bags, kind)
         tip:Show()
     end
 
-    -- Counted straight from the bags, not through readSlot, so items whose info has not loaded yet still count
-    -- and do not turn up later as gains.
     function bags.trackRecent()
         local held = {}
         local first, last = ns.bagRange()
@@ -3148,8 +3046,6 @@ local function window(bags, kind)
         }) do
             views[#views + 1] = v
         end
-        -- both stay in the sidebar away from the auction house and the vendor, so the recommendations can be read anywhere;
-        -- fully protected items are listed too, dimmed and behind the confirm, so one just bought back does not vanish
         if not bags.offline then
             local sellable = {}
             for _, e in ipairs(entries) do
@@ -3168,7 +3064,6 @@ local function window(bags, kind)
             end
             views[#views + 1] = { key = "gfas:vendor", name = "Vendor", icon = 133785, items = sellable }
         end
-        -- the Mail view is for a mailbox visit only, as sending needs the mailbox open
         if not bags.offline and hasActs and ns.where() == "mail" then
             local mailable = {}
             for _, e in ipairs(entries) do
@@ -3196,7 +3091,6 @@ local function window(bags, kind)
                 name = "Queued for Auction",
                 has = function(e)
                     local c = actionContext(e)
-                    -- a protected item joins only with a pass the gamer said yes to
                     if c.protected and c.override ~= "auction" then
                         return false
                     end
@@ -3309,8 +3203,6 @@ local function window(bags, kind)
         return BagLogic.sections(pool, bags.tree, selected, matches, sectionOpts(), mailDefs(bags.mailGroups))
     end
 
-    -- what an Activity panel list shows: the place's view, whole, whatever Inventory is filtered to
-    -- away, each place's list is what is queued for it there
     local function awayData(area, allEntries)
         local d = db()
         local defs
@@ -3339,7 +3231,6 @@ local function window(bags, kind)
             return t.source()
         end
         local area = t.area
-        -- the inbox is the mail as last seen, at a mailbox or away
         if area == "gfas:inbox" then
             return ns.inboxRows("")
         end
@@ -3369,7 +3260,6 @@ local function window(bags, kind)
         return data
     end
 
-    -- what can be mailed of an item, one row for all its stacks, above any protected amount
     function bags.mailRows()
         local rows, seen = {}, {}
         for _, e in ipairs(ns.entries or {}) do
@@ -3389,8 +3279,6 @@ local function window(bags, kind)
         bags.skipped, bags.posted, bags.chosenNext, bags.done = {}, 0, nil, {}
     end
 
-    -- The auction house shows Inventory's Auction view for the visit, and leaving gives back the view from before,
-    -- unless another view was picked during the visit. Called at the start of a redraw, which then draws the view.
     function bags.showAuctionView()
         local s = state()
         if s.area == "gfas:auction" then
@@ -3429,7 +3317,6 @@ local function window(bags, kind)
         return state()
     end
 
-    -- The merchant's buyback list in a panel beside the window, where the post panel sits at the auction house.
     local BB_ROW, BB_PAD = 34, 10
 
     local function buybackPanel()
@@ -3523,7 +3410,6 @@ local function window(bags, kind)
         local p = buybackPanel()
         local list = ns.readBuyback()
         p.count:SetText(#list == 1 and "1 item" or (#list .. " items"))
-        -- the game adds each sale at the end, so the newest is drawn first
         local n = 0
         for i = #list, 1, -1 do
             n = n + 1
@@ -3552,8 +3438,6 @@ local function window(bags, kind)
         p:Show()
     end
 
-    -- The Cheapest view: the bag stacks to destroy first, top row first, laid over the item list. Only plain bags, since
-    -- destroying from the reagent bag or a profession bag frees none of the room you need.
     local MR_HEAD, MR_FOOT = 34, 34
 
     local function plainStacks()
@@ -3854,7 +3738,6 @@ local function window(bags, kind)
     end
 
     function bags.update()
-        -- protecting or unprotecting a grey at a merchant changes whether the game's Sell All Junk may be pressed
         if ns.holdJunkButton then
             ns.holdJunkButton()
         end
@@ -3877,14 +3760,12 @@ local function window(bags, kind)
         if s.selected and not BagLogic.find(bags.tree, s.selected) then
             s.selected = nil
         end
-        -- an area that has gone (Auction once the auction house closes) falls back to All Items
         if s.area and not BagLogic.find(bags.tree, s.area) then
             s.area = nil
         end
         local allEntries = entries
         entries = BagLogic.inArea(entries, bags.tree, s.area)
         bags.catCounts = BagLogic.counts(entries, bags.tree)
-        -- a filter the view has nothing in would leave an empty list with no way back on screen
         if s.selected and (bags.catCounts[s.selected] or 0) == 0 then
             s.selected = nil
         end
@@ -3899,7 +3780,6 @@ local function window(bags, kind)
         local act = bags.footFilter
         local matches = search
         if act then
-            -- The filter keeps the rows it started with, so acting on one does not pull it out from under the mouse.
             if not bags.footSet then
                 bags.footSet = {}
                 for _, e in ipairs(entries) do
@@ -3912,7 +3792,6 @@ local function window(bags, kind)
                 return (not search or search(e)) and bags.footSet[e.link or e.itemID]
             end
         end
-        -- the post panel works through the whole queue in the Sell list's order
         if hasActs and BagLogic.find(bags.tree, "gfas:auction") then
             local auctionPool = BagLogic.inArea(allEntries, bags.tree, "gfas:auction")
             local _, order = BagLogic.sections(auctionPool, bags.tree, nil, nil, {
@@ -3943,7 +3822,6 @@ local function window(bags, kind)
             end
             BagLogic.sortHistory(bags.data, s.histSort, s.histDesc)
         elseif s.area == "gfas:auction" and hasActs then
-            -- the list Post works through: Queued, then Recommended and Other Auctionable Items
             bags.data = BagLogic.sections(entries, bags.tree, s.selected, matches, {
                 hideEmpty = true,
                 collapsed = s.collapsed,
@@ -3959,7 +3837,6 @@ local function window(bags, kind)
                 sortKey = s.sortKey,
                 descending = s.descending,
             })
-            -- the lists hold items you are not carrying too, which can only be seen and taken off here
             if (s.area == "gfas:protected" or s.area == "gfas:autosell") and hasActs and not bags.offline then
                 local carried = {}
                 for _, e in ipairs(allEntries) do
@@ -4011,7 +3888,6 @@ local function window(bags, kind)
                 bags.freeCounts and BagLogic.freeLabel(bags.freeCounts)
                     or BagLogic.allBagsLabel(bags.free .. " Slots Free")
             )
-            -- these work on your own bags, not the ones being looked at
             for _, b in ipairs({ bags.sortBtn or false, bags.bagBtn or false, bags.keyBtn or false }) do
                 if b then
                     ns.restButton(b, bags.offline)
@@ -4057,7 +3933,6 @@ local function window(bags, kind)
         end
     end
 
-    -- The default spot, bottom right, held by its top-left corner as a saved one is, so a new scale keeps that corner.
     local function defaultPos(scale)
         local size = state().size
         if not hasActs then
@@ -4139,7 +4014,6 @@ local function window(bags, kind)
         top:SetPoint("TOPRIGHT", -1, -1)
         top:SetHeight(TOP_H)
         top:EnableMouse(true)
-        -- the right button only matters to the Activity panel, which decides whether Inventory moves
         top:RegisterForDrag("LeftButton", "RightButton")
         top:SetScript("OnDragStart", function(_, button)
             if state().locked or bags.hosted then
@@ -4171,7 +4045,6 @@ local function window(bags, kind)
         line:SetPoint("BOTTOMRIGHT")
         line:SetHeight(1)
         bags.titleText = Skin.fs(top, 20, "text", "LEFT")
-        -- the sidebar starts 1 px in and its text 10 px past that; the bigger title font's own lead-in takes 1 more
         bags.titleText:SetPoint("LEFT", top, "LEFT", 10, 0)
         bags.freeText = Skin.fs(top, 16, "dim", "LEFT")
         bags.freeText:SetPoint("LEFT", bags.titleText, "RIGHT", 10, 0)
@@ -4201,7 +4074,6 @@ local function window(bags, kind)
             f:Hide()
         end)
 
-        -- drawn as EllesmereUI's own search box: a dark field under a one-pixel grey edge
         local search = CreateFrame("EditBox", nil, top)
         search:SetSize(200, 32)
         search:SetPoint("RIGHT", close, "LEFT", -14, 0)
@@ -4231,7 +4103,6 @@ local function window(bags, kind)
         search.hint:SetPoint("LEFT", search, "LEFT", 8, 0)
         search.hint:SetText("Search...")
         search.hint:SetTextColor(0.4, 0.4, 0.4)
-        -- a clear X shown while typing or holding text: EllesmereUI's plain "x" under its skin, else the game's own
         local clear = CreateFrame("Button", nil, search)
         if euiClose then
             clear:SetSize(22, 22)
@@ -4328,7 +4199,6 @@ local function window(bags, kind)
         local chev = CreateFrame("Button", nil, side)
         bags.chevronButton = chev
         chev.arrow = false
-        -- EllesmereUI's own 12 px sidebar arrow, turned round while folded; without it, a plain < or >
         if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("EllesmereUI") then
             chev:SetSize(12, 12)
             chev.arrow = chev:CreateTexture(nil, "OVERLAY")
@@ -4359,7 +4229,6 @@ local function window(bags, kind)
             s.rail = not s.rail or nil
             bags.update()
         end)
-        -- More categories above or below: a fade with an arrow at that edge, which scrolls on a click.
         local function hint(up)
             local h = CreateFrame("Button", nil, side)
             h:SetHeight(18)
@@ -4409,7 +4278,6 @@ local function window(bags, kind)
         bags.main = main
         main:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0)
         main:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, FOOT_H + 1)
-        -- Queued for Auction stays under the column headers while the list scrolls under it
         local head = CreateFrame("Frame", nil, main)
         head:SetPoint("TOPLEFT")
         head:SetPoint("TOPRIGHT")
@@ -4431,7 +4299,6 @@ local function window(bags, kind)
                     return bags.columnMenu(self)
                 end
                 local s = state()
-                -- History keeps its own sort: its columns mean other things
                 local kf, df = "sortKey", "descending"
                 if inHistory() then
                     kf, df = "histSort", "histDesc"
@@ -4469,14 +4336,12 @@ local function window(bags, kind)
             nameHead:SetPoint("TOPRIGHT", head, "TOPRIGHT", -x, 0)
         end
         bags.layoutHead = layoutHead
-        -- the grip sits on a column's left edge: values are right-aligned, so that is the edge that moves
         local function grip(b, col)
             local g = CreateFrame("Button", nil, b)
             g:SetWidth(14)
             g:SetPoint("TOPLEFT", b, "TOPLEFT", -7, 0)
             g:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", -7, 0)
             g:SetFrameLevel((b:GetFrameLevel() or 1) + 2)
-            -- a faint rule always marks the edge, so there is something to aim at; it brightens under the mouse
             g.rule = g:CreateTexture(nil, "ARTWORK")
             g.rule:SetWidth(1)
             g.rule:SetPoint("TOP", 0, -5)
@@ -4573,7 +4438,6 @@ local function window(bags, kind)
         local lockHl = lock:CreateTexture(nil, "HIGHLIGHT")
         lockHl:SetAllPoints()
         lockHl:SetColorTexture(1, 1, 1, 0.15)
-        -- drawn like the Protect button: pressed when locked
         local function paintLock()
             local on = state().locked
             local shade = on and 1 or 0.6
@@ -4601,7 +4465,6 @@ local function window(bags, kind)
         end)
         paintLock()
         if hasActs then
-            -- the new design's way to History, which leaves the sidebar
             local hist = Skin.button(foot, "History", 64, 22, 12)
             hist:SetPoint("RIGHT", foot, "RIGHT", -24, 0)
             hist.on = Skin.tex(hist, "BORDER", "tabOn")
@@ -4741,7 +4604,6 @@ local function window(bags, kind)
             end
         end)
         f:SetScript("OnHide", function()
-            -- a closed window opens again on the character playing, not the one last looked at
             bags.viewing = nil
             if bags.protectBox then
                 bags.protectBox:Hide()
@@ -4832,7 +4694,6 @@ local function window(bags, kind)
                 return
             end
             if GATHERED[event] then
-                -- item info arrives one item at a time, so the redraws are gathered up
                 if bags.pending then
                     return
                 end
@@ -4852,7 +4713,6 @@ local function window(bags, kind)
         place(f)
     end
 
-    -- GF-10: a bag key in combat sometimes leaves the window shut; this records what each toggle did, for checks to read.
     local toggles = { count = 0 }
 
     function bags.toggle()
@@ -4881,7 +4741,6 @@ local function window(bags, kind)
             }
         end
 
-        -- How Cheapest values the stack in one bag slot, line by line, for checking the numbers against the game.
         function GoingForASongDebug.worthOf(bag, slot)
             if type(bag) ~= "number" or type(slot) ~= "number" then
                 return nil
@@ -4894,7 +4753,6 @@ local function window(bags, kind)
         end
     end
 
-    -- the saved spot is in the window's own scale, so it is converted to keep the top-left corner where it was
     function bags.applyScale()
         local f = bags.frame
         if not f or bags.hosted then
@@ -4910,7 +4768,6 @@ local function window(bags, kind)
         place(f)
     end
 
-    -- Inside the Activity panel the window fills its tab: the panel already carries the scale and the size
     function bags.hostIn(pane)
         local f = bags.frame
         if not f then
@@ -4928,8 +4785,6 @@ local function window(bags, kind)
     end
 
     local SMALL_W = 1860
-    -- Inventory beside the Activity panel. The first time on a screen too narrow for both panels at full size,
-    -- Inventory opens compact: 600 x 560, the sidebar as a rail, only Item, Vendor, Auction and Actions.
     function bags.applyLayout()
         local f = bags.frame
         if not (hasActs and f) then
@@ -4982,7 +4837,6 @@ recentWatch:SetScript("OnEvent", function()
     bags.trackRecent()
 end)
 
--- What the bag window was showing and why, for a check that cannot see the screen. itemID is optional.
 function ns.viewState(itemID)
     local d = ns.db()
     local s = d.bags or {}
@@ -5001,7 +4855,6 @@ function ns.viewState(itemID)
         return out
     end
     out.itemID = itemID
-    -- an amount kept back leaves the rest to sell and post, so only a whole-item protection counts as protected
     out.protected = d.ignore[itemID] ~= nil
     local keep = not out.protected and (d.keep[itemID] or 0) > 0 and d.keep[itemID] or nil
     out.keep = keep
