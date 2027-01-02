@@ -157,11 +157,15 @@ function Buy.paintPanel()
             Buy.order = { kind = "item", auctionId = l.auctionId, minBid = l.minBid or 0 }
             buyOn = l.buyoutAmount ~= nil
             bidOn = true
-            if not p.bid:HasFocus() then p.bid:SetText(tostring(math.ceil((l.minBid or 0) / 10000))) end
+            if Buy.bidFor ~= l.auctionId then
+                Buy.bidFor = l.auctionId
+                Buy.setBid(l.minBid or 0)
+            end
         end
     end
     p.info:SetText(table.concat(lines, "\n"))
     p.bid:SetShown(not commodity)
+    for _, st in ipairs(p.coins) do st:SetOn(here and bidOn) end
     p.bidLabel:SetShown(not commodity)
     p.bidBtn:SetShown(not commodity)
     greyed(p.buyBtn, buyOn, not here and AT_AH or nil)
@@ -179,10 +183,22 @@ function Buy.buyNow()
     else GR().BuyAuction(o.auctionId, done) end
 end
 
+function Buy.setBid(copper)
+    local c = Buy.panel.coins
+    c[1]:SetValue(math.floor(copper / 10000), true)
+    c[2]:SetValue(math.floor(copper % 10000 / 100), true)
+    c[3]:SetValue(copper % 100, true)
+end
+
+function Buy.bidAmount()
+    local c = Buy.panel.coins
+    return c[1].GetValue() * 10000 + c[2].GetValue() * 100 + c[3].GetValue()
+end
+
 function Buy.bidNow()
     local o = Buy.order
     if not (o and o.kind == "item" and atAH()) then return end
-    local amount = math.floor((tonumber(Buy.panel.bid:GetText()) or 0) * 10000)
+    local amount = Buy.bidAmount()
     if amount < o.minBid then return ns.notice("The lowest bid is " .. Logic.money(o.minBid) .. ".") end
     GR().PlaceBid(o.auctionId, amount, function(ok, message)
         ns.notice(ok and "Bid placed. If you win, it arrives by mail." or (message or "The auction house said no."))
@@ -264,12 +280,24 @@ function Buy.build(pane)
     tipped(p.buyBtn, "Buy")
     p.bidLabel = Skin.fs(p, 12, "dim", "LEFT")
     p.bidLabel:SetPoint("TOPLEFT", p.buyBtn, "BOTTOMLEFT", 0, -14)
-    p.bidLabel:SetText("Or bid, in gold")
-    p.bid = Skin.editBox(p, 80, 7, 22)
-    p.bid:SetNumeric(false)
-    p.bid:SetPoint("LEFT", p.bidLabel, "RIGHT", 10, 0)
+    p.bidLabel:SetText("Or bid")
+    -- one stepper per coin, so the mouse wheel steps gold, silver or copper
+    p.bid = CreateFrame("Frame", nil, p)
+    p.bid:SetPoint("TOPLEFT", p.bidLabel, "BOTTOMLEFT", 0, -6)
+    p.bid:SetSize(PANEL_W - 36, 22)
+    p.coins = {}
+    local prev
+    for i, c in ipairs({ { "g", 99999, "|cffffd100g|r" }, { "s", 99, "|cffc7c7cfs|r" }, { "c", 99, "|cffeda55fc|r" } }) do
+        local st = Skin.stepper(p.bid, i == 1 and 54 or 30, 0, c[2])
+        if prev then st:SetPoint("LEFT", prev, "RIGHT", 14, 0) else st:SetPoint("LEFT", p.bid, "LEFT", 0, 0) end
+        local u = Skin.fs(p.bid, 12, "text", "LEFT")
+        u:SetPoint("LEFT", st, "RIGHT", 2, 0)
+        u:SetText(c[3])
+        p.coins[i] = st
+        prev = u
+    end
     p.bidBtn = Skin.button(p, "Bid", PANEL_W - 36, 26, 13)
-    p.bidBtn:SetPoint("TOPLEFT", p.bidLabel, "BOTTOMLEFT", 0, -10)
+    p.bidBtn:SetPoint("TOPLEFT", p.bid, "BOTTOMLEFT", 0, -10)
     p.bidBtn:SetScript("OnClick", function(self) if self.enabled then Buy.bidNow() end end)
     tipped(p.bidBtn, "Bid")
     p.note = Skin.fs(p, 11, "dim", "LEFT")

@@ -187,6 +187,9 @@ local function areaNow() return drawTarget and drawTarget.area or state().area e
 local function colShown(col)
     if not drawTarget then return colW(col) end
     if not drawTarget.cols[col[1]] then return 0 end
+    -- a list's own width for a column whose text runs longer there, such as Undercut
+    local own = drawTarget.widths and drawTarget.widths[col[1]]
+    if own then return own end
     local saved = resizable(col) and state().colWidths and state().colWidths[col[1]]
     return saved or col[3]
 end

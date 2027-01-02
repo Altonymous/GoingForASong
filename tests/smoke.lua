@@ -3522,7 +3522,8 @@ do
         B.update()
         local rows = ns.auctions.list.data or {}
         check(#rows == 1 and rows[1].cells.profit[1]:find("3 listings, 45 units below") and rows[1].button.label == "Cancel" and not rows[1].button.enabled
-            and ns.auctions.bar.text.text == "1 of 1 auctions undercut" and ns.auctions.bar.check.alpha == 0.45,
+            and ns.auctions.bar.text.text == "1 of 1 auctions undercut" and ns.auctions.bar.check.alpha == 0.45
+            and ns.auctions.list.heads and ns.auctions.list.heads[7] and ns.auctions.list.heads[7].w == 222,
             "Auction: Auctions lists yours with time left and undercut, Cancel and Check undercuts greyed away")
         api.GetMyAuctions, api.GetLatestListings = was[1], was[2]
         local whereWas, searchWas, listWas = ns.where, api.Search, api.GetListings
@@ -3539,6 +3540,9 @@ do
         ns.buy.panel.qty:SetValue(20)
         check(ns.buy.order and ns.buy.order.kind == "commodity" and ns.buy.order.quantity == 20 and ns.buy.order.top == 52 and ns.buy.panel.buyBtn.alpha == 1,
             "picking one reads its listings, and Buy is ready for 20 at up to 52c each")
+        ns.buy.setBid(12345)
+        check(ns.buy.bidAmount() == 12345 and ns.buy.panel.coins[1].eb.text == "1" and ns.buy.panel.coins[2].eb.text == "23"
+            and ns.buy.panel.coins[3].eb.text == "45", "a bid is three coin steppers: gold, silver and copper")
         ns.where, api.Search, api.GetListings = whereWas, searchWas, listWas
         A.state().sections.auction = "Buy"
     end

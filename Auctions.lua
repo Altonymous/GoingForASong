@@ -122,6 +122,8 @@ function Auctions.build(pane)
     local list = ns.PlaceList.new(holder, "gfas:auctions", { count = true, vendor = true, ah = true, profit = true, unqueue = true })
     list.labels = { count = "Quantity", vendor = "Price each", ah = "Time left", profit = "Undercut", unqueue = "" }
     list.source = Auctions.rows
+    -- room for "3 listings, 45 units below" and "lowest 44c 3c under" without cutting them off
+    list.widths = { ah = 130, profit = 230, unqueue = 80 }
     Auctions.list = list
 
     local foot = Skin.fs(pane, 11, "dim", "LEFT")
