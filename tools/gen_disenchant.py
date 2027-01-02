@@ -16,7 +16,6 @@ import sys
 
 
 def read(path):
-    # lines starting with # are notes, such as where a hand-compiled file came from and whether it is checked
     with open(path, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(line for line in f if not line.startswith("#")))
 
