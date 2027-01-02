@@ -63,6 +63,11 @@ Bags/Window.lua
 Bags.lua
 Dock.lua
 Activity.lua
+Activity/Layout.lua
+Activity/Hosts.lua
+Activity/Tabs.lua
+Activity/Build.lua
+Activity/Button.lua
 PlaceList.lua
 Buy.lua
 Auctions.lua
