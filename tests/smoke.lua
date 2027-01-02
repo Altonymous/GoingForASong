@@ -5752,6 +5752,64 @@ do
             #hows == 2 and hows[1] == "Bought back" and hows[2] == "Sold to vendor",
             "Vendor: History has the sale and its buyback as two lines"
         )
+        local function heads(t, resizedWhileDrawing)
+            if resizedWhileDrawing then
+                local fired = false
+                t.list.GetWidth = function(self)
+                    if not fired then
+                        fired = true
+                        self:GetScript("OnSizeChanged")(self)
+                    end
+                    return Frame.GetWidth(self)
+                end
+            end
+            t.data = t.data or {}
+            B.drawInto(t)
+            t.list.GetWidth = nil
+            local out = {}
+            for c, h in pairs(t.heads or {}) do
+                out[#out + 1] = c .. "=" .. tostring(rawget(h, "text")) .. "@" .. tostring(rawget(h, "w"))
+            end
+            table.sort(out)
+            return table.concat(out, " ")
+        end
+        for _, t in ipairs(B.targets) do
+            local first = heads(t, true)
+            check(
+                first == heads(t),
+                t.area .. ": a list laid out while it first draws gets its own columns, as on later draws"
+            )
+        end
+        local countHead = A.LISTS["vendor:History"].t.heads[4]
+        check(
+            rawget(countHead, "text") == "Count" and rawget(countHead, "w") >= 56,
+            "History's Count header has room for its word"
+        )
+        local function runeRow()
+            for _, r in ipairs(A.LISTS["vendor:History"].t.data or {}) do
+                if r.itemID == 5 then
+                    return r
+                end
+            end
+        end
+        local infoWas = C_Item.GetItemInfo
+        C_Item.GetItemInfo = function(x)
+            if tonumber(tostring(x):match("%d+")) == 5 then
+                return nil
+            end
+            return infoWas(x)
+        end
+        B.update()
+        C_Item.GetItemInfo = infoWas
+        check(
+            runeRow() and runeRow().icon == 133784 and ns.missingInfo,
+            "a History row whose item info is not loaded yet is noted"
+        )
+        fire("GET_ITEM_INFO_RECEIVED")
+        check(
+            runeRow() and runeRow().icon ~= 133784 and runeRow().quality == 3,
+            "and its icon and colour come in when the info arrives"
+        )
         B.state().area = "gfas:history"
         B.update()
         local seen = {}

@@ -24,3 +24,9 @@ function ns.lastComplete(index, e)
     kept.count = e.count
     return kept
 end
+
+function ns.itemInfo(item)
+    local name, _, quality, _, _, _, _, _, _, icon = C_Item.GetItemInfo(item)
+    ns.missingInfo = ns.missingInfo or name == nil
+    return name, icon, quality
+end

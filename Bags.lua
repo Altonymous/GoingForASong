@@ -2655,15 +2655,10 @@ local function window(bags, kind)
     local HIST_GROUPS = { { "day", "Group: Day" }, { "category", "Group: Category" }, { "none", "Group: None" } }
 
     -- Vendored history is this addon's own; auction and mail history belong to their libraries and stay
-    local function itemInfo(item)
-        local name, _, quality, _, _, _, _, _, _, icon = C_Item.GetItemInfo(item)
-        return name, icon, quality
-    end
-
     -- the new design's History, from the events where they are stored; place narrows it to one Activity view
     function bags.eventHistory(place, query)
         local s = state()
-        local rows = BagLogic.eventRows(ns.historyEvents(), itemInfo, place, query, Logic.matches)
+        local rows = BagLogic.eventRows(ns.historyEvents(), ns.itemInfo, place, query, Logic.matches)
         BagLogic.sortHistory(rows, s.histSort, s.histDesc)
         return BagLogic.historyGroups(rows, s.histGroup or "day", s.collapsed, historyGroupOf(s.histGroup or "day"))
     end
@@ -2789,6 +2784,7 @@ local function window(bags, kind)
 
     -- t: a list of the Activity panel ({ list, area, cols, data, scroll, empty }), drawn with Inventory's rows
     function bags.drawInto(t)
+        local outer = drawTarget
         drawTarget = t
         t.rows = t.rows or {}
         local ok, err = pcall(function()
@@ -2810,7 +2806,7 @@ local function window(bags, kind)
                 end
             end
         end)
-        drawTarget = nil
+        drawTarget = outer
         if not ok then
             error(err, 0)
         end

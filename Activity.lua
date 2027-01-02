@@ -103,7 +103,7 @@ for view, place in pairs({ vendor = "vendor", auction = "auction", mail = "mail"
         cols = { count = true, vendor = true, ah = true, profit = true },
         history = place,
         labels = { count = "Count", vendor = "How", ah = "When", profit = "Gold" },
-        widths = { vendor = 200, ah = 110 },
+        widths = { count = 64, vendor = 200, ah = 110 },
     }
 end
 Activity.LISTS = LISTS
