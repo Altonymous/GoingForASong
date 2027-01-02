@@ -2941,7 +2941,12 @@ function bags.update()
     end
     bags.paintBuyback()
     bags.paintMakeRoom()
-    if bags.historyBtn then bags.historyBtn.on:SetShown(state().area == "gfas:history") end
+    if bags.historyBtn then
+        local on = state().area == "gfas:history"
+        bags.historyBtn.on:SetShown(on)
+        bags.historyBtn.lit:SetShown(on)
+        if bags.historyBtn.text then Skin.font(bags.historyBtn.text, 12, on and "accent" or "text") end
+    end
     if ns.paintMailPanel then ns.paintMailPanel() end
     if ns.paintInboxPanel then ns.paintInboxPanel() end
 end
@@ -3392,6 +3397,18 @@ function bags.build()
         hist.on = Skin.tex(hist, "BORDER", "tabOn")
         hist.on:SetAllPoints()
         hist.on:Hide()
+        hist.lit = CreateFrame("Frame", nil, hist)
+        hist.lit:SetAllPoints()
+        Skin.border(hist.lit, "accent")
+        hist.lit:Hide()
+        hist:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
+            GameTooltip:AddLine("History", 1, 1, 1)
+            GameTooltip:AddLine("Shows what you sold, bought, posted and mailed, at every place, in this list. Click again to go back to your items.",
+                0.8, 0.8, 0.8, true)
+            GameTooltip:Show()
+        end)
+        hist:SetScript("OnLeave", function() GameTooltip:Hide() end)
         hist:SetScript("OnClick", function()
             local s = state()
             s.area = s.area ~= "gfas:history" and "gfas:history" or nil

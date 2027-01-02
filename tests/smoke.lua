@@ -3641,8 +3641,11 @@ do
     check(B.state().area == "gfas:cheapest" and mr and mr:IsShown() and mr.title.text == "Cheapest" and mr.parent == B.frame,
         "Cheapest is a View: the destroy-first list fills the item list")
     B.historyBtn.scripts.OnClick(B.historyBtn)
-    check(B.state().area == "gfas:history" and B.historyBtn.on:IsShown() and not mr:IsShown(), "the footer's History opens History and Cheapest gives its list back")
+    check(B.state().area == "gfas:history" and B.historyBtn.on:IsShown() and B.historyBtn.lit:IsShown() and not mr:IsShown(),
+        "the footer's History opens History, lit while it shows, and Cheapest gives its list back")
+    check(B.historyBtn.scripts.OnEnter ~= nil, "History says what it is for")
     B.historyBtn.scripts.OnClick(B.historyBtn)
+    check(B.state().area ~= "gfas:history" and not B.historyBtn.lit:IsShown(), "a second click goes back to the items")
     if B.foldAll and B.foldAll:IsShown() then
         local dir = B.foldAll.chev.dir
         B.foldAll.scripts.OnClick(B.foldAll)
