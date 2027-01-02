@@ -109,14 +109,6 @@ local cats = {
     { key = "supplies", name = "Supplies" },
     { key = "miscellaneous", name = "Miscellaneous" },
 }
-local leaves = L.leafCategories({
-    { key = "field_kit", name = "Field Kit" },
-    { key = "camp", name = "Camp", parent = "field_kit" },
-    { key = "junk", name = "Junk" },
-})
-eq(#leaves, 2, "a parent gets no header")
-eq(leaves[1].key, "camp", "its children do")
-
 local pf = L.fillProfile({
     lastTab = "sell",
     collapsed = {},

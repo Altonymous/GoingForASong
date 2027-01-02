@@ -247,10 +247,6 @@ function Logic.matches(query, ...)
     return true
 end
 
-function Logic.toCopper(g, s, c)
-    return (tonumber(g) or 0) * 10000 + (tonumber(s) or 0) * 100 + (tonumber(c) or 0)
-end
-
 function Logic.splitCopper(n)
     n = math.max(0, math.floor(tonumber(n) or 0))
     return math.floor(n / 10000), math.floor(n % 10000 / 100), n % 100
@@ -303,19 +299,6 @@ function Logic.ago(seconds)
         return ("%dh %dm ago"):format(h, m)
     end
     return ("%dm ago"):format(m)
-end
-
-function Logic.agoColor(seconds)
-    if seconds == nil then
-        return 0.6, 0.6, 0.6
-    end
-    if seconds < 12 * 3600 then
-        return 0.5, 0.84, 0.54
-    end
-    if seconds < 3 * 86400 then
-        return 1, 0.75, 0.3
-    end
-    return 1, 0.45, 0.45
 end
 
 local function myKey(db)
@@ -521,16 +504,6 @@ function Logic.ignoreScope(db, id, me, most)
         return #names .. " characters"
     end
     return table.concat(names, ", ")
-end
-
-function Logic.ignoreSet(db, id, names)
-    local set, rec = {}, Logic.protection(db, id)
-    for _, n in ipairs(names) do
-        if covers(rec, Logic.keyOfProfile(db, n)) then
-            set[n] = true
-        end
-    end
-    return set
 end
 
 local function keysOf(db, names)
@@ -1105,30 +1078,6 @@ function Logic.sortByValue(list)
         return (a.slot or 0) < (b.slot or 0)
     end)
     return list
-end
-
-function Logic.sum(list)
-    local total = 0
-    for _, e in ipairs(list) do
-        total = total + e.vendorUnit * e.count
-    end
-    return total
-end
-
-function Logic.leafCategories(categories)
-    local isParent = {}
-    for _, c in ipairs(categories) do
-        if c.parent then
-            isParent[c.parent] = true
-        end
-    end
-    local out = {}
-    for _, c in ipairs(categories) do
-        if not isParent[c.key] then
-            out[#out + 1] = c
-        end
-    end
-    return out
 end
 
 local UNIT_SECONDS = { hours = 3600, days = 86400, weeks = 604800, months = 2592000 }

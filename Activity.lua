@@ -403,12 +403,6 @@ local function keyOf(view, section)
     return section and (view .. ":" .. section) or view
 end
 
-local function currentKey()
-    local s = Activity.state()
-    local view = byKey[s.view]
-    return keyOf(view.key, view.sections and (s.sections[view.key] or view.sections[1]))
-end
-
 local function seat(h)
     if h.seated then
         return

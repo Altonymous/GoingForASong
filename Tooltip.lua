@@ -143,9 +143,6 @@ local function disenchant(link, itemID)
     end
     return hit or nil
 end
-Tooltip.forget = function()
-    deCache = {}
-end
 
 local function price(link, itemID)
     if not ns.marketPrice then

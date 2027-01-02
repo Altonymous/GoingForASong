@@ -238,10 +238,6 @@ function ns.priceAttempt(e)
     return look(e).attempt
 end
 
-function ns.priceChecked(e)
-    return look(e).state ~= "unchecked"
-end
-
 function ns.priceTiers(e)
     local l = look(e)
     local state = ns.priceState(e)
@@ -348,13 +344,6 @@ end
 C_Timer.NewTicker(1, function()
     ns.priceTick()
 end)
-
-function ns.sellRow(e)
-    if not (modern() and isCommodity(e)) then
-        return e
-    end
-    return ns.stackedRow(e)
-end
 
 local BUSY_HOLD = 0.6
 local busyUntil, busyTimer = 0, false
@@ -549,15 +538,6 @@ end
 
 Logic.auctionRecord = function()
     return ns.auctionLog()
-end
-
-function ns.vendorPriceFor(name, itemID)
-    local info = itemID or name
-    if not info then
-        return nil
-    end
-    local sell = select(11, C_Item.GetItemInfo(info))
-    return sell
 end
 
 function ns.failWarn(e)

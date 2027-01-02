@@ -29,8 +29,6 @@ function ns.mailItemBlock(e)
     return nil
 end
 
-local mailQty = {}
-
 local function held(itemID)
     local n = 0
     for _, o in ipairs(ns.entries or {}) do
@@ -182,7 +180,6 @@ SSD.RegisterCallback("MailSent", function(sendRunId, sentMailId)
         local id = a.itemId or (a.itemLink and C_Item.GetItemInfoInstant(a.itemLink))
         if id then
             run.sent[id] = (run.sent[id] or 0) + (a.quantity or 1)
-            mailQty[id] = nil
             if run.to and not run.forPost then
                 Logic.mailSent(db(), id, run.to, a.quantity or 1)
             end
@@ -278,15 +275,6 @@ function ns.offerMailImport()
             SaibaSelloutDB.mailImported = true
         end
     end)
-end
-
-function ns.mailQtyFor(row)
-    local most = math.max(1, row.count - ns.keepOf(row))
-    return math.max(1, math.min(mailQty[row.itemID] or most, most))
-end
-
-function ns.setMailQty(row, n)
-    mailQty[row.itemID] = n and math.max(1, math.min(n, row.count)) or nil
 end
 
 function ns.mailPlan(row, qty)

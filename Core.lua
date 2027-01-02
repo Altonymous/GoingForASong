@@ -227,22 +227,6 @@ end
 local function songbook()
     return _G.Songbook and _G.Songbook.API
 end
-ns.hasCategories = function()
-    return songbook() ~= nil
-end
-
-function ns.categoryList()
-    local out = {}
-    local api = songbook()
-    local ok, cats = false, nil
-    if api then
-        ok, cats = pcall(api.GetCategories)
-    end
-    for _, c in ipairs(Logic.leafCategories(ok and cats or {})) do
-        out[#out + 1] = c
-    end
-    return out
-end
 
 function ns.gearSets()
     local E = _G.C_EquipmentSet
