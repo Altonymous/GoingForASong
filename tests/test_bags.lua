@@ -485,6 +485,15 @@ do
     local bought = B.historyEvents({ me = "Me-PvP", bought = { { t = 500, itemID = 77, name = "Salt", count = 10, total = 100 } } })[1]
     eq(bought.eventType .. ":" .. bought.quantity .. ":" .. bought.money .. ":" .. bought.place, "vendorBought:10:-100:vendor",
         "a vendor purchase is an event, its cost going out")
+    local won = { receivedMailId = 11, auction = { kind = "won", invoice = { bidCopper = 900 } }, attachments = { { itemId = 9, quantity = 1, takenAt = 600 } } }
+    local bid = B.historyEvents({ me = "Me-PvP", received = { won },
+        bids = { { bidId = 3, itemId = 9, itemName = "Thing", quantity = 1, amount = 900, placedAt = 550, sellerName = "Tidepods", character = "Me-PvP" },
+            { bidId = 4, itemId = 9, quantity = 1, amount = 1200, placedAt = 560 } } })
+    got = {}
+    for _, e in ipairs(bid) do got[#got + 1] = e.eventType .. ":" .. e.money .. ":" .. e.observedAt .. ":" .. e.eventId end
+    eq(table.concat(got, ","), "auctionWon:0:600:receivedMail|11|1,bidPlaced:-1200:560:bid|4|1,bidPlaced:-900:550:bid|3|1",
+        "a bid pays when placed, and the auction it wins pays nothing more")
+    eq(B.EVENT_HOW.bidPlaced, "Bid placed", "a bid reads Bid placed")
 end
 if fails == 0 then print("ok") else
 print(fails .. " failures") os.exit(1) end

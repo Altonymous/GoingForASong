@@ -21,5 +21,6 @@ function ns.historyEvents()
     local GR = GoingRate.API
     local options = { seenBy = "me" }
     return BagLogic.historyEvents({ me = ns.me, sold = ns.db().sold, bought = ns.db().bought, sent = sent, received = received,
-        posts = GR.GetPosts(nil, 0, options) or {}, purchases = GR.GetPurchases and GR.GetPurchases(nil, 0, options) or {} })
+        posts = GR.GetPosts(nil, 0, options) or {}, purchases = GR.GetPurchases and GR.GetPurchases(nil, 0, options) or {},
+        bids = GR.GetBids and GR.GetBids(nil, 0, options) or {} })
 end

@@ -780,7 +780,7 @@ end
 local HOW = { vendorSold = "Sold to vendor", vendorBoughtBack = "Bought back", vendorBought = "Bought from vendor", auctionPosted = "Posted",
     auctionSold = "Sold at auction", auctionExpired = "Expired", auctionCancelled = "Cancelled", auctionBought = "Bought",
     mailSent = "Mailed to", mailTaken = "Taken from", auctionWon = "Won at auction", auctionOutbid = "Outbid, refunded",
-    codPaid = "Paid COD to" }
+    codPaid = "Paid COD to", bidPlaced = "Bid placed" }
 BagLogic.EVENT_HOW = HOW
 local PLACE_WORDS = { vendor = "vendor", auction = "auction house", mail = "mailbox mail" }
 
@@ -825,6 +825,15 @@ function BagLogic.historyEvents(src)
             place = "auction", itemId = b.itemId, itemName = b.itemName, quantity = b.quantity or 1, money = -(b.totalPaid or 0),
             counterparty = b.sellerName, characterKey = b.character })
     end
+    -- a bid's gold leaves when it is placed, so a won auction whose bid is logged pays nothing more
+    local loggedBids = {}
+    for _, b in ipairs(src.bids or {}) do
+        add({ source = "bid", sourceKey = b.bidId or b.placedAt, observedAt = b.placedAt, eventType = "bidPlaced",
+            place = "auction", itemId = b.itemId, itemName = b.itemName, quantity = b.quantity or 1, money = -(b.amount or 0),
+            counterparty = b.sellerName, characterKey = b.character })
+        local key = tostring(b.itemId) .. ":" .. tostring(b.amount)
+        loggedBids[key] = (loggedBids[key] or 0) + 1
+    end
     for _, m in ipairs(src.sent or {}) do
         local key = m.sendRunId or m.sentAt
         for j, a in ipairs(m.attachments or {}) do
@@ -841,11 +850,17 @@ function BagLogic.historyEvents(src)
         local won = m.auction and m.auction.kind == "won"
         if won then
             local paid = m.auction.invoice and m.auction.invoice.bidCopper or 0
+            local first = m.attachments and m.attachments[1]
+            local key = first and (tostring(first.itemId) .. ":" .. tostring(paid))
+            if key and (loggedBids[key] or 0) > 0 then
+                loggedBids[key] = loggedBids[key] - 1
+                paid = 0
+            end
             for j, a in ipairs(m.attachments or {}) do
                 if a.takenAt then
                     add({ source = "receivedMail", sourceKey = m.receivedMailId, part = j, observedAt = a.takenAt, eventType = "auctionWon",
                         place = "auction", itemId = a.itemId, itemLink = a.itemLink, quantity = a.quantity or 1,
-                        money = j == 1 and -paid or 0, counterparty = m.auction.invoice and m.auction.invoice.otherPlayerName or nil })
+                        money = j == 1 and paid > 0 and -paid or 0, counterparty = m.auction.invoice and m.auction.invoice.otherPlayerName or nil })
                 end
             end
         elseif m.auction and m.auction.kind == "outbid" then
