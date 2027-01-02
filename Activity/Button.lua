@@ -30,6 +30,9 @@ function Activity.placeTabs()
     else
         col:SetPoint("TOPRIGHT", host, "TOPRIGHT", -EDGE_GAP, -(TOP_H + 4))
     end
+    for _, b in ipairs(col.buttons or {}) do
+        b.tipSide = fits and "right" or "left"
+    end
 end
 
 local function tabArt(key)
@@ -50,6 +53,7 @@ local function placeTab(col, i, t)
     hl:SetAllPoints()
     hl:SetColorTexture(1, 1, 1, 0.12)
     Icons.tip(b, t[2])
+    b.tipSide = "right"
     b.place = t[1]
     b:SetScript("OnClick", function(self)
         Activity.openFromTab(self.place)

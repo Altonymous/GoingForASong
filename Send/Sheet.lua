@@ -99,7 +99,7 @@ function Send.personRow(p, here)
         person = p,
         icon = LETTER,
         quality = 1,
-        name = (folded and "+ " or "- ") .. Send.personName(p),
+        name = Send.personName(p),
         cells = { vendor = P.line(p) },
         buttons = personButtons(p, here),
         onClick = function()

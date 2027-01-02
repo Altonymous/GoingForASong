@@ -29,9 +29,12 @@ local function railChevron(bags, side)
         if self.arrow then
             self.arrow:SetAlpha(0.9)
         end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(bags.isRail() and "Show this column" or "Hide this column")
-        GameTooltip:Show()
+        self.tipSide = "right"
+        Skin.tip(
+            self,
+            bags.isRail() and "Show This Column" or "Hide This Column",
+            "Narrows the sidebar to icons, or widens it back to names."
+        )
     end)
     chev:SetScript("OnLeave", function(self)
         if self.arrow then

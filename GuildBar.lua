@@ -159,7 +159,9 @@ function ns.buildGuildBar(top, search, w)
         if ns.db().guild.area == "gfas:guildinfo" then
             return false
         end
-        return not w.offline and not w.viewing and numTabs() == 0 and "No tabs bought yet." or nil
+        if not w.offline and not w.viewing and numTabs() == 0 then
+            return "No tabs bought yet", "The guild master buys tabs at the guild bank."
+        end
     end
     local f = w.frame
     local bar = Skin.slotBar(f)

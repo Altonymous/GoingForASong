@@ -4,11 +4,8 @@ local Win, BagLogic, Skin = ns.BagWin, ns.BagLogic, ns.Skin
 local ICON = 18
 
 local function slotTip(self)
-    GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
-    local a = Skin.style.accent
-    GameTooltip:AddLine(self.title, a[1], a[2], a[3])
-    GameTooltip:AddLine(self.body, 1, 1, 1, true)
-    GameTooltip:Show()
+    self.tipSide = "above"
+    Skin.tip(self, self.title, self.body)
 end
 
 local function slotCell(bar)

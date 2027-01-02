@@ -193,16 +193,39 @@ local function fillLogCells(bags, r, rec, width)
     return x
 end
 
+local foldMarks = setmetatable({}, { __mode = "k" })
+
+function Win.paintFoldMark(r, rec)
+    local mark = foldMarks[r]
+    if not rec.group or rec.folded == nil then
+        if mark then
+            mark.region:Hide()
+        end
+        return 0
+    end
+    if not mark then
+        mark = Skin.arrow(r, 12)
+        foldMarks[r] = mark
+        r.foldMark = mark
+    end
+    mark.region:ClearAllPoints()
+    mark.region:SetPoint("LEFT", r, "LEFT", 10 + (rec.indent or 0), 0)
+    mark.Point(rec.folded and "right" or "down")
+    mark.region:Show()
+    return 18
+end
+
 function Win.fillLog(bags, r, rec, width)
     hideLogParts(bags, r)
     local x = fillLogCells(bags, r, rec, width)
+    local lead = Win.paintFoldMark(r, rec)
     r.icon:ClearAllPoints()
-    r.icon:SetPoint("LEFT", r, "LEFT", 10 + (rec.indent or 0), 0)
+    r.icon:SetPoint("LEFT", r, "LEFT", 10 + lead + (rec.indent or 0), 0)
     r.name:Show()
     r.name:ClearAllPoints()
     if rec.icon == false then
         r.icon:Hide()
-        r.name:SetPoint("LEFT", r, "LEFT", 10 + (rec.indent or 0), 0)
+        r.name:SetPoint("LEFT", r, "LEFT", 10 + lead + (rec.indent or 0), 0)
     else
         r.icon:Show()
         r.icon:Set(rec.icon, rec.quality, 1)
@@ -535,6 +558,7 @@ function Win.fillRow(bags, r, rec, width)
         return Win.fillLog(bags, r, rec, width)
     end
     local isItem = rec.kind == "item"
+    Win.paintFoldMark(r, {})
     Win.hideExtras(bags, r)
     r.bg:SetShown(isItem)
     r.hdr:SetShown(not isItem)

@@ -36,12 +36,8 @@ end
 
 local function tipOn(w, title, tip)
     w:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText(title)
-        if tip then
-            GameTooltip:AddLine(tip, 1, 1, 1, true)
-        end
-        GameTooltip:Show()
+        self.tipSide = "above"
+        Skin.tip(self, title, tip)
     end)
     w:SetScript("OnLeave", function()
         GameTooltip:Hide()
@@ -257,15 +253,24 @@ local function buildSection(p, sec)
     head:SetPoint("LEFT", p, "LEFT", PAD, 0)
     head:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
     head.text = Skin.fs(head, 13, "accent", "LEFT")
-    head.text:SetPoint("LEFT", 0, 0)
+    head.arrow = Skin.arrow(head, 12)
+    head.arrow.region:SetPoint("LEFT", 0, 0)
     sec.head = head
+end
+
+local function paintHead(head, text, foldable, open)
+    head.text:ClearAllPoints()
+    head.text:SetPoint("LEFT", foldable and 18 or 0, 0)
+    head.text:SetText(text)
+    head.arrow.region:SetShown(foldable)
+    head.arrow.Point(open and "down" or "right")
 end
 
 local function placeSection(p, sec, open, y)
     sec.head:ClearAllPoints()
     sec.head:SetPoint("TOPLEFT", p, "TOPLEFT", PAD, y)
     sec.head:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
-    sec.head.text:SetText((open and "v  " or ">  ") .. sec.title)
+    paintHead(sec.head, sec.title, true, open)
     y = y - HEAD
     sec.body:ClearAllPoints()
     sec.body:SetPoint("TOPLEFT", p, "TOPLEFT", PAD, y)
@@ -307,11 +312,10 @@ local function panel()
     p.title = Skin.fs(p, 15, "text", "LEFT")
     p.title:SetPoint("TOPLEFT", PAD, -PAD)
     p.title:SetText("Settings")
-    p.close = Skin.button(p, "Close", 60, 22)
-    p.close:SetPoint("TOPRIGHT", -PAD, -PAD + 4)
-    p.close:SetScript("OnClick", function()
+    p.close = Skin.closeButton(p, function()
         p:Hide()
     end)
+    p.close:SetPoint("TOPRIGHT", -PAD + 4, -PAD + 4)
     p.open = 0
     for i, sec in ipairs(SECTIONS) do
         if p.open == 0 and not sec.place then
@@ -343,7 +347,7 @@ end
 ns.settingsPanelBuild = panel
 
 ns.settingsBuildSection = buildSection
-ns.settingsLayout = { PAD = PAD, W = W, HEAD = HEAD, ROW = ROW }
+ns.settingsLayout = { PAD = PAD, W = W, HEAD = HEAD, ROW = ROW, paintHead = paintHead }
 
 function ns.toggleSettings()
     if not ns.bags.frame then

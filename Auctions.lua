@@ -223,8 +223,7 @@ function Auctions.paint()
     Auctions.list.head:SetShown(not empty)
     Auctions.filter:SetShown(not empty)
     Auctions.foot:SetShown(not empty)
-    Auctions.emptyHead:SetShown(empty)
-    Auctions.emptyLine:SetShown(empty)
+    Auctions.empty:SetShown(empty)
     if empty then
         return
     end
@@ -255,29 +254,20 @@ local function buildTop(pane)
 end
 
 local function buildFilter(pane, top)
-    local box = Skin.editBox(pane, 200, 40, 24)
+    local box = Skin.searchBox(pane, 200, "Filter by item")
     box:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 10, -2)
     box:SetPoint("RIGHT", pane, "RIGHT", -10, 0)
-    box.hint = Skin.fs(box, 12, "dim", "LEFT")
-    box.hint:SetPoint("LEFT", box, "LEFT", 8, 0)
-    box.hint:SetText("Filter")
-    box:SetScript("OnTextChanged", function(self)
-        self.hint:SetShown(self:GetText() == "")
+    function box.onChange()
         ns.bags.update()
-    end)
+    end
     Auctions.filter = box
     box.dumpName = "filter"
     return box
 end
 
 local function buildEmpty(pane)
-    Auctions.emptyHead = Skin.fs(pane, 16, "accent", "LEFT")
-    Auctions.emptyHead:SetPoint("TOPLEFT", pane, "TOPLEFT", 12, -12)
-    Auctions.emptyHead:SetText("No auctions up")
-    Auctions.emptyHead.headline = true
-    Auctions.emptyLine = Skin.fs(pane, 13, "dim", "LEFT")
-    Auctions.emptyLine:SetPoint("TOPLEFT", Auctions.emptyHead, "BOTTOMLEFT", 0, -6)
-    Auctions.emptyLine:SetText("Post from the Sell tab.")
+    Auctions.empty = Skin.emptyState(pane, "No auctions up", "Post from the Sell tab.")
+    Auctions.emptyHead, Auctions.emptyLine = Auctions.empty.head, Auctions.empty.line
 end
 
 function Auctions.build(pane)

@@ -34,6 +34,7 @@ Core/Startup.lua
 Core/Slash.lua
 Skin.lua
 Icons.lua
+SkinControls.lua
 Bags/Constants.lua
 Bags/State.lua
 Bags/Columns.lua

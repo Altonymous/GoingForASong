@@ -32,6 +32,8 @@ local function headButton(bags, key, text)
     b.label = Skin.fs(b, 12, "dim", key == "name" and "LEFT" or "RIGHT")
     b.label:SetPoint("LEFT", 4, 0)
     b.label:SetPoint("RIGHT", -8, 0)
+    b.sortMark = Skin.arrow(b, 10)
+    b.sortMark.region:Hide()
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:SetScript("OnClick", function(self, button)
         if button == "RightButton" then
@@ -108,10 +110,8 @@ local function gripScripts(bags, g, col)
         bags.drawList()
     end)
     g:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Drag to resize")
-        GameTooltip:AddLine("Double-click: back to its default width", 0.6, 0.6, 0.6)
-        GameTooltip:Show()
+        self.tipSide = "above"
+        Skin.tip(self, "Drag To Resize", "Drags this column's edge. Double-click puts it back to its default width.")
     end)
     g:SetScript("OnLeave", function()
         GameTooltip:Hide()
@@ -222,14 +222,32 @@ local function headSort(s, hist, key)
     return s.sortKey == key, s.descending
 end
 
+local function paintSortMark(h, on, desc)
+    local m = h.sortMark
+    m.region:SetShown(on)
+    h.label:ClearAllPoints()
+    h.label:SetPoint("LEFT", 4, 0)
+    h.label:SetPoint("RIGHT", on and h.key ~= "name" and -20 or -8, 0)
+    if not on then
+        return
+    end
+    m.Point(desc and "down" or "up")
+    m.region:ClearAllPoints()
+    if h.key == "name" then
+        m.region:SetPoint("LEFT", h, "LEFT", 8 + (h.label:GetStringWidth() or 0), 0)
+    else
+        m.region:SetPoint("RIGHT", h, "RIGHT", -8, 0)
+    end
+end
+
 function Win.paintHeader(bags)
     local s = Win.state(bags)
     local hist = Win.inHistory(bags)
     for _, h in ipairs(bags.headButtons) do
         local on, desc = headSort(s, hist, h.key)
-        local arrow = on and (desc and " v" or " ^") or ""
-        h.label:SetText((hist and HISTORY_HEAD[h.key] or h.text) .. arrow)
+        h.label:SetText(hist and HISTORY_HEAD[h.key] or h.text)
         Skin.font(h.label, 12, on and "text" or "dim")
+        paintSortMark(h, on and true or false, desc)
         h:SetEnabled(not (hist and h.key == "actions"))
     end
     if bags.histTools then

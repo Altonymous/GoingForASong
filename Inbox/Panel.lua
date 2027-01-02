@@ -28,16 +28,10 @@ local function buildTop(pane)
 end
 
 local function buildFilter(pane, top)
-    local box = Skin.textBox(pane, 260, 60, 22)
+    local box = Skin.searchBox(pane, 260, "Filter by item or category")
     box:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 10, -2)
     box.dumpName = "filter"
-    box.hint = Skin.fs(box, 12, "dim", "LEFT")
-    box.hint:SetPoint("LEFT", box, "LEFT", 8, 0)
-    box.hint:SetText("Filter by item or category")
-    box:SetScript("OnTextChanged", function(self)
-        self.hint:SetShown((self:GetText() or "") == "")
-        ns.refresh()
-    end)
+    box.onChange = ns.refresh
     Inbox.filter = box
     return box
 end

@@ -123,7 +123,7 @@ local function buildIcons(top)
     Activity.closeButton, Activity.gameButton = close, game
     Activity.settingsButton, Activity.historyButton, Activity.scanButton = gear, clock, scan
     for _, b in ipairs({ close, game, gear, clock, scan }) do
-        b.tipBelow = true
+        b.tipSide = "below"
     end
 end
 

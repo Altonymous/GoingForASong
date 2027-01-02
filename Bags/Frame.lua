@@ -4,6 +4,7 @@ local Skin = ns.Skin
 
 local MIN_W, MIN_H, MAX_W, MAX_H = 640, 360, 1800, 1200
 local TOP_H, FOOT_H = ns.BagShared.TOP_H, ns.BagShared.FOOT_H
+local EMPTY_HEAD, EMPTY_LINE = "Nothing to show", "Nothing in this view matches. Pick All Items or clear the search."
 
 local function dragStart(bags, f, button)
     if Win.state(bags).locked or bags.hosted then
@@ -51,13 +52,11 @@ local function titleBar(bags, f)
 end
 
 local function closeButton(f, top)
-    local close = CreateFrame("Button", nil, top)
-    close:SetPoint("RIGHT", top, "RIGHT", -12, 0)
-    local euiClose = ns.Icons.closeLook(close)
-    close:SetScript("OnClick", function()
+    local close = Skin.closeButton(top, function()
         f:Hide()
     end)
-    return close, euiClose
+    close:SetPoint("RIGHT", top, "RIGHT", close.eui and -8 or -12, 0)
+    return close
 end
 
 local function itemList(bags, main, head)
@@ -69,9 +68,12 @@ local function itemList(bags, main, head)
         bags.scroll(-delta)
     end)
     bags.list = list
-    bags.empty = Skin.fs(list, 13, "dim", "CENTER")
+    bags.empty = Skin.emptyState(list, EMPTY_HEAD, EMPTY_LINE)
+    bags.empty:ClearAllPoints()
     bags.empty:SetPoint("CENTER")
-    bags.empty:SetText("Nothing here.")
+    bags.empty:SetWidth(360)
+    bags.empty.head:SetJustifyH("CENTER")
+    bags.empty.line:SetJustifyH("CENTER")
 end
 
 local function sizer(bags, f)
@@ -164,9 +166,9 @@ function Api.build(bags)
     end
     f:Hide()
     local top = titleBar(bags, f)
-    local close, euiClose = closeButton(f, top)
+    local close = closeButton(f, top)
     bags.closeButton = close
-    Win.searchBox(bags, top, close, euiClose)
+    Win.searchBox(bags, top, close)
     local side = Win.sidePanel(bags, f)
     local main = CreateFrame("Frame", nil, f)
     bags.main = main

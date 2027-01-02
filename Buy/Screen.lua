@@ -8,22 +8,17 @@ function Buy.setExact(on)
 end
 
 local function buildBox(top)
-    local box = Skin.textBox(top, 240, 60, 24)
+    local box = Skin.searchBox(top, 240, "Search by item name")
     box:SetPoint("LEFT", Buy.listsBtn, "RIGHT", 6, 0)
     box.dumpName = "search"
-    box.hint = Skin.fs(box, 12, "dim", "LEFT")
-    box.hint:SetPoint("LEFT", box, "LEFT", 8, 0)
-    box.hint:SetText("Item name, then Enter")
-    box:SetScript("OnEnterPressed", function(self)
-        self:ClearFocus()
+    function box.onEnter()
         Buy.search()
-    end)
-    box:SetScript("OnTextChanged", function(self, byUser)
-        self.hint:SetShown((self:GetText() or "") == "")
+    end
+    function box.onChange(self, byUser)
         if byUser and (self:GetText() or "") == "" then
             Buy.showStart()
         end
-    end)
+    end
     Buy.box = box
     local c = CreateFrame("CheckButton", nil, top, "UICheckButtonTemplate")
     c:SetSize(22, 22)
@@ -146,10 +141,12 @@ end
 
 local function emptyText()
     if Buy.status and Buy.status:GetText() == "Searching..." then
-        return "Searching..."
+        return "Searching", "Asking for prices now."
     end
-    return Buy.atAH() and "Nothing listed for that now."
-        or "Nothing for that in the last scan. A full scan adds what it has not seen yet."
+    if Buy.atAH() then
+        return "Nothing listed for that now", "Try a shorter name, or clear Exact Name."
+    end
+    return "Nothing in the last scan", "A full scan adds what it has not seen yet."
 end
 
 local function buildBody(pane, filters)

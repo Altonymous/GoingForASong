@@ -36,13 +36,10 @@ function ns.settingsClearRow(parent, row, y)
     end, w
 end
 
-local function headText(sec, open)
+local function headText(sec)
     local text = sec.title
     if sec.advanced then
         text = text .. "  " .. DIM .. "advanced|r"
-    end
-    if sec.foldable then
-        text = (open and "v  " or ">  ") .. text
     end
     return text
 end
@@ -54,7 +51,7 @@ local function layout(view)
         sec.head:ClearAllPoints()
         sec.head:SetPoint("TOPLEFT", view.frame, "TOPLEFT", L.PAD, y)
         sec.head:SetPoint("RIGHT", view.frame, "RIGHT", -L.PAD, 0)
-        sec.head.text:SetText(headText(sec, open))
+        L.paintHead(sec.head, headText(sec), sec.foldable == true, open)
         y = y - L.HEAD
         sec.body:ClearAllPoints()
         sec.body:SetPoint("TOPLEFT", view.frame, "TOPLEFT", L.PAD, y)

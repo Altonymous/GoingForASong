@@ -40,16 +40,15 @@ local function headTip(t, c, fs, text)
         hit = CreateFrame("Frame", nil, t.head)
         hit:EnableMouse(true)
         hit:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:AddLine(self.tip, 1, 1, 1, true)
-            GameTooltip:Show()
+            self.tipSide = "above"
+            Skin.tip(self, self.head, self.tip)
         end)
         hit:SetScript("OnLeave", function()
             GameTooltip:Hide()
         end)
         t.headHits[c] = hit
     end
-    hit.tip = text
+    hit.head, hit.tip = fs:GetText(), text
     hit:SetAllPoints(fs)
 end
 
@@ -86,7 +85,7 @@ function Api.drawInto(bags, t)
     if t.empty then
         t.empty:SetShown(#(t.data or {}) == 0)
         if t.emptyText then
-            t.empty:SetText(t.emptyText())
+            t.empty.Set(t.emptyText())
         end
     end
 end
@@ -114,8 +113,15 @@ function Api.drawList(bags)
     local data = bags.data or {}
     bags.rows = bags.rows or {}
     bags.offset = Win.drawRows(bags, bags.list, bags.rows, data, bags.offset)
-    local note = bags.emptyNote and bags.emptyNote()
-    bags.empty:SetText(note or "Nothing here.")
+    local note, line = nil, nil
+    if bags.emptyNote then
+        note, line = bags.emptyNote()
+    end
+    if note then
+        bags.empty.Set(note, line)
+    elseif note == nil then
+        bags.empty.Set("Nothing to show", "Nothing in this view matches. Pick All Items or clear the search.")
+    end
     bags.empty:SetShown(#data == 0 and note ~= false)
     if bags.isGuild then
         bags.head:SetShown(#data > 0)

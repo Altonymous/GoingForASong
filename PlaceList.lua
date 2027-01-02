@@ -27,11 +27,7 @@ function PlaceList.new(pane, area, cols, right, left)
     list:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
     list:EnableMouseWheel(true)
     t.list = list
-    t.empty = Skin.fs(list, 13, "dim", "CENTER")
-    t.empty:SetPoint("TOPLEFT", list, "TOPLEFT", 20, -30)
-    t.empty:SetPoint("TOPRIGHT", list, "TOPRIGHT", -20, -30)
-    t.empty:SetText("Nothing here.")
-    t.empty:Hide()
+    t.empty = Skin.emptyState(list, "Nothing to list", "Nothing matches the filter.")
     function t.scroll(step)
         t.offset = (t.offset or 0) + step
         ns.bags.drawInto(t)

@@ -181,116 +181,6 @@ function Skin.stepper(parent, w, lo, hi, onChange)
     return f
 end
 
-local EUI_ARROW = "Interface\\AddOns\\EllesmereUI\\media\\icons\\eui-arrow-left.png"
-local TURN = { left = 0, right = math.pi, down = math.pi / 2, up = -math.pi / 2 }
-local GLYPH = { left = "<", right = ">", down = "v", up = "^" }
-function Skin.arrow(parent, size)
-    local a = {}
-    if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("EllesmereUI") then
-        a.tex = parent:CreateTexture(nil, "OVERLAY")
-        a.tex:SetSize(size, size)
-        a.tex:SetTexture(EUI_ARROW)
-        a.tex:SetAlpha(0.4)
-        a.region = a.tex
-    else
-        a.fs = Skin.fs(parent, 13, "dim", "CENTER")
-        a.fs:SetSize(size + 8, size + 8)
-        a.region = a.fs
-    end
-    function a.Point(dir)
-        a.dir = dir
-        if a.tex then
-            a.tex:SetRotation(TURN[dir])
-        else
-            a.fs:SetText(GLYPH[dir])
-        end
-    end
-    function a.Lit(on)
-        if a.tex then
-            a.tex:SetAlpha(on and 0.9 or 0.4)
-        end
-    end
-    return a
-end
-
-local DROPDOWN_ITEM = 20
-
-local function dropdownItem(b, menu, w, i, c, onPick)
-    local it = CreateFrame("Button", nil, menu)
-    it:SetSize(w - 2, DROPDOWN_ITEM)
-    it:SetPoint("TOPLEFT", 1, -1 - (i - 1) * DROPDOWN_ITEM)
-    it.hl = Skin.tex(it, "BACKGROUND", "hover")
-    it.hl:SetAllPoints()
-    it.hl:Hide()
-    it.text = Skin.fs(it, 11, "text", "LEFT")
-    it.text:SetPoint("LEFT", 6, 0)
-    it.text:SetText(c[2])
-    it:SetScript("OnEnter", function()
-        it.hl:Show()
-    end)
-    it:SetScript("OnLeave", function()
-        it.hl:Hide()
-    end)
-    it:SetScript("OnClick", function()
-        menu:Hide()
-        b:SetValue(c[1])
-        if onPick then
-            onPick(c[1])
-        end
-    end)
-    return it
-end
-
-function Skin.dropdown(parent, w, choices, onPick)
-    local b = Skin.button(parent, "", w, 22, 11)
-    b.text:ClearAllPoints()
-    b.text:SetPoint("LEFT", 6, 0)
-    b.text:SetPoint("RIGHT", -16, 0)
-    b.text:SetJustifyH("LEFT")
-    b.arrow = Skin.fs(b, 10, "dim", "RIGHT")
-    b.arrow:SetPoint("RIGHT", -6, 0)
-    b.arrow:SetText("v")
-    local menu = CreateFrame("Frame", nil, b)
-    menu:SetFrameStrata("DIALOG")
-    menu:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -1)
-    menu:SetSize(w, #choices * DROPDOWN_ITEM + 2)
-    menu:EnableMouse(true)
-    local bg = Skin.tex(menu, "BACKGROUND", "bg")
-    bg:SetAllPoints()
-    Skin.border(menu)
-    b.menu, b.items, b.choices = menu, {}, choices
-    for i, c in ipairs(choices) do
-        b.items[i] = dropdownItem(b, menu, w, i, c, onPick)
-    end
-    menu:Hide()
-    b:SetScript("OnClick", function()
-        menu:SetShown(not menu:IsShown())
-    end)
-    b:SetScript("OnHide", function()
-        menu:Hide()
-    end)
-    function b.SetValue(_, v)
-        b.value = v
-        local label = choices[1] and choices[1][2] or ""
-        for _, c in ipairs(choices) do
-            if c[1] == v then
-                label = c[2]
-            end
-        end
-        b.text:SetText(label)
-    end
-    function b.GetValue()
-        return b.value
-    end
-    function b.SetOn(_, on)
-        b:SetEnabled(on)
-        if not on then
-            menu:Hide()
-        end
-    end
-    return b
-end
-
 function Skin.radio(parent, label, w)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(w or 150, 18)
@@ -350,15 +240,6 @@ function Skin.border(frame, role)
     line("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
     line("TOPLEFT", "BOTTOMLEFT", 1, nil)
     line("TOPRIGHT", "BOTTOMRIGHT", 1, nil)
-end
-
-function Skin.tip(owner, text, sub)
-    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
-    GameTooltip:AddLine(text)
-    if sub then
-        GameTooltip:AddLine(sub, 1, 1, 1, true)
-    end
-    GameTooltip:Show()
 end
 
 function Skin.framedIcon(b)

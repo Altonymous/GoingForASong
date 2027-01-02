@@ -36,7 +36,7 @@ local function dayRow(h, day, now)
         key = day.key,
         icon = false,
         quality = 1,
-        name = (folded and "+ " or "- ") .. day.name,
+        name = day.name,
         tag = "  " .. DIM .. #day.entries .. "|r",
         cells = { profit = h.cfg.dayAmount and h.cfg.dayAmount(day) or Board.amount(day.net) },
         onClick = function()
@@ -81,16 +81,10 @@ local function pick(top, choices, value, field, onPick)
 end
 
 local function buildTools(h, top)
-    local box = Skin.textBox(top, 220, 60, 22)
+    local box = Skin.searchBox(top, 220, h.cfg.filterHint)
     box:SetPoint("TOPLEFT", top, "TOPLEFT", 10, -10)
     box.dumpName = "filter"
-    box.hint = Skin.fs(box, 12, "dim", "LEFT")
-    box.hint:SetPoint("LEFT", box, "LEFT", 8, 0)
-    box.hint:SetText(h.cfg.filterHint)
-    box:SetScript("OnTextChanged", function(self)
-        self.hint:SetShown((self:GetText() or "") == "")
-        ns.refresh()
-    end)
+    box.onChange = ns.refresh
     h.filter = box
     h.kindPick = pick(top, h.cfg.kinds, "all", "kind", function(v)
         h.kind = v

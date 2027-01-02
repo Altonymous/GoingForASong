@@ -33,11 +33,10 @@ function Win.liftBox(bags)
     f.everywhere:SetScript("OnClick", function()
         choose("all")
     end)
-    f.cancel = Skin.button(f, "Cancel", 60, 22)
-    f.cancel:SetPoint("BOTTOMRIGHT", -10, 10)
-    f.cancel:SetScript("OnClick", function()
+    f.cancel = Skin.closeButton(f, function()
         f:Hide()
     end)
+    f.cancel:SetPoint("TOPRIGHT", -4, -4)
     f:Hide()
     bags.liftBox = f
     return f

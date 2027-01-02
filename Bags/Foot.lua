@@ -287,9 +287,14 @@ local function paintLock(bags, lock)
 end
 
 local function lockTip(bags, self)
-    GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
-    GameTooltip:AddLine(Win.state(bags).locked and "Window locked" or "Window unlocked")
-    GameTooltip:Show()
+    local locked = Win.state(bags).locked
+    self.tipSide = "above"
+    Skin.tip(
+        self,
+        locked and "Window Locked" or "Window Unlocked",
+        locked and "The window stays where it is. Click to let it move and resize."
+            or "The window can be moved and resized. Click to hold it in place."
+    )
 end
 
 local function lockButton(bags, foot)

@@ -2135,7 +2135,7 @@ do
     ns.updateBags()
     local D2 = F .. "Click the clock icon at a mailbox: days are folded except today | "
     local data = H.list.data or {}
-    check(data[1] and data[1].group and data[1].name == "- Today" and not data[1].folded, D2 .. "today is open, first")
+    check(data[1] and data[1].group and data[1].name == "Today" and not data[1].folded, D2 .. "today is open, first")
     local last = data[#data]
     check(last.group and last.folded, D2 .. "older days are folded")
     check(
@@ -4758,7 +4758,7 @@ do
     ns.db().guild.area = nil
     G.update()
     check(
-        G.empty:IsShown() and G.empty:GetText() == "No tabs bought yet." and not G.head:IsShown(),
+        G.empty:IsShown() and G.empty.head:GetText() == "No tabs bought yet" and not G.head:IsShown(),
         "a guild with no tabs says so once, with no column headers"
     )
     GetNumGuildBankTabs = function()
@@ -6623,12 +6623,25 @@ do
         local D2 = "screen: History: Click the clock icon at the auction house: days are folded except today | "
         local data = H.list.data or {}
         check(
-            data[1] and data[1].group and data[1].name == "- Today" and not data[1].folded,
+            data[1] and data[1].group and data[1].name == "Today" and not data[1].folded,
             D2 .. "today is open, first"
         )
         check(data[5] and data[5].group and data[5].folded and #data == 5, D2 .. "older days are folded")
         check(data[1].cells.profit == ns.Icons.gain(3800 - 50 - 600), D2 .. "each day shows its net")
         check(data[1].icon == false, D2 .. "a day row has no envelope icon")
+        do
+            local H2 = ns.auctionHistory
+            local mark
+            for _, r in ipairs(H2.list.rows or {}) do
+                if r.rec == data[1] then
+                    mark = rawget(r, "foldMark")
+                end
+            end
+            check(
+                mark and mark.dir == "down" and not data[1].name:find("^[%+%-] "),
+                D2 .. "an open day shows the chevron pointing down, no typed plus or minus"
+            )
+        end
         check(
             data[2].name:find("Iron Ore sold", 1, true)
                 and not data[2].name:find("Arrow", 1, true)
@@ -7391,7 +7404,7 @@ do
     f:Show()
     B.update()
     check(
-        B.viewPick and B.viewPick:IsShown() and B.viewPick.text.text == "All Items" and B.viewPick.chev.dir == "down",
+        B.viewPick and B.viewPick:IsShown() and B.viewPick.text.text == "All Items" and B.viewPick.arrow.dir == "down",
         "Inventory's sidebar starts with the View pick list, its name alone and the column's arrow"
     )
     local rowNames = {}
@@ -8207,6 +8220,50 @@ do
     s.docked, s.side, s.view, s.open, s.sizes, s.sections.auction, B.resizeTo =
         keep[1], keep[2], keep[3], keep[4], keep[5], keep[6], keep[7]
     A.sync()
+end
+do
+    local A, B = ns.activity, ns.bags
+    local closes = { A.closeButton, B.closeButton, ns.settingsPanel and ns.settingsPanel.close }
+    local sameClose = #closes == 3
+    for _, c in ipairs(closes) do
+        sameClose = sameClose and c:GetWidth() >= 24 and c:GetHeight() >= 24 and rawget(c, "label") ~= nil
+    end
+    check(sameClose, "every window's close is the same plain cross with a 24px click area")
+    local boxes = {
+        ns.auctionHistory.filter,
+        ns.vendorHistory.filter,
+        ns.mailPage.filter,
+        ns.inbox.filter,
+        ns.auctions.filter,
+        ns.vendorShop.sale.filter,
+        ns.buy.box,
+        B.search,
+    }
+    local sameBox, hints = true, {}
+    for _, b in ipairs(boxes) do
+        local hint = b and b.hint:GetText() or ""
+        hints[#hints + 1] = hint
+        sameBox = sameBox and rawget(b, "clear") ~= nil and hint ~= "" and not hint:find("%.")
+    end
+    check(
+        sameBox,
+        "every search box has the same look, a clear cross and a hint with no dots: " .. table.concat(hints, " | ")
+    )
+    local f = ns.auctions.filter
+    f:SetText("Linen")
+    check(f:GetText() == "Linen" and not rawget(f, "numeric"), "the Auctions filter takes letters, not only digits")
+    f:SetText("")
+    local pick = ns.auctionHistory.kindPick
+    check(pick.arrow and pick.arrow.dir == "down" and pick.arrow.Point, "a dropdown shows the chevron, not a letter")
+    local lines = {}
+    local realAdd = GameTooltip.AddLine
+    GameTooltip.AddLine = function(self, t, ...)
+        lines[#lines + 1] = t
+        return realAdd(self, t, ...)
+    end
+    B.closeButton:GetScript("OnEnter")(B.closeButton)
+    GameTooltip.AddLine = realAdd
+    check(lines[1] == "Close" and lines[2] and lines[2] ~= "", "a tooltip has a header and a description")
 end
 if os.getenv("GFAS_LIST_SCREENS") then
     print("screens checked: " .. table.concat(SCREEN_RAN, "; "))

@@ -242,7 +242,7 @@ function Inbox.groupRow(g, here)
         key = g.key,
         icon = GROUP_ICONS[g.key] or LETTER,
         quality = 1,
-        name = (folded and "+ " or "- ") .. g.name,
+        name = g.name,
         tag = "  |cff8898a8" .. #g.mails .. "|r",
         cells = { vendor = Inbox.collectingKey == g.key and "collecting" or g.summary },
         onClick = function()
