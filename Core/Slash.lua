@@ -115,12 +115,33 @@ SlashCmdList.GOINGFORASONG = function(input)
     end
 end
 
-function ns.debugStatus()
-    print("|cff66ccffGoing for a Song:|r market " .. ns.ruleKey())
-end
-
 local function say(s)
     print("|cff66ccffGoing for a Song:|r " .. s)
+end
+
+local API_NAMES = {
+    "C_CurrencyInfo.GetCoinTextureString",
+    "GetCoinTextureString",
+    "GetItemInfo",
+    "GetItemCount",
+    "GetItemCooldown",
+}
+
+local function apiExists(path)
+    local v = _G
+    for part in path:gmatch("[^.]+") do
+        v = type(v) == "table" and v[part] or nil
+    end
+    return v ~= nil
+end
+
+function ns.debugStatus()
+    say("market " .. ns.ruleKey())
+    local found = {}
+    for _, name in ipairs(API_NAMES) do
+        found[#found + 1] = name .. (apiExists(name) and " yes" or " no")
+    end
+    say("api: " .. table.concat(found, ", "))
 end
 
 local function secureChildren(frame)

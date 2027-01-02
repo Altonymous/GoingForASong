@@ -15,7 +15,8 @@ function ns.bagSpace()
 end
 
 function ns.isReagent(itemID)
-    return select(17, C_Item.GetItemInfo(itemID)) == true
+    local getInfo = C_Item and C_Item.GetItemInfo or _G.GetItemInfo
+    return getInfo and select(17, getInfo(itemID)) == true or false
 end
 
 local rowOfButton = ns.BagShared.rowOfButton

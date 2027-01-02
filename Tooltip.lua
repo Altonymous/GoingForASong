@@ -20,7 +20,7 @@ function Tooltip.coins(n)
     if GetMoneyString then
         return GetMoneyString(n, true)
     end
-    return Logic.plainMoney(n)
+    return ns.coinTexture(n) or Logic.plainMoney(n)
 end
 
 local BLANK = "Interface\\AddOns\\GoingForASong\\media\\blank"

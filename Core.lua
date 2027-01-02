@@ -315,3 +315,8 @@ function ns.refresh()
     Logic.dropLosers(db(), ns.entries or {}, db().opts)
     ns.updateBags()
 end
+
+function ns.coinTexture(n)
+    local get = C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString or _G.GetCoinTextureString
+    return get and get(n)
+end

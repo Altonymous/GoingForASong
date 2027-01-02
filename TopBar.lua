@@ -164,7 +164,8 @@ function ns.hearthID()
 end
 
 local function hasHearth()
-    local count = C_Item.GetItemCount and C_Item.GetItemCount(HEARTHSTONE)
+    local legacy = _G.GetItemCount
+    local count = C_Item.GetItemCount and C_Item.GetItemCount(HEARTHSTONE) or (legacy and legacy(HEARTHSTONE))
     return (count or 0) > 0
 end
 
@@ -240,7 +241,7 @@ local function hearthGhost(spot, b)
 end
 
 local function hearthCooldown(b)
-    local get = C_Container.GetItemCooldown
+    local get = C_Container.GetItemCooldown or _G.GetItemCooldown
     if not get then
         return
     end
