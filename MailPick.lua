@@ -5,6 +5,36 @@ local db = ns.db
 local SSD = SignedSealedDelivered.API
 local W, ROW_H, MOST = 290, 20, 5
 
+local function addDisenchanter(add, itemID)
+    local classID = select(6, C_Item.GetItemInfoInstant(itemID))
+    local quality = select(3, C_Item.GetItemInfo(itemID))
+    if not Logic.disenchantable(classID, quality) then
+        return
+    end
+    local who, guessed = ns.disenchanterFor()
+    if who then
+        add(
+            who,
+            guessed and "to disenchant, your Enchanter" or "to disenchant, your Disenchanter",
+            guessed and "enchanter" or "set"
+        )
+    end
+end
+
+local function addRecent(add, out, itemID)
+    local recent = 0
+    for _, m in ipairs(SSD.GetSent({ itemId = itemID }) or {}) do
+        if recent >= MOST then
+            break
+        end
+        local before = #out
+        add(m.recipientName, "mailed it before")
+        if #out > before then
+            recent = recent + 1
+        end
+    end
+end
+
 local function suggestions(itemID)
     local out, seen = {}, {}
     local function add(name, why, disenchant)
@@ -18,18 +48,7 @@ local function suggestions(itemID)
         seen[key] = true
         out[#out + 1] = { name = name, why = why, disenchant = disenchant }
     end
-    local classID = select(6, C_Item.GetItemInfoInstant(itemID))
-    local quality = select(3, C_Item.GetItemInfo(itemID))
-    if Logic.disenchantable(classID, quality) then
-        local who, guessed = ns.disenchanterFor()
-        if who then
-            add(
-                who,
-                guessed and "to disenchant, your Enchanter" or "to disenchant, your Disenchanter",
-                guessed and "enchanter" or "set"
-            )
-        end
-    end
+    addDisenchanter(add, itemID)
     if ns.postCharacter then
         add(ns.postCharacter(), "your auction character")
     end
@@ -42,17 +61,7 @@ local function suggestions(itemID)
         end
         add(c.name, ns.bnetWhy(c.name))
     end
-    local recent = 0
-    for _, m in ipairs(SSD.GetSent({ itemId = itemID }) or {}) do
-        if recent >= MOST then
-            break
-        end
-        local before = #out
-        add(m.recipientName, "mailed it before")
-        if #out > before then
-            recent = recent + 1
-        end
-    end
+    addRecent(add, out, itemID)
     return out
 end
 
@@ -104,6 +113,14 @@ end
 
 local PREFIX = "GFAS"
 
+local function sameGameFriend(g)
+    return g
+        and g.isOnline
+        and g.clientProgram == (BNET_CLIENT_WOW or "WoW")
+        and g.characterName
+        and (not WOW_PROJECT_ID or g.wowProjectID == WOW_PROJECT_ID)
+end
+
 function ns.bnetCharacters()
     local out = {}
     if not (C_BattleNet and BNGetNumFriends) then
@@ -112,13 +129,7 @@ function ns.bnetCharacters()
     for i = 1, BNGetNumFriends() or 0 do
         for j = 1, (C_BattleNet.GetFriendNumGameAccounts and C_BattleNet.GetFriendNumGameAccounts(i)) or 0 do
             local g = C_BattleNet.GetFriendGameAccountInfo(i, j)
-            if
-                g
-                and g.isOnline
-                and g.clientProgram == (BNET_CLIENT_WOW or "WoW")
-                and g.characterName
-                and (not WOW_PROJECT_ID or g.wowProjectID == WOW_PROJECT_ID)
-            then
+            if sameGameFriend(g) then
                 local realm = g.realmName or ""
                 out[#out + 1] = {
                     name = realm ~= "" and (g.characterName .. "-" .. realm) or g.characterName,
@@ -304,14 +315,7 @@ local function row(f, i)
     return b
 end
 
-local function layout(f)
-    local e = f.e
-    local list = Logic.mailRecipients(db(), e.itemID)
-    f.title:SetText("Mail " .. (e.name or "this item") .. " to")
-    local stack = (e.count or 1) > 1
-    f.picked:SetText(stack and Logic.mailLine(list, f.free) or "")
-    local y = -34 - (f.picked:GetText() ~= "" and 16 or 0)
-    local people = suggestions(e.itemID)
+local function layoutPeople(f, people, y)
     for i, p in ipairs(people) do
         local b = row(f, i)
         b.name, b.disenchant = p.name, p.disenchant or false
@@ -325,11 +329,10 @@ local function layout(f)
     for i = #people + 1, #f.rows do
         f.rows[i]:Hide()
     end
-    f.search:ClearAllPoints()
-    f.search:SetPoint("TOPLEFT", 12, y - 6)
-    y = y - 36
-    f.howLabel:ClearAllPoints()
-    f.howLabel:SetPoint("TOPLEFT", 12, y - 4)
+    return y
+end
+
+local function paintHow(f, stack)
     for _, w in ipairs({ f.how, f.how.up, f.how.down }) do
         w:SetEnabled(stack)
         w:SetAlpha(stack and 1 or 0.4)
@@ -337,6 +340,22 @@ local function layout(f)
     f.howLabel:SetAlpha(stack and 1 or 0.4)
     f.of:SetText("of " .. f.free)
     f.of:SetAlpha(stack and 1 or 0.4)
+end
+
+local function layout(f)
+    local e = f.e
+    local list = Logic.mailRecipients(db(), e.itemID)
+    f.title:SetText("Mail " .. (e.name or "this item") .. " to")
+    local stack = (e.count or 1) > 1
+    f.picked:SetText(stack and Logic.mailLine(list, f.free) or "")
+    local y = -34 - (f.picked:GetText() ~= "" and 16 or 0)
+    y = layoutPeople(f, suggestions(e.itemID), y)
+    f.search:ClearAllPoints()
+    f.search:SetPoint("TOPLEFT", 12, y - 6)
+    y = y - 36
+    f.howLabel:ClearAllPoints()
+    f.howLabel:SetPoint("TOPLEFT", 12, y - 4)
+    paintHow(f, stack)
     y = y - 30
     f.remember:ClearAllPoints()
     f.remember:SetPoint("TOPLEFT", 8, y)

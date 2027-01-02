@@ -108,14 +108,7 @@ function ns.postCharacter()
     return t
 end
 
-function ns.sendGroup(group, to, codCopper, moneyCopper)
-    to = to or group.name
-    if not to or to == "" then
-        return nil, "Choose who gets this mail."
-    end
-    if SSD.IsSelf(to) then
-        return nil, "You are playing the character who would get the mail. Choose another."
-    end
+local function groupSlots(group)
     local list = {}
     for _, it in ipairs(group.items) do
         if it.give > 0 then
@@ -124,18 +117,39 @@ function ns.sendGroup(group, to, codCopper, moneyCopper)
             end
         end
     end
-    if #list == 0 then
-        return nil, "Nothing for " .. to .. " is in your bags."
-    end
+    return list
+end
+
+local function heldCounts()
     local have = {}
     for _, o in ipairs(ns.entries) do
         have[o.itemID] = (have[o.itemID] or 0) + o.count
     end
+    return have
+end
+
+local function nonZero(n)
+    return (n or 0) > 0 and n or nil
+end
+
+function ns.sendGroup(group, to, codCopper, moneyCopper)
+    to = to or group.name
+    if not to or to == "" then
+        return nil, "Choose who gets this mail."
+    end
+    if SSD.IsSelf(to) then
+        return nil, "You are playing the character who would get the mail. Choose another."
+    end
+    local list = groupSlots(group)
+    if #list == 0 then
+        return nil, "Nothing for " .. to .. " is in your bags."
+    end
+    local have = heldCounts()
     local sendRunId, why = SSD.SendItems(to, asItems(list), {
         subject = ns.mailSubject(group),
         requestedByAddon = ADDON,
-        codCopper = (codCopper or 0) > 0 and codCopper or nil,
-        moneyCopper = (moneyCopper or 0) > 0 and moneyCopper or nil,
+        codCopper = nonZero(codCopper),
+        moneyCopper = nonZero(moneyCopper),
     })
     if sendRunId then
         runs[sendRunId] = { have = have, sent = {}, to = group.name or to, forPost = group.forPost }
@@ -155,6 +169,37 @@ function ns.mailSubject(group)
     return name .. " and " .. (#group.items - 1) .. " more"
 end
 
+local function attachmentID(a)
+    return a.itemId or (a.itemLink and C_Item.GetItemInfoInstant(a.itemLink))
+end
+
+local function owedOnce(id)
+    for _, r in ipairs(Logic.mailRecipients(db(), id)) do
+        if r.once then
+            return true
+        end
+    end
+    return false
+end
+
+local function allSent(run, id)
+    if run.forPost then
+        Logic.doneOnce(db(), id, "auction")
+    elseif not owedOnce(id) then
+        Logic.clearOnce(db(), id, "mail")
+    end
+end
+
+local function countSent(run, a)
+    local id = attachmentID(a)
+    if id then
+        run.sent[id] = (run.sent[id] or 0) + (a.quantity or 1)
+        if run.to and not run.forPost then
+            Logic.mailSent(db(), id, run.to, a.quantity or 1)
+        end
+    end
+end
+
 SSD.RegisterCallback("MailSent", function(sendRunId, sentMailId)
     local run = runs[sendRunId]
     if not run then
@@ -163,29 +208,11 @@ SSD.RegisterCallback("MailSent", function(sendRunId, sentMailId)
     local info = SSD.GetRun(sendRunId)
     local mail = info and info.mails and info.mails[sentMailId]
     for _, a in ipairs(mail and mail.attachments or {}) do
-        local id = a.itemId or (a.itemLink and C_Item.GetItemInfoInstant(a.itemLink))
-        if id then
-            run.sent[id] = (run.sent[id] or 0) + (a.quantity or 1)
-            if run.to and not run.forPost then
-                Logic.mailSent(db(), id, run.to, a.quantity or 1)
-            end
-        end
+        countSent(run, a)
     end
     for id, n in pairs(run.sent) do
-        if run.forPost then
-            if n >= (run.have[id] or 0) then
-                Logic.doneOnce(db(), id, "auction")
-            end
-        elseif n >= (run.have[id] or 0) then
-            local owed = false
-            for _, r in ipairs(Logic.mailRecipients(db(), id)) do
-                if r.once then
-                    owed = true
-                end
-            end
-            if not owed then
-                Logic.clearOnce(db(), id, "mail")
-            end
+        if n >= (run.have[id] or 0) then
+            allSent(run, id)
         end
     end
 end)
@@ -199,27 +226,35 @@ SSD.RegisterCallback("RunFinished", function(sendRunId)
     ns.refresh()
 end)
 
+local function sentRecord(m, a, me)
+    local id = attachmentID(a)
+    local name, _, quality, _, _, _, _, _, _, icon = C_Item.GetItemInfo(a.itemLink or id or 0)
+    return {
+        t = m.sentAt,
+        from = me,
+        to = m.recipientName,
+        itemID = id,
+        link = a.itemLink,
+        name = name,
+        icon = icon,
+        quality = quality,
+        count = a.quantity or 1,
+    }
+end
+
+local function sentByMe(m, me, full)
+    local sender = (m.senderCharacterFullName or ""):gsub("%-[^%-]*$", "")
+    return (m.state == nil or m.state == "sent") and (SSD.SameName(sender, full) or SSD.SameName(sender, me))
+end
+
 function ns.mailHistory()
     local out, me, full = {}, ns.me, SSD.FullName("player")
     local filter = rulesetFilter()
     filter.requestedByAddon = ADDON
     for _, m in ipairs(SSD.GetSent(filter)) do
-        local sender = (m.senderCharacterFullName or ""):gsub("%-[^%-]*$", "")
-        if (m.state == nil or m.state == "sent") and (SSD.SameName(sender, full) or SSD.SameName(sender, me)) then
+        if sentByMe(m, me, full) then
             for _, a in ipairs(m.attachments or {}) do
-                local id = a.itemId or (a.itemLink and C_Item.GetItemInfoInstant(a.itemLink))
-                local name, _, quality, _, _, _, _, _, _, icon = C_Item.GetItemInfo(a.itemLink or id or 0)
-                out[#out + 1] = {
-                    t = m.sentAt,
-                    from = me,
-                    to = m.recipientName,
-                    itemID = id,
-                    link = a.itemLink,
-                    name = name,
-                    icon = icon,
-                    quality = quality,
-                    count = a.quantity or 1,
-                }
+                out[#out + 1] = sentRecord(m, a, me)
             end
         end
     end
