@@ -8,9 +8,10 @@ ns.buy = Buy
 
 local SIDE_W, PANEL_W = 184, 260
 local AT_AH = "At the auction house."
--- the game's item class numbers
+-- the game's item class numbers, in the order this client's auction house lists them
 local CATEGORIES = { { "Weapons", 2 }, { "Armor", 4 }, { "Containers", 1 }, { "Consumables", 0 }, { "Trade Goods", 7 },
-    { "Recipes", 9 }, { "Gems", 3 }, { "Miscellaneous", 15 } }
+    { "Ammo", 6 }, { "Recipes", 9 }, { "Quest Items", 12 }, { "Miscellaneous", 15 } }
+local COIN = { "Interface\\MoneyFrame\\UI-GoldIcon", "Interface\\MoneyFrame\\UI-SilverIcon", "Interface\\MoneyFrame\\UI-CopperIcon" }
 
 local function GR() return GoingRate and GoingRate.API end
 local function atAH() return ns.where() == "auction" end
@@ -88,7 +89,7 @@ end
 
 function Buy.search(categoryId)
     local text = Buy.box and Buy.box:GetText() or ""
-    Buy.category = categoryId
+    Buy.category, Buy.searched = categoryId, true
     Buy.results, Buy.picked = {}, nil
     Buy.paintPanel()
     local query = { text = text }
@@ -275,6 +276,16 @@ function Buy.build(pane)
 
     Buy.list = ns.PlaceList.new(pane, "gfas:buy", { count = true, ah = true }, PANEL_W, SIDE_W)
     Buy.list.labels = { count = "Available", ah = "Price each" }
+    Buy.list.widths = { count = 76 }
+    Buy.list.emptyText = function()
+        local here = atAH()
+        if Buy.searched then
+            if Buy.status and Buy.status:GetText() == "Searching..." then return "Searching..." end
+            return here and "Nothing listed for that now." or "Nothing for that in the last scan. A full scan adds what it has not seen yet."
+        end
+        return here and "Type a name and press Enter, or pick a category, to see what is listed now."
+            or "Type a name and press Enter, or pick a category, to look through prices from the last scan."
+    end
     Buy.list.source = function() return Buy.results or {} end
 
     local p = CreateFrame("Frame", nil, pane)
@@ -310,14 +321,15 @@ function Buy.build(pane)
     p.bid:SetSize(PANEL_W - 36, 22)
     p.coins = {}
     local prev
-    for i, c in ipairs({ { "g", 99999, "|cffffd100g|r" }, { "s", 99, "|cffc7c7cfs|r" }, { "c", 99, "|cffeda55fc|r" } }) do
-        local st = Skin.stepper(p.bid, i == 1 and 54 or 30, 0, c[2])
-        if prev then st:SetPoint("LEFT", prev, "RIGHT", 14, 0) else st:SetPoint("LEFT", p.bid, "LEFT", 0, 0) end
-        local u = Skin.fs(p.bid, 12, "text", "LEFT")
-        u:SetPoint("LEFT", st, "RIGHT", 2, 0)
-        u:SetText(c[3])
-        p.coins[i] = st
-        prev = u
+    for i, most in ipairs({ 99999, 99, 99 }) do
+        local st = Skin.stepper(p.bid, i == 1 and 48 or 24, 0, most)
+        if prev then st:SetPoint("LEFT", prev, "RIGHT", 8, 0) else st:SetPoint("LEFT", p.bid, "LEFT", 0, 0) end
+        local coin = p.bid:CreateTexture(nil, "OVERLAY")
+        coin:SetSize(13, 13)
+        coin:SetTexture(COIN[i])
+        coin:SetPoint("LEFT", st, "RIGHT", 2, 0)
+        p.coins[i], st.coin = st, coin
+        prev = coin
     end
     p.bidBtn = Skin.button(p, "Bid", PANEL_W - 36, 26, 13)
     p.bidBtn:SetPoint("TOPLEFT", p.bid, "BOTTOMLEFT", 0, -10)

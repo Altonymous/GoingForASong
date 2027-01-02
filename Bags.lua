@@ -2086,7 +2086,10 @@ function bags.drawInto(t)
     end)
     drawTarget = nil
     if not ok then error(err, 0) end
-    if t.empty then t.empty:SetShown(#(t.data or {}) == 0) end
+    if t.empty then
+        t.empty:SetShown(#(t.data or {}) == 0)
+        if t.emptyText then t.empty:SetText(t.emptyText()) end
+    end
 end
 
 function bags.unqueue(rec, area)

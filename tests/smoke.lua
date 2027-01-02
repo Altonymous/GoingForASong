@@ -41,6 +41,7 @@ function Frame.HookScript(self, name, fn)
 end
 function Frame.RegisterEvent(self, e) events[e] = events[e] or {}; table.insert(events[e], self) end
 function Frame.CreateTexture(self) return Frame.new() end
+function Frame.SetTexture(self, t) self.texture = t end
 function Frame.CreateFontString(self) return Frame.new() end
 function Frame.GetParent(self) return self.parent end
 function Frame.SetEnabled(self, e) self.enabled = e end
@@ -3484,6 +3485,16 @@ do
     A.paintTabs()
     check(not A.bodyTitle:IsShown() and ns.buy.panel and ns.buy.panel.buyBtn.alpha == 0.45 and ns.buy.list.frame:IsVisible(),
         "Auction: Buy has its search, results and buy panel, with Buy greyed away from the auction house")
+    do
+        local names = {}
+        for _, b in ipairs(ns.buy.cats) do names[#names + 1] = b.text:GetText() end
+        check(table.concat(names, ",") == "Weapons,Armor,Containers,Consumables,Trade Goods,Ammo,Recipes,Quest Items,Miscellaneous",
+            "Buy lists the categories this client's auction house offers")
+        local coins = ns.buy.panel.coins
+        check(coins[1].coin and coins[1].coin.texture == "Interface\\MoneyFrame\\UI-GoldIcon" and coins[3].coin.texture == "Interface\\MoneyFrame\\UI-CopperIcon",
+            "the bid boxes show gold, silver and copper coins")
+        check(ns.buy.list.emptyText():find("^Type a name and press Enter"), "an empty Buy list says how to search")
+    end
     do
         local ls = { { kind = "commodity", itemId = 7, quantity = 5, unitPrice = 48 }, { kind = "commodity", itemId = 7, quantity = 30, unitPrice = 52, ownedQuantity = 10 } }
         local total, top, got = ns.buy.cost(ls, 20)
