@@ -3327,22 +3327,27 @@ local function window(bags, kind)
         return p
     end
 
-    local function buybackRow(p, i)
-        local r = bags.buybackRows[i]
-        if r then
-            return r
-        end
-        r = CreateFrame("Button", nil, p)
+    local function iconRow(p, top, right)
+        local r = CreateFrame("Button", nil, p)
         r:SetHeight(BB_ROW)
-        r:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -(BB_PAD + 22 + (i - 1) * BB_ROW))
-        r:SetPoint("RIGHT", p, "RIGHT", 0, 0)
-        r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        r:SetPoint("TOPLEFT", p, "TOPLEFT", 0, top)
+        r:SetPoint("RIGHT", p, "RIGHT", right, 0)
         local hl = r:CreateTexture(nil, "HIGHLIGHT")
         hl:SetAllPoints()
         hl:SetColorTexture(1, 1, 1, 0.08)
         r.icon = r:CreateTexture(nil, "ARTWORK")
         r.icon:SetSize(26, 26)
         r.icon:SetPoint("LEFT", BB_PAD, 0)
+        return r
+    end
+
+    local function buybackRow(p, i)
+        local r = bags.buybackRows[i]
+        if r then
+            return r
+        end
+        r = iconRow(p, -(BB_PAD + 22 + (i - 1) * BB_ROW), 0)
+        r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         r.price = Skin.fs(r, 12, "text", "RIGHT")
         r.price:SetPoint("RIGHT", -BB_PAD, 0)
         r.name = Skin.fs(r, 12, "text", "LEFT")
@@ -3488,16 +3493,7 @@ local function window(bags, kind)
         if r then
             return r
         end
-        r = CreateFrame("Button", nil, p)
-        r:SetHeight(BB_ROW)
-        r:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -(MR_HEAD + (i - 1) * BB_ROW))
-        r:SetPoint("RIGHT", p, "RIGHT", -12, 0)
-        local hl = r:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetAllPoints()
-        hl:SetColorTexture(1, 1, 1, 0.08)
-        r.icon = r:CreateTexture(nil, "ARTWORK")
-        r.icon:SetSize(26, 26)
-        r.icon:SetPoint("LEFT", BB_PAD, 0)
+        r = iconRow(p, -(MR_HEAD + (i - 1) * BB_ROW), -12)
         r.act = Skin.button(r, "Ignore", 62, 18, 10)
         r.act:SetPoint("RIGHT", -4, 0)
         r.worth = Skin.fs(r, 12, "text", "RIGHT")
@@ -3773,13 +3769,7 @@ local function window(bags, kind)
         end
         if hasActs and BagLogic.find(bags.tree, "gfas:auction") then
             local auctionPool = BagLogic.inArea(allEntries, bags.tree, "gfas:auction")
-            local _, order = BagLogic.sections(auctionPool, bags.tree, nil, nil, {
-                hideEmpty = true,
-                collapsed = s.collapsed,
-                openStacks = bags.openStacks,
-                sortKey = s.sortKey,
-                descending = s.descending,
-            }, auctionDefs())
+            local _, order = BagLogic.sections(auctionPool, bags.tree, nil, nil, sectionOpts(), auctionDefs())
             bags.skipped = bags.skipped or {}
             bags.postQueue = order["gfas:sec:queued"]
             bags.done = bags.done or {}
@@ -3801,13 +3791,7 @@ local function window(bags, kind)
             end
             BagLogic.sortHistory(bags.data, s.histSort, s.histDesc)
         elseif s.area == "gfas:auction" and hasActs then
-            bags.data = BagLogic.sections(entries, bags.tree, s.selected, matches, {
-                hideEmpty = true,
-                collapsed = s.collapsed,
-                openStacks = bags.openStacks,
-                sortKey = s.sortKey,
-                descending = s.descending,
-            }, auctionDefs())
+            bags.data = BagLogic.sections(entries, bags.tree, s.selected, matches, sectionOpts(), auctionDefs())
         else
             bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches, {
                 hideEmpty = (act or s.area) and true or db().opts.bagsHideEmpty,
