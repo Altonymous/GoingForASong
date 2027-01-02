@@ -106,6 +106,9 @@ function Activity.showGame()
         return
     end
     Activity.gameVisit = here
+    if here == "bank" then
+        ns.bankShowGame()
+    end
     Activity.applyGame(here)
     Activity.sync()
 end

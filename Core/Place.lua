@@ -34,7 +34,7 @@ function ns.where()
     if onScreen("vendor", ns.merchantOpen, "MerchantFrame") then
         return "vendor"
     end
-    if onScreen("bank", ns.bankOpen, "BankFrame") then
+    if ns.bankOpen then
         return "bank"
     end
     return nil

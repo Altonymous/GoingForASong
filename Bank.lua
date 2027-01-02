@@ -265,47 +265,101 @@ function ns.bankClosedByWindow()
     end
 end
 
-local f = CreateFrame("Frame")
-f:RegisterEvent("PLAYER_LOGIN")
-f:RegisterEvent("BANKFRAME_OPENED")
-f:RegisterEvent("BANKFRAME_CLOSED")
-f:SetScript("OnEvent", function(_, event)
-    if not ours() then
+local BANKER = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.Banker
+
+local function park()
+    if BankFrame and BankFrame:GetParent() ~= parked then
+        BankFrame:SetParent(parked)
+    end
+end
+
+function ns.bankShowGame()
+    if BankFrame and ns.bankOpen then
+        BankFrame:SetParent(UIParent)
+        BankFrame:Show()
+    end
+end
+
+local function takeOverOpen()
+    bank.viewing = nil
+    park()
+    local bagsFrame = ns.bags.frame
+    bank.openedBags = not (bagsFrame and bagsFrame:IsShown())
+    if bank.openedBags then
+        ns.setBagsShown(true)
+    end
+    bank.setShown(true)
+    C_Timer.After(0.2, function()
+        if bank.frame:IsShown() then
+            bank.update()
+        end
+    end)
+end
+
+local function takeOverClose()
+    park()
+    closing = true
+    if bank.frame then
+        bank.frame:Hide()
+    end
+    closing = false
+    if bank.openedBags then
+        ns.setBagsShown(false)
+    end
+    bank.openedBags = nil
+end
+
+local function opened()
+    if ns.bankOpen then
         return
     end
-    if event == "PLAYER_LOGIN" then
-        if BankFrame then
-            BankFrame:SetParent(parked)
-        end
-    elseif event == "BANKFRAME_OPENED" then
-        ns.bankOpen, ns.openedAt.bank = true, GetTime()
-        bank.viewing = nil
-        if BankFrame then
-            BankFrame:SetParent(parked)
-        end
-        local bagsFrame = ns.bags.frame
-        bank.openedBags = not (bagsFrame and bagsFrame:IsShown())
-        if bank.openedBags then
-            ns.setBagsShown(true)
-        end
-        bank.setShown(true)
-        ns.noteVisit("bank")
-        C_Timer.After(0.2, function()
-            if bank.frame:IsShown() then
-                bank.update()
-            end
-        end)
-    elseif event == "BANKFRAME_CLOSED" then
-        ns.noteVisit("bank")
-        ns.bankOpen = false
-        closing = true
-        if bank.frame then
-            bank.frame:Hide()
-        end
-        closing = false
-        if bank.openedBags then
-            ns.setBagsShown(false)
-        end
-        bank.openedBags = nil
+    ns.bankOpen, ns.openedAt.bank = true, GetTime()
+    if ours() then
+        takeOverOpen()
     end
+    ns.noteVisit("bank")
+    C_Timer.After(0.3, function()
+        if ns.bankOpen then
+            ns.bankQueued()
+        end
+    end)
+end
+
+local function closed()
+    if not ns.bankOpen then
+        return
+    end
+    ns.noteVisit("bank")
+    ns.bankOpen = false
+    if ours() then
+        takeOverClose()
+    end
+end
+
+local ON = {
+    PLAYER_LOGIN = function()
+        if ours() then
+            park()
+        end
+    end,
+    BANKFRAME_OPENED = opened,
+    BANKFRAME_CLOSED = closed,
+    PLAYER_INTERACTION_MANAGER_FRAME_SHOW = function(kind)
+        if BANKER and kind == BANKER then
+            opened()
+        end
+    end,
+    PLAYER_INTERACTION_MANAGER_FRAME_HIDE = function(kind)
+        if BANKER and kind == BANKER then
+            closed()
+        end
+    end,
+}
+
+local f = CreateFrame("Frame")
+for event in pairs(ON) do
+    f:RegisterEvent(event)
+end
+f:SetScript("OnEvent", function(_, event, arg)
+    ON[event](arg)
 end)

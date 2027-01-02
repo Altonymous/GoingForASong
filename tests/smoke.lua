@@ -873,6 +873,7 @@ Enum = Enum or {}
 Enum.TooltipDataType = { Item = 0 }
 Enum.TooltipDataLineType = { SellPrice = 11 }
 Enum.BagIndex, Enum.BankType = { CharacterBankTab_1 = 6, Characterbanktab = -5 }, { Character = 0 }
+Enum.PlayerInteractionType = { Banker = 8 }
 C_Bank = {
     FetchMaxNumBankTabs = function()
         return 4
@@ -2764,6 +2765,46 @@ do
     BankFrame:Hide()
     fire("BANKFRAME_CLOSED")
     ns.toggleBags()
+end
+do
+    local A, BANKER = ns.activity, 8
+    local realTime, now = GetTime, 5000
+    GetTime = function()
+        return now
+    end
+    fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", BANKER)
+    now = now + 30
+    BankFrame:Hide()
+    check(
+        ns.bankOpen and ns.where() == "bank",
+        "the bank counts as open from the game's open event on, even with the game's window hidden"
+    )
+    A.showGame()
+    check(
+        BankFrame.parent == UIParent and BankFrame:IsShown() and A.gameVisit == "bank",
+        "Show The Game's Window at the bank brings the game's bank window back"
+    )
+    fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", BANKER)
+    check(
+        not ns.bankOpen and ns.where() ~= "bank" and BankFrame.parent ~= UIParent,
+        "the game's close event ends the visit and tucks the game's bank window away again"
+    )
+    BankFrame:Hide()
+    local openWas = A.state().open
+    ns.merchantOpen = true
+    MerchantFrame:Show()
+    A.state().open = true
+    A.sync()
+    A.showGame()
+    check(
+        A.gameVisit == "vendor" and not A.frame:IsShown(),
+        "Show The Game's Window at a vendor leaves the game's window and hides the panel"
+    )
+    ns.merchantOpen = false
+    MerchantFrame:Hide()
+    A.gameVisit, A.state().open = nil, openWas
+    A.sync()
+    GetTime = realTime
 end
 
 do
@@ -7546,7 +7587,8 @@ do
             "readout reads signed copper from money text"
         )
         check(
-            R.placesLine():find("^places: AuctionHouse=built; Mailbox=built; Vendor=built; Bank=notBuilt", 1)
+            R.placesLine()
+                :find("^places: AuctionHouse=built; Mailbox=built; Vendor=built; Bank=built; GuildBank=built", 1)
                 and R.placesLine():find("Frame=built", 1, true)
                 and R.placesLine():find("History=built; Settings=built", 1, true),
             "the places line says which places are built"

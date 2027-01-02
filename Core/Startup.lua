@@ -32,8 +32,6 @@ frame:RegisterEvent("CHAT_MSG_WHISPER")
 frame:RegisterEvent("CHAT_MSG_WHISPER_INFORM")
 frame:RegisterEvent("AUCTION_HOUSE_SHOW")
 frame:RegisterEvent("AUCTION_HOUSE_CLOSED")
-frame:RegisterEvent("BANKFRAME_OPENED")
-frame:RegisterEvent("BANKFRAME_CLOSED")
 frame:RegisterEvent("BAG_UPDATE_DELAYED")
 frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 frame:RegisterEvent("EQUIPMENT_SETS_CHANGED")
@@ -132,19 +130,6 @@ function ON.AUCTION_HOUSE_CLOSED()
     ns.ahOpen = false
     ns.bags.auctionClosed()
     refreshSoon()
-end
-
-function ON.BANKFRAME_OPENED()
-    ns.bankOpen, ns.openedAt.bank = true, GetTime()
-    C_Timer.After(0.3, function()
-        if ns.bankOpen then
-            ns.bankQueued()
-        end
-    end)
-end
-
-function ON.BANKFRAME_CLOSED()
-    ns.bankOpen = false
 end
 
 function ON.CHAT_MSG_WHISPER(_, who)
