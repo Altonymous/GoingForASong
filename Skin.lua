@@ -3,7 +3,7 @@ local Skin = {}
 ns.Skin = Skin
 
 local BLIZZARD = {
-    bg = { 0.08, 0.065, 0.05, 0.97 }, border = { 0.35, 0.29, 0.16, 1 }, accent = { 1, 0.82, 0, 1 },
+    bg = { 0.08, 0.065, 0.05, 1 }, border = { 0.35, 0.29, 0.16, 1 }, accent = { 1, 0.82, 0, 1 },
     text = { 0.94, 0.9, 0.8, 1 }, dim = { 0.6, 0.55, 0.45, 1 },
     rowA = { 0.11, 0.09, 0.07, 1 }, rowB = { 0.09, 0.075, 0.055, 1 }, hover = { 0.2, 0.16, 0.1, 1 },
     header = { 0.16, 0.12, 0.07, 1 }, setrow = { 0.07, 0.2, 0.1, 1 },
@@ -309,7 +309,8 @@ local function useEllesmere(S)
     local panel = ok and { r, g, b, a } or BLIZZARD.bg
     local ar, ag, ab = 0.047, 0.824, 0.616
     if S.GetAccentColor then ar, ag, ab = S.GetAccentColor() end
-    style.bg = { panel[1] or 0.05, panel[2] or 0.05, panel[3] or 0.05, math.max(panel[4] or 0.95, 0.9) }
+    -- the skin's colour, never its see-through: nameplates and unit frames behind an item list read as part of it
+    style.bg = { panel[1] or 0.05, panel[2] or 0.05, panel[3] or 0.05, 1 }
     style.border = { 0.16, 0.18, 0.2, 1 }
     style.accent = { ar, ag, ab, 1 }
     style.text = { 0.88, 0.9, 0.93, 1 }
@@ -334,7 +335,8 @@ local function useElvUI()
     local priv = E.private and E.private.skins and E.private.skins.blizzard
     if not (S and priv and priv.enable) then return false end
     local media = E.media or {}
-    style.bg = copy(media.backdropfadecolor, { 0.06, 0.06, 0.06, 0.8 })
+    style.bg = copy(media.backdropfadecolor, { 0.06, 0.06, 0.06, 1 })
+    style.bg[4] = 1
     style.border = copy(media.bordercolor, { 0.1, 0.1, 0.1, 1 })
     style.accent = copy(media.rgbvaluecolor, { 0.4, 0.6, 0.9, 1 })
     style.text = { 0.9, 0.9, 0.9, 1 }
