@@ -6876,8 +6876,12 @@ do
         local v = A.settings.vendor
         local sec = v.sections[1]
         check(
-            #v.sections == 1 and sec.title == "Selling" and v.frame:IsVisible() and not A.bodyTitle:IsShown(),
-            "Vendor: Settings holds the Selling settings"
+            #v.sections == 2
+                and sec.title == "Selling"
+                and v.sections[2].title == "History"
+                and v.frame:IsVisible()
+                and not A.bodyTitle:IsShown(),
+            "Vendor: Settings holds the Selling and History settings"
         )
         local gray
         for _, it in ipairs(sec.widgets) do
@@ -6888,6 +6892,96 @@ do
         ns.db().opts.grayOn = true
         v.paint()
         check(gray and gray.checked, "with the same rows as the cog, showing what is set")
+        do
+            local F = "screen: Settings: Click the gear icon at the auction house: only this place's settings | "
+            A.state().view, A.state().sections.auction = "auction", "Settings"
+            A.paintTabs()
+            local av = A.settings.auction
+            local titles = {}
+            for i, sc in ipairs(av.sections) do
+                titles[i] = sc.title
+            end
+            check(
+                table.concat(titles, ", ") == "Posting, Recommendations, Bait Listings, History"
+                    and av.frame:IsVisible(),
+                F .. "only this place's boxes, in order"
+            )
+            local bait = av.sections[3]
+            check(
+                not bait.body:IsShown()
+                    and bait.summary:IsShown()
+                    and bait.summary:GetText() == "4 settings, folded"
+                    and bait.head.text:GetText():find("advanced", 1, true),
+                F .. "Bait Listings starts folded and is marked advanced"
+            )
+            bait.head:GetScript("OnClick")(bait.head)
+            check(bait.body:IsShown() and not bait.summary:IsShown(), F .. "a click on its title unfolds it")
+            bait.head:GetScript("OnClick")(bait.head)
+            local clear
+            for _, it in ipairs(av.sections[4].widgets) do
+                if it.row.clear == "auction" then
+                    clear = it.w
+                end
+            end
+            local API = GoingRate.API
+            local previewWas, clearWas = API.PreviewClear, API.Clear
+            local cleared = {}
+            API.PreviewClear = function(o)
+                return o.kind == "own" and { ownAuctions = 2 } or { purchases = 1, bids = 0 }
+            end
+            API.Clear = function(o)
+                cleared[#cleared + 1] = o.kind .. ":" .. tostring(o.character)
+            end
+            check(
+                clear and clear.label:GetText() == "Clear auction history",
+                F .. "Clear History is a trash icon in the History box"
+            )
+            clear.clear:GetScript("OnClick")(clear.clear)
+            check(
+                #cleared == 0 and clear.label:GetText() == "Clear 2 auctions and 1 purchase? Click again",
+                F .. "the first click asks in place, saying what goes"
+            )
+            clear.clear:GetScript("OnClick")(clear.clear)
+            check(
+                #cleared == 2
+                    and cleared[1]:find("^own:")
+                    and cleared[2]:find("^purchases:")
+                    and not cleared[1]:find("nil"),
+                F .. "the second click clears this character's auctions and purchases"
+            )
+            check(clear.label:GetText() == "Clear auction history", F .. "and the row reads as before")
+            API.PreviewClear, API.Clear = previewWas, clearWas
+            do
+                local _, seen = screenRules(F .. "rules")
+                check(
+                    seen.screen.tab == "Settings" and seen.clearHistory and seen.allSettings,
+                    F .. "readout has the trash and All Settings icons"
+                )
+            end
+            av.all:GetScript("OnClick")(av.all)
+            check(ns.settingsPanel and ns.settingsPanel:IsShown(), F .. "All Settings opens the full list")
+            ns.settingsPanel:Hide()
+            local vclear
+            for _, it in ipairs(v.sections[2].widgets) do
+                if it.row.clear == "vendor" then
+                    vclear = it.w
+                end
+            end
+            local wipeWas, wiped = ns.bags.clearHistory, false
+            ns.bags.clearHistory = function()
+                wiped = true
+            end
+            vclear.clear:GetScript("OnClick")(vclear.clear)
+            check(
+                vclear.label:GetText():find("^Clear %d+ sales? and %d+ purchases?%? Click again$") and not wiped,
+                "vendor Clear History asks once too"
+            )
+            vclear.clear:GetScript("OnClick")(vclear.clear)
+            check(wiped, "and clears the vendor history on the second click")
+            ns.bags.clearHistory = wipeWas
+            A.state().view, A.state().sections.vendor = "vendor", "Settings"
+            A.paintTabs()
+        end
         local cog = ns.settingsPanelBuild()
         cog.layout()
         local heads, reset = {}, nil
@@ -7453,7 +7547,8 @@ do
         )
         check(
             R.placesLine():find("^places: AuctionHouse=built; Mailbox=built; Vendor=built; Bank=notBuilt", 1)
-                and R.placesLine():find("Frame=built", 1, true),
+                and R.placesLine():find("Frame=built", 1, true)
+                and R.placesLine():find("History=built; Settings=built", 1, true),
             "the places line says which places are built"
         )
         local tabRow, pickRow, headerRow

@@ -12,8 +12,8 @@ Readout.PLACES = {
     { "Vendor", "built" },
     { "Bank", "notBuilt" },
     { "GuildBank", "notBuilt" },
-    { "History", "notBuilt" },
-    { "Settings", "notBuilt" },
+    { "History", "built" },
+    { "Settings", "built" },
     { "Frame", "built" },
 }
 

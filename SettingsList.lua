@@ -16,10 +16,62 @@ local SECTIONS = {
                 max = 100000,
                 tip = "Each visit, Refill On Opening buys only when the whole refill costs this much or less. Over it, nothing is bought.",
             },
+            { label = "Repair prices last, minutes", num = "repairFreshMins", min = 1, max = 120 },
+        },
+    },
+    {
+        title = "Posting",
+        place = "auction",
+        rows = {
+            {
+                label = "Price",
+                choice = { key = "postRule", wide = true, { "lowest", "Lowest found" }, { "undercut", "Undercut" } },
+            },
+            {
+                box = function(o)
+                    return o.postRule == "undercut"
+                end,
+                rows = {
+                    {
+                        label = "Undercut By",
+                        num = "postUndercutNum",
+                        min = 1,
+                        max = 999,
+                        choice = {
+                            key = "postUndercutUnit",
+                            { "copper", "copper" },
+                            { "silver", "silver" },
+                            { "gold", "gold" },
+                            { "percent", "percent" },
+                        },
+                    },
+                },
+            },
+            {
+                label = "Listings Last",
+                choice = { key = "postHours", { 2, "2 hours" }, { 8, "8 hours" }, { 24, "24 hours" } },
+            },
+            {
+                label = "Clicking An Item In Inventory",
+                tip = "Right-clicking an item in Inventory at the auction house searches it on Buy or loads it on Sell.",
+                choice = {
+                    key = "ahClick",
+                    wide = true,
+                    { "follow", "Follows the tab" },
+                    { "search", "Always searches" },
+                    { "sell", "Always sells" },
+                },
+            },
+            {
+                check = "hideGameAuction",
+                label = "Hide the game's auction window",
+                tip = "The auction house is used from the Activity panel's Auction tab. Turn off to see the game's own window too.",
+            },
         },
     },
     {
         title = "Recommendations",
+        place = "auction",
         rows = {
             { text = "Vendor wins when the auction house earns less than:" },
             {
@@ -67,59 +119,16 @@ local SECTIONS = {
         },
     },
     {
-        title = "Posting",
+        title = "Bait Listings",
         place = "auction",
+        folded = true,
+        advanced = true,
         rows = {
-            {
-                check = "hideGameAuction",
-                label = "Hide the game's auction window",
-                tip = "The auction house is used from the Activity panel's Auction tab. Turn off to see the game's own window too.",
-            },
-            {
-                label = "Clicking an item in Inventory",
-                tip = "Right-clicking an item in Inventory at the auction house searches it on Buy or loads it on Sell.",
-                choice = {
-                    key = "ahClick",
-                    wide = true,
-                    { "follow", "Follows the tab" },
-                    { "search", "Always searches" },
-                    { "sell", "Always sells" },
-                },
-            },
-            {
-                label = "Price",
-                choice = { key = "postRule", wide = true, { "lowest", "Lowest found" }, { "undercut", "Undercut" } },
-            },
-            {
-                box = function(o)
-                    return o.postRule == "undercut"
-                end,
-                rows = {
-                    {
-                        label = "Undercut by",
-                        num = "postUndercutNum",
-                        min = 1,
-                        max = 999,
-                        choice = {
-                            key = "postUndercutUnit",
-                            { "copper", "copper" },
-                            { "silver", "silver" },
-                            { "gold", "gold" },
-                            { "percent", "percent" },
-                        },
-                    },
-                },
-            },
-            {
-                label = "Listings last",
-                choice = { key = "postHours", { 2, "2 hours" }, { 8, "8 hours" }, { 24, "24 hours" } },
-            },
             { text = "A low listing is left out as bait when:" },
             { label = "Listings looked at", num = "baitListings", min = 1, max = 100 },
             { label = "Below the usual price, times", num = "baitOutlier", min = 1, max = 20 },
             { label = "Below the next price, percent", num = "baitJump", max = 100 },
             { label = "Price slope, percent", num = "baitSlope", max = 100 },
-            { label = "Repair prices last, minutes", num = "repairFreshMins", min = 1, max = 120 },
         },
     },
     {
@@ -162,8 +171,9 @@ local SECTIONS = {
     },
     {
         title = "History",
+        place = "vendor",
         rows = {
-            { check = "keepForever", label = "Keep Vendored history forever" },
+            { check = "keepForever", label = "Keep vendor history forever" },
             {
                 box = function(o)
                     return not o.keepForever
@@ -178,7 +188,14 @@ local SECTIONS = {
                     },
                 },
             },
-            { check = "auctionHistForever", label = "Keep Auctioned history forever" },
+            { clear = "vendor", label = "Clear vendor history" },
+        },
+    },
+    {
+        title = "History",
+        place = "auction",
+        rows = {
+            { check = "auctionHistForever", label = "Keep auction history forever" },
             {
                 box = function(o)
                     return not o.auctionHistForever
@@ -203,7 +220,14 @@ local SECTIONS = {
                 },
                 tip = "After the cut: what the sale paid you. Above vendor: that less what the vendor would have paid.",
             },
-            { text = "Mailed history is kept by the mail library." },
+            { clear = "auction", label = "Clear auction history" },
+        },
+    },
+    {
+        title = "History",
+        place = "mail",
+        rows = {
+            { text = "Mail history is kept by the mail library, which clears it in its own settings." },
         },
     },
     {

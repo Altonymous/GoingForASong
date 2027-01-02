@@ -180,6 +180,9 @@ local function buildRow(parent, row, y, width)
     if row.button then
         return buttonRow(parent, row, y)
     end
+    if row.clear then
+        return ns.settingsClearRow(parent, row, y)
+    end
     local w = {}
     local x = 8
     if row.check then
@@ -309,8 +312,11 @@ local function panel()
     p.close:SetScript("OnClick", function()
         p:Hide()
     end)
-    p.open = 1
+    p.open = 0
     for i, sec in ipairs(SECTIONS) do
+        if p.open == 0 and not sec.place then
+            p.open = i
+        end
         buildSection(p, sec)
         sec.head:SetScript("OnClick", function()
             p.open = (p.open == i) and 0 or i
@@ -336,35 +342,8 @@ local function panel()
 end
 ns.settingsPanelBuild = panel
 
-function ns.settingsInto(parent, place)
-    local holder = CreateFrame("Frame", nil, parent)
-    holder:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-    holder:SetSize(W, 10)
-    local view = { frame = holder, sections = {} }
-    local y = -PAD
-    for _, sec in ipairs(SECTIONS) do
-        if sec.place == place then
-            local mine = setmetatable({}, { __index = sec })
-            buildSection(holder, mine)
-            mine.head:SetPoint("TOPLEFT", holder, "TOPLEFT", PAD, y)
-            mine.head.text:SetText(sec.title)
-            y = y - HEAD
-            mine.body:SetPoint("TOPLEFT", holder, "TOPLEFT", PAD, y)
-            y = y - mine.body:GetHeight() - 8
-            view.sections[#view.sections + 1] = mine
-        end
-    end
-    function view.paint()
-        local o = opts()
-        for _, sec in ipairs(view.sections) do
-            sec.paint(o)
-        end
-    end
-    holder:SetScript("OnShow", view.paint)
-    ns.placeSettings = ns.placeSettings or {}
-    ns.placeSettings[#ns.placeSettings + 1] = view
-    return view
-end
+ns.settingsBuildSection = buildSection
+ns.settingsLayout = { PAD = PAD, W = W, HEAD = HEAD, ROW = ROW }
 
 function ns.toggleSettings()
     if not ns.bags.frame then

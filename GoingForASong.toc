@@ -117,6 +117,8 @@ Vendor/Shop.lua
 Vendor/Returns.lua
 SettingsList.lua
 Settings.lua
+History/Wipe.lua
+Settings/ForPlace.lua
 Auction.lua
 PostPanel.lua
 Post.lua
