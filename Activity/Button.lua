@@ -16,33 +16,26 @@ local TABS = {
 local TAB, GAP, EDGE_GAP = ns.BagShared.ITEM_ICON, 4, 6
 local HORDE_GUILD = "Interface\\AddOns\\GoingForASong\\Media\\Places\\guild_h.png"
 
-function Activity.laneWidth()
-    return EDGE_GAP + TAB + EDGE_GAP
-end
-
 local function laneSide(s)
     return s.docked and s.side == "left" and "left" or "right"
 end
 
-local function laneFits(host, side)
-    local ratio = (host:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+local function laneFits(edge, side)
+    local ratio = (edge:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
     if side == "left" then
-        local left = host:GetLeft()
+        local left = edge:GetLeft()
         return not left or (left - EDGE_GAP - TAB) * ratio >= -1
     end
-    local right, screen = host:GetRight(), UIParent:GetRight()
+    local right, screen = edge:GetRight(), UIParent:GetRight()
     return not (right and screen) or (right + EDGE_GAP + TAB) * ratio <= screen + 1
 end
 
-function Activity.tabLane(s)
-    local host = Shared.inv()
-    local side = laneSide(s)
-    return side, not host or laneFits(host, side)
-end
-
-function Activity.laneGap(s)
-    local side, outside = Activity.tabLane(s)
-    return (outside and side == s.side) and Activity.laneWidth() or 0
+local function laneEdge(host)
+    local f = Activity.frame
+    if f and f:IsShown() then
+        return f, "panel"
+    end
+    return host, "inventory"
 end
 
 function Activity.placeTabs()
@@ -50,14 +43,16 @@ function Activity.placeTabs()
     if not (col and host) then
         return
     end
-    local side, outside = Activity.tabLane(Activity.state())
-    col.side, col.tucked = side, not outside
+    local side = laneSide(Activity.state())
+    local edge, on = laneEdge(host)
+    local outside = laneFits(edge, side)
+    col.side, col.tucked, col.on = side, not outside, on
     col:ClearAllPoints()
     local y = -(TOP_H + 4)
     local toRight = (side == "right") == outside
     local corner = toRight and "TOPLEFT" or "TOPRIGHT"
-    local hostCorner = side == "right" and "TOPRIGHT" or "TOPLEFT"
-    col:SetPoint(corner, host, hostCorner, toRight and EDGE_GAP or -EDGE_GAP, y)
+    local edgeCorner = side == "right" and "TOPRIGHT" or "TOPLEFT"
+    col:SetPoint(corner, edge, edgeCorner, toRight and EDGE_GAP or -EDGE_GAP, y)
     local tipSide = (side == "left") == outside and "left" or "right"
     for _, b in ipairs(col.buttons or {}) do
         b.tipSide = tipSide

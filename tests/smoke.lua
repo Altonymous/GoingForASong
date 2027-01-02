@@ -6403,35 +6403,58 @@ do
         "clicking the Bank tab opens the Activity window on the bank, the column stays and only Bank is lit"
     )
     do
-        f.GetRight = function()
-            return 1120
-        end
-        UIParent.GetRight = function()
-            return 1130
-        end
-        A.placeTabs()
         local tp = (rawget(A.tabs, "anchors") or {})[1]
         check(
-            tp and tp.point == "TOPRIGHT" and tp.rel == f and tp.relPoint == "TOPRIGHT",
-            "with no room past Inventory's right edge, the place tabs tuck inside it"
+            tp
+                and tp.point == "TOPLEFT"
+                and tp.rel == A.frame
+                and tp.relPoint == "TOPRIGHT"
+                and tp.x == 6
+                and A.tabs.on == "panel",
+            "docked right and open, the place tabs hang on the panel's outer right edge"
         )
-        f.GetRight, UIParent.GetRight = nil, nil
-        local sideWas = s.side
-        s.side = "left"
-        A.apply()
+        A.frame.GetRight = function()
+            return 1400
+        end
+        UIParent.GetRight = function()
+            return 1410
+        end
         A.placeTabs()
         tp = (rawget(A.tabs, "anchors") or {})[1]
         check(
-            tp and tp.point == "TOPRIGHT" and tp.rel == f and tp.relPoint == "TOPLEFT" and tp.x == -6,
-            "docked on Inventory's left, the place tabs hang on Inventory's left edge"
+            tp and tp.point == "TOPRIGHT" and tp.rel == A.frame and tp.relPoint == "TOPRIGHT" and A.tabs.tucked,
+            "with no room past the panel's right edge, the place tabs tuck inside it"
+        )
+        A.frame.GetRight, UIParent.GetRight = nil, nil
+        local sideWas = s.side
+        s.side = "left"
+        A.apply()
+        tp = (rawget(A.tabs, "anchors") or {})[1]
+        check(
+            tp and tp.point == "TOPRIGHT" and tp.rel == A.frame and tp.relPoint == "TOPLEFT" and tp.x == -6,
+            "docked left and open, the place tabs hang on the panel's outer left edge"
         )
         local la = A.frame.anchors and A.frame.anchors[1]
         check(
-            la and la.point == "TOPRIGHT" and la.relPoint == "TOPLEFT" and la.x == -A.laneWidth(),
-            "and the panel opens beyond them, so the tabs sit between the two windows"
+            la and la.point == "TOPRIGHT" and la.relPoint == "TOPLEFT" and la.rel == f and la.x == 0,
+            "and the panel docks flush against Inventory, with no lane between"
         )
         A.tabs.buttons[4]:GetScript("OnClick")(A.tabs.buttons[4])
         check(s.open and s.view == "bank", "clicking the lit tab leaves the panel open")
+        A.toggle()
+        tp = (rawget(A.tabs, "anchors") or {})[1]
+        check(
+            tp and tp.point == "TOPRIGHT" and tp.rel == f and tp.relPoint == "TOPLEFT" and A.tabs.on == "inventory",
+            "closed with a left dock, the tabs drop back beside Inventory on its left"
+        )
+        A.toggle()
+        s.side = "top"
+        A.apply()
+        tp = (rawget(A.tabs, "anchors") or {})[1]
+        check(
+            tp and tp.rel == A.frame and tp.relPoint == "TOPRIGHT" and A.tabs.side == "right",
+            "docked on top and open, the tabs hang on the panel's right edge"
+        )
         s.side = sideWas
         A.apply()
     end
@@ -6450,8 +6473,8 @@ do
         "the button opens the Activity panel docked on the right of Inventory the first time, sharing its top and bottom edges"
     )
     check(
-        A.tabs:IsShown() and anchor.x == A.laneWidth() and A.laneWidth() == 6 + ns.BagShared.ITEM_ICON + 6,
-        "while the Activity window is open the place tabs stay, between Inventory and the panel"
+        A.tabs:IsShown() and anchor.x == 0 and A.tabs.on == "panel",
+        "while the Activity window is open the place tabs stay, on the panel's outer edge"
     )
     A.show("vendor")
     check(A.tabs.lit == "vendor" and A.tabs.side == "right", "switching place lights the new tab")
@@ -6477,16 +6500,13 @@ do
     )
     top.scripts.OnDragStart(top, "LeftButton")
     A.frame.GetLeft = function()
-        return 1120 + A.laneWidth() + 10
+        return 1130
     end
     A.frame.GetTop = function()
         return 700
     end
     top.scripts.OnDragStop(top)
-    check(
-        s.docked and s.side == "right",
-        "brought within 20 units of its place past the tab column, it snaps back docked"
-    )
+    check(s.docked and s.side == "right", "brought within 20 units of Inventory's edge, it snaps back docked")
     A.toggle()
     check(not A.frame:IsShown() and A.tabs:IsShown(), "closing the Activity window brings the place tabs back")
     A.state().view = "auction"
@@ -7956,7 +7976,7 @@ do
         A.sync()
         check(
             lines[2]:find(
-                "placeTabsShown=yes; placeTabLit=AuctionHouse; placeTabsSide=right; placeTabsTucked=no",
+                "placeTabsShown=yes; placeTabLit=AuctionHouse; placeTabsSide=right; placeTabsTucked=no; placeTabsOn=panel",
                 1,
                 true
             ),

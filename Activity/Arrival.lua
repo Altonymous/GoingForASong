@@ -25,9 +25,7 @@ function Activity.sync()
     seatAll()
     local s = Activity.state()
     local open = s.open and not visitHidden()
-    Activity.placeTabs()
     Activity.tabs:Show()
-    Activity.paintPlaceTabs(open)
     if open then
         Activity.apply()
         Activity.frame:Show()
@@ -35,6 +33,8 @@ function Activity.sync()
     else
         Activity.frame:Hide()
     end
+    Activity.placeTabs()
+    Activity.paintPlaceTabs(open)
     Activity.applyGame("vendor")
 end
 

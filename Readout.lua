@@ -348,9 +348,13 @@ end
 
 local function tabsFields(tabs)
     if not tabs then
-        return "no", "None", "None", "no"
+        return "no", "None", "None", "no", "None"
     end
-    return yes(tabs:IsShown()), tabs.lit and PLACE[tabs.lit] or "None", tabs.side or "None", yes(tabs.tucked)
+    return yes(tabs:IsShown()),
+        tabs.lit and PLACE[tabs.lit] or "None",
+        tabs.side or "None",
+        yes(tabs.tucked),
+        tabs.on or "None"
 end
 
 local function savedSizes(s)
@@ -368,7 +372,7 @@ function Readout.screenLine()
     local shown = f and f:IsShown() or false
     local j, progress, stop = job()
     local tab = s.sections[s.view] or TAB[s.view] or ""
-    local tabsShown, lit, side, tucked = tabsFields(A.tabs)
+    local tabsShown, lit, side, tucked, tabsOn = tabsFields(A.tabs)
     local minW, minH = A.minSize()
     return Readout.line("screen", {
         { "place", shown and (PLACE[s.view] or "None") or "None" },
@@ -383,6 +387,7 @@ function Readout.screenLine()
         { "placeTabLit", lit },
         { "placeTabsSide", side },
         { "placeTabsTucked", tucked },
+        { "placeTabsOn", tabsOn },
         { "sizeKey", (A.sizeKey(s)) },
         { "savedSizes", savedSizes(s) },
         { "job", j },
