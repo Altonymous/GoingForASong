@@ -127,6 +127,8 @@ local API_NAMES = {
     "GetItemCooldown",
     "PutItemInBackpack",
     "PutInBackpack",
+    "C_MerchantFrame.GetItemInfo",
+    "GetMerchantItemInfo",
 }
 
 local function apiExists(path)
@@ -144,6 +146,16 @@ function ns.debugStatus()
         found[#found + 1] = name .. (apiExists(name) and " yes" or " no")
     end
     say("api: " .. table.concat(found, ", "))
+    local read = C_MerchantFrame and C_MerchantFrame.GetItemInfo
+    local info = read and MerchantFrame and MerchantFrame:IsShown() and read(1)
+    if type(info) == "table" then
+        local keys = {}
+        for k in pairs(info) do
+            keys[#keys + 1] = tostring(k)
+        end
+        table.sort(keys)
+        say("merchant item 1 keys: " .. table.concat(keys, ", "))
+    end
 end
 
 local function secureChildren(frame)

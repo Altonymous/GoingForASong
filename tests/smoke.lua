@@ -483,7 +483,7 @@ C_FriendList = {
 MailFrame = Frame.new()
 function BuybackItem() end
 function BuyMerchantItem() end
-GetMerchantItemInfo = function() end
+C_MerchantFrame = { GetItemInfo = function() end }
 GetRealmName = function()
     return "PvE"
 end
@@ -2137,9 +2137,9 @@ fire("MERCHANT_UPDATE")
 __hook_BuybackItem(1)
 check(sale.back ~= nil, "buyback marks the sale")
 do
-    local infoWas, idWas = GetMerchantItemInfo, GetMerchantItemID
-    GetMerchantItemInfo = function()
-        return "Salt", nil, 50, 5
+    local infoWas, idWas = C_MerchantFrame.GetItemInfo, GetMerchantItemID
+    C_MerchantFrame.GetItemInfo = function()
+        return { name = "Salt", price = 50, stackCount = 5 }
     end
     GetMerchantItemID = function()
         return 77
@@ -2150,7 +2150,13 @@ do
         b and b.itemID == 77 and b.count == 10 and b.total == 100,
         "a vendor purchase is logged with what it cost for that many"
     )
-    GetMerchantItemInfo, GetMerchantItemID = infoWas, idWas
+    C_MerchantFrame.GetItemInfo = function()
+        return { name = "Salt" }
+    end
+    local logged = #ns.db().bought
+    __hook_BuyMerchantItem(1, 10)
+    check(#ns.db().bought == logged, "a vendor purchase with no readable price is not logged")
+    C_MerchantFrame.GetItemInfo, GetMerchantItemID = infoWas, idWas
 end
 
 fire("MERCHANT_SHOW")

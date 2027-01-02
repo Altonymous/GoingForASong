@@ -319,18 +319,32 @@ local function hookBuyback()
     end)
 end
 
+function ns.merchantItem(index)
+    local read = C_MerchantFrame and C_MerchantFrame.GetItemInfo
+    if read then
+        local info = read(index)
+        return type(info) == "table" and info or nil
+    end
+    local legacy = _G.GetMerchantItemInfo
+    if legacy then
+        local name, _, price, stackCount, _, _, _, hasExtendedCost = legacy(index)
+        return { name = name, price = price, stackCount = stackCount, hasExtendedCost = hasExtendedCost }
+    end
+end
+
 local function hookBuy()
-    if ns.buyHooked or not (_G.BuyMerchantItem and GetMerchantItemInfo) then
+    if ns.buyHooked or not _G.BuyMerchantItem then
         return
     end
     ns.buyHooked = true
     hooksecurefunc("BuyMerchantItem", function(index, quantity)
-        local name, _, price, stack = GetMerchantItemInfo(index)
+        local info = ns.merchantItem(index)
         local itemID = GetMerchantItemID and GetMerchantItemID(index)
-        if not itemID then
+        if not (itemID and info and type(info.price) == "number") then
             return
         end
-        stack = math.max(1, stack or 1)
+        local name, price = info.name, info.price
+        local stack = math.max(1, tonumber(info.stackCount) or 1)
         local count = quantity or stack
         Logic.addBought(db(), {
             t = time(),
