@@ -5965,7 +5965,7 @@ do
     local digit = 10
     local function gaps(text)
         local n = 0
-        for w in text:gmatch("media\\blank:1:(%d+)|t") do
+        for w in text:gmatch("Media\\blank:1:(%d+)|t") do
             n = n + tonumber(w)
         end
         return n
@@ -6341,7 +6341,7 @@ do
     check(
         A.tabs.buttons[1]:GetWidth() == 48
             and rawget(A.tabs.buttons[1].glyph, "texture")
-                == "Interface\\AddOns\\GoingForASong\\media\\Places\\auction.png",
+                == "Interface\\AddOns\\GoingForASong\\Media\\Places\\auction.png",
         "each place tab is a 48-pixel painted icon"
     )
     do
@@ -6351,7 +6351,7 @@ do
         end
         A.buildTabs()
         check(
-            rawget(A.tabs.buttons[5].glyph, "texture") == "Interface\\AddOns\\GoingForASong\\media\\Places\\guild_h.png",
+            rawget(A.tabs.buttons[5].glyph, "texture") == "Interface\\AddOns\\GoingForASong\\Media\\Places\\guild_h.png",
             "a Horde character's Guild Bank tab shows the Horde guild chest"
         )
         A.tabs:Hide()

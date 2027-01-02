@@ -3,7 +3,7 @@
 ## Notes: Stop guessing what your loot is worth. Tells you whether to vendor it, mail it or auction it, then does it in a click.
 ## Author: Saiba_Samurai
 ## Version: 2.0
-## IconTexture: Interface\AddOns\GoingForASong\media\icon.png
+## IconTexture: Interface\AddOns\GoingForASong\Media\icon.png
 ## Category: Saiba's Addons
 ## Group: GoingForASong
 ## SavedVariables: SaibaSelloutDB
