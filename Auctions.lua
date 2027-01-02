@@ -1,8 +1,6 @@
 local _, ns = ...
 local Skin, Logic = ns.Skin, ns.Logic
 
--- Auction: Auctions. Your auctions still up, as Going Rate recorded them, with time left and an undercut check.
--- Cancel and Check undercuts need the auction house; away they are drawn greyed.
 local Auctions = {}
 ns.auctions = Auctions
 
@@ -15,7 +13,6 @@ local function atAH()
     return ns.where() == "auction"
 end
 
--- how many listings sit under yours, neither bait nor your own, and the cheapest of them
 function Auctions.undercut(tiers, unitPrice)
     local below, units, low = 0, 0, nil
     for _, t in ipairs(tiers or {}) do
@@ -28,7 +25,6 @@ function Auctions.undercut(tiers, unitPrice)
     return below, units, low
 end
 
--- time left counts down from the post, since away nothing newer is known
 function Auctions.timeLeft(a, now)
     if not (a.postedAt and a.durationHours) then
         return ""
@@ -186,7 +182,6 @@ function Auctions.build(pane)
     )
     list.labels = { count = "Quantity", vendor = "Price each", ah = "Time left", profit = "Undercut", unqueue = "" }
     list.source = Auctions.rows
-    -- room for "3 listings, 45 units below" and "lowest 44c 3c under" without cutting them off
     list.widths = { ah = 130, profit = 230, unqueue = 80 }
     Auctions.list = list
 

@@ -2,7 +2,6 @@ local _, ns = ...
 local Skin, Dock, Logic = ns.Skin, ns.Dock, ns.Logic
 local GR = GoingRate.API
 
--- The Activity panel: one panel with a tab per view, docked beside Inventory or separated.
 local Activity = {}
 ns.activity = Activity
 
@@ -17,7 +16,6 @@ Activity.VIEWS = {
     { key = "auction", name = "Auction", sections = { "Buy", "Sell", "Auctions", "History", "Settings" } },
     { key = "mail", name = "Mailbox", sections = { "Inbox", "Send", "History", "Settings" } },
 }
--- where a view moved in as it is today shows, when it is not showing
 local WAITING = {
     bank = "Your bank opens here, at a banker or as last seen.",
     guild = "Your guild bank opens here, at the guild vault or as last seen.",
@@ -28,8 +26,6 @@ local WAITING = {
     ["mail:Send"] = "Shows here at a mailbox, with Mail picked in Inventory's sidebar.",
 }
 
--- each place's list, drawn with Inventory's rows; right is the room its side panel takes. Away, a list with an away
--- entry is that place's queue, with Remove from queue, beside a Queue panel whose action waits for the place.
 local LISTS = {
     ["vendor:Sell"] = {
         area = "gfas:vendor",
@@ -69,7 +65,6 @@ local LISTS = {
         },
     },
 }
--- every away view says what it is, the same at every place
 local AWAY_BANNER = {
     ["auction:Sell"] = "Queued to post: happens when you visit an auctioneer.",
     ["auction:Buy"] = "Prices to look up: buying happens at an auctioneer.",
@@ -96,7 +91,6 @@ local function awayFrom(view)
     end
     return ns.where() ~= PLACE[view]
 end
--- each place's History tab: the same events as the History window, narrowed to that place
 for view, place in pairs({ vendor = "vendor", auction = "auction", mail = "mail" }) do
     LISTS[view .. ":History"] = {
         area = "gfas:history:" .. place,
@@ -107,12 +101,9 @@ for view, place in pairs({ vendor = "vendor", auction = "auction", mail = "mail"
     }
 end
 Activity.LISTS = LISTS
--- arriving at a place opens the panel on that place's view
 local ARRIVE =
     { vendor = { "vendor", "Sell" }, auction = { "auction", "Sell" }, mail = { "mail", "Inbox" }, bank = { "bank" } }
 
--- The game's own windows are only made invisible: the game counts the place as open while its frame is shown,
--- and hiding it would run its OnHide, which ends the visit.
 local GAME = {
     mail = { frame = "MailFrame", opt = "hideGameMail" },
     auction = { frame = "AuctionHouseFrame", opt = "hideGameAuction" },
@@ -128,7 +119,6 @@ function Activity.gameHidden(place)
     return o[g.opt] ~= false
 end
 
--- the auction house's frame only exists once the game loads it at the first visit
 local function gameFrame(place)
     local g = GAME[place]
     local f = g and _G[g.frame]
@@ -175,7 +165,6 @@ local function visitHidden()
 end
 Activity.visitHidden = visitHidden
 
--- for the rest of this visit the game's window is used and this panel stays out of its way
 function Activity.showGame()
     local here = ns.where()
     if not here then
@@ -224,7 +213,6 @@ local function rect(f)
     return { left = l, top = t, width = f:GetWidth(), height = f:GetHeight() }
 end
 
--- the screen in the windows' own scale, as their rects are
 local function screen(f)
     local ratio = (UIParent:GetEffectiveScale() or 1) / (f:GetEffectiveScale() or 1)
     return UIParent:GetWidth() * ratio, UIParent:GetHeight() * ratio
@@ -240,7 +228,6 @@ function Activity.apply()
         return
     end
     local s = Activity.state()
-    -- compact beside a compact Inventory, so both fit a 1365 x 768 screen docked
     if not s.size and ns.bags.compactOpen then
         s.size = { w = 720, h = 560 }
     end
@@ -254,14 +241,12 @@ function Activity.apply()
         end
         s.side = Dock.firstSide(r, w, h, sw, sh)
         if not s.side then
-            -- neither side fits: separated at the left of the screen, level with Inventory
             s.docked = false
             s.pos = { left = 40, top = r and r.top or (sh - 110) }
         end
     end
     f:ClearAllPoints()
     if s.docked then
-        -- the shared edges come from Inventory, so only the panel's own depth is set
         if Dock.beside(s.side) then
             f:SetWidth(w)
         else
@@ -292,7 +277,6 @@ local function separate()
     Activity.placeButton()
 end
 
--- While a separated panel moves: the side it would join, drawn as an outline where it would sit.
 local function snapTarget()
     local f, host = Activity.frame, inv()
     local moving, fixed = Activity.moving == "inventory" and host or f, Activity.moving == "inventory" and f or host
@@ -328,7 +312,6 @@ local function finish()
     Activity.preview:Hide()
     local side, at = snapTarget()
     if side and Activity.moving == "inventory" then
-        -- Inventory joins the Activity panel, so the panel keeps its place and Inventory lines up to it
         if ns.bags.moveTo then
             ns.bags.moveTo(at.left, at.top)
         end
@@ -346,7 +329,6 @@ local function finish()
     Activity.placeButton()
 end
 
--- Activity's title: a left-drag moves both while docked, a right-drag pulls the panel away.
 local function titleDragStart(_, button)
     if locked() then
         return
@@ -382,7 +364,6 @@ local function titleDragStop()
     finish()
 end
 
--- Inventory's title, called from the bag window: returns false when Inventory should not move.
 function Activity.invDragStart(button)
     if not (Activity.frame and Activity.frame:IsShown()) then
         return button ~= "RightButton"
@@ -405,8 +386,6 @@ function Activity.invDragStop()
     end
 end
 
--- Today's windows and side panels, moved in as they are: each sits in its tab's pane while the new design is on,
--- and goes back to where it was when it is off. Showing one (at a place) opens the panel on its tab.
 local hosts, panes = {}, {}
 
 local function paneFor(key)
@@ -442,7 +421,6 @@ local function seat(h)
     local f = h.frame
     f:SetParent(pane)
     f:ClearAllPoints()
-    -- beside a list, the panel sits at the tab's right edge, where the list leaves it room
     local edge = LISTS[h.key] and "RIGHT" or "LEFT"
     local x = edge == "RIGHT" and -8 or 8
     f:SetPoint("TOP" .. edge, pane, "TOP" .. edge, x, -8)
@@ -450,7 +428,6 @@ local function seat(h)
 end
 
 local function anyShown()
-    -- a bank window opened away, as last seen, is no reason to keep the panel open
     for _, h in pairs(hosts) do
         if h.seated and h.frame:IsShown() and not (h.win and h.win.offline) then
             return true
@@ -470,7 +447,6 @@ local function shownChanged(h)
     end
     local s = Activity.state()
     if now then
-        -- at a place the arrival has already picked its view; the guild vault is the one place that has none
         if not ARRIVE[ns.where() or ""] then
             s.view = h.view
             if h.section then
@@ -487,7 +463,6 @@ local function shownChanged(h)
     end
 end
 
--- a whole window (win) fills its tab and seats itself; a side panel keeps its own width at its tab's left edge
 function Activity.adopt(frame, view, section, win)
     if not frame or hosts[frame] then
         return
@@ -523,7 +498,6 @@ local function seatAll()
     end
 end
 
--- away, the bank and guild bank tabs open the window as last seen
 local function openAway(key)
     if key == "bank" and ns.bank.frame and not ns.bank.frame:IsShown() and ns.where() ~= "bank" then
         ns.bank.toggle()
@@ -539,7 +513,6 @@ local function openAway(key)
     end
 end
 
--- The Queue panel beside an away list: the place's action, drawn greyed with where it works, never hidden.
 function Activity.queuePanel(pane, spec, where)
     local p = CreateFrame("Frame", nil, pane)
     p:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -8, -8)
@@ -578,7 +551,6 @@ function Activity.queuePanel(pane, spec, where)
     return p
 end
 
--- the inbox is dated by when it was last read, which a mailbox visit that never opened it would not show
 function Activity.inboxSeen()
     local api = SignedSealedDelivered and SignedSealedDelivered.API
     if not api then
@@ -667,7 +639,6 @@ function Activity.paintTabs()
             end
         end
     end
-    -- Buy and Auctions draw themselves, at the auction house or away
     if key == "auction:Buy" or key == "auction:Auctions" or pick == "Settings" then
         filled = true
     end
@@ -838,7 +809,6 @@ function Activity.build()
         Activity.secTabs[i] = b
     end
 
-    -- in the tab row, not in Buy's pane, so it stays put whatever Buy becomes
     local scan = Skin.button(sec, "Full scan", 130, 24, 12)
     scan:SetPoint("RIGHT", sec, "RIGHT", -8, 0)
     scan:SetScript("OnClick", function(self)
@@ -883,7 +853,6 @@ function Activity.build()
     Activity.bodyNote = Skin.fs(body, 13, "dim", "LEFT")
     Activity.bodyNote:SetPoint("TOPLEFT", Activity.bodyTitle, "BOTTOMLEFT", 0, -6)
     Activity.bodyNote:SetPoint("RIGHT", body, "RIGHT", -12, 0)
-    -- Sell has no list of its own: Inventory's Auction view is where an item is picked
     local open = Skin.button(body, "Open Inventory: Auction view", 220, 26, 12)
     open:SetPoint("TOPLEFT", Activity.bodyNote, "BOTTOMLEFT", 0, -10)
     open:SetScript("OnClick", function()
@@ -953,7 +922,6 @@ function Activity.build()
         f:StopMovingOrSizing()
         local s = Activity.state()
         local w, h = f:GetWidth(), f:GetHeight()
-        -- docked, the shared edge is the pair's: stretching it resizes Inventory along with the panel
         if s.docked and ns.bags.resizeTo then
             local host = inv()
             if Dock.beside(s.side) then
@@ -992,14 +960,12 @@ function Activity.build()
     Activity.paintTabs()
 end
 
--- The Activity button, a tab on the outside of Inventory's right edge; it moves inside only when the screen ends there.
 function Activity.placeButton()
     local b, host = Activity.button, inv()
     if not (b and host) then
         return
     end
     local s = Activity.state()
-    -- docked on the right, the open panel covers the tab's place, so the tab rides on the panel's outer edge
     if s.open and s.docked and (s.side or "right") == "right" and Activity.frame then
         host = Activity.frame
     end
@@ -1081,7 +1047,6 @@ function Activity.sync()
     end
 end
 
--- Inventory redraws on every arrival and leaving, so this is where the panel follows you to a place and back
 function Activity.onUpdate()
     if not Activity.frame then
         return
@@ -1123,7 +1088,6 @@ function Activity.onUpdate()
     Activity.sync()
 end
 
--- the cog's Reset window layout: docked beside Inventory again, where it first opens, at its first size
 function Activity.resetLayout()
     local s = Activity.state()
     s.docked, s.side, s.pos, s.size = true, nil, nil, nil

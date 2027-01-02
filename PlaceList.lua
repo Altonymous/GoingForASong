@@ -1,14 +1,11 @@
 local _, ns = ...
 local Skin = ns.Skin
 
--- A list in an Activity panel tab: one place's view, drawn by Inventory's own rows so it reads as the same list.
 local PlaceList = {}
 ns.PlaceList = PlaceList
 
 local HEAD_H = 26
 
--- cols: the value columns it shows, by key; Item takes the rest. right: room kept at the right for a side panel.
--- left: room kept at the left, for a search column
 function PlaceList.new(pane, area, cols, right, left)
     local t = { area = area, cols = cols, offset = 0, right = right, left = left or 0 }
     local f = CreateFrame("Frame", nil, pane)
@@ -42,7 +39,6 @@ function PlaceList.new(pane, area, cols, right, left)
     list:SetScript("OnMouseWheel", function(_, delta)
         t.scroll(-delta)
     end)
-    -- its tab opening is when it needs its rows
     list:SetScript("OnShow", function()
         ns.bags.update()
     end)

@@ -1,14 +1,11 @@
 local _, ns = ...
 local Skin, Logic = ns.Skin, ns.Logic
 
--- Auction: Buy. A search of the auction house through Going Rate, its results in Inventory's rows, and a panel to buy
--- or bid on the picked one. Away, the search reads Going Rate's stored prices and Buy and Bid wait.
 local Buy = {}
 ns.buy = Buy
 
 local SIDE_W, PANEL_W = 184, 260
 local AT_AH = "At the auction house."
--- the game's item class numbers, in the order this client's auction house lists them
 local CATEGORIES = {
     { "Weapons", 2 },
     { "Armor", 4 },
@@ -88,7 +85,6 @@ function Buy.record(row)
     return rec
 end
 
--- how old the newest and oldest stored prices in the results are, for the status line
 local function ageSpan(rows)
     local newest, oldest
     for _, r in ipairs(rows) do
@@ -178,7 +174,6 @@ function Buy.pick(rec)
     end)
 end
 
--- the total for n of a commodity, cheapest first, and the highest price each it reaches
 function Buy.cost(listings, n)
     local total, top, left = 0, 0, n
     for _, l in ipairs(listings or {}) do
@@ -431,7 +426,6 @@ function Buy.build(pane)
     p.bidLabel = Skin.fs(p, 12, "dim", "LEFT")
     p.bidLabel:SetPoint("TOPLEFT", p.buyBtn, "BOTTOMLEFT", 0, -14)
     p.bidLabel:SetText("Or bid")
-    -- one stepper per coin, so the mouse wheel steps gold, silver or copper
     p.bid = CreateFrame("Frame", nil, p)
     p.bid:SetPoint("TOPLEFT", p.bidLabel, "BOTTOMLEFT", 0, -6)
     p.bid:SetSize(PANEL_W - 36, 22)

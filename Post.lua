@@ -12,10 +12,8 @@ local COIN = {
 
 local panel
 local offset, pool = 0, {}
--- why the last Post failed, kept only while the same item is up
 local failure, failureFor
 
--- passing states show on the Post button itself, so nothing appears and vanishes above it
 local function busyLabel(block)
     return ({ [ns.AH_BUSY] = "Scanning...", [ns.AH_POSTING] = "Posting...", [ns.AH_CHECKING] = "Checking..." })[block or false]
 end
@@ -65,7 +63,6 @@ local function label(parent, text, size, role)
     return f
 end
 
--- the item the panel is for: whatever posts next, read fresh each time since bag entries are rebuilt on every update
 local function current()
     return ns.bags and ns.bags.postNextE
 end
@@ -85,7 +82,6 @@ local function showPrice(price)
     panel.copper:SetText(price and tostring(c) or "")
 end
 
--- the listing this price follows: the one picked, else the cheapest that is not yours
 local function followed(e, tiers)
     local want = ns.pickedPrice(e)
     for i, t in ipairs(tiers or {}) do
@@ -152,7 +148,6 @@ local function paintTiers(e)
     return tiers, at
 end
 
--- after the auction house's cut, each one sold earns less than a vendor pays for it
 local function belowVendor(e)
     local p = e.vendorUnit and e.vendorUnit > 0 and Logic.profitEa(e, ns.db().opts)
     return p and p < 0
@@ -205,7 +200,6 @@ function ns.postRefresh()
         b.bg:SetColorTexture(unpack(b.hours == hours and Skin.style.tabOn or Skin.style.tabOff))
         b.text:SetTextColor(unpack(b.hours == hours and Skin.style.accent or Skin.style.dim))
     end
-    -- the same price the rows read, kept current while a price is typed or a listing picked
     e.liveUnit = ns.listingFor(e)
     local price = e.liveUnit
     local typing = panel.gold:HasFocus() or panel.silver:HasFocus() or panel.copper:HasFocus()
@@ -224,7 +218,6 @@ function ns.postRefresh()
     local note = not busy and (block or failure or warn) or nil
     panel.note:SetText(note or "")
     panel.note:SetShown(note ~= nil)
-    -- the note takes the bottom of the price list, so the listings under it are left out rather than covered
     panel.noteRows = note and math.ceil((panel.note:GetStringHeight() + 10) / TIER_H) or 0
     local tiers, at = paintTiers(e)
     panel.how:SetText(howWorkedOut(e, price, tiers, at))
@@ -248,7 +241,6 @@ function ns.postRefresh()
     panel.post.text:SetTextColor(unpack(block and Skin.style.dim or Skin.style.accent))
 end
 
--- Post and Skip are also key bindings; a key press is a hardware event, which the auction house asks for.
 local NOT_POSTED =
     "Not posted: the auction house did not take it (a scan may be running). It is still queued; try again in a moment."
 
@@ -278,7 +270,6 @@ local function postNow()
     elseif res then
         done(true)
     else
-        -- a block is redrawn live and clears itself; kept as a failure it would outlast the scan that caused it
         failure, failureFor = ns.postBlock(e) == nil and ns.postFailure or nil, e.itemID
         ns.postRefresh()
     end
@@ -311,7 +302,6 @@ function GoingForASong_Post()
     postNow()
 end
 
--- Vendor and Mail take the item off the auction queue and queue it once for that instead.
 local function sendTo(act)
     local e = current()
     if not e then
@@ -357,7 +347,6 @@ local function build()
     p.keepLine = Skin.fs(p, 12, "accent", "LEFT")
     p.keepLine:SetPoint("TOPLEFT", p.icon, "RIGHT", 10, -2)
 
-    -- Quantity and Duration side by side, each with its label above it
     local fieldsY = -(PAD + 46 + GAP)
     local qtyL = label(p, "Quantity", 12)
     qtyL:SetPoint("TOPLEFT", PAD, fieldsY)
@@ -411,12 +400,10 @@ local function build()
         p.durations[i] = b
     end
 
-    -- Price each across the full width, gold wider than silver and copper, each coin inside its box
     local priceL = label(p, "Price each", 12)
     priceL:SetPoint("TOPLEFT", qtyL, "BOTTOMLEFT", 0, -(4 + BOX_H + GAP))
     local share = (inner - 12) / 3.3
     local x = 0
-    -- a coin's step carries over, so copper past 99 adds a silver
     for _, part in ipairs({
         { "gold", "g", 6, share * 1.3, 10000 },
         { "silver", "s", 2, share, 100 },
@@ -463,7 +450,6 @@ local function build()
     p.how:SetPoint("TOPLEFT", p.gold, "BOTTOMLEFT", 0, -4)
     p.how:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
 
-    -- bottom up: Skip, Post, then the profit block
     local third = (inner - 12) / 3
     p.skip = button(p, "Skip", third, BOX_H)
     p.skip:SetPoint("BOTTOMLEFT", PAD, PAD)
@@ -502,7 +488,6 @@ local function build()
     profitL:SetTextColor(0.85, 0.72, 0.29)
     p.profitL = profitL
 
-    -- Lowest up fills the height between the price and the profit block
     local list = CreateFrame("Frame", nil, p)
     list:SetPoint("TOPLEFT", p.how, "BOTTOMLEFT", -PAD, -GAP)
     list:SetPoint("RIGHT", p, "RIGHT", 0, 0)
@@ -548,7 +533,6 @@ local function build()
     p.empty:SetPoint("TOPLEFT", 0, -HEAD_H - 14)
     p.empty:SetPoint("TOPRIGHT", 0, -HEAD_H - 14)
 
-    -- as many listing rows as the height leaves room for
     p.tiers = {}
     local function addRow(i)
         local r = CreateFrame("Button", nil, list)
@@ -569,7 +553,6 @@ local function build()
         r.price:SetPoint("LEFT", 26, 0)
         r.qty = Skin.fs(r, 12, "text", "RIGHT")
         r.qty:SetPoint("RIGHT", -10, 0)
-        -- font strings cannot strike through, so a line is laid over the text
         local function strike(fs)
             local l = r:CreateTexture(nil, "OVERLAY")
             l:SetColorTexture(0.9, 0.9, 0.9, 0.9)
@@ -639,7 +622,6 @@ local function build()
     ns.activity.adopt(p, "auction", "Sell")
 end
 
--- a new live price changes the rows (Auction, Profit, the recommendation), not just the panel
 ns.priceChanged = function()
     ns.refresh()
 end

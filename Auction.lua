@@ -13,7 +13,6 @@ local function atAH()
     return ns.where() == "auction"
 end
 
--- a post sent to Going Rate and not yet confirmed; onDone is what the post panel runs when it is
 local posting
 
 function ns.postWaiting()
@@ -50,7 +49,6 @@ local function locOf(e)
     return ItemLocation:CreateFromBagAndSlot(e.bag, e.slot)
 end
 
--- kept on the entry once the game knows; an item whose data is still loading is asked again next time
 local function isCommodity(e)
     if e.commodity ~= nil then
         return e.commodity
@@ -65,7 +63,6 @@ local function isCommodity(e)
     return e.commodity
 end
 
--- gear differs by item level and suffix, so only commodities share one price across stacks
 local function keyOf(e)
     return isCommodity(e) and e.itemID or (e.link or e.itemID)
 end
@@ -76,13 +73,11 @@ function ns.pickedPrice(e)
     return picked[keyOf(e)]
 end
 
--- the gamer set this item's price by hand, typed or by picking a listing
 function ns.handPriced(e)
     local s = sale[keyOf(e)]
     return (s and s.price) ~= nil or picked[keyOf(e)] ~= nil
 end
 
--- choosing a listing sets the price to follow; a price typed in by hand is dropped
 function ns.pickPrice(e, price)
     picked[keyOf(e)] = price
     local s = sale[keyOf(e)]
@@ -91,14 +86,12 @@ function ns.pickPrice(e, price)
     end
 end
 
--- what the gamer changed for this item before posting: quantity, duration in hours, and a hand-typed price
 function ns.sale(e)
     local k = keyOf(e)
     sale[k] = sale[k] or {}
     return sale[k]
 end
 
--- An item the gamer wants to hold some of: only the amount above this is posted or mailed, however it was queued.
 function ns.keepOf(e)
     return Logic.partProtect(db(), e.itemID, "auction") or 0
 end
@@ -120,12 +113,10 @@ function ns.saleQty(e)
     return math.max(1, math.min(q, ns.available(e)))
 end
 
--- What to list at when nobody is selling the item now: the same price the list shows away from the auction house.
 function ns.historyPrice(e)
     return (ns.marketPrice(e.link, e.itemID))
 end
 
--- nobody is selling it, or the auction house never answered: either way there is no live price to follow
 local function noLivePrice(state)
     return state == "none" or state == "failed"
 end
@@ -152,7 +143,6 @@ end
 
 local FRESH_SECS = 120
 
--- Going Rate keys gear by item level and suffix from the link and drops them for everything else
 local function grItem(e)
     return e.link or e.itemID
 end
@@ -167,12 +157,9 @@ local function baitOptions()
     }
 end
 
--- the answer is read several times per redraw, so it is kept until Going Rate reports a change
 local looks = {}
--- this character's auction record, built once until Going Rate reports a change
 local record
 
--- Going Rate's answer for an item in the shape the post panel draws, with the cheapest listing to follow
 function ns.listings(item)
     local l = looks[item]
     if l then
@@ -203,8 +190,6 @@ local function look(e)
     return ns.listings(grItem(e))
 end
 
--- The item posting next is redrawn at once; a scan's many answers wait until it has been quiet for a moment,
--- as every redraw reads the bags again.
 local quiet = 0
 GR.AddListener(function(_, itemId)
     looks, record = {}, nil
@@ -263,7 +248,6 @@ function ns.priceTiers(e)
     return (state == "ready" or state == "checking") and l.tiers or nil
 end
 
--- state is "ready", "checking", "none" (nobody is selling it) or "failed"; nil when never checked
 function ns.priceState(e)
     local l = look(e)
     local s = l.state
@@ -274,7 +258,6 @@ function ns.priceState(e)
         if not l.at or time() - l.at > FRESH_SECS then
             return nil
         end
-        -- every listing is yours or bait: nothing to follow
         if not l.lowest then
             return "none"
         end
@@ -286,7 +269,6 @@ function ns.priceState(e)
     return nil
 end
 
--- seconds since the last answer for this item, or nil while it has none
 function ns.priceAge(e)
     local at = look(e).at
     if at then
@@ -304,13 +286,11 @@ closed:SetScript("OnEvent", function()
     ns.watchedKey, ns.watchedE = nil, nil
 end)
 
--- Prices are read from the live auction house. A forced check is one the gamer is waiting on, so it goes first.
 function ns.checkPrice(e, force)
     if not (atAH() and modern()) or scanning() then
         return
     end
     local raw = look(e).state
-    -- a search already out will answer; one still queued is only moved to the front
     if raw == "checking" then
         return
     end
@@ -329,7 +309,6 @@ function ns.checkPrice(e, force)
     changed()
 end
 
--- Only the item posting next is price checked, when it gets there, never ahead: a minute can pass between posts.
 function ns.watchNext(e)
     ns.watchedE = e
     local k = e and keyOf(e)
@@ -342,14 +321,12 @@ function ns.watchNext(e)
     end
 end
 
--- the refresh button: check the item posting next again now
 function ns.recheckNext()
     if ns.watchedE then
         ns.checkPrice(ns.watchedE, true)
     end
 end
 
--- While it waits to be posted, an answer older than RECHECK_SECS is asked again so the price is never stale.
 function ns.priceTick()
     if heldDuringScan and not scanning() then
         heldDuringScan = false
@@ -379,8 +356,6 @@ function ns.sellRow(e)
     return ns.stackedRow(e)
 end
 
--- A scan is many queries and the system reads ready for a moment between each, so busy is held a little past
--- the last not-ready reading: the notice and the greyed Post stay put for the whole scan instead of blinking.
 local BUSY_HOLD = 0.6
 local busyUntil, busyTimer = 0, false
 
@@ -412,7 +387,6 @@ ns.AH_BUSY = "The auction house is busy (a scan may be running). Try again in a 
 ns.AH_POSTING = "Posting... waiting for the auction house to confirm it."
 ns.AH_CHECKING = "Checking the current auction house price..."
 
--- why an item cannot be posted right now, or nil
 function ns.postBlock(e)
     if not atAH() then
         return "Open the auction house to post this item."
@@ -468,11 +442,9 @@ function ns.listingFor(e)
     if noLivePrice(state) then
         return Logic.listingPrice(ns.historyPrice(e), db().opts)
     end
-    -- a re-check under way keeps the price it is checking again
     return (state == "ready" or state == "checking") and Logic.listingPrice(price, db().opts) or nil
 end
 
--- One click posts one item. A commodity goes up with all its stacks at once.
 function ns.postOne(e)
     ns.postFailure = nil
     local block = ns.postBlock(e)
@@ -511,7 +483,6 @@ function ns.postOne(e)
         end
     end
     local sent, why = GR.Post(first.bag, first.slot, posted, unit, ns.saleHours(e), done)
-    -- Going Rate may answer at once, before the post panel has said what to run when it does
     if result ~= nil then
         return result
     end
@@ -539,7 +510,6 @@ function ns.dequeue(e)
     if cur ~= "auction" or always then
         return
     end
-    -- a single stack posted leaves the item queued while other stacks of it wait
     if not e.stacks then
         for _, o in ipairs(ns.entries) do
             if o.itemID == e.itemID and (o.bag ~= e.bag or o.slot ~= e.slot) then
@@ -550,7 +520,6 @@ function ns.dequeue(e)
     Logic.clearOnce(db(), e.itemID, "auction")
 end
 
--- This character's auctions on this market from Going Rate, in the shape the auction record reads.
 function ns.auctionLog()
     if record then
         return record
