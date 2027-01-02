@@ -2,7 +2,7 @@ local _, ns = ...
 local Skin, Logic = ns.Skin, ns.Logic
 
 -- Auction: Buy. A search of the auction house through Going Rate, its results in Inventory's rows, and a panel to buy
--- or bid on the picked one. Away, the search looks over your own items' last seen prices and Buy and Bid wait.
+-- or bid on the picked one. Away, the search reads Going Rate's stored prices and Buy and Bid wait.
 local Buy = {}
 ns.buy = Buy
 
@@ -34,31 +34,56 @@ local function tipped(b, label)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
+local function linkOf(row)
+    if type(row.item) == "string" and row.item:find("|H", 1, true) then return row.item end
+    return row.itemString and select(2, C_Item.GetItemInfo(row.itemString)) or nil
+end
+
 function Buy.record(row)
     local price = row.lowestUnitPrice
-    local rec = { kind = "log", itemID = row.itemId, link = type(row.item) == "string" and row.item or nil, search = row,
+    local rec = { kind = "log", itemID = row.itemId, link = linkOf(row) or false, search = row,
         icon = iconOf(row.itemId), quality = row.quality, name = row.itemName or ("item " .. tostring(row.itemId)),
         cells = { count = row.quantity and tostring(row.quantity) or "",
-            ah = price and { Logic.money(price), row.seenAt and ("checked " .. row.seenAt) or "" } or "|cff8898a8not in the last scan|r" } }
+            ah = price and { Logic.money(price), row.observedAt and ("seen " .. Logic.ago(time() - row.observedAt)) or "" }
+                or "|cff8898a8not in the last scan|r" } }
     rec.onClick = function(r) Buy.pick(r) end
     return rec
 end
 
--- away: your own items matching the words, at the price Going Rate last saw
-local function lookUp(text)
-    local out, seen = {}, {}
-    local api = GR()
-    for _, e in ipairs(ns.entries or {}) do
-        if not seen[e.itemID] and (text == "" or Logic.matches(text, e.name or "", e.categoryName or "")) then
-            seen[e.itemID] = true
-            local look = api and api.GetLatestListings(e.link or e.itemID)
-            local tier = look and look.tiers and look.tiers[1]
-            local age = look and look.observedAt and Logic.ago and Logic.ago(time() - look.observedAt)
-            out[#out + 1] = Buy.record({ itemId = e.itemID, item = e.link or e.itemID, itemName = e.name, quality = e.quality,
-                quantity = look and look.quantity, lowestUnitPrice = tier and tier.unitPrice, seenAt = age })
+-- how old the newest and oldest stored prices in the results are, for the status line
+local function ageSpan(rows)
+    local newest, oldest
+    for _, r in ipairs(rows) do
+        if r.observedAt then
+            newest, oldest = math.max(newest or 0, r.observedAt), math.min(oldest or math.huge, r.observedAt)
         end
     end
-    return out
+    if not newest then return "" end
+    local a, b = Logic.ago(time() - newest), Logic.ago(time() - oldest)
+    return a == b and (", " .. a) or (", " .. a .. " to " .. b)
+end
+
+local function storedSearch(query)
+    if query.text == "" and not query.categories then
+        Buy.status:SetText("Type a name or pick a category.")
+        return ns.bags.update()
+    end
+    Buy.status:SetText("Looking through stored prices...")
+    local ok, why = GR().FindStored(query, function(rows, totals, message)
+        if message then return end
+        Buy.results = {}
+        for _, row in ipairs(rows or {}) do Buy.results[#Buy.results + 1] = Buy.record(row) end
+        local shown, all = #Buy.results, totals and totals.matchCount or #Buy.results
+        local line = "Prices from the last scan" .. ageSpan(rows or {}) .. ". "
+            .. (all > shown and (shown .. " of " .. all .. " shown") or (shown .. " found"))
+        if totals and (totals.unnamedCount or 0) > 0 then
+            line = line .. "\nSome stored items have no name yet; a full scan adds them."
+        end
+        Buy.status:SetText(line)
+        ns.bags.update()
+    end)
+    if not ok then Buy.status:SetText(why or "Stored prices can't be read now.") end
+    ns.bags.update()
 end
 
 function Buy.search(categoryId)
@@ -66,13 +91,9 @@ function Buy.search(categoryId)
     Buy.category = categoryId
     Buy.results, Buy.picked = {}, nil
     Buy.paintPanel()
-    if not atAH() then
-        Buy.results = lookUp(text)
-        Buy.status:SetText(#Buy.results .. " of your items, at the last prices seen")
-        return ns.bags.update()
-    end
     local query = { text = text }
     if categoryId then query.categories = { { classId = categoryId } } end
+    if not atAH() then return storedSearch(query) end
     Buy.status:SetText("Searching...")
     local ok, why = GR().Search(query, function(rows, done, message)
         for _, row in ipairs(rows or {}) do Buy.results[#Buy.results + 1] = Buy.record(row) end
@@ -133,7 +154,9 @@ function Buy.paintPanel()
     if not rec then
         lines[1] = here and "Search, then pick a result to see its listings." or "Prices as of the last scan. Buy and Bid work at the auction house."
     elseif not here then
-        lines[1] = rec.search.lowestUnitPrice and ("Last seen at " .. Logic.money(rec.search.lowestUnitPrice) .. " each.") or "Not seen in a scan yet."
+        local at = rec.search.observedAt
+        lines[1] = rec.search.lowestUnitPrice and ("Last seen at " .. Logic.money(rec.search.lowestUnitPrice) .. " each"
+            .. (at and (", " .. Logic.ago(time() - at)) or "") .. ".") or "Not seen in a scan yet."
     elseif not ls then
         lines[1] = "Reading its listings..."
     elseif #ls == 0 then

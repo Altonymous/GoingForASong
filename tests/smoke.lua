@@ -3520,9 +3520,30 @@ do
             and ns.auctions.list.heads and ns.auctions.list.heads[7] and ns.auctions.list.heads[7].w == 222,
             "Auction: Auctions lists yours with time left and undercut, Cancel and Check undercuts greyed away")
         api.GetMyAuctions, api.GetLatestListings = was[1], was[2]
+        A.state().sections.auction = "Buy"
+        A.paintTabs()
+        local asked
+        api.FindStored = function(q, fn)
+            asked = q
+            fn({ { item = 7, itemId = 7, itemName = "Linen Cloth", itemString = "item:7", lowestUnitPrice = 50, observedAt = time() - 7200 } },
+                { matchCount = 3, unnamedCount = 2 })
+            return true
+        end
+        ns.buy.box:SetText("")
+        ns.buy.search(nil)
+        check(asked == nil and ns.buy.status:GetText() == "Type a name or pick a category.", "away, an empty search asks for words or a category")
+        ns.buy.box:SetText("lin")
+        ns.buy.search(nil)
+        local st = ns.buy.status:GetText()
+        check(asked and asked.text == "lin" and #ns.buy.results == 1 and ns.buy.results[1].cells.ah[2] == "seen 2h 0m ago"
+            and st:find("Prices from the last scan, 2h 0m ago. 1 of 3 shown", 1, true) and st:find("no name yet", 1, true),
+            "away, Buy reads Going Rate's stored prices, with their age, a count and the unnamed note")
+        ns.buy.results[1].onClick(ns.buy.results[1])
+        check(ns.buy.panel.info:GetText():find("2h 0m ago", 1, true) and ns.buy.panel.buyBtn.alpha == 0.45, "and a pick shows that price, Buy still greyed")
+        api.FindStored = nil
         local whereWas, searchWas, listWas = ns.where, api.Search, api.GetListings
         ns.where = function() return "auction" end
-        local asked
+        asked = nil
         api.Search = function(q, fn) asked = q; fn({ { item = 7, itemId = 7, itemName = "Linen Cloth", quantity = 35, lowestUnitPrice = 48 } }, true); return true end
         api.GetListings = function(_, fn) fn(ls, "ready"); return true end
         ns.buy.box:SetText("linen")
