@@ -465,6 +465,8 @@ do
     eq(posted.money .. ":" .. posted.characterKey .. ":" .. posted.place, "-60:Me-PvP:auction", "a post costs its deposit")
     local rows = B.eventRows(ev, function() return "Thing", 1, 2 end, "mail")
     eq(#rows, 5, "a place's History shows only that place")
+    eq(#B.eventRows(ev, function() return "Thing", 1, 2 end, nil, "vendor", function(q, a, b) return (a .. " " .. b):lower():find(q, 1, true) ~= nil end), 2,
+        "searching a place's name narrows History to it")
     local gold
     for _, r in ipairs(rows) do if r.name == "Gold" and r.gold == -5000 then gold = r end end
     eq(gold and gold.how .. ":" .. tostring(gold.count), "Mailed to Crawlersmith:nil", "gold alone is a line of its own")

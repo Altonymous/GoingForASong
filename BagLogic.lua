@@ -781,6 +781,7 @@ local HOW = { vendorSold = "Sold to vendor", vendorBoughtBack = "Bought back", a
     auctionSold = "Sold at auction", auctionExpired = "Expired", auctionCancelled = "Cancelled", auctionBought = "Bought",
     mailSent = "Mailed to", mailTaken = "Taken from" }
 BagLogic.EVENT_HOW = HOW
+local PLACE_WORDS = { vendor = "vendor", auction = "auction house", mail = "mailbox mail" }
 
 function BagLogic.historyEvents(src)
     local out = {}
@@ -860,7 +861,8 @@ function BagLogic.eventRows(events, info, place, query, matches)
             if e.itemId or e.itemLink then name, icon, quality = info(e.itemLink or e.itemId) end
             name = e.itemId and (e.itemName or name) or "Gold"
             local how = HOW[e.eventType] .. (e.counterparty and (" " .. e.counterparty) or "")
-            if not query or query == "" or matches(query, name or "", how) then
+            -- the place's name is searched too, so "vendor" or "mailbox" narrows the whole History to one place
+            if not query or query == "" or matches(query, name or "", how .. " " .. PLACE_WORDS[e.place]) then
                 rows[#rows + 1] = { kind = "log", t = e.observedAt or 0, name = name, itemID = e.itemId, link = e.itemLink,
                     icon = e.itemId and icon or 133784, quality = quality, how = how,
                     count = e.itemId and e.quantity or nil, gold = e.money ~= 0 and e.money or nil, event = e }
