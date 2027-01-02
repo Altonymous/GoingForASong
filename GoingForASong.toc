@@ -97,6 +97,7 @@ Inbox.lua
 SettingsList.lua
 Settings.lua
 Auction.lua
+PostPanel.lua
 Post.lua
 Minimap.lua
 Tooltip.lua
