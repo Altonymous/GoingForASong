@@ -7732,6 +7732,62 @@ do
     A.sync()
 end
 
+do
+    local F = "screen: Icons and their tooltips: "
+    local DRAWN = {
+        "Collect AllTakes everything that can be collected. Cash on Delivery is left alone.",
+        "CollectTakes everything in this group.",
+        "Collect MatchingTakes only the mail the filter shows.",
+        "PayPays the amount asked and takes the items. Asks once before paying.",
+        "ReturnSends this mail back to the sender.",
+        "StopStops after the current mail. Nothing already done is undone.",
+        "ContinueCarries on from where it stopped.",
+        "Send AllSends every person's mail. Items with no person are skipped.",
+        "SendSends this person's mail only.",
+        "New MailStarts a mail to a new person.",
+        "ListsBack to your saved lists and recent searches.",
+        "New ListStarts a list. Name it in place.",
+        "Save To ListAdds this search, with its filters, to a list.",
+        "Search AllRuns every search in this list.",
+        "BuyBuys the amount shown from the cheapest listings. Asks once before paying.",
+        "Check UndercutsAsks the auction house whether anyone is below your prices.",
+        "Cancel Next UndercutCancels your next undercut auction. The number is how many are left.",
+        "Full ScanReads every auction for prices. Inventory holds still while it runs.",
+        "PostPuts this item up at the price and quantity above.",
+        "MaxSets the quantity to everything above the amount you keep.",
+        "PinKeeps this item at the top at every vendor that sells it.",
+        "UnpinTakes this item out of Pinned.",
+        "RefillBuys every pinned item up to its Keep On Hand amount.",
+        "Refill On OpeningWhen on, the refill happens by itself each time a vendor opens, within your spending limit.",
+        "Repair For AuctionRepairs the damaged items you have queued to auction. Asks once before paying.",
+        "Buy BackBuys this item back for what the vendor paid you.",
+        "Check AgainAsks the auction house for this item's listings now.",
+        "SkipLeaves this item queued and loads the next.",
+        "VendorTakes this item off the auction queue and queues it to sell at the next vendor.",
+        "MailTakes this item off the auction queue and queues it to mail at the next mailbox.",
+        "Edit LetterOpens the subject, message and gold or Cash on Delivery for that mail, in place.",
+        "HistoryShows what happened at this place, by day.",
+        "SettingsShows the settings for this place.",
+        "All SettingsOpens the full settings list.",
+        "Clear HistoryDeletes the recorded history. Asks once in place.",
+    }
+    local built = {}
+    for _, def in pairs(ns.Icons.LIST) do
+        built[def[2] .. def[3]] = true
+    end
+    for _, line in ipairs(DRAWN) do
+        check(built[line], F .. "Every icon, its header and its description | " .. line)
+    end
+    local b = ns.Icons.button(UIParent, "collectAll")
+    tipLines = {}
+    b:GetScript("OnEnter")(b)
+    check(
+        tipLines[1] == "Collect All"
+            and tipLines[2] == "Takes everything that can be collected. Cash on Delivery is left alone.",
+        F
+            .. "Hover an icon: the header is its name, the description says what pressing it does | header then description"
+    )
+end
 if os.getenv("GFAS_LIST_SCREENS") then
     print("screens checked: " .. table.concat(SCREEN_RAN, "; "))
 end
