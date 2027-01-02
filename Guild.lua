@@ -34,6 +34,34 @@ local function say(msg)
     print("|cff66ccffGoing for a Song:|r " .. msg)
 end
 
+local function guildEntry(t, slot, link)
+    local tex, count, locked, _, quality = GetGuildBankItemInfo(t, slot)
+    local itemID = C_Item.GetItemInfoInstant(link)
+    local name, _, q, ilvl, _, _, _, _, _, icon, sellPrice, classID, _, bindType = C_Item.GetItemInfo(link)
+    local e = {
+        bag = GUILD_BAG + t,
+        slot = slot,
+        tab = t,
+        itemID = itemID,
+        link = link,
+        name = name,
+        quality = quality or q or 1,
+        icon = tex or icon,
+        count = count or 1,
+        ilvl = ilvl,
+        classID = classID,
+        vendorUnit = sellPrice,
+        ahUnit = ns.ahUnitPrice and ns.ahUnitPrice(link, itemID) or nil,
+        bound = false,
+        boe = bindType == 2,
+        inSet = false,
+        locked = locked,
+    }
+    e.category, e.categoryName = ns.categoryOf(link)
+    e.unusable = ns.cannotUseLink(link)
+    return e
+end
+
 function ns.readGuild(w)
     w.offline = not ns.guildOpen
     if w.offline then
@@ -49,32 +77,7 @@ function ns.readGuild(w)
                 total = total + 1
                 local link = GetGuildBankItemLink(t, slot)
                 if link then
-                    local tex, count, locked, _, quality = GetGuildBankItemInfo(t, slot)
-                    local itemID = C_Item.GetItemInfoInstant(link)
-                    local name, _, q, ilvl, _, _, _, _, _, icon, sellPrice, classID, _, bindType =
-                        C_Item.GetItemInfo(link)
-                    local e = {
-                        bag = GUILD_BAG + t,
-                        slot = slot,
-                        tab = t,
-                        itemID = itemID,
-                        link = link,
-                        name = name,
-                        quality = quality or q or 1,
-                        icon = tex or icon,
-                        count = count or 1,
-                        ilvl = ilvl,
-                        classID = classID,
-                        vendorUnit = sellPrice,
-                        ahUnit = ns.ahUnitPrice and ns.ahUnitPrice(link, itemID) or nil,
-                        bound = false,
-                        boe = bindType == 2,
-                        inSet = false,
-                        locked = locked,
-                    }
-                    e.category, e.categoryName = ns.categoryOf(link)
-                    e.unusable = ns.cannotUseLink(link)
-                    out[#out + 1] = e
+                    out[#out + 1] = guildEntry(t, slot, link)
                 else
                     free = free + 1
                 end
@@ -196,41 +199,49 @@ local MONEY_HOW = {
     depositSummary = "Deposits",
 }
 
+local function moneyLog(out)
+    for i = 1, GetNumGuildBankMoneyTransactions and GetNumGuildBankMoneyTransactions() or 0 do
+        local kind, who, amount, y, mo, d, h = GetGuildBankMoneyTransaction(i)
+        out[#out + 1] = {
+            kind = "log",
+            t = ago(y, mo, d, h),
+            name = MONEY_HOW[kind] or kind or "?",
+            icon = 133784,
+            quality = 1,
+            how = who or "",
+            gold = amount,
+        }
+    end
+end
+
+local function itemLog(out)
+    for t = 1, numTabs() do
+        for i = 1, GetNumGuildBankTransactions and GetNumGuildBankTransactions(t) or 0 do
+            local kind, who, link, count, _, _, y, mo, d, h = GetGuildBankTransaction(t, i)
+            local name, _, quality, _, _, _, _, _, _, icon = C_Item.GetItemInfo(link or "")
+            out[#out + 1] = {
+                kind = "log",
+                t = ago(y, mo, d, h),
+                name = name or (link and link:match("%[(.-)%]")) or "?",
+                link = link,
+                icon = icon,
+                quality = quality or 1,
+                how = (ITEM_HOW[kind] or "") .. (who or ""),
+                count = count,
+            }
+        end
+    end
+end
+
 function ns.guildLog(view)
     local out = {}
     if not ns.guildOpen then
         return out
     end
     if view == "gfas:moneylog" then
-        for i = 1, GetNumGuildBankMoneyTransactions and GetNumGuildBankMoneyTransactions() or 0 do
-            local kind, who, amount, y, mo, d, h = GetGuildBankMoneyTransaction(i)
-            out[#out + 1] = {
-                kind = "log",
-                t = ago(y, mo, d, h),
-                name = MONEY_HOW[kind] or kind or "?",
-                icon = 133784,
-                quality = 1,
-                how = who or "",
-                gold = amount,
-            }
-        end
+        moneyLog(out)
     else
-        for t = 1, numTabs() do
-            for i = 1, GetNumGuildBankTransactions and GetNumGuildBankTransactions(t) or 0 do
-                local kind, who, link, count, _, _, y, mo, d, h = GetGuildBankTransaction(t, i)
-                local name, _, quality, _, _, _, _, _, _, icon = C_Item.GetItemInfo(link or "")
-                out[#out + 1] = {
-                    kind = "log",
-                    t = ago(y, mo, d, h),
-                    name = name or (link and link:match("%[(.-)%]")) or "?",
-                    link = link,
-                    icon = icon,
-                    quality = quality or 1,
-                    how = (ITEM_HOW[kind] or "") .. (who or ""),
-                    count = count,
-                }
-            end
-        end
+        itemLog(out)
     end
     table.sort(out, function(a, b)
         return a.t > b.t
