@@ -9,26 +9,13 @@ local function state()
     return ns.db().bags
 end
 
-local function tip(owner, text, sub)
-    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
-    GameTooltip:AddLine(text)
-    if sub then
-        GameTooltip:AddLine(sub, 1, 1, 1, true)
-    end
-    GameTooltip:Show()
-end
+local tip = Skin.tip
 
 local function iconButton(parent, icon, label, onClick, sub)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(ICON, ICON)
-    b.edge = b:CreateTexture(nil, "BORDER")
-    b.edge:SetAllPoints()
-    b.edge:SetColorTexture(0.25, 0.25, 0.25, 1)
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetPoint("TOPLEFT", 1, -1)
-    b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    Skin.framedIcon(b)
     b.icon:SetTexture(type(icon) == "number" and icon or ("Interface\\Icons\\" .. icon))
-    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     b.icon:SetAlpha(0.9)
     b.label, b.sub = label, sub
     b:SetScript("OnEnter", function(self)
@@ -83,22 +70,7 @@ local function hasKeyring()
 end
 
 local function bagSlot(bar, i)
-    local b = CreateFrame("Button", nil, bar)
-    b:SetSize(30, 30)
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b:RegisterForDrag("LeftButton")
-    b.edge = b:CreateTexture(nil, "BORDER")
-    b.edge:SetAllPoints()
-    b.edge:SetColorTexture(0.25, 0.25, 0.25, 1)
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetPoint("TOPLEFT", 1, -1)
-    b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
-    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-    b.count:SetPoint("BOTTOMRIGHT", -2, 2)
-    local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetColorTexture(1, 1, 1, 0.15)
+    local b = Skin.bagSlot(bar)
     local function put(self)
         if InCombatLockdown() or not CursorHasItem() then
             return
@@ -204,14 +176,8 @@ local function makeHearth(top, spot)
     b:RegisterForClicks("AnyUp", "AnyDown")
     b:SetAttribute("type", "item")
     b:SetAttribute("item", "item:" .. HEARTHSTONE)
-    b.edge = b:CreateTexture(nil, "BORDER")
-    b.edge:SetAllPoints()
-    b.edge:SetColorTexture(0.25, 0.25, 0.25, 1)
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetPoint("TOPLEFT", 1, -1)
-    b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    Skin.framedIcon(b)
     b.icon:SetTexture(C_Item.GetItemIconByID and C_Item.GetItemIconByID(HEARTHSTONE) or 134414)
-    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
     b.cd:SetAllPoints(b.icon)
     local count = b.cd.GetCountdownFontString and b.cd:GetCountdownFontString()

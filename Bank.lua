@@ -75,32 +75,10 @@ local function nextCost()
     return data.tabCost, data.canAfford
 end
 
-local function tip(owner, text, sub)
-    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
-    GameTooltip:AddLine(text)
-    if sub then
-        GameTooltip:AddLine(sub, 1, 1, 1, true)
-    end
-    GameTooltip:Show()
-end
+local tip = Skin.tip
 
 local function bagSlot(bar, i)
-    local b = CreateFrame("Button", nil, bar)
-    b:SetSize(30, 30)
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b:RegisterForDrag("LeftButton")
-    b.edge = b:CreateTexture(nil, "BORDER")
-    b.edge:SetAllPoints()
-    b.edge:SetColorTexture(0.25, 0.25, 0.25, 1)
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetPoint("TOPLEFT", 1, -1)
-    b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
-    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-    b.count:SetPoint("BOTTOMRIGHT", -2, 2)
-    local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetColorTexture(1, 1, 1, 0.15)
+    local b = Skin.bagSlot(bar)
     local function pick(self)
         if self.bought and not InCombatLockdown() then
             C_Container.PickupContainerItem(holder(), self.bagSlot)
@@ -191,12 +169,7 @@ end
 
 local function buildBagBar(w, anchor)
     local f = w.frame
-    local bar = CreateFrame("Frame", nil, f)
-    bar:SetHeight(42)
-    bar:SetFrameLevel((f:GetFrameLevel() or 1) + 30)
-    bar.bg = Skin.tex(bar, "BACKGROUND", "bg")
-    bar.bg:SetAllPoints()
-    Skin.border(bar)
+    local bar = Skin.slotBar(f)
     bar.slots, bar.buys = {}, {}
     bar:RegisterEvent("BAG_UPDATE_DELAYED")
     bar:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
@@ -261,19 +234,8 @@ local function depositReagents()
 end
 
 function ns.buildBankFoot(foot, w)
-    local b = CreateFrame("Button", nil, foot)
-    b:SetHeight(FOOT_H - 8)
+    local b = Skin.footButton(foot, "Deposit Reagents", FOOT_H - 8)
     b:SetPoint("RIGHT", w.money, "RIGHT", 0, 0)
-    b.bg = b:CreateTexture(nil, "BACKGROUND")
-    b.bg:SetAllPoints()
-    b.bg:SetColorTexture(1, 1, 1, 0.06)
-    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
-    b.hl:SetAllPoints()
-    b.hl:SetColorTexture(1, 1, 1, 0.1)
-    b.text = Skin.fs(b, 12, "text", "CENTER")
-    b.text:SetPoint("CENTER")
-    b.text:SetText("Deposit Reagents")
-    b:SetWidth(b.text:GetStringWidth() + 20)
     b:SetScript("OnClick", depositReagents)
     b:SetShown(canDeposit() and true or false)
     w.depositBtn = b

@@ -299,14 +299,7 @@ function ns.paintGuildTop(w)
     end
 end
 
-local function tip(owner, text, sub)
-    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
-    GameTooltip:AddLine(text)
-    if sub then
-        GameTooltip:AddLine(sub, 1, 1, 1, true)
-    end
-    GameTooltip:Show()
-end
+local tip = Skin.tip
 
 local function canBuy()
     return IsGuildLeader and IsGuildLeader() and numTabs() < maxTabs() and GetGuildBankTabCost and GetGuildBankTabCost()
@@ -328,13 +321,7 @@ local function tabSlot(bar, i, w)
     local b = CreateFrame("Button", nil, bar)
     b:SetSize(30, 30)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b.edge = b:CreateTexture(nil, "BORDER")
-    b.edge:SetAllPoints()
-    b.edge:SetColorTexture(0.25, 0.25, 0.25, 1)
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetPoint("TOPLEFT", 1, -1)
-    b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
-    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    Skin.framedIcon(b)
     b.on = b:CreateTexture(nil, "OVERLAY")
     b.on:SetAllPoints()
     b.on:SetColorTexture(1, 0.82, 0, 0.25)
@@ -395,12 +382,7 @@ function ns.buildGuildBar(top, search, w)
     place(tabBtn)
     ns.buildSwitch(top, w, "guild", place)
     local f = w.frame
-    local bar = CreateFrame("Frame", nil, f)
-    bar:SetHeight(42)
-    bar:SetFrameLevel((f:GetFrameLevel() or 1) + 30)
-    bar.bg = Skin.tex(bar, "BACKGROUND", "bg")
-    bar.bg:SetAllPoints()
-    Skin.border(bar)
+    local bar = Skin.slotBar(f)
     bar.slots = {}
     function w.paintTabs()
         local bought = numTabs()
@@ -430,18 +412,7 @@ function ns.buildGuildBar(top, search, w)
 end
 
 local function textButton(foot, label, onClick)
-    local b = CreateFrame("Button", nil, foot)
-    b:SetHeight(22)
-    b.bg = b:CreateTexture(nil, "BACKGROUND")
-    b.bg:SetAllPoints()
-    b.bg:SetColorTexture(1, 1, 1, 0.06)
-    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
-    b.hl:SetAllPoints()
-    b.hl:SetColorTexture(1, 1, 1, 0.1)
-    b.text = Skin.fs(b, 12, "text", "CENTER")
-    b.text:SetPoint("CENTER")
-    b.text:SetText(label)
-    b:SetWidth(b.text:GetStringWidth() + 20)
+    local b = Skin.footButton(foot, label, 22)
     b:SetScript("OnClick", onClick)
     return b
 end

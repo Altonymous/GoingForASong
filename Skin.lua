@@ -347,6 +347,66 @@ function Skin.border(frame, role)
     line("TOPRIGHT", "BOTTOMRIGHT", 1, nil)
 end
 
+function Skin.tip(owner, text, sub)
+    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine(text)
+    if sub then
+        GameTooltip:AddLine(sub, 1, 1, 1, true)
+    end
+    GameTooltip:Show()
+end
+
+function Skin.framedIcon(b)
+    b.edge = b:CreateTexture(nil, "BORDER")
+    b.edge:SetAllPoints()
+    b.edge:SetColorTexture(0.25, 0.25, 0.25, 1)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("TOPLEFT", 1, -1)
+    b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    return b
+end
+
+function Skin.bagSlot(parent)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(30, 30)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:RegisterForDrag("LeftButton")
+    Skin.framedIcon(b)
+    b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.15)
+    return b
+end
+
+function Skin.slotBar(f)
+    local bar = CreateFrame("Frame", nil, f)
+    bar:SetHeight(42)
+    bar:SetFrameLevel((f:GetFrameLevel() or 1) + 30)
+    bar.bg = Skin.tex(bar, "BACKGROUND", "bg")
+    bar.bg:SetAllPoints()
+    Skin.border(bar)
+    return bar
+end
+
+function Skin.footButton(parent, label, height)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetHeight(height)
+    b.bg = b:CreateTexture(nil, "BACKGROUND")
+    b.bg:SetAllPoints()
+    b.bg:SetColorTexture(1, 1, 1, 0.06)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetAllPoints()
+    b.hl:SetColorTexture(1, 1, 1, 0.1)
+    b.text = Skin.fs(b, 12, "text", "CENTER")
+    b.text:SetPoint("CENTER")
+    b.text:SetText(label)
+    b:SetWidth(b.text:GetStringWidth() + 20)
+    return b
+end
+
 function Skin.repaint()
     for _, p in ipairs(painted) do
         setColor(p[1], p[2])
