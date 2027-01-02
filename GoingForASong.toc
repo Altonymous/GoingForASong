@@ -34,6 +34,10 @@ BagLogic/Ledger.lua
 BagLogic/Timeline.lua
 Slots.lua
 Core.lua
+Core/Scan.lua
+Core/Selling.lua
+Core/Startup.lua
+Core/Debug.lua
 Skin.lua
 Bags/Shared.lua
 Bags/Columns.lua
