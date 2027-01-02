@@ -75,6 +75,32 @@ local function howWorkedOut(e, price, tiers, at)
     return "Matching " .. coins(t.price)
 end
 
+local function paintTier(row, t, lit)
+    if not t then
+        return row:Hide()
+    end
+    local bait = t.bait and true or false
+    local yours = t.mine and "  |cff8898a8yours|r" or ""
+    row.price:SetText(coins(t.price) .. yours)
+    row.qty:SetText(tostring(t.qty))
+    row.hook:SetShown(bait)
+    row.strikeP:SetShown(bait)
+    row.strikeQ:SetShown(bait)
+    row:SetAlpha(bait and 0.6 or 1)
+    row.lit:SetShown(lit)
+    row.bar:SetShown(lit)
+    row:Show()
+end
+
+local function paintListFoot(tiers, state, max)
+    local none = (state == "none" or state == "failed") and #tiers == 0
+    panel.empty:SetShown(none or (#tiers == 0 and state ~= nil))
+    panel.empty:SetText(none and "Nobody is selling this right now." or "Checking the auction house...")
+    panel.more:SetText(
+        #tiers > max and ((offset + 1) .. "-" .. math.min(#tiers, offset + max) .. " of " .. #tiers) or ""
+    )
+end
+
 local function paintTiers(e)
     local tiers = ns.priceTiers(e) or {}
     local state = ns.priceState(e)
@@ -85,27 +111,9 @@ local function paintTiers(e)
         local n = i + offset
         local t = i <= max and tiers[n] or nil
         row.tier = t
-        if t then
-            local yours = t.mine and "  |cff8898a8yours|r" or ""
-            row.price:SetText(coins(t.price) .. yours)
-            row.qty:SetText(tostring(t.qty))
-            row.hook:SetShown(t.bait and true or false)
-            row.strikeP:SetShown(t.bait and true or false)
-            row.strikeQ:SetShown(t.bait and true or false)
-            row:SetAlpha(t.bait and 0.6 or 1)
-            row.lit:SetShown(n == at)
-            row.bar:SetShown(n == at)
-            row:Show()
-        else
-            row:Hide()
-        end
+        paintTier(row, t, n == at)
     end
-    local none = (state == "none" or state == "failed") and #tiers == 0
-    panel.empty:SetShown(none or (#tiers == 0 and state ~= nil))
-    panel.empty:SetText(none and "Nobody is selling this right now." or "Checking the auction house...")
-    panel.more:SetText(
-        #tiers > max and ((offset + 1) .. "-" .. math.min(#tiers, offset + max) .. " of " .. #tiers) or ""
-    )
+    paintListFoot(tiers, state, max)
     return tiers, at
 end
 
@@ -130,17 +138,7 @@ function ns.postAge()
     end
 end
 
-function ns.postRefresh()
-    if not panel then
-        return
-    end
-    local B = ns.bags
-    local e = current()
-    local on = ns.where() == "auction" and e and B and B.frame and B.frame:IsShown() and not B.offline
-    panel:SetShown(on and true or false)
-    if not on then
-        return
-    end
+local function paintName(e)
     panel.icon:SetTexture(e.icon)
     local hex = e.quality
             and ITEM_QUALITY_COLORS
@@ -153,6 +151,9 @@ function ns.postRefresh()
     panel.name:SetPoint(keep > 0 and "BOTTOMLEFT" or "LEFT", panel.icon, "RIGHT", 10, keep > 0 and 2 or 0)
     panel.name:SetPoint("RIGHT", panel, "RIGHT", -PAD, 0)
     panel.keepLine:SetText(keep > 0 and ("Protected " .. keep) or "")
+end
+
+local function paintFields(e)
     if not panel.qty:HasFocus() then
         panel.qty:SetText(tostring(ns.saleQty(e)))
     end
@@ -167,6 +168,10 @@ function ns.postRefresh()
     if not typing then
         showPrice(price)
     end
+    return price
+end
+
+local function paintNote(e)
     local block = ns.postBlock(e)
     local busy = busyLabel(block)
     if failureFor ~= e.itemID then
@@ -180,9 +185,10 @@ function ns.postRefresh()
     panel.note:SetText(note or "")
     panel.note:SetShown(note ~= nil)
     panel.noteRows = note and math.ceil((panel.note:GetStringHeight() + 10) / TIER_H) or 0
-    local tiers, at = paintTiers(e)
-    panel.how:SetText(howWorkedOut(e, price, tiers, at))
-    ns.postAge()
+    return block, busy
+end
+
+local function paintValues(e, price)
     local qty = ns.saleQty(e)
     local o = ns.db().opts
     local get = price and math.floor(Logic.netAH(price, o) * qty) or nil
@@ -197,6 +203,26 @@ function ns.postRefresh()
     else
         panel.vals.profit:SetTextColor(0.4, 0.85, 0.4)
     end
+end
+
+function ns.postRefresh()
+    if not panel then
+        return
+    end
+    local B = ns.bags
+    local e = current()
+    local on = ns.where() == "auction" and e and B and B.frame and B.frame:IsShown() and not B.offline
+    panel:SetShown(on and true or false)
+    if not on then
+        return
+    end
+    paintName(e)
+    local price = paintFields(e)
+    local block, busy = paintNote(e)
+    local tiers, at = paintTiers(e)
+    panel.how:SetText(howWorkedOut(e, price, tiers, at))
+    ns.postAge()
+    paintValues(e, price)
     panel.post.text:SetText(busy or "Post")
     panel.post:SetEnabled(block == nil)
     panel.post.text:SetTextColor(unpack(block and Skin.style.dim or Skin.style.accent))
