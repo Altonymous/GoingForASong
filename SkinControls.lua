@@ -271,7 +271,11 @@ local function searchScripts(box)
         end
     end)
     box:SetScript("OnEscapePressed", function(self)
-        self.clear:GetScript("OnClick")(self.clear)
+        if self.escapeClears == true then
+            self.clear:GetScript("OnClick")(self.clear)
+        else
+            self:ClearFocus()
+        end
     end)
     box:SetScript("OnEnterPressed", function(self)
         self:ClearFocus()

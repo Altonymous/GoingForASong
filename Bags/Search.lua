@@ -32,6 +32,7 @@ end
 function Win.searchBox(bags, top, close)
     local search = Skin.searchBox(top, 200, HINTS[bags.kind] or "Search your bags", Skin.HEADER.BOX)
     search:SetPoint("RIGHT", close, "LEFT", -14, 0)
+    search.escapeClears = true
     searchScripts(bags, search)
     bags.search = search
     topBarFor(bags, top, search)

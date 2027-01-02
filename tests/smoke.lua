@@ -8622,6 +8622,31 @@ do
     s.open, s.view, s.sections.auction = keep[1], keep[2], keep[3]
     A.sync()
 end
+do
+    local boxes = {
+        { ns.bags.search, true, "Inventory" },
+        { ns.buy.box, false, "Buy" },
+        { ns.auctions.box or ns.auctions.filter, false, "Auctions" },
+        { ns.auctionHistory.filter, false, "History" },
+    }
+    for _, b in ipairs(boxes) do
+        local box, clears, name = b[1], b[2], b[3]
+        if box then
+            local was = box:GetText()
+            box:SetText("linen")
+            box:GetScript("OnEscapePressed")(box)
+            check(
+                (box:GetText() == "") == clears,
+                "escape: "
+                    .. name
+                    .. (clears and " | Escape clears the search" or " | Escape keeps the text and only drops focus")
+            )
+            box:SetText(was)
+        else
+            check(false, "escape: " .. name .. " | box found")
+        end
+    end
+end
 if os.getenv("GFAS_LIST_SCREENS") then
     print("screens checked: " .. table.concat(SCREEN_RAN, "; "))
 end
