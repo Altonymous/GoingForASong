@@ -1,5 +1,5 @@
 local _, ns = ...
-local Skin, Dock = ns.Skin, ns.Dock
+local Skin, Dock, Logic = ns.Skin, ns.Dock, ns.Logic
 
 -- The Activity panel: one panel with a tab per view, docked beside Inventory or separated.
 -- It is the new design's shell and stays off until the newDesign setting is on, so today's windows are untouched.
@@ -41,7 +41,7 @@ local LISTS = {
             note = "Queue from Inventory or remove here. Prices are as last seen and are checked again at the auction house." } },
     ["mail:Inbox"] = { area = "gfas:inbox", at = "mail", cols = {}, right = 296,
         away = { cols = {}, title = "Inbox", action = "Open All", action2 = "Take Matching",
-            note = "Your mail as last seen this session. Open All and Take Matching work at a mailbox." } },
+            note = "Your mail as last seen, kept across logins. Open All and Take Matching work at a mailbox." } },
     ["mail:Send"] = { area = "gfas:mail", at = "mail", cols = { count = true, vendor = true }, right = 296,
         away = { cols = { count = true, unqueue = true }, action = "Send",
             note = "Queue from Inventory or remove here. Postage and money show at a mailbox." } },
@@ -390,6 +390,15 @@ function Activity.queuePanel(pane, spec, where)
     return p
 end
 
+-- the inbox is dated by when it was last read, which a mailbox visit that never opened it would not show
+function Activity.inboxSeen()
+    local api = SignedSealedDelivered and SignedSealedDelivered.API
+    if not api then return "" end
+    local _, takenAt = api.GetInbox()
+    if not takenAt then return "never seen on this character" end
+    return "as last seen " .. Logic.ago(time() - takenAt)
+end
+
 function Activity.paintTabs()
     local s = Activity.state()
     local view = byKey[s.view]
@@ -422,7 +431,8 @@ function Activity.paintTabs()
     Activity.gameButton:SetShown(not viewAway)
     if banner then
         Activity.banner.text:SetText(banner)
-        Activity.banner.when:SetText(ns.visitText and ns.visitText(nil, view.key) or "")
+        Activity.banner.when:SetText(keyOf(view.key, pick) == "mail:Inbox" and Activity.inboxSeen()
+            or ns.visitText and ns.visitText(nil, view.key) or "")
         top = top + BAN_H
     end
     Activity.secRow:SetShown(secs ~= nil)

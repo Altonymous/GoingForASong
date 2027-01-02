@@ -270,7 +270,7 @@ SignedSealedDelivered = { API = {
         return out
     end,
     GetOwnRecipients = function() return ssd.own or {} end,
-    GetInbox = function() return ssd.inbox or {} end,
+    GetInbox = function() return ssd.inbox or {}, ssd.inboxAt end,
     Collect = function(kinds, options, done)
         if ssd.collectRefuse then return false, ssd.collectRefuse end
         ssd.collect = { kinds = kinds, options = options, done = done }
@@ -3593,6 +3593,11 @@ do
         check(ib.t.away and ib.t.frame:IsShown() and ib.queue:IsShown() and ib.queue.title.text == "Inbox" and ib.queue.action.alpha == 0.45
             and A.banner.text.text:find("^Your mail as last seen"),
             "away, the Inbox is the mail as last seen, with Open All and Take Matching greyed")
+        check(A.banner.when.text == "never seen on this character", "an inbox never read says so")
+        ssd.inboxAt = time() - 3 * 3600
+        A.paintTabs()
+        check(A.banner.when.text == "as last seen 3h 0m ago", "and one read before is dated by that read")
+        ssd.inboxAt = nil
     end
     if not invShown then f:Hide() end
     A.state().view = "bank"
