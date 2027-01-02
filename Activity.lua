@@ -21,7 +21,6 @@ Activity.VIEWS = {
 -- what each view will hold, so a look at an early build stage says what is coming
 local COMING = {
     History = { 7, "What happened here: sales, posts, mail and buybacks, one line per item or amount of gold." },
-    Settings = { 6, "This view's own settings." },
 }
 
 -- where a view moved in as it is today shows, when it is not showing
@@ -45,7 +44,9 @@ local LISTS = {
     ["auction:Sell"] = { area = "gfas:auction", at = "auction", cols = { count = true, ah = true, profit = true }, right = 316,
         away = { cols = { count = true, ah = true, unqueue = true }, action = "Post",
             note = "Queue from Inventory or remove here. Prices are as last seen and are checked again at the auction house." } },
-    ["mail:Inbox"] = { area = "gfas:inbox", at = "mail", cols = {}, right = 296 },
+    ["mail:Inbox"] = { area = "gfas:inbox", at = "mail", cols = {}, right = 296,
+        away = { cols = {}, title = "Inbox", action = "Open All", action2 = "Take Matching",
+            note = "Your mail as last seen this session. Open All and Take Matching work at a mailbox." } },
     ["mail:Send"] = { area = "gfas:mail", at = "mail", cols = { count = true, vendor = true }, right = 296,
         away = { cols = { count = true, unqueue = true }, action = "Send",
             note = "Queue from Inventory or remove here. Postage and money show at a mailbox." } },
@@ -365,20 +366,24 @@ function Activity.queuePanel(pane, spec, where)
     Skin.border(p)
     p.title = Skin.fs(p, 14, "text", "LEFT")
     p.title:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -10)
-    p.title:SetText("Queue")
-    local b = Skin.button(p, spec.action, QUEUE_W - 36, 30, 13)
-    b:SetPoint("TOPLEFT", p.title, "BOTTOMLEFT", 0, -10)
-    b:SetAlpha(0.45)
-    b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
-        GameTooltip:AddLine(spec.action, 1, 1, 1)
-        GameTooltip:AddLine(where .. ".", 0.8, 0.8, 0.8)
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    p.action = b
+    p.title:SetText(spec.title or "Queue")
+    local last = p.title
+    for i, label in ipairs({ spec.action, spec.action2 }) do
+        local b = Skin.button(p, label, QUEUE_W - 36, 30, 13)
+        b:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, i == 1 and -10 or -6)
+        b:SetAlpha(0.45)
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
+            GameTooltip:AddLine(label, 1, 1, 1)
+            GameTooltip:AddLine(where .. ".", 0.8, 0.8, 0.8)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        if i == 1 then p.action = b end
+        last = b
+    end
     p.note = Skin.fs(p, 12, "dim", "LEFT")
-    p.note:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -10)
+    p.note:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -10)
     p.note:SetPoint("RIGHT", p, "RIGHT", -10, 0)
     p.note:SetText(spec.note)
     p:Hide()
@@ -444,7 +449,7 @@ function Activity.paintTabs()
         end
     end
     -- Buy and Auctions draw themselves, at the auction house or away
-    if key == "auction:Buy" or key == "auction:Auctions" then filled = true end
+    if key == "auction:Buy" or key == "auction:Auctions" or pick == "Settings" then filled = true end
     if key == "auction:Buy" then ns.buy.paintPanel() end
     for k, p in pairs(panes) do p:SetShown(k == key) end
     for _, h in pairs(hosts) do if h.key == key and h.seated and h.frame:IsShown() then filled = true end end
@@ -551,6 +556,10 @@ function Activity.build()
         l.t = ns.PlaceList.new(pane, l.area, l.cols, l.right)
         l.t.logAll = l.area == "gfas:inbox"
         if l.away then l.queue = Activity.queuePanel(pane, l.away, WHERE_LABEL[view]) end
+    end
+    for _, view in ipairs({ "vendor", "auction", "mail" }) do
+        Activity.settings = Activity.settings or {}
+        Activity.settings[view] = ns.settingsInto(paneFor(view .. ":Settings"), view)
     end
     ns.buy.build(paneFor("auction:Buy"))
     ns.auctions.build(paneFor("auction:Auctions"))
@@ -691,6 +700,13 @@ function Activity.onUpdate()
         s.open, Activity.autoOpened = false, nil
     end
     Activity.sync()
+end
+
+-- the cog's Reset window layout: docked beside Inventory again, where it first opens, at its first size
+function Activity.resetLayout()
+    local s = Activity.state()
+    s.docked, s.side, s.pos, s.size = true, nil, nil, nil
+    if Activity.frame and Activity.frame:IsShown() then Activity.apply() end
 end
 
 function Activity.toggle()

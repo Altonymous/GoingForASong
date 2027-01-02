@@ -10,7 +10,8 @@ local KEEP_UNITS = { { "hours", "hours" }, { "days", "days" }, { "weeks", "weeks
 -- A row may carry a check, a number box and a choice list; box rows sit indented in a border under the row before them,
 -- faded while `when` is false so nothing moves.
 local SECTIONS = {
-    { title = "Selling", rows = {
+    -- place: under the new design, the section lives in that Activity view's Settings tab instead of here
+    { title = "Selling", place = "vendor", rows = {
         { check = "grayOn", label = "Sell grey items at a vendor" },
         { check = "autoOnOpen", label = "Sell the Auto-Sell List when a vendor opens" },
     } },
@@ -31,7 +32,7 @@ local SECTIONS = {
             { label = "Older than", num = "staleNum", min = 1, max = 99, choice = { key = "staleUnit", unpack(TIME_UNITS) } },
         } },
     } },
-    { title = "Posting", rows = {
+    { title = "Posting", place = "auction", rows = {
         { label = "Price", choice = { key = "postRule", wide = true, { "lowest", "Lowest found" }, { "undercut", "Undercut" } } },
         { box = function(o) return o.postRule == "undercut" end, rows = {
             { label = "Undercut by", num = "postUndercutNum", min = 1, max = 999,
@@ -45,7 +46,7 @@ local SECTIONS = {
         { label = "Price slope, percent", num = "baitSlope", max = 100 },
         { label = "Repair prices last, minutes", num = "repairFreshMins", min = 1, max = 120 },
     } },
-    { title = "Mail", rows = {
+    { title = "Mail", place = "mail", rows = {
         { label = "Auction character", name = "mailTo",
             tip = "The character who posts your auctions. At a mailbox on any other character, what you queued for Auction is ready to mail there. Leave empty for none." },
         { check = "mailOffer", label = "Open the Mail view when a mailbox opens" },
@@ -92,6 +93,8 @@ local SECTIONS = {
         { check = "bagsHideEmpty", label = "Hide empty categories" },
         { check = "keepFilter", label = "Keep the category filter between views" },
         { check = "linkPreview", label = "Ctrl+Shift+click opens the chat box first" },
+        { button = "Reset window layout", newDesign = true, tip = "Docks the Activity panel beside Inventory again, at its first size.",
+            onClick = function() if ns.activity then ns.activity.resetLayout() end end },
     } },
 }
 ns.SETTINGS = SECTIONS
@@ -105,6 +108,7 @@ local function changed()
     if ns.applyGameMail then ns.applyGameMail() end
     if ns.bags.frame and ns.bags.frame:IsShown() then ns.updateBags() end
     if ns.settingsPanel then ns.settingsPanel.paint() end
+    for _, v in ipairs(ns.placeSettings or {}) do v.paint() end
 end
 
 local function tipOn(w, title, tip)
@@ -134,6 +138,14 @@ local function buildRow(parent, row, y, width)
         t:SetWidth(width - 16)
         t:SetText(row.text)
         return function() end, w
+    end
+    if row.button then
+        local b = Skin.button(parent, row.button, 170, 22, 12)
+        b:SetPoint("TOPLEFT", 8, y - 1)
+        b:SetScript("OnClick", function() row.onClick() end)
+        tipOn(b, row.button, row.tip)
+        w.button = b
+        return function(_, on) b:SetAlpha(on and 1 or 0.4); b:EnableMouse(on) end, w
     end
     local x = 8
     if row.check then
@@ -298,8 +310,18 @@ local function panel()
     -- one section open at a time keeps the panel within the bag window's height
     function p.layout()
         local y = -PAD - 30
+        local newDesign = ns.activity and ns.activity.enabled()
         for i, sec in ipairs(SECTIONS) do
-            local open = p.open == i
+            local moved = newDesign and sec.place
+            sec.head:SetShown(not moved)
+            if moved then sec.body:Hide() end
+            for _, it in ipairs(sec.widgets) do
+                if it.row.newDesign and it.w.button then it.w.button:SetShown(newDesign and true or false) end
+            end
+        end
+        for i, sec in ipairs(SECTIONS) do
+            local open = p.open == i and not (newDesign and sec.place)
+            if newDesign and sec.place then goto continue end
             sec.head:ClearAllPoints()
             sec.head:SetPoint("TOPLEFT", p, "TOPLEFT", PAD, y)
             sec.head:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
@@ -310,6 +332,7 @@ local function panel()
             sec.body:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
             sec.body:SetShown(open)
             if open then y = y - sec.body:GetHeight() - 4 end
+            ::continue::
         end
     end
     function p.paint()
@@ -322,6 +345,36 @@ local function panel()
     return p
 end
 ns.settingsPanelBuild = panel
+
+-- One place's settings in its Activity view's Settings tab: the same rows as the cog's section, all open.
+function ns.settingsInto(parent, place)
+    local holder = CreateFrame("Frame", nil, parent)
+    holder:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+    holder:SetSize(W, 10)
+    local view = { frame = holder, sections = {} }
+    local y = -PAD
+    for _, sec in ipairs(SECTIONS) do
+        if sec.place == place then
+            -- a copy, so the cog's own widgets for the section stay its own
+            local mine = setmetatable({}, { __index = sec })
+            buildSection(holder, mine)
+            mine.head:SetPoint("TOPLEFT", holder, "TOPLEFT", PAD, y)
+            mine.head.text:SetText(sec.title)
+            y = y - HEAD
+            mine.body:SetPoint("TOPLEFT", holder, "TOPLEFT", PAD, y)
+            y = y - mine.body:GetHeight() - 8
+            view.sections[#view.sections + 1] = mine
+        end
+    end
+    function view.paint()
+        local o = opts()
+        for _, sec in ipairs(view.sections) do sec.paint(o) end
+    end
+    holder:SetScript("OnShow", view.paint)
+    ns.placeSettings = ns.placeSettings or {}
+    ns.placeSettings[#ns.placeSettings + 1] = view
+    return view
+end
 
 function ns.toggleSettings()
     if not (ns.bags.frame) then return end

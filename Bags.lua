@@ -2433,8 +2433,9 @@ end
 local function targetData(t, allEntries)
     if t.source then return t.source() end
     local area = t.area
-    if t.away then return awayData(area, allEntries) end
+    -- the inbox is the mail as last seen, at a mailbox or away
     if area == "gfas:inbox" then return ns.inboxRows("") end
+    if t.away then return awayData(area, allEntries) end
     if not BagLogic.find(bags.tree, area) then return {} end
     local pool = BagLogic.inArea(allEntries, bags.tree, area)
     if area == "gfas:auction" then return (BagLogic.sections(pool, bags.tree, nil, nil, sectionOpts(), auctionDefs())) end

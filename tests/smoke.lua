@@ -3542,6 +3542,39 @@ do
         ns.where, api.Search, api.GetListings = whereWas, searchWas, listWas
         A.state().sections.auction = "Buy"
     end
+    do
+        A.state().view, A.state().sections.vendor = "vendor", "Settings"
+        A.paintTabs()
+        local v = A.settings.vendor
+        local sec = v.sections[1]
+        check(#v.sections == 1 and sec.title == "Selling" and v.frame:IsVisible() and not A.bodyTitle:IsShown(),
+            "Vendor: Settings holds the Selling settings")
+        local gray
+        for _, it in ipairs(sec.widgets) do if it.row.check == "grayOn" then gray = it.w.check end end
+        ns.db().opts.grayOn = true
+        v.paint()
+        check(gray and gray.checked, "with the same rows as the cog, showing what is set")
+        local cog = ns.settingsPanelBuild()
+        cog.layout()
+        local heads, reset = {}, nil
+        for _, sc in ipairs(ns.SETTINGS) do
+            heads[sc.title] = sc.head:IsShown()
+            for _, it in ipairs(sc.widgets) do if it.w.button then reset = it.w.button end end
+        end
+        check(heads.Selling == false and heads.Posting == false and heads.Mail == false and heads.Window ~= false and reset and reset:IsShown() ~= false,
+            "the cog keeps Inventory, window and general settings, and gains Reset window layout")
+        local st = A.state()
+        st.docked, st.side, st.size = false, "left", { w = 900, h = 700 }
+        reset.scripts.OnClick(reset)
+        check(st.docked and st.size == nil and st.pos == nil and st.side ~= "left",
+            "Reset window layout docks the Activity panel beside Inventory again at its first size")
+        A.state().view, A.state().sections.mail = "mail", "Inbox"
+        A.paintTabs()
+        local ib = A.LISTS["mail:Inbox"]
+        check(ib.t.away and ib.t.frame:IsShown() and ib.queue:IsShown() and ib.queue.title.text == "Inbox" and ib.queue.action.alpha == 0.45
+            and A.banner.text.text:find("^Your mail as last seen"),
+            "away, the Inbox is the mail as last seen, with Open All and Take Matching greyed")
+    end
     if not invShown then f:Hide() end
     A.state().view = "bank"
     A.toggle(); A.toggle()
