@@ -68,7 +68,7 @@ for view, place in pairs({ vendor = "vendor", auction = "auction", mail = "mail"
 end
 Activity.LISTS = LISTS
 local ARRIVE =
-    { vendor = { "vendor", "Sell" }, auction = { "auction", "Sell" }, mail = { "mail", "Inbox" }, bank = { "bank" } }
+    { vendor = { "vendor", "Sell" }, auction = { "auction", "Buy" }, mail = { "mail", "Inbox" }, bank = { "bank" } }
 
 local GAME = {
     mail = { frame = "MailFrame", opt = "hideGameMail" },

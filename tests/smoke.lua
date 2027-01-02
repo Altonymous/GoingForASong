@@ -2659,9 +2659,10 @@ do
     check(
         d.bags.area == "gfas:auction"
             and ns.activity.state().view == "auction"
-            and ns.activity.state().sections.auction == "Sell",
-        "the auction house opens Activity on Auction: Sell and Inventory on its Auction view"
+            and ns.activity.state().sections.auction == "Buy",
+        "the auction house opens Activity on Auction: Buy and Inventory on its Auction view"
     )
+    ns.activity.state().sections.auction = "Sell"
     check(ns.activity.LISTS["auction:Sell"] == nil, "Sell has no list of its own; Inventory's Auction view is the list")
     local sell = setmetatable({}, {
         __index = function(_, k)
@@ -2975,6 +2976,31 @@ do
     B.onRowClick(other, "RightButton")
     check(B.postNextE.itemID == pickedID, "right-click on a queued row makes it post next")
     check(searched[#searched] == pickedID, "and checks its price")
+    do
+        local api, query = GoingRate.API, nil
+        local searchWas = api.Search
+        api.Search = function(q)
+            query = q
+            return true
+        end
+        ns.activity.state().sections.auction = "Buy"
+        B.onRowClick(other, "RightButton")
+        check(
+            query and query.exactMatch == true and query.text == other.rec.e.name,
+            "on Buy, right-click searches the item by exact name"
+        )
+        ns.db().opts.ahClick = "sell"
+        query = nil
+        B.onRowClick(other, "RightButton")
+        check(
+            query == nil and ns.activity.state().sections.auction == "Sell",
+            "set to Always sells, right-click loads it on Sell from any tab"
+        )
+        ns.db().opts.ahClick = "follow"
+        api.Search = searchWas
+        ns.buy.box:SetText("")
+        ns.buy.exact, ns.buy.searched, ns.buy.results = nil, nil, {}
+    end
     lifted = false
     for _, r in ipairs(sell.rows) do
         if r:IsShown() and r.rec.kind == "item" and r.rec.e.itemID == pickedID then
