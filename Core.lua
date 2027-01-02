@@ -8,7 +8,6 @@ ns.sessionStart = time()
 ns.session = tostring(time()) .. "-" .. tostring(math.random(1000, 9999))
 ns.stat = { scans = 0, sold = 0 }
 
--- Settings, the ignore, auto-sell and warning lists belong to the character. History and prices are shared.
 local PROFILE_KEYS = {
     opts = true,
     auto = true,
@@ -30,17 +29,14 @@ local PROFILE_KEYS = {
 }
 local RULE_KEYS = { mailLog = true, auctionSeen = true, known = true, lastScan = true }
 
--- The mail library owns the ruleset words, so every addon files a market the same way.
 function ns.rulesetName()
     return SignedSealedDelivered.API.GetRuleset()
 end
 
--- Ruleset and faction: the auction house, and so the mail and auction history, is split by both.
 function ns.ruleKey()
     return ns.rulesetName() .. " " .. (UnitFactionGroup and UnitFactionGroup("player") or "")
 end
 
--- Data kept before the ruleset could be read sits under "Unknown <faction>"; the first real ruleset takes it over.
 local function rules()
     local key = ns.ruleKey()
     local r = SaibaSelloutDB.rulesets[key]
@@ -103,8 +99,6 @@ end
 ns.db = db
 ns.protectView = Logic.protectView(view)
 
--- The old protection lists name characters by first name only; the character keys come from Syndicator's list,
--- matched on that first name when exactly one character has it.
 local function keyForName(name)
     if name == ns.me then
         return SignedSealedDelivered.API.GetCharacterKey()
@@ -123,8 +117,6 @@ local function keyForName(name)
     return found
 end
 
--- the game's own red line at the top of the screen, where "Inventory is full" shows, so nothing goes to chat
--- the game's own errors stay up about 2 s, easy to miss, so these stay twice as long and make a sound once per burst
 local ALERT_SECS, lastSound = 4, -10
 function ns.alert(msg)
     if UIErrorsFrame then
@@ -137,15 +129,12 @@ function ns.alert(msg)
     end
 end
 
--- news that is not a problem: the same place and time, in gold, with no sound
 function ns.notice(msg)
     if UIErrorsFrame then
         UIErrorsFrame:AddMessage(msg, 1, 0.82, 0, 1, ALERT_SECS)
     end
 end
 
--- Saved data from before settings were per character belongs to the character that first loads it;
--- the old ignore list stays hidden on every character until the gamer narrows it.
 local function migrate()
     local old = Logic.fillAccount(SaibaSelloutDB or {})
     SaibaSelloutDB = old
@@ -181,7 +170,6 @@ local function migrate()
     end
     Logic.fillProfile(profile())
     Logic.fillRule(rules())
-    -- history was shared by everyone before: sales go to this character, mail and auctions to this ruleset
     local mine, shared = profile(), rules()
     if old.sold then
         if #mine.sold == 0 then
@@ -191,23 +179,19 @@ local function migrate()
     end
     for k in pairs(RULE_KEYS) do
         if old[k] then
-            -- a scan time from before there were rulesets cannot be placed on one
             if k ~= "lastScan" and next(shared[k]) == nil then
                 shared[k] = old[k]
             end
             old[k] = nil
         end
     end
-    -- prices live in Going Rate; the ones saved here before it are dropped rather than handed over
     old.priceHist, old.auctionLog = nil, nil
-    -- auctions live in Going Rate; the mail log stays only until the mail library has taken a copy
     for _, r in pairs(SaibaSelloutDB.rulesets or {}) do
         r.priceHist, r.priceEach, r.auctionLog, r.ownedLogs = nil, nil, nil, nil
         if SaibaSelloutDB.mailImported then
             r.mailLog = nil
         end
     end
-    -- a place's list lives in its Activity tab now, and the single-window layout and its switch are gone
     local placeArea = { ["gfas:vendor"] = true, ["gfas:inbox"] = true, ["gfas:mail"] = true }
     for _, p in pairs(SaibaSelloutDB.profiles or {}) do
         if p.opts then
@@ -223,8 +207,6 @@ local function migrate()
     end
 end
 
--- The one auction price of an item away from a live check: the cheapest listing that is neither yours nor bait
--- at Going Rate's last look. Returns price, where that look came from, and when it was seen.
 function ns.marketPrice(link, itemID)
     local l = ns.listings and ns.listings(link or itemID)
     if l and l.lowest then
@@ -262,8 +244,6 @@ function ns.categoryList()
     return out
 end
 
--- The character's equipment sets, each with the item ids in it. Matched by item id, since
--- C_EquipmentSet.GetItemLocations crashes the WoW Forever client for some sets: every copy of an item counts.
 function ns.gearSets()
     local E = _G.C_EquipmentSet
     if not (E and E.GetEquipmentSetIDs and E.GetEquipmentSetInfo and E.GetItemIDs) then
@@ -288,7 +268,6 @@ function ns.gearSets()
     return out
 end
 
--- Songbook's whole list, parents included
 function ns.allCategories()
     local api = songbook()
     if not api then
@@ -298,7 +277,6 @@ function ns.allCategories()
     return ok and cats or {}
 end
 
--- key, name; nil while the item's data loads (Songbook then calls the listener)
 function ns.categoryOf(item, bag, slot)
     local api = songbook()
     if not (api and item) then
@@ -316,7 +294,6 @@ end
 
 ns.classifyForSold = ns.classifyRecord
 
--- Enum.ItemBind: 1 bind on pickup, 4 quest, 7 and 8 account or Battle.net bound. None of these can go on the auction house.
 local NEVER_AUCTIONED = { [1] = true, [4] = true, [7] = true, [8] = true }
 local BOUND_LINES = {
     "ITEM_SOULBOUND",
@@ -326,7 +303,6 @@ local BOUND_LINES = {
     "ITEM_BIND_TO_BNETACCOUNT",
 }
 
--- A slot's tooltip, read at most once however many questions are asked of it.
 local function slotTip(bag, slot)
     local data
     return function()
@@ -343,8 +319,6 @@ local function slotTip(bag, slot)
     end
 end
 
--- The container info can say not bound for an item whose tooltip says Soulbound or Warbound.
--- the tooltip's binding line ("Soulbound", "Account Bound"...), or nil
 local function boundLine(tip)
     local data = tip()
     if not data or not data.lines then
@@ -371,7 +345,6 @@ local function isBound(info, bindType, tip)
     return bindType ~= nil and bindType ~= 0 and boundLine(tip) ~= nil
 end
 
--- the game paints requirements the character fails (class, armor type, level) in red
 local function hasRedLine(data)
     if not data or not data.lines then
         return false
@@ -387,7 +360,6 @@ local function hasRedLine(data)
     return false
 end
 
--- saved copies have no live slot, so their tooltip comes from the link
 function ns.cannotUseLink(link)
     if not (link and C_TooltipInfo and C_TooltipInfo.GetHyperlink) then
         return false
@@ -409,8 +381,6 @@ local function isQuestItem(bag, slot, itemID)
     return classID == QUEST_CLASS
 end
 
--- Damaged gear cannot be posted until repaired. The cost comes from the tooltip's data where the client puts it
--- there, else from the old SetBagItem return; nil when neither gives it (the item still counts as damaged).
 local repairTip
 local function repairOf(bag, slot, tip)
     local get = C_Container.GetContainerItemDurability
@@ -439,7 +409,6 @@ local function repairOf(bag, slot, tip)
 end
 ns.repairOf = repairOf
 
--- One bag slot as an entry, for any item: vendorUnit is nil while the item's data has not arrived.
 function ns.readSlot(bag, slot)
     local C = C_Container
     local info = C.GetContainerItemInfo(bag, slot)
@@ -518,9 +487,6 @@ function ns.scan()
     return out
 end
 
--- the window the gamer is working at: "auction", "mail", "vendor" or nil
--- A close event can be missed, so a window counts as open only while its frame is still on screen. The frame
--- can show a moment after its open event, so it counts as open just after that event either way.
 local OPEN_GRACE = 1
 ns.openedAt = {}
 local function onScreen(place, flag, ...)
@@ -563,7 +529,6 @@ function ns.recommendation(e)
     return Logic.recommend(e, db(), ns.ahAge(e))
 end
 
--- the vendor's buyback list as it stood before a click, since the game removes the entry on purchase
 function ns.readBuyback()
     local list = {}
     local n = GetNumBuybackItems and GetNumBuybackItems() or 0
@@ -590,8 +555,6 @@ local function snapshotBuyback()
     return old
 end
 
--- Sales made some other way (the game's junk button, Fojji, a bag right-click) still show in the vendor
--- buyback list, so any new entry that this addon did not sell itself is recorded as "Other".
 local function recordOutsideSales(old)
     if not old then
         return
@@ -637,7 +600,6 @@ local function hookBuyback()
     end)
 end
 
--- one line per purchase: its money part only, since items bought with a currency cost no gold
 local function hookBuy()
     if ns.buyHooked or not (_G.BuyMerchantItem and GetMerchantItemInfo) then
         return
@@ -685,7 +647,6 @@ local function recordSale(e, how, count)
     ns.stat.sold = ns.stat.sold + 1
 end
 
--- Slots claimed by a split that has not landed yet, so two splits at once never pick the same empty slot.
 local reserved = {}
 
 local function emptySlot()
@@ -699,7 +660,6 @@ local function emptySlot()
     end
 end
 
--- The vendor sells a whole stack per click, so part of a stack is first split into an empty slot.
 local function sellPart(e, take, how)
     local bag, slot = emptySlot()
     if not bag then
@@ -731,7 +691,6 @@ local function sellPart(e, take, how)
     return true
 end
 
--- take sells only that many of the stack
 function ns.sellOne(e, how, take)
     if not ns.merchantOpen then
         return false
@@ -754,7 +713,6 @@ function ns.sellOne(e, how, take)
     return true
 end
 
--- A bag-window row: every stack of the item, less what Keep an amount holds back.
 function ns.sellItem(row)
     local stacks = row.stacks or { row }
     local keep = Logic.partProtect(db(), row.itemID, "vendor")
@@ -771,7 +729,6 @@ function ns.sellItem(row)
     ns.sellMany(list)
 end
 
--- With the bank open, using a bag item moves it into the bank, as a right-click does.
 local function depositStacks(stacks, done)
     local queue = {}
     for _, st in ipairs(stacks) do
@@ -796,7 +753,6 @@ local function depositStacks(stacks, done)
     end)
 end
 
--- A stack row deposits only its stack, so only what that stack had queued for the bank is done.
 function ns.bankItem(row)
     depositStacks(row.stacks or { row }, function()
         if row.stacks then
@@ -817,7 +773,6 @@ function ns.bankQueued()
     end)
 end
 
--- list of { e = entry, how = "Queue" }
 function ns.sellMany(list)
     if #list == 0 then
         return
@@ -856,7 +811,6 @@ local function itemName(e)
     return e.name or ("item " .. e.itemID)
 end
 
--- Repair All would also pay for gear that is going to a vendor, so only what still profits at auction is offered.
 local function repairNow(list)
     if not ns.merchantOpen or InCombatLockdown() then
         return
@@ -909,7 +863,6 @@ function ns.offerRepairs()
     end
 end
 
--- The list can shift between drawing the row and the click (another sale), so the entry is found again by link.
 function ns.buyBack(rec)
     if not ns.merchantOpen then
         return
@@ -942,7 +895,6 @@ local function tradeChannel()
     end
 end
 
--- Sent from the click itself: Say and channel messages need the key or mouse press to still be happening.
 function ns.sendLink(link)
     if not link then
         return
@@ -960,7 +912,6 @@ function ns.sendLink(link)
     if not db().opts.linkPreview then
         return SendChatMessage(link, chatType, nil, target)
     end
-    -- Preview: the chat box opens already pointed at where the link would go, to read or edit before Enter.
     local box = ChatEdit_ChooseBoxForSend()
     ChatEdit_ActivateChat(box)
     box:SetAttribute("chatType", chatType)
@@ -1015,7 +966,6 @@ function GoingForASong_ToggleBags()
     ns.toggleBags()
 end
 
--- An earlier version bound Shift-A to a game key binding; this addon no longer takes any game keys.
 function ns.releaseOldKey()
     if
         GetBindingAction
@@ -1136,7 +1086,6 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
         ns.bankOpen = false
     elseif event == "CHAT_MSG_WHISPER" or event == "CHAT_MSG_WHISPER_INFORM" then
         local who = ...
-        -- a name can be a secret value in combat; those are left out rather than compared
         if type(who) == "string" and not (issecretvalue and issecretvalue(who)) then
             lastWhisper = { name = who, t = time() }
         end
@@ -1152,7 +1101,6 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
     end
 end)
 
--- what the client gives for each damaged item, to check where it keeps the repair cost
 function ns.debugRepair()
     local first, last = ns.bagRange()
     local found = 0
@@ -1219,7 +1167,6 @@ function ns.debugStatus()
     print("|cff66ccffGoing for a Song:|r market " .. ns.ruleKey())
 end
 
--- why the bag window will not open in combat: any secure frame inside it, or pinned to it, locks it
 function ns.debugCombat()
     local say = function(s)
         print("|cff66ccffGoing for a Song:|r " .. s)
