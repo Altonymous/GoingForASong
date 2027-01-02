@@ -6330,7 +6330,7 @@ do
     check(
         A.tabs.buttons[1]:GetWidth() == 48
             and rawget(A.tabs.buttons[1].glyph, "texture")
-                == "Interface\\AddOns\\GoingForASong\\Media\\Places\\auction.png",
+                == "Interface\\AddOns\\GoingForASong\\media\\Places\\auction.png",
         "each place tab is a 48-pixel painted icon"
     )
     do
@@ -6340,7 +6340,7 @@ do
         end
         A.buildTabs()
         check(
-            rawget(A.tabs.buttons[5].glyph, "texture") == "Interface\\AddOns\\GoingForASong\\Media\\Places\\guild_h.png",
+            rawget(A.tabs.buttons[5].glyph, "texture") == "Interface\\AddOns\\GoingForASong\\media\\Places\\guild_h.png",
             "a Horde character's Guild Bank tab shows the Horde guild chest"
         )
         A.tabs:Hide()
@@ -8106,6 +8106,23 @@ do
     end
     toc:close()
     check(#missing == 0, "every texture the addon names is in the addon: " .. table.concat(missing, ", "))
+end
+do
+    local byLower, clashes = {}, {}
+    local list = assert(io.popen("git ls-files"))
+    for path in list:lines() do
+        local dir = ""
+        for part in path:gmatch("[^/]+") do
+            dir = dir == "" and part or (dir .. "/" .. part)
+            local key = dir:lower()
+            if byLower[key] and byLower[key] ~= dir then
+                clashes[#clashes + 1] = byLower[key] .. " / " .. dir
+            end
+            byLower[key] = byLower[key] or dir
+        end
+    end
+    list:close()
+    check(#clashes == 0, "no two paths differ only by letter case: " .. table.concat(clashes, ", "))
 end
 do
     local A = ns.activity

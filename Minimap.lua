@@ -32,7 +32,7 @@ function ns.buildMinimap()
     local icon = b:CreateTexture(nil, "ARTWORK")
     icon:SetSize(28, 28)
     icon:SetPoint("CENTER")
-    icon:SetTexture("Interface\\AddOns\\GoingForASong\\Media\\icon.png")
+    icon:SetTexture("Interface\\AddOns\\GoingForASong\\media\\icon.png")
     b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
     b:SetScript("OnClick", function()

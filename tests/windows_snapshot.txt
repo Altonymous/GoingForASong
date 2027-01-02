@@ -456,16 +456,16 @@ GoingForASongBags | 3 | region |  | nilxnil | nil | 133 | TOPLEFT,1,-1,nil,nil;B
 GoingForASongBags | 3 | region |  | nilxnil | nil | 133 | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
 GoingForASongBags | 3 | region |  | nilxnil | nil | 133 | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
 GoingForASongBags | 3 | region |  | nilxnil | nil | 134148 | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
-GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\Media\Places\auction.png |  | 
-GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\Media\Places\auction.png |  | 
-GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\Media\Places\bank.png |  | 
-GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\Media\Places\bank.png |  | 
-GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\Media\Places\guild_h.png |  | 
-GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\Media\Places\guild_h.png |  | 
-GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\Media\Places\mail.png |  | 
-GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\Media\Places\mail.png |  | 
-GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\Media\Places\vendor.png |  | 
-GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\Media\Places\vendor.png |  | 
+GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\media\Places\auction.png |  | 
+GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\media\Places\auction.png |  | 
+GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\media\Places\bank.png |  | 
+GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\media\Places\bank.png |  | 
+GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\media\Places\guild_h.png |  | 
+GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\media\Places\guild_h.png |  | 
+GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\media\Places\mail.png |  | 
+GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\media\Places\mail.png |  | 
+GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\media\Places\vendor.png |  | 
+GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\media\Places\vendor.png |  | 
 GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\Buttons\Button-Backpack-Up | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
 GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\Icons\INV_Misc_Bag_## | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
 GoingForASongBags | 3 | region |  | nilxnil | nil | Interface\Icons\INV_Misc_Gear_## | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 

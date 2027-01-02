@@ -14,7 +14,7 @@ local TABS = {
     { "guild", "openGuildBank" },
 }
 local TAB, GAP, EDGE_GAP = 48, 4, 6
-local HORDE_GUILD = "Interface\\AddOns\\GoingForASong\\Media\\Places\\guild_h.png"
+local HORDE_GUILD = "Interface\\AddOns\\GoingForASong\\media\\Places\\guild_h.png"
 
 function Activity.placeTabs()
     local col, host = Activity.tabs, Shared.inv()
