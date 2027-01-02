@@ -6194,6 +6194,25 @@ do
             A.banner:IsShown() and A.banner.text.text:find("^Pinned items") and ns.vendorShop.away:IsShown(),
             "away, Vendor: Buy says buying happens at a vendor, under an Away banner"
         )
+        A.banner.close:GetScript("OnClick")(A.banner.close)
+        check(
+            ns.db().awayBannerHide and not A.banner:IsShown() and A.awaySlot.tag:IsShown() and A.awayEdge:IsShown(),
+            "the banner's Close hides it for the account; the Away tag by the place list still marks the place"
+        )
+        local bankSec
+        for _, sec in ipairs(ns.SETTINGS) do
+            if sec.title == "Bank" then
+                bankSec = sec
+            end
+        end
+        local row = bankSec and bankSec.rows[1]
+        check(
+            row and row.check == "awayBannerHide" and row.invert and row.account and row.label == "Show Away Banner",
+            "Settings, Bank has a Show Away Banner tick, kept for the whole account"
+        )
+        ns.db().awayBannerHide = nil
+        row.onChange(true)
+        check(A.banner:IsShown() and not A.awaySlot.tag:IsShown(), "ticking it brings the banner back")
         local sec
         for _, b in ipairs(A.secTabs) do
             if b.name == "Buyback" then
@@ -7147,6 +7166,58 @@ do
             and not A.bodyTitle:IsShown(),
         "today's Bank window fills the Bank tab, opened as last seen when away"
     )
+    do
+        local K, G = ns.bank, ns.guild
+        local sideAt = (rawget(K.side, "anchors") or {})[1]
+        local searchAt = (rawget(K.search, "anchors") or {})[1]
+        local sortAt = (rawget(K.sortBtn, "anchors") or {})[1]
+        check(
+            K.titleTop:GetParent() == A.header
+                and not K.closeButton:IsShown()
+                and not K.titleLine:IsShown()
+                and not K.titleText:IsShown()
+                and searchAt
+                and searchAt.rel == K.titleTop
+                and searchAt.relPoint == "RIGHT"
+                and K.search:GetWidth() == 150
+                and sideAt
+                and sideAt.y == -1,
+            "in the Activity window the bank's controls join the top row: no second title row, no second Close, no name for your own bank"
+        )
+        check(
+            sortAt and sortAt.rel == (K.bagBtn or K.search),
+            "left to right: Switch Character, Sort Items, Bags, search"
+        )
+        check(
+            G.titleTop and G.titleTop:GetParent() == A.header and G.freeText:GetParent() == G.guildFoot,
+            "the guild bank's controls join the top row too, and its slot line goes to the footer"
+        )
+    end
+    do
+        local K = ns.bank
+        local function nameRoom(width)
+            K.fitColumns(width)
+            local taken, shown = 0, {}
+            for _, col in ipairs(K.COLS) do
+                local w = K.colW(col)
+                taken = taken + w
+                if w > 0 then
+                    shown[#shown + 1] = col[1]
+                    check(w >= col[3], "in the Activity window the bank's " .. col[1] .. " column keeps its full width")
+                end
+            end
+            return width - taken, table.concat(shown, ",")
+        end
+        local room, shown = nameRoom(410)
+        check(
+            room >= 170 and not shown:find("tags", 1, true),
+            "in the Activity window the bank list keeps room for item names, dropping Tags first (shows "
+                .. shown
+                .. ")"
+        )
+        room, shown = nameRoom(900)
+        check(room >= 170 and shown:find("tags", 1, true), "with room to spare every bank column shows")
+    end
     A.toggle()
     bank:Hide()
     do

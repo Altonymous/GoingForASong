@@ -124,10 +124,29 @@ local function buildIcons(top)
     Activity.settingsButton, Activity.historyButton, Activity.scanButton = gear, clock, scan
 end
 
+local function buildAwaySlot(top, pick)
+    local slot = CreateFrame("Frame", nil, top)
+    slot:SetPoint("LEFT", pick, "RIGHT", 0, 0)
+    slot:SetSize(1, 26)
+    slot.tag = Skin.fs(slot, 12, "away", "LEFT")
+    slot.tag:SetPoint("LEFT", slot, "LEFT", 8, 0)
+    slot.tag:SetText("Away")
+    slot.tag:Hide()
+    Activity.awaySlot = slot
+    return slot
+end
+
+function Activity.showAwayTag(on)
+    local slot = Activity.awaySlot
+    slot.tag:SetShown(on)
+    slot:SetWidth(on and ((slot.tag:GetStringWidth() or 30) + 8) or 1)
+end
+
 function Activity.buildHeader(top)
     Activity.header = top
     local pick = buildPick(top)
-    buildTabs(top, pick)
+    local slot = buildAwaySlot(top, pick)
+    buildTabs(top, slot)
     buildIcons(top)
 end
 

@@ -40,6 +40,7 @@ local function titleBar(bags, f)
     line:SetPoint("BOTTOMLEFT")
     line:SetPoint("BOTTOMRIGHT")
     line:SetHeight(1)
+    bags.titleTop, bags.titleLine = top, line
     bags.titleText = Skin.fs(top, 20, "text", "LEFT")
     bags.titleText:SetPoint("LEFT", top, "LEFT", 10, 0)
     if bags.isGuild then
@@ -186,6 +187,7 @@ function Api.build(bags)
     f:Hide()
     local top = titleBar(bags, f)
     local close, euiClose = closeButton(f, top)
+    bags.closeButton = close
     Win.searchBox(bags, top, close, euiClose)
     local side = Win.sidePanel(bags, f)
     local main = CreateFrame("Frame", nil, f)

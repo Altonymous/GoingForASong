@@ -231,6 +231,23 @@ local SECTIONS = {
         },
     },
     {
+        title = "Bank",
+        rows = {
+            {
+                check = "awayBannerHide",
+                account = true,
+                invert = true,
+                label = "Show Away Banner",
+                tip = "The banner under the Activity window's top row that says a place is shown as last seen. Hidden, an Away tag by the place list still marks it.",
+                onChange = function()
+                    if ns.activity and ns.activity.frame and ns.activity.frame:IsShown() then
+                        ns.activity.paintTabs()
+                    end
+                end,
+            },
+        },
+    },
+    {
         title = "Item tooltips",
         rows = {
             { check = "tipVendor", label = "Show the vendor price" },

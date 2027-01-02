@@ -57,6 +57,9 @@ function ns.paintGuildTop(w)
         or (GetGuildInfo and GetGuildInfo("player"))
         or "Guild"
     w.titleText:SetText((name or "Guild") .. "'s Bank")
+    if w.merged then
+        w.titleText:SetShown(w.viewing ~= nil)
+    end
     ns.restButton(w.tabBtn, w.offline)
     if w.offline then
         w.tabBar:Hide()
@@ -170,7 +173,11 @@ function ns.buildGuildBar(top, search, w)
     end
     bar:SetScript("OnShow", function(self)
         self:ClearAllPoints()
-        self:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", (tabBtn:GetRight() or 0) - (f:GetLeft() or 0), 2)
+        if w.hosted then
+            self:SetPoint("TOPRIGHT", tabBtn, "BOTTOMRIGHT", 0, -6)
+        else
+            self:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", (tabBtn:GetRight() or 0) - (f:GetLeft() or 0), 2)
+        end
         w.paintTabs()
     end)
     bar:Hide()
@@ -205,6 +212,7 @@ function ns.buildGuildFoot(foot, w)
     w.depositMoneyBtn:SetPoint("RIGHT", w.withdrawBtn, "LEFT", -6, 0)
     w.allowText = Skin.fs(foot, 12, "dim", "LEFT")
     w.allowText:SetPoint("LEFT", foot, "LEFT", 10, 0)
+    w.guildFoot = foot
 end
 
 local function itemAllowance(w)

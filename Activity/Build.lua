@@ -1,4 +1,5 @@
 local _, ns = ...
+local Icons = ns.Icons
 local Skin, Dock = ns.Skin, ns.Dock
 local Activity = ns.activity
 local Shared = ns.ActivityShared
@@ -127,8 +128,15 @@ local function buildBanner(f)
     ban.tag:SetText("Away")
     ban.text = Skin.fs(ban, 13, "text", "LEFT")
     ban.text:SetPoint("LEFT", ban.tag, "RIGHT", 10, 0)
+    ban.close = Icons.button(ban, "hideAwayBanner")
+    ban.close:SetSize(BAN_H - 6, BAN_H - 6)
+    ban.close:SetPoint("RIGHT", ban, "RIGHT", -4, 0)
+    ban.close:SetScript("OnClick", function()
+        ns.db().awayBannerHide = true
+        Activity.paintTabs()
+    end)
     ban.when = Skin.fs(ban, 12, "dim", "RIGHT")
-    ban.when:SetPoint("RIGHT", ban, "RIGHT", -10, 0)
+    ban.when:SetPoint("RIGHT", ban.close, "LEFT", -8, 0)
     ban:Hide()
     Activity.banner = ban
     local edge = CreateFrame("Frame", nil, f)

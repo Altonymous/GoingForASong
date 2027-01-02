@@ -143,6 +143,9 @@ local function paintTitle(bags)
     end
     if bags.isBank then
         bags.titleText:SetText(bags.ownerName() .. "'s Bank")
+        if bags.merged then
+            bags.titleText:SetShown(bags.viewing ~= nil)
+        end
         Win.paintSlots(bags, bankNote(bags))
         restButtons(bags, { bags.sortBtn or false, bags.bagBtn or false, bags.depositBtn or false })
         return

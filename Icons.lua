@@ -109,6 +109,11 @@ Icons.LIST = {
         "Uses the game's own window here and hides this panel until you leave.",
     },
     close = { "Interface\\Buttons\\UI-Panel-MinimizeButton-Up", "Close", "Closes this panel." },
+    hideAwayBanner = {
+        "Interface\\FriendsFrame\\ClearBroadcastIcon",
+        "Hide Away Banner",
+        "Hides this banner at every place. The Away tag by the place list still shows. Bring it back in Settings, Bank.",
+    },
     openBank = {
         "Interface\\Minimap\\Tracking\\Banker",
         "Bank",

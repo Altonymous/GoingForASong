@@ -101,8 +101,13 @@ local function paintBanner(f, view, pick, viewAway)
     Activity.banner:ClearAllPoints()
     Activity.banner:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -(top + 1))
     Activity.banner:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -(top + 1))
-    Activity.banner:SetShown(banner and true or false)
+    local hidden = banner and ns.db().awayBannerHide and true or false
+    Activity.showAwayTag(hidden)
     Activity.awayEdge:SetShown(banner and true or false)
+    if hidden then
+        banner = nil
+    end
+    Activity.banner:SetShown(banner and true or false)
     Activity.gameButton:SetShown(not viewAway and PLACE[view.key] ~= nil)
     if banner then
         Activity.banner.text:SetText(banner)

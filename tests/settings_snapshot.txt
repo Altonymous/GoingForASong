@@ -8,19 +8,21 @@ GoingForASongSettingsPanel | 1 | Button |  | nilx24 | table | nil | LEFT,Frame:n
 GoingForASongSettingsPanel | 1 | Button |  | nilx24 | table | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | OnClick
 GoingForASongSettingsPanel | 1 | Button |  | nilx24 | table | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | OnClick
 GoingForASongSettingsPanel | 1 | Button |  | nilx24 | table | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | OnClick
-GoingForASongSettingsPanel | 1 | Button |  | nilx24 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-188;RIGHT,Frame:nil,RIGHT,-12,0 | OnClick
-GoingForASongSettingsPanel | 1 | Button |  | nilx24 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-212;RIGHT,Frame:nil,RIGHT,-12,0 | OnClick
+GoingForASongSettingsPanel | 1 | Button |  | nilx24 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-100;RIGHT,Frame:nil,RIGHT,-12,0 | OnClick
+GoingForASongSettingsPanel | 1 | Button |  | nilx24 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-124;RIGHT,Frame:nil,RIGHT,-12,0 | OnClick
+GoingForASongSettingsPanel | 1 | Button |  | nilx24 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-148;RIGHT,Frame:nil,RIGHT,-12,0 | OnClick
 GoingForASongSettingsPanel | 1 | Button |  | nilx24 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-42;RIGHT,Frame:nil,RIGHT,-12,0 | OnClick
 GoingForASongSettingsPanel | 1 | Frame |  | nilx108 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongSettingsPanel | 1 | Frame |  | nilx118 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | 
-GoingForASongSettingsPanel | 1 | Frame |  | nilx118 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-66;RIGHT,Frame:nil,RIGHT,-12,0 | 
+GoingForASongSettingsPanel | 1 | Frame |  | nilx118 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-124;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongSettingsPanel | 1 | Frame |  | nilx134 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongSettingsPanel | 1 | Frame |  | nilx134 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongSettingsPanel | 1 | Frame |  | nilx144 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | 
-GoingForASongSettingsPanel | 1 | Frame |  | nilx160 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-236;RIGHT,Frame:nil,RIGHT,-12,0 | 
+GoingForASongSettingsPanel | 1 | Frame |  | nilx160 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-172;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongSettingsPanel | 1 | Frame |  | nilx206 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongSettingsPanel | 1 | Frame |  | nilx30 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | 
-GoingForASongSettingsPanel | 1 | Frame |  | nilx30 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-212;RIGHT,Frame:nil,RIGHT,-12,0 | 
+GoingForASongSettingsPanel | 1 | Frame |  | nilx30 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-148;RIGHT,Frame:nil,RIGHT,-12,0 | 
+GoingForASongSettingsPanel | 1 | Frame |  | nilx30 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-66;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongSettingsPanel | 1 | Frame |  | nilx92 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongSettingsPanel | 1 | region |  | 1xnil | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0 | 
 GoingForASongSettingsPanel | 1 | region |  | 1xnil | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
@@ -57,6 +59,7 @@ GoingForASongSettingsPanel | 2 | CheckButton | UICheckButtonTemplate | 24x24 | n
 GoingForASongSettingsPanel | 2 | CheckButton | UICheckButtonTemplate | 24x24 | nil | nil | TOPLEFT,4,0,nil,nil | OnClick,OnEnter,OnLeave
 GoingForASongSettingsPanel | 2 | CheckButton | UICheckButtonTemplate | 24x24 | nil | nil | TOPLEFT,4,0,nil,nil | OnClick,OnEnter,OnLeave
 GoingForASongSettingsPanel | 2 | CheckButton | UICheckButtonTemplate | 24x24 | nil | nil | TOPLEFT,4,0,nil,nil | OnClick,OnEnter,OnLeave
+GoingForASongSettingsPanel | 2 | CheckButton | UICheckButtonTemplate | 24x24 | nil | nil | TOPLEFT,4,0,nil,nil | OnClick,OnEnter,OnLeave
 GoingForASongSettingsPanel | 2 | EditBox |  | 130x22 |  | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-1 | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave
 GoingForASongSettingsPanel | 2 | EditBox |  | 130x22 |  | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-105 | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave
 GoingForASongSettingsPanel | 2 | Frame |  | 68x22 | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-110,-27 | OnMouseWheel
@@ -79,6 +82,7 @@ GoingForASongSettingsPanel | 2 | region |  | 300xnil | Mail history is kept by t
 GoingForASongSettingsPanel | 2 | region |  | 300xnil | Vendor wins when the auction house earns less than: | nil | TOPLEFT,8,-6,nil,nil | 
 GoingForASongSettingsPanel | 2 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
+GoingForASongSettingsPanel | 2 | region |  | nilxnil | >  Item tooltips | nil | LEFT,0,0,nil,nil | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | >  Professions window | nil | LEFT,0,0,nil,nil | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | >  Window | nil | LEFT,0,0,nil,nil | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Auction character | nil | TOPLEFT,8,-6,nil,nil;RIGHT,EditBox:,LEFT,-6,0 | 
@@ -111,6 +115,7 @@ GoingForASongSettingsPanel | 2 | region |  | nilxnil | Sell grey items at a vend
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Sell the Auto-Sell List when a vendor opens | nil | TOPLEFT,30,-32,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Send every-visit mail on opening | nil | TOPLEFT,30,-58,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Share professions with Battle.net friends | nil | TOPLEFT,30,-84,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
+GoingForASongSettingsPanel | 2 | region |  | nilxnil | Show Away Banner | nil | TOPLEFT,30,-6,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Show the auction price | nil | TOPLEFT,30,-32,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Show the minimap icon | nil | TOPLEFT,30,-6,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Show the vendor price | nil | TOPLEFT,30,-6,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
@@ -126,7 +131,7 @@ GoingForASongSettingsPanel | 2 | region |  | nilxnil | nil | nil | LEFT,0,0,nil,
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | nil | nil | LEFT,0,0,nil,nil | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | nil | nil | LEFT,0,0,nil,nil | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | nil | nil | LEFT,0,0,nil,nil | 
-GoingForASongSettingsPanel | 2 | region |  | nilxnil | v  Item tooltips | nil | LEFT,0,0,nil,nil | 
+GoingForASongSettingsPanel | 2 | region |  | nilxnil | v  Bank | nil | LEFT,0,0,nil,nil | 
 GoingForASongSettingsPanel | 3 | Button |  | 16x11 | table | nil | BOTTOMLEFT,EditBox:##,BOTTOMRIGHT,0,0 | OnClick,OnMouseWheel
 GoingForASongSettingsPanel | 3 | Button |  | 16x11 | table | nil | BOTTOMLEFT,EditBox:##,BOTTOMRIGHT,0,0 | OnClick,OnMouseWheel
 GoingForASongSettingsPanel | 3 | Button |  | 16x11 | table | nil | BOTTOMLEFT,EditBox:##,BOTTOMRIGHT,0,0 | OnClick,OnMouseWheel

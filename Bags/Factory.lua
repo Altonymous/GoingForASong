@@ -48,6 +48,11 @@ function Api.hostIn(bags, pane)
     f:SetScale(1)
     f:ClearAllPoints()
     f:SetAllPoints(pane)
+    if bags.side then
+        bags.side:ClearAllPoints()
+        bags.side:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+        bags.side:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, ns.BagShared.FOOT_H + 1)
+    end
 end
 
 function Api.applyLayout(bags)

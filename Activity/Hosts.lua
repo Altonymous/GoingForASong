@@ -28,7 +28,8 @@ local function seat(h)
     h.seated = true
     local pane = paneFor(h.key)
     if h.win then
-        return h.win.hostIn(pane)
+        h.win.hostIn(pane)
+        return Activity.mergeTitle(h.win, pane)
     end
     local f = h.frame
     f:SetParent(pane)
@@ -38,6 +39,50 @@ local function seat(h)
     f:SetPoint("TOP" .. edge, pane, "TOP" .. edge, x, -8)
     f:SetPoint("BOTTOM" .. edge, pane, "BOTTOM" .. edge, x, 8)
 end
+
+local MERGED_SEARCH_W = 150
+
+local function showMerged(win, pane)
+    local top = win.titleTop
+    top:SetShown(pane:IsShown())
+    win.titleText:SetShown(win.viewing ~= nil)
+end
+
+function Activity.mergeTitle(win, pane)
+    local top = win.titleTop
+    if not (top and Activity.header and win.search) then
+        return
+    end
+    top:SetParent(Activity.header)
+    top:ClearAllPoints()
+    top:SetPoint("LEFT", Activity.awaySlot, "RIGHT", 8, 0)
+    top:SetPoint("RIGHT", Activity.gameButton, "LEFT", -8, 0)
+    top:SetHeight(Activity.header:GetHeight())
+    win.titleLine:Hide()
+    win.closeButton:Hide()
+    Skin.font(win.titleText, 14, "text")
+    win.search:SetWidth(MERGED_SEARCH_W)
+    win.search:ClearAllPoints()
+    win.search:SetPoint("RIGHT", top, "RIGHT", 0, 0)
+    if win.freeText and win.guildFoot then
+        win.freeText:SetParent(win.guildFoot)
+        win.freeText:ClearAllPoints()
+        win.freeText:SetPoint("LEFT", win.guildFoot, "LEFT", 10, 0)
+        Skin.font(win.freeText, 12, "dim")
+        win.allowText:ClearAllPoints()
+        win.allowText:SetPoint("LEFT", win.freeText, "RIGHT", 12, 0)
+    end
+    win.merged = true
+    pane:HookScript("OnShow", function()
+        showMerged(win, pane)
+    end)
+    pane:HookScript("OnHide", function()
+        showMerged(win, pane)
+    end)
+    showMerged(win, pane)
+end
+
+Shared.showMerged = showMerged
 
 local function anyShown()
     for _, h in pairs(hosts) do
