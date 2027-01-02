@@ -441,7 +441,7 @@ local function fire(event, arg)
 end
 
 EUI_Bags = Frame.new()
-SaibaSelloutDB = { rulesets = { ["RP PvP Horde"] = { mailLog = { { t = 1, from = "Tester" } }, auctionLog = {} },
+SaibaSelloutDB = { rulesets = { ["RP PvP Horde"] = { mailLog = { { t = 1, from = "Tester" } }, auctionLog = { { t = 1 } } },
     ["PvP Horde"] = { priceHist = {}, priceEach = true }, ["PvP Alliance"] = { priceHist = { [5] = { { t = 1, p = 2 } } }, priceEach = true } },
     friendProfessions = { ["mira bell"] = { at = 1, skills = {} } },
     ignoreAll = { [901] = true }, ignoreExcept = {}, profiles = { Tester = { ignore = { [902] = { untilT = 1 } } } } }
@@ -458,6 +458,8 @@ check(SaibaSelloutDB.rulesets["RPPvP Horde"] and SaibaSelloutDB.rulesets["RP PvP
 check(SaibaSelloutDB.rulesets["PvP Horde"].priceHist == nil and SaibaSelloutDB.rulesets["PvP Alliance"].priceHist == nil,
     "old saved prices are dropped on login: prices live in Going Rate")
 check(SaibaSelloutDB.rulesets["PvE Horde"].priceHist == nil, "a new market starts with no price table")
+check(SaibaSelloutDB.rulesets["RPPvP Horde"].auctionLog == nil, "the old auction log is dropped on load")
+check(#SaibaSelloutDB.rulesets["RPPvP Horde"].mailLog == 1, "the old mail log stays until the mail library has a copy")
 SaibaSelloutDB.rulesets["RPPvP Horde"], SaibaSelloutDB.rulesets["PvP Horde"], SaibaSelloutDB.rulesets["PvP Alliance"] = nil, nil, nil
 check(SaibaSelloutDB and ns.db().opts.grayOn == true, "defaults filled, gray selling on")
 local realPrint0 = print
@@ -980,22 +982,19 @@ do
     ns.db().mailLog = {}
 end
 
--- the auction record is Going Rate's, with the old log only for the time before it
+-- the auction record is Going Rate's
 do
     local now = time()
-    ns.db().auctionLog = { { t = now - 900, from = "Tester", kind = "sold", name = "Silk Robe", count = 1, received = 100 },
-        { t = now - 50, from = "Tester", kind = "sold", name = "Silk Robe", count = 1, received = 100 } }
     gr.postLog = { { itemId = 4, itemName = "Silk Robe", quantity = 1, postedAt = now - 200 } }
     gr.sales = { { itemId = 4, itemName = "Silk Robe", quantity = 1, soldQuantity = 1, amountReceived = 5225, outcome = "sold", endedAt = now - 100 },
         { itemId = 4, itemName = "Silk Robe", quantity = 1, outcome = "expired", endedAt = now - 60 } }
     gr.notify()
     local kinds = {}
     for _, r in ipairs(ns.auctionLog()) do kinds[#kinds + 1] = r.kind .. ":" .. (r.received or "") end
-    check(table.concat(kinds, ",") == "posted:,sold:5225,expired:,sold:100", "posts and their ends come from Going Rate, the old log only from before")
+    check(table.concat(kinds, ",") == "posted:,sold:5225,expired:", "posts and their ends come from Going Rate")
     check(gr.lastSeenBy == "me", "for this character, as Going Rate names it")
-    check(#ns.db().auctionLog == 2, "and the old log is left as it was")
     fire("MAIL_INBOX_UPDATE")
-    check(#ns.db().auctionLog == 2, "the mailbox is no longer read for auction mail")
+    check(ns.db().auctionLog == nil, "the mailbox is no longer read for auction mail")
     local robe = { name = "Silk Robe", itemID = 4, vendorUnit = 5000, ahUnit = 5500, count = 1 }
     local sales = gr.sales
     gr.sales = {}
@@ -1641,9 +1640,8 @@ do
     end
     GoingForASong_Post()
     check(#posted == postedBefore + 1 and B.postNextE and B.postNextE.itemID == wasNext, "Post waits on the auction house before moving on")
-    local logged = #d.auctionLog
     fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED")
-    check(B.postNextE.itemID == wasNext and #d.auctionLog == logged, "a dropped post stays queued and is not logged")
+    check(B.postNextE.itemID == wasNext, "a dropped post stays queued")
     check(P.note:GetText():find("Not posted", 1, true) and P.note:IsShown(), "and says so in the price list")
     check(P.noteRows > 0, "which gives up its bottom listings to the note instead of covering them")
     -- how far a row's bottom sits above the Post button; text without a set height grows as real text would

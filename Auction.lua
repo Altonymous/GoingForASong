@@ -359,26 +359,19 @@ function ns.dequeue(e)
     Logic.clearOnce(db(), e.itemID, "auction")
 end
 
--- This character's auctions on this market from Going Rate, in the old log's shape. The old log is read only for
--- the time before Going Rate's first record, so nothing is counted twice, and goes as it ages out.
+-- This character's auctions on this market from Going Rate, in the shape the auction record reads.
 function ns.auctionLog()
     if record then return record end
     local d = db()
     local options = { seenBy = "me" }
-    local rows, first = {}, math.huge
+    local rows = {}
     for _, p in ipairs(GR.GetPosts(nil, 0, options) or {}) do
-        first = math.min(first, p.postedAt or first)
         rows[#rows + 1] = { t = p.postedAt, from = ns.me, kind = "posted", name = p.itemName, itemID = p.itemId, count = p.quantity }
     end
     for _, r in ipairs(GR.GetSales(nil, 0, options) or {}) do
-        first = math.min(first, r.endedAt or first)
         local sold = r.outcome == "sold"
         rows[#rows + 1] = { t = r.endedAt, from = ns.me, kind = r.outcome, name = r.itemName, itemID = r.itemId,
             count = sold and r.soldQuantity or r.quantity, received = sold and r.amountReceived or nil }
-    end
-    d.auctionLog = Logic.pruneLog(d.auctionLog, time(), d.opts, "auction")
-    for _, r in ipairs(d.auctionLog) do
-        if r.t < first then rows[#rows + 1] = r end
     end
     record = Logic.pruneLog(rows, time(), d.opts, "auction")
     return record

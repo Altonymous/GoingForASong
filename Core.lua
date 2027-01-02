@@ -10,7 +10,7 @@ ns.stat = { scans = 0, sold = 0 }
 
 -- Settings, the ignore, auto-sell and warning lists belong to the character. History and prices are shared.
 local PROFILE_KEYS = { opts = true, auto = true, queue = true, queueAmt = true, keep = true, sold = true, bags = true, bank = true, guild = true, noGray = true, override = true, parked = true, mailFor = true, professions = true, makeRoomIgnore = true, activity = true }
-local RULE_KEYS = { mailLog = true, auctionLog = true, auctionSeen = true, known = true, lastScan = true }
+local RULE_KEYS = { mailLog = true, auctionSeen = true, known = true, lastScan = true }
 
 -- The mail library owns the ruleset words, so every addon files a market the same way.
 function ns.rulesetName()
@@ -135,7 +135,6 @@ local function migrate()
     end
     Logic.fillProfile(profile())
     Logic.fillRule(rules())
-    for _, r in pairs(SaibaSelloutDB.rulesets or {}) do Logic.ownLogs(r) end
     -- history was shared by everyone before: sales go to this character, mail and auctions to this ruleset
     local mine, shared = profile(), rules()
     if old.sold then
@@ -150,8 +149,12 @@ local function migrate()
         end
     end
     -- prices live in Going Rate; the ones saved here before it are dropped rather than handed over
-    old.priceHist = nil
-    for _, r in pairs(SaibaSelloutDB.rulesets or {}) do r.priceHist, r.priceEach = nil, nil end
+    old.priceHist, old.auctionLog = nil, nil
+    -- auctions live in Going Rate; the mail log stays only until the mail library has taken a copy
+    for _, r in pairs(SaibaSelloutDB.rulesets or {}) do
+        r.priceHist, r.priceEach, r.auctionLog, r.ownedLogs = nil, nil, nil, nil
+        if SaibaSelloutDB.mailImported then r.mailLog = nil end
+    end
 end
 
 -- The one auction price of an item away from a live check: the cheapest listing that is neither yours nor bait

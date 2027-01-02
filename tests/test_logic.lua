@@ -397,16 +397,6 @@ do
     d.queue[16] = nil
 end
 
--- lines with no character are dropped once
-do
-    local r = { mailLog = { { t = 1 }, { t = 2, from = "Me" } }, auctionLog = { { t = 3, kind = "posted" } } }
-    L.ownLogs(r)
-    eq(#r.mailLog, 1, "mail with no sender goes"); eq(#r.auctionLog, 0, "auctions with no character go")
-    r.auctionLog[1] = { t = 4 }
-    L.ownLogs(r)
-    eq(#r.auctionLog, 1, "only once")
-end
-
 -- grays sell every visit on their own, and show it
 do
     local d = L.fillDefaults({})
@@ -723,7 +713,7 @@ end
 do
     local rs = {
         ["RP PvP Horde"] = { mailLog = { { t = 1 } }, auctionLog = {} },
-        ["RP PvE Alliance"] = { mailLog = {}, auctionLog = { { t = 2 } } },
+        ["RP PvE Alliance"] = { mailLog = { { t = 2 } } },
         ["Hardcore Horde"] = { mailLog = { { t = 3 } }, auctionLog = { { t = 4 } } },
         ["HC Horde"] = { mailLog = { { t = 5 } }, auctionLog = {}, priceHist = { [7] = {} } },
         ["PvE Horde"] = { mailLog = { { t = 6 } } },
@@ -731,12 +721,11 @@ do
     L.renameRulesets(rs)
     eq(rs["RP PvP Horde"], nil, "the old RP PvP key goes")
     eq(rs["RPPvP Horde"] and rs["RPPvP Horde"].mailLog[1].t, 1, "and its data is under RPPvP")
-    eq(rs["RP Alliance"] and rs["RP Alliance"].auctionLog[1].t, 2, "RP PvE becomes RP")
+    eq(rs["RP Alliance"] and rs["RP Alliance"].mailLog[1].t, 2, "RP PvE becomes RP")
     eq(rs["Hardcore Horde"], nil, "the old Hardcore key goes")
     local hc = rs["HC Horde"]
     eq(hc.priceHist[7] ~= nil, true, "when both exist the library-word entry is kept")
     eq(#hc.mailLog .. ":" .. hc.mailLog[1].t .. hc.mailLog[2].t, "2:53", "and the old mail log is added to it")
-    eq(#hc.auctionLog .. ":" .. hc.auctionLog[1].t, "1:4", "and the old auction log")
     eq(rs["PvE Horde"].mailLog[1].t, 6, "a key in the library's words is left alone")
 end
 

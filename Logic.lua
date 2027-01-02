@@ -12,7 +12,7 @@ end
 
 -- shared by the characters of one ruleset and faction, such as PvE and Horde: they share an auction house and mail
 function Logic.ruleDefaults()
-    return { mailLog = {}, auctionLog = {}, auctionSeen = {}, known = {} }
+    return { auctionSeen = {}, known = {} }
 end
 
 function Logic.fillRule(r)
@@ -36,7 +36,7 @@ function Logic.renameRulesets(rulesets)
             local newKey = word .. " " .. faction
             local kept = rulesets[newKey]
             if kept then
-                for _, log in ipairs({ "mailLog", "auctionLog" }) do
+                for _, log in ipairs({ "mailLog" }) do
                     kept[log] = kept[log] or {}
                     for _, rec in ipairs(old[log] or {}) do kept[log][#kept[log] + 1] = rec end
                 end
@@ -61,18 +61,6 @@ end
 
 
 -- Mail and auction lines from before they named their character cannot be shown per character, so they go.
-function Logic.ownLogs(r)
-    if r.ownedLogs then return end
-    for _, key in ipairs({ "mailLog", "auctionLog" }) do
-        local kept = {}
-        for _, rec in ipairs(r[key] or {}) do
-            if rec.from then kept[#kept + 1] = rec end
-        end
-        r[key] = kept
-    end
-    r.ownedLogs = true
-end
-
 function Logic.profileDefaults()
     return {
         auto = {}, queue = {}, queueAmt = {}, keep = {}, sold = {}, bags = {}, bank = {}, guild = {}, noGray = {},
