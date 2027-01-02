@@ -109,7 +109,7 @@ local function kindOf(o)
     local t = o.GetObjectType and o:GetObjectType() or "Frame"
     if tabIndex(o) then
         return "button"
-    elseif o == ns.activity.placePick or (rawget(o, "menu") and rawget(o, "choices")) then
+    elseif rawget(o, "menu") and rawget(o, "choices") then
         return "pick"
     elseif rawget(o, "iconKey") then
         return "icon"
@@ -125,8 +125,6 @@ local function actionOf(o, kind)
     local i = tabIndex(o)
     if i then
         return "tab:" .. tostring(o.name)
-    elseif o == ns.activity.placePick then
-        return "place"
     elseif kind == "icon" then
         return ACTION[o.iconKey] or o.iconKey
     end
@@ -348,6 +346,13 @@ local function job()
     return "", "", "no"
 end
 
+local function tabsFields(tabs)
+    if not tabs then
+        return "no", "None", "None", "no"
+    end
+    return yes(tabs:IsShown()), tabs.lit and PLACE[tabs.lit] or "None", tabs.side or "None", yes(tabs.tucked)
+end
+
 local function savedSizes(s)
     local out = {}
     for key, v in pairs(s.sizes or {}) do
@@ -363,6 +368,7 @@ function Readout.screenLine()
     local shown = f and f:IsShown() or false
     local j, progress, stop = job()
     local tab = s.sections[s.view] or TAB[s.view] or ""
+    local tabsShown, lit, side, tucked = tabsFields(A.tabs)
     return Readout.line("screen", {
         { "place", shown and (PLACE[s.view] or "None") or "None" },
         { "tab", tab },
@@ -370,7 +376,10 @@ function Readout.screenLine()
         { "panelShown", yes(shown) },
         { "width", f and math.floor((f:GetWidth() or 0) + 0.5) or 0 },
         { "height", f and math.floor((f:GetHeight() or 0) + 0.5) or 0 },
-        { "placeTabsShown", yes(A.tabs and A.tabs:IsShown()) },
+        { "placeTabsShown", tabsShown },
+        { "placeTabLit", lit },
+        { "placeTabsSide", side },
+        { "placeTabsTucked", tucked },
         { "sizeKey", (A.sizeKey(s)) },
         { "savedSizes", savedSizes(s) },
         { "job", j },

@@ -16,22 +16,64 @@ local TABS = {
 local TAB, GAP, EDGE_GAP = ns.BagShared.ITEM_ICON, 4, 6
 local HORDE_GUILD = "Interface\\AddOns\\GoingForASong\\Media\\Places\\guild_h.png"
 
+function Activity.laneWidth()
+    return EDGE_GAP + TAB + EDGE_GAP
+end
+
+local function laneSide(s)
+    return s.docked and s.side == "left" and "left" or "right"
+end
+
+local function laneFits(host, side)
+    local ratio = (host:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+    if side == "left" then
+        local left = host:GetLeft()
+        return not left or (left - EDGE_GAP - TAB) * ratio >= -1
+    end
+    local right, screen = host:GetRight(), UIParent:GetRight()
+    return not (right and screen) or (right + EDGE_GAP + TAB) * ratio <= screen + 1
+end
+
+function Activity.tabLane(s)
+    local host = Shared.inv()
+    local side = laneSide(s)
+    return side, not host or laneFits(host, side)
+end
+
+function Activity.laneGap(s)
+    local side, outside = Activity.tabLane(s)
+    return (outside and side == s.side) and Activity.laneWidth() or 0
+end
+
 function Activity.placeTabs()
     local col, host = Activity.tabs, Shared.inv()
     if not (col and host) then
         return
     end
+    local side, outside = Activity.tabLane(Activity.state())
+    col.side, col.tucked = side, not outside
     col:ClearAllPoints()
-    local right, screen = host:GetRight(), UIParent:GetRight()
-    local ratio = (host:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
-    local fits = not (right and screen) or (right + EDGE_GAP + TAB) * ratio <= screen + 1
-    if fits then
-        col:SetPoint("TOPLEFT", host, "TOPRIGHT", EDGE_GAP, -(TOP_H + 4))
-    else
-        col:SetPoint("TOPRIGHT", host, "TOPRIGHT", -EDGE_GAP, -(TOP_H + 4))
-    end
+    local y = -(TOP_H + 4)
+    local toRight = (side == "right") == outside
+    local corner = toRight and "TOPLEFT" or "TOPRIGHT"
+    local hostCorner = side == "right" and "TOPRIGHT" or "TOPLEFT"
+    col:SetPoint(corner, host, hostCorner, toRight and EDGE_GAP or -EDGE_GAP, y)
+    local tipSide = (side == "left") == outside and "left" or "right"
     for _, b in ipairs(col.buttons or {}) do
-        b.tipSide = fits and "right" or "left"
+        b.tipSide = tipSide
+    end
+end
+
+function Activity.paintPlaceTabs(open)
+    local col = Activity.tabs
+    local view = Activity.state().view
+    col.lit = nil
+    for _, b in ipairs(col.buttons) do
+        local on = open and b.place == view
+        b.lit:SetShown(on)
+        if on then
+            col.lit = b.place
+        end
     end
 end
 
@@ -54,6 +96,7 @@ local function placeTab(col, i, t)
     hl:SetColorTexture(1, 1, 1, 0.12)
     Icons.tip(b, t[2])
     b.tipSide = "right"
+    b.lit = Shared.selectedMark(b)
     b.place = t[1]
     b:SetScript("OnClick", function(self)
         Activity.openFromTab(self.place)

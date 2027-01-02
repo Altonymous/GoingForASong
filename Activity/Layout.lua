@@ -49,7 +49,7 @@ function Activity.apply()
         if not r then
             return
         end
-        s.side = Dock.firstSide(r, w, h, sw, sh)
+        s.side = Dock.firstSide(r, w, h, sw, sh, Activity.laneWidth())
         if not s.side then
             s.docked = false
             s.pos = { left = 40, top = r and r.top or (sh - 110) }
@@ -62,8 +62,9 @@ function Activity.apply()
         else
             f:SetHeight(h)
         end
+        local x = Dock.offset[s.side] * Activity.laneGap(s)
         for _, a in ipairs(Dock.anchors[s.side]) do
-            f:SetPoint(a[1], host, a[2], 0, 0)
+            f:SetPoint(a[1], host, a[2], x, 0)
         end
     else
         local pos = s.pos or { left = 40, top = select(2, screen(f)) - 110 }
@@ -94,8 +95,9 @@ local function snapTarget()
         return nil
     end
     local _, sh = screen(f)
-    local side = Dock.snapSide(m, x, Dock.SNAP, sh)
-    return side, side and Dock.place(side, x, m.width, m.height)
+    local gap = Activity.laneWidth()
+    local side = Dock.snapSide(m, x, Dock.SNAP, sh, gap)
+    return side, side and Dock.place(side, x, m.width, m.height, gap)
 end
 
 local function previewTick()

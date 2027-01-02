@@ -962,6 +962,12 @@ do
     eq(D.firstSide(at(1500, 700, 1020), 800, 600, 2560, 1440), "left", "else on the left")
     eq(D.firstSide(at(300, 700, 1020), 800, 600, 1365, 768), nil, "and separated when neither fits")
     eq(D.opposite.left, "right", "a side's opposite, for Inventory joining the panel")
+    r = D.place("right", inv, 800, 600, 46)
+    eq(r.left, 1166, "with a tab lane the panel docks past it")
+    r = D.place("left", inv, 800, 600, 46)
+    eq(r.left, -746, "on either side")
+    eq(D.snapSide(at(1176, 700), inv, 20, nil, 46), "right", "and snaps within 20 units of that spot")
+    eq(D.snapSide(at(1130, 700), inv, 20, nil, 46), nil, "not on top of the lane")
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))

@@ -2044,8 +2044,8 @@ do
         check(A.tabs:IsShown() and mailTab.place == "mail", "with the game's window up, the place tabs are back")
         mailTab:GetScript("OnClick")(mailTab)
         check(
-            A.frame:IsShown() and rawget(MailFrame, "alpha") == 0 and not A.tabs:IsShown(),
-            "the Mailbox tab brings the panel back, hides the game's window and hides the tabs"
+            A.frame:IsShown() and rawget(MailFrame, "alpha") == 0 and A.tabs:IsShown() and A.tabs.lit == "mail",
+            "the Mailbox tab brings the panel back, hides the game's window, and the tabs stay with Mailbox lit"
         )
         A.gameButton:GetScript("OnClick")(A.gameButton)
         fire("MAIL_CLOSED")
@@ -2055,7 +2055,7 @@ do
             MailFrame:IsShown() and rawget(MailFrame, "alpha") == 0 and A.frame:IsShown(),
             "the next visit hides the game's window and shows the panel again"
         )
-        check(not A.tabs:IsShown(), "a place opening by itself hides the place tabs")
+        check(A.tabs:IsShown(), "a place opening by itself keeps the place tabs")
         for _, v in ipairs({ "bank", "vendor", "auction", "mail" }) do
             check(A.GAME[v] == nil or A.GAME[v].frame, v .. " names its game window")
         end
@@ -6381,8 +6381,14 @@ do
     bankTab:GetScript("OnClick")(bankTab)
     local s = A.state()
     check(
-        s.open and s.view == "bank" and A.frame:IsShown() and not A.tabs:IsShown(),
-        "clicking the Bank tab opens the Activity window on the bank, and the whole column hides"
+        s.open
+            and s.view == "bank"
+            and A.frame:IsShown()
+            and A.tabs:IsShown()
+            and A.tabs.lit == "bank"
+            and A.tabs.buttons[4].lit:IsShown()
+            and not A.tabs.buttons[1].lit:IsShown(),
+        "clicking the Bank tab opens the Activity window on the bank, the column stays and only Bank is lit"
     )
     do
         f.GetRight = function()
@@ -6404,9 +6410,16 @@ do
         A.placeTabs()
         tp = (rawget(A.tabs, "anchors") or {})[1]
         check(
-            tp and tp.point == "TOPLEFT" and tp.rel == f and tp.relPoint == "TOPRIGHT",
-            "docked on Inventory's left, the place tabs still hang on Inventory's right edge"
+            tp and tp.point == "TOPRIGHT" and tp.rel == f and tp.relPoint == "TOPLEFT" and tp.x == -6,
+            "docked on Inventory's left, the place tabs hang on Inventory's left edge"
         )
+        local la = A.frame.anchors and A.frame.anchors[1]
+        check(
+            la and la.point == "TOPRIGHT" and la.relPoint == "TOPLEFT" and la.x == -A.laneWidth(),
+            "and the panel opens beyond them, so the tabs sit between the two windows"
+        )
+        A.tabs.buttons[4]:GetScript("OnClick")(A.tabs.buttons[4])
+        check(s.open and s.view == "bank", "clicking the lit tab leaves the panel open")
         s.side = sideWas
         A.apply()
     end
@@ -6424,7 +6437,12 @@ do
             and A.frame.anchors[2].relPoint == "BOTTOMRIGHT",
         "the button opens the Activity panel docked on the right of Inventory the first time, sharing its top and bottom edges"
     )
-    check(not A.tabs:IsShown(), "nothing hangs off Inventory while the Activity window is open")
+    check(
+        A.tabs:IsShown() and anchor.x == A.laneWidth() and A.laneWidth() == 6 + ns.BagShared.ITEM_ICON + 6,
+        "while the Activity window is open the place tabs stay, between Inventory and the panel"
+    )
+    A.show("vendor")
+    check(A.tabs.lit == "vendor" and A.tabs.side == "right", "switching place lights the new tab")
     A.frame.GetLeft = function()
         return 1400
     end
@@ -6447,13 +6465,16 @@ do
     )
     top.scripts.OnDragStart(top, "LeftButton")
     A.frame.GetLeft = function()
-        return 1130
+        return 1120 + A.laneWidth() + 10
     end
     A.frame.GetTop = function()
         return 700
     end
     top.scripts.OnDragStop(top)
-    check(s.docked and s.side == "right", "brought within 20 units of Inventory's edge, it snaps back docked")
+    check(
+        s.docked and s.side == "right",
+        "brought within 20 units of its place past the tab column, it snaps back docked"
+    )
     A.toggle()
     check(not A.frame:IsShown() and A.tabs:IsShown(), "closing the Activity window brings the place tabs back")
     A.state().view = "auction"
@@ -7908,7 +7929,7 @@ do
             tabRow and tabRow.kind == "button" and tabRow.name == "Tab2",
             W .. "tab buttons carry tab:<Tab> and a stable name"
         )
-        check(pickRow and pickRow.kind == "pick", W .. "the place pick list is kind pick, action place")
+        check(pickRow == nil and A.placePick == nil, W .. "the top row has no place pick list; the tabs pick the place")
         check(headerRow and headerRow.name == "HeaderHistory", W .. "header icons have stable names")
         GoingForASongFrames[tabRow.name]:GetScript("OnClick")(GoingForASongFrames[tabRow.name])
         check(s.sections.auction == "Sell", W .. "a tab button switches tabs when clicked from code")
@@ -7921,13 +7942,21 @@ do
         local inv = R.inventory()
         s.open = true
         A.sync()
+        check(
+            lines[2]:find(
+                "placeTabsShown=yes; placeTabLit=AuctionHouse; placeTabsSide=right; placeTabsTucked=no",
+                1,
+                true
+            ),
+            "the screen line says the tabs show with the panel, which is lit and which side they are on"
+        )
         local openTabs = 0
         for _, l in ipairs(openInv) do
             if l:find("action=open", 1, true) then
                 openTabs = openTabs + 1
             end
         end
-        check(openTabs == 0, "with the Activity window open, the inventory readout has no place tabs")
+        check(openTabs == 5, "with the Activity window open, the inventory readout still has the place tabs")
         local tabs = 0
         for _, l in ipairs(inv) do
             if l:find("action=open", 1, true) then
@@ -7957,10 +7986,6 @@ do
     check(
         table.concat(labels, ",") == "Auction House,Mailbox,Vendor,Bank,Guild Bank",
         "screen: The window and the panel | place pick list offers the places"
-    )
-    check(
-        A.placePick.text:GetText() == "Auction House",
-        "screen: The window and the panel | pick list shows the place you are at"
     )
     local wide = A.frame:GetWidth()
     A.show("auction", "Sell")

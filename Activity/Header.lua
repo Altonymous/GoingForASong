@@ -53,21 +53,10 @@ local function buildTabs(top, after)
     for i = 1, 3 do
         local b = tab(Activity.secRow, pickTab)
         b.name = false
-        b:SetPoint("LEFT", prev, "RIGHT", i == 1 and 10 or 4, 0)
+        b:SetPoint("LEFT", prev, "RIGHT", i == 1 and 7 or 4, 0)
         prev = b
         Activity.secTabs[i] = b
     end
-end
-
-local function buildPick(top)
-    local pick = Skin.dropdown(top, 130, PLACES, function(key)
-        Activity.state().view = key
-        Activity.paintTabs()
-    end)
-    pick:SetHeight(26)
-    pick:SetPoint("LEFT", top, "LEFT", 8, 0)
-    Activity.placePick = pick
-    return pick
 end
 
 function Activity.toggleExtra(which)
@@ -139,9 +128,9 @@ local function buildIcons(top)
     end
 end
 
-local function buildAwaySlot(top, pick)
+local function buildAwaySlot(top)
     local slot = CreateFrame("Frame", nil, top)
-    slot:SetPoint("LEFT", pick, "RIGHT", 0, 0)
+    slot:SetPoint("LEFT", top, "LEFT", 0, 0)
     slot:SetSize(1, 26)
     slot.tag = Skin.fs(slot, 12, "away", "LEFT")
     slot.tag:SetPoint("LEFT", slot, "LEFT", 8, 0)
@@ -159,14 +148,12 @@ end
 
 function Activity.buildHeader(top)
     Activity.header = top
-    local pick = buildPick(top)
-    local slot = buildAwaySlot(top, pick)
+    local slot = buildAwaySlot(top)
     buildTabs(top, slot)
     buildIcons(top)
 end
 
 function Activity.paintHeader(s, view, pick)
-    Activity.placePick:SetValue(view.key)
     local extras = view.tabs ~= nil
     local why = not extras and (view.name .. " has no History or Settings here yet.") or nil
     Icons.dim(Activity.historyButton, not extras, why)
@@ -188,3 +175,4 @@ function Activity.paintHeader(s, view, pick)
 end
 
 Shared.PLACES = PLACES
+Shared.selectedMark = selectedMark
