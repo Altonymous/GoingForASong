@@ -301,9 +301,3 @@ function ns.buildSwitch(top, w, kind, place)
     w.switchBtn = b
     return b
 end
-
-function ns.closeSwitchMenu()
-    if menu then
-        menu:Hide()
-    end
-end

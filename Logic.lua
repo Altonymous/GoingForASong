@@ -218,14 +218,6 @@ function Logic.fillProfile(p)
     return p
 end
 
-function Logic.fillDefaults(db)
-    Logic.fillRule(Logic.fillProfile(Logic.fillAccount(db)))
-    if db.ignore == nil then
-        db.ignore = Logic.protectView(db)
-    end
-    return db
-end
-
 function Logic.matches(query, ...)
     query = (query or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
     if query == "" then
@@ -780,22 +772,6 @@ function Logic.disenchanter(db, set, me, canMail)
     return found, found ~= nil
 end
 
-function Logic.disenchantValue(data, classID, quality, itemLevel, priceOf)
-    for _, b in ipairs(data or {}) do
-        if b.class == classID and b.quality == quality and itemLevel >= b.minLevel and itemLevel <= b.maxLevel then
-            local value = 0
-            for _, r in ipairs(b.results) do
-                local price = priceOf(r.itemID)
-                if not price then
-                    return nil
-                end
-                value = value + r.chance / 100 * (r.minQuantity + r.maxQuantity) / 2 * price
-            end
-            return math.floor(value + 0.5), b.skill
-        end
-    end
-end
-
 function Logic.characterNames(db, me)
     local names, seen = {}, {}
     for name in pairs(db.profiles or {}) do
@@ -846,22 +822,6 @@ function Logic.profitEa(e, opts)
         p = p - Logic.depositEa(e.vendorUnit)
     end
     return p
-end
-
-function Logic.needPct(e, opts)
-    local unit = Logic.unitPrice(e)
-    if not unit then
-        return nil
-    end
-    local p = Logic.netAH(unit, opts) - e.vendorUnit
-    if p <= 0 then
-        return nil
-    end
-    local d = Logic.depositEa(e.vendorUnit)
-    if d <= 0 then
-        return nil
-    end
-    return math.floor(100 * d / (p + d) + 0.5)
 end
 
 Logic.STALE_UNITS = { minutes = 60, hours = 3600, days = 86400, weeks = 604800 }
@@ -924,21 +884,6 @@ function Logic.losesOnAuction(e, db)
     end
     local need = breakEven(e, db.opts)
     return need ~= nil and sellRate(t) < need
-end
-
-function Logic.failLines(e, db)
-    local t = e.name and Logic.listingTotals(Logic.auctionRecord(db))[e.name]
-    if not t or t.expired == 0 then
-        return nil
-    end
-    local lines = { ("Auction record: sold %d, failed %d."):format(t.sold, t.expired) }
-    if Logic.losesOnAuction(e, db) then
-        lines[2] = ("At this price it has to sell %d%% of the time to beat the vendor, and it has sold %d%%."):format(
-            math.floor(breakEven(e, db.opts) * 100 + 0.5),
-            math.floor(100 * t.sold / (t.sold + t.expired) + 0.5)
-        )
-    end
-    return lines
 end
 
 function Logic.recommend(e, db, ageSecs, ignoreRecord)
@@ -1111,87 +1056,6 @@ function Logic.pruneSold(db, now)
         db[key] = kept
     end
     return removed
-end
-
-function Logic.dayGroups(list, sessionID, now, dayKey, label, amount)
-    local groups, byKey = {}, {}
-    local today, yesterday = dayKey(now), dayKey(now - 86400)
-    local function add(key, title, order, r)
-        local g = byKey[key]
-        if not g then
-            g = { key = key, title = title, order = order, items = {}, total = 0, count = 0 }
-            byKey[key] = g
-            groups[#groups + 1] = g
-        end
-        g.items[#g.items + 1] = r
-        if not r.back then
-            g.total = g.total + (amount(r) or 0)
-            g.count = g.count + 1
-        end
-    end
-    for i = #list, 1, -1 do
-        local r = list[i]
-        local dk = dayKey(r.t)
-        if sessionID and r.session == sessionID then
-            add("session", "This session", 0, r)
-        elseif dk == today then
-            add("today", sessionID and "Earlier today" or "Today", 1, r)
-        elseif dk == yesterday then
-            add("yesterday", "Yesterday", 2, r)
-        else
-            add(dk, label(dk), 3, r)
-        end
-    end
-    table.sort(groups, function(a, b)
-        if a.order ~= b.order then
-            return a.order < b.order
-        end
-        return a.key > b.key
-    end)
-    return groups
-end
-
-function Logic.soldGroups(db, sessionID, now, dayKey, label)
-    return Logic.dayGroups(db.sold, sessionID, now, dayKey, label, function(r)
-        return r.total
-    end)
-end
-
-function Logic.perItem(records)
-    local by, out = {}, {}
-    for _, r in ipairs(records) do
-        local k = r.itemID or r.name
-        local a = by[k]
-        if not a then
-            a = {
-                itemID = r.itemID,
-                name = r.name,
-                icon = r.icon,
-                quality = r.quality,
-                link = r.link,
-                to = r.to,
-                category = r.category,
-                sales = 0,
-                count = 0,
-                total = 0,
-                back = 0,
-                last = r.t,
-            }
-            by[k] = a
-            out[#out + 1] = a
-        end
-        if r.back then
-            a.back = a.back + 1
-        else
-            a.sales = a.sales + 1
-            a.count = a.count + (r.count or 1)
-            a.total = a.total + (r.total or 0)
-        end
-        if r.t > a.last then
-            a.last = r.t
-        end
-    end
-    return out
 end
 
 function Logic.newBuybacks(old, new)
@@ -1836,16 +1700,6 @@ function Logic.toRepair(entries, db, opts, ageOf)
     return fresh, stale
 end
 
-function Logic.batches(list, size)
-    local out = {}
-    for i, v in ipairs(list) do
-        local b = math.ceil(i / size)
-        out[b] = out[b] or {}
-        out[b][#out[b] + 1] = v
-    end
-    return out
-end
-
 Logic.COIN_COPPER = { copper = 1, silver = 100, gold = 10000 }
 
 function Logic.listingPrice(ahUnit, opts)
@@ -1876,102 +1730,4 @@ function Logic.pruneLog(list, now, opts, which)
         end
     end
     return kept
-end
-
-function Logic.median(v)
-    table.sort(v)
-    local n = #v
-    if n == 0 then
-        return nil
-    end
-    if n % 2 == 1 then
-        return v[(n + 1) / 2]
-    end
-    return math.floor((v[n / 2] + v[n / 2 + 1]) / 2)
-end
-
-function Logic.auctionStats(log, vendorFor, mode)
-    local by, order = {}, {}
-    for _, r in ipairs(log) do
-        local s = by[r.name]
-        if not s then
-            s = { name = r.name, posted = 0, sold = 0, expired = 0, values = {} }
-            by[r.name] = s
-            order[#order + 1] = s
-        end
-        s.itemID = s.itemID or r.itemID
-        if r.kind == "posted" then
-            s.posted = s.posted + 1
-        elseif r.kind == "expired" then
-            s.expired = s.expired + 1
-        elseif r.kind == "sold" then
-            s.sold = s.sold + 1
-            local each = (r.received or 0) / math.max(1, r.count or 1)
-            if mode == "gain" then
-                local v = vendorFor and vendorFor(r.name, r.itemID)
-                each = v and (each - v) or nil
-            end
-            if each then
-                s.values[#s.values + 1] = math.floor(each)
-            end
-        end
-    end
-    for _, s in ipairs(order) do
-        local v = s.values
-        s.low, s.high, s.median = nil, nil, Logic.median(v)
-        for _, x in ipairs(v) do
-            if not s.low or x < s.low then
-                s.low = x
-            end
-            if not s.high or x > s.high then
-                s.high = x
-            end
-        end
-    end
-    table.sort(order, function(a, b)
-        local at, bt = a.posted + a.sold + a.expired, b.posted + b.sold + b.expired
-        if at ~= bt then
-            return at > bt
-        end
-        return a.name < b.name
-    end)
-    return order, by
-end
-
-function Logic.explain(e, db, ageSecs)
-    local o, lines = db.opts, {}
-    local rec = Logic.recommend(e, db, ageSecs)
-    local byRecord = rec == "vendor" and Logic.recommend(e, db, ageSecs, true) == "auction"
-    if rec == "" then
-        lines[1] = "Soulbound items cannot be sold on the AH."
-    elseif rec == "scan" then
-        lines[1] = (e.ahUnit and e.ahUnit > 0) and "The AH price is old. Scan the AH to refresh it."
-            or "No auction house price for this item yet. Scan the AH to get one."
-    else
-        local p = Logic.profitEa(e, o)
-        local cut = o.cutOn and " after the 5% cut" or ""
-        if byRecord then
-            lines[1] =
-                "Vendor is the safer choice. This item has not sold often enough at the auction house to beat the vendor."
-        elseif rec == "vendor" then
-            lines[1] = ("Vendor is better. The AH pays %s more each%s, which is under your limit."):format(
-                Logic.plainMoney(math.max(0, math.floor(p))),
-                cut
-            )
-            local need = Logic.needPct(e, o)
-            if need then
-                lines[2] = ("It would have to sell %d%% of the time to beat the vendor."):format(need)
-            end
-        elseif e.vendorUnit == 0 then
-            lines[1] = ("The vendor will not buy this. The AH pays %s each."):format(
-                Logic.plainMoney(math.floor(Logic.netAH(Logic.unitPrice(e), o)))
-            )
-        else
-            lines[1] = ("Auction is better. The AH pays %s more each than the vendor%s."):format(
-                Logic.plainMoney(math.floor(p)),
-                cut
-            )
-        end
-    end
-    return lines
 end

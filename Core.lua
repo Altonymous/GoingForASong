@@ -909,21 +909,6 @@ function ns.sendLink(link)
     box:Insert(link)
 end
 
-function ns.addAuto(itemID)
-    local name = C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID) or ("Item " .. itemID)
-    local sell = select(11, C_Item.GetItemInfo(itemID))
-    if sell == 0 then
-        return false
-    end
-    for _, e in ipairs(ns.entries) do
-        if e.itemID == itemID and e.inSet then
-            return false
-        end
-    end
-    Logic.setAuto(db(), itemID, true)
-    return true
-end
-
 function ns.stackedRow(e)
     local row = setmetatable({ count = 0, stacks = {} }, { __index = e })
     for _, o in ipairs(ns.entries) do

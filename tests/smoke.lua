@@ -1121,8 +1121,7 @@ local function entry(name)
     end
 end
 
-check(ns.addAuto(2) == false and ns.db().auto[2] == nil, "gear set not added to auto-sell")
-check(ns.addAuto(1) and ns.db().auto[1] == true, "Linen Cloth added to auto-sell")
+ns.Logic.setAuto(ns.db(), 1, true)
 
 do
     local before = #ns.db().sold
@@ -1671,13 +1670,13 @@ do
     check(rawget(mp.to, "numeric") == false, "the To box takes letters, not only numbers")
     ns.mailReply = nil
     local d = ns.db()
-    ns.applyGameMail()
+    ns.activity.applyGame("mail")
     check(
         MailFrame:IsShown() and rawget(MailFrame, "alpha") == 0,
         "the game's mail window is made invisible, still open for the library"
     )
     d.opts.hideGameMail = false
-    ns.applyGameMail()
+    ns.activity.applyGame("mail")
     check(rawget(MailFrame, "alpha") == 1, "and shows again with its setting off")
     d.opts.hideGameMail = true
     do
@@ -1726,11 +1725,6 @@ do
 end
 if not bagsWereShown then
     ns.setBagsShown(false)
-end
-for _, e in ipairs(ns.entries) do
-    if e.bound then
-        check(ns.mailItemBlock(e) ~= nil, "bound items cannot be mailed")
-    end
 end
 ssd.sent = {
     {
@@ -1989,7 +1983,10 @@ do
     local before = #searched
     ns.checkPrice(e, true)
     fire("COMMODITY_SEARCH_RESULTS_UPDATED", 5)
-    check(ns.priceState(e) == "checking" and ns.priceAttempt(e) == 2, "an empty answer is tried again")
+    check(
+        ns.priceState(e) == "checking" and ns.listings(e.link or e.itemID).attempt == 2,
+        "an empty answer is tried again"
+    )
     fire("COMMODITY_SEARCH_RESULTS_UPDATED", 5)
     fire("COMMODITY_SEARCH_RESULTS_UPDATED", 5)
     check(ns.priceState(e) == "none" and #searched - before == 3, "three empty answers mean nobody is selling it")
@@ -4033,7 +4030,6 @@ do
         B.viewing == nil and rawget(B.sortBtn, "alpha") == 1 and not B.offline,
         "closing and opening again shows your own bags"
     )
-    ns.closeSwitchMenu()
     ns.setBagsShown(false)
     _G.Syndicator = nil
 end

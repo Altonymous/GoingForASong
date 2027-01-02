@@ -10,7 +10,15 @@ local function eq(a, b, msg)
     end
 end
 
-local db = L.fillDefaults({})
+local function fillDefaults(d)
+    L.fillRule(L.fillProfile(L.fillAccount(d)))
+    if d.ignore == nil then
+        d.ignore = L.protectView(d)
+    end
+    return d
+end
+
+local db = fillDefaults({})
 local function item(over)
     local e = {
         itemID = 1,
@@ -73,10 +81,6 @@ eq(rec({ ahUnit = 119 }), "vendor", "no cut: profit 19 under 20")
 eq(rec({ ahUnit = 121 }), "auction", "no cut: profit 21 over 20")
 db.opts.cutOn = true
 
-eq(L.needPct(item({ vendorUnit = 11, ahUnit = 18 }), db.opts), 27, "needPct potion")
-eq(L.needPct(item({ vendorUnit = 5000, ahUnit = 5500 }), db.opts), 82, "needPct robe")
-eq(L.needPct(item({ ahUnit = 90 }), db.opts), nil, "needPct nil when AH pays less")
-
 local list = {
     item({ itemID = 20, quality = 0, category = "junk" }),
     item({ itemID = 21, quality = 1 }),
@@ -119,65 +123,27 @@ eq(pf.opts.keys, nil, "its keys too")
 eq(pf.lastTab, nil, "and its tab")
 eq(pf.opts.grayOn, false, "other settings stay")
 
-local sdb = L.fillDefaults({})
-local day = function(t)
-    return os.date("%Y-%m-%d", t)
-end
+local sdb = fillDefaults({})
 local now = os.time()
 L.addSold(sdb, { t = now - 100, session = "A", total = 10, name = "x" })
 L.addSold(sdb, { t = now - 200, session = "B", total = 20, name = "y" })
 L.addSold(sdb, { t = now - 86400 - 500, session = "B", total = 5, name = "z" })
 L.addSold(sdb, { t = now - 5 * 86400, session = "B", total = 7, name = "w" })
-local sg = L.soldGroups(sdb, "A", now, day, function(k)
-    return k
-end)
-eq(sg[1].title, "This session", "first group")
-eq(sg[1].total, 10, "session total")
 sdb.opts.keepForever = false
 sdb.opts.keepNum = 2
 sdb.opts.keepUnit = "days"
 eq(L.pruneSold(sdb, now), 1, "prune old")
 
-local bdb = L.fillDefaults({})
+local bdb = fillDefaults({})
 L.addSold(bdb, { t = now - 50, session = "A", itemID = 9, count = 5, total = 15, name = "p" })
 L.addSold(bdb, { t = now - 40, session = "A", itemID = 9, count = 5, total = 15, name = "p" })
 local marked = L.markBuyback(bdb, 9, 5, now)
 eq(marked == bdb.sold[2], true, "newest sale marked")
 eq(bdb.sold[1].back, nil, "older sale untouched")
 eq(L.markBuyback(bdb, 9, 7, now), nil, "wrong quantity not marked")
-local bg = L.soldGroups(bdb, "A", now, day, function(k)
-    return k
-end)
-eq(bg[1].count, 1, "bought back item not counted")
-eq(bg[1].total, 15, "bought back total removed")
 
 do
-    local log = {
-        { kind = "posted", name = "Kit" },
-        { kind = "posted", name = "Kit" },
-        { kind = "posted", name = "Kit" },
-        { kind = "sold", name = "Kit", count = 2, received = 200 },
-        { kind = "sold", name = "Kit", count = 1, received = 50 },
-        { kind = "expired", name = "Kit", count = 1 },
-        { kind = "sold", name = "Fish", count = 4, received = 20, itemID = 7 },
-    }
-    local list, by = L.auctionStats(log, nil, "received")
-    eq(by.Kit.posted, 3, "posted")
-    eq(by.Kit.sold, 2, "sold")
-    eq(by.Kit.expired, 1, "expired")
-    eq(by.Kit.low, 50, "low per item")
-    eq(by.Kit.high, 100, "high per item")
-    eq(by.Kit.median, 75, "median per item")
-    eq(list[1].name, "Kit", "busiest item first")
-    local _, g = L.auctionStats(log, function(name)
-        return name == "Fish" and 2 or nil
-    end, "gain")
-    eq(g.Fish.median, 3, "gain is received minus vendor price")
-    eq(g.Kit.median, nil, "no vendor price, no gain")
-end
-
-do
-    local d = L.fillDefaults({})
+    local d = fillDefaults({})
     L.setIgnored(d, 1, true)
     L.setIgnored(d, 2, true, { days = 3 }, 1000)
     L.setIgnored(d, 3, true, { levels = 5 }, 1000, 20)
@@ -193,21 +159,6 @@ do
     eq(L.ignoreLeft({ untilT = 1000 + 3600 }, 1000), "1 hour", "hours left")
     eq(L.ignoreLeft({ untilLevel = 25 }, 1000), "until level 25", "level target")
     eq(L.ignoreLeft(true, 1000), nil, "always shows nothing")
-end
-
-do
-    local list = L.perItem({
-        { itemID = 1, name = "Pants", t = 30, total = 10, count = 1 },
-        { itemID = 1, name = "Pants", t = 20, total = 10, count = 1 },
-        { itemID = 1, name = "Pants", t = 10, total = 10, count = 1, back = 5 },
-        { itemID = 2, name = "Axe", t = 5, total = 7, count = 2 },
-    })
-    eq(#list, 2, "one row per item")
-    eq(list[1].sales, 2, "sales counted")
-    eq(list[1].total, 20, "money added")
-    eq(list[1].back, 1, "bought back tallied apart")
-    eq(list[2].count, 2, "items counted")
-    eq(list[1].last, 30, "latest time")
 end
 
 do
@@ -414,7 +365,7 @@ do
 end
 
 do
-    local d = L.fillDefaults({})
+    local d = fillDefaults({})
     local auction = item({ itemID = 1, vendorUnit = 100, ahUnit = 400 })
     local vendor = item({ itemID = 2, vendorUnit = 100, ahUnit = 100 })
     local set = item({ itemID = 3, vendorUnit = 100, ahUnit = 400, inSet = true })
@@ -428,8 +379,6 @@ do
     eq(#out, 2, "only queued items that can be auctioned")
     eq(out[1].itemID, 1, "right item")
     eq(out[2].itemID, 3, "queued set item too")
-    eq(#L.batches({ 1, 2, 3, 4, 5 }, 2), 3, "five items in mails of two")
-    eq(#L.batches({ 1, 2, 3 }, 12)[1], 3, "one mail")
     eq(
         L.listingPrice(400, { postRule = "undercut", postUndercutNum = 1, postUndercutUnit = "copper" }),
         399,
@@ -480,7 +429,7 @@ do
         return { kind = "expired", name = "Widget", count = 1 }
     end
     local function dbWith(log)
-        local d = L.fillDefaults({})
+        local d = fillDefaults({})
         d.auctionLog = log
         return d
     end
@@ -507,32 +456,20 @@ do
         "a huge profit outweighs failures"
     )
     eq(
-        L.recommend(item({ name = "Widget", ahUnit = 150 }), { opts = L.fillDefaults({}).opts }),
+        L.recommend(item({ name = "Widget", ahUnit = 150 }), { opts = fillDefaults({}).opts }),
         "auction",
         "no log is fine"
     )
 
-    local e = item({ name = "Widget", ahUnit = 150 })
-    eq(L.failLines(e, dbWith(logOf(sold()))), nil, "no failures, no tooltip lines")
-    local lines = L.failLines(e, dbWith(logOf(sold(), expired(), expired(), expired(), expired())))
-    eq(lines[1], "Auction record: sold 1, failed 4.", "record line")
-    eq(lines[2], "At this price it has to sell 32% of the time to beat the vendor, and it has sold 20%.", "reason line")
-    eq(#L.failLines(e, dbWith(logOf(sold(), sold(), expired()))), 1, "no reason line while it still pays")
     eq(
         L.losesOnAuction(item({ name = "Widget", vendorUnit = 0 }), dbWith(logOf(expired()))),
         false,
         "unsellable to the vendor is never flagged"
     )
-
-    local text = table.concat(
-        L.explain(item({ name = "Widget", ahUnit = 150 }), dbWith(logOf(expired(), expired(), expired(), expired()))),
-        " "
-    )
-    eq(text:find("safer choice", 1, true) ~= nil, true, "explain says why vendor won")
 end
 
 do
-    local d = L.fillDefaults({})
+    local d = fillDefaults({})
     local function st(id)
         local a, al = L.queueOf(d, id)
         return tostring(a) .. (al and "+" or "")
@@ -611,7 +548,7 @@ do
 end
 
 do
-    local d = L.fillDefaults({})
+    local d = fillDefaults({})
     local gray = { itemID = 20, quality = 0, category = "junk", vendorUnit = 5, count = 1 }
     local function st()
         local a, al = L.queueOf(d, 20, gray)
@@ -644,7 +581,7 @@ do
 end
 
 do
-    local d = L.fillDefaults({})
+    local d = fillDefaults({})
     d.auto[7] = true
     local stacks = { { itemID = 7, vendorUnit = 5, count = 20 }, { itemID = 7, vendorUnit = 5, count = 5 } }
     d.keep[7] = 10
@@ -681,7 +618,7 @@ do
 end
 
 do
-    local d = L.fillDefaults({})
+    local d = fillDefaults({})
     d.queue[1] = "vendor"
     d.queue[2] = "once"
     local entries = { { itemID = 1, vendorUnit = 5, count = 1 }, { itemID = 2, vendorUnit = 5, count = 1 } }
@@ -731,14 +668,14 @@ do
 end
 
 do
-    local o = L.fillDefaults({}).opts
+    local o = fillDefaults({}).opts
     local e = { ahUnit = 1000, vendorUnit = 500, count = 1 }
     local before = L.profitEa(e, o)
     e.repair = 200
     eq(before - L.profitEa(e, o), 200, "a repair comes off the auction profit")
 end
 do
-    local d = L.fillDefaults({})
+    local d = fillDefaults({})
     local o = d.opts
     local sword = { itemID = 7, name = "Sword", ahUnit = 1950, vendorUnit = 1916, count = 1, repair = 90 }
     local hat = { itemID = 8, name = "Hat", ahUnit = 5000, vendorUnit = 1557, count = 1, repair = 99 }
@@ -751,7 +688,7 @@ do
 end
 
 do
-    local d = L.fillDefaults({})
+    local d = fillDefaults({})
     local o = d.opts
     local sword =
         { itemID = 7, name = "Sword", ahUnit = 1950, vendorUnit = 1916, count = 1, repair = 90, damaged = true }
@@ -857,7 +794,7 @@ do
     end
     eq(table.concat(names, ","), "Bob=23,Mira=4,nil=0", "one group per recipient, nobody picked last in its own")
     eq(g[1].items[2].give .. "," .. g[1].items[2].short, "3,1", "a split item goes in each group with its share")
-    local d2 = L.fillDefaults({})
+    local d2 = fillDefaults({})
     L.addMailRecipient(d2, 5, "Crawler Christ", 1, true)
     L.addMailRecipient(d2, 6, "CrawlerChrist-RPPvP", 1, true)
     L.setQueue(d2, 5, "mail")
@@ -963,43 +900,10 @@ do
         "Disenchant: mail to Dee (Disenchanter)",
         "a Disenchanter set in Settings says so"
     )
-    local data = {
-        {
-            class = 4,
-            quality = 2,
-            minLevel = 5,
-            maxLevel = 15,
-            skill = 1,
-            results = {
-                { itemID = 10940, chance = 80, minQuantity = 1, maxQuantity = 2 },
-                { itemID = 10938, chance = 20, minQuantity = 1, maxQuantity = 2 },
-            },
-        },
-    }
-    local prices = { [10940] = 100, [10938] = 500 }
-    local value, skill = L.disenchantValue(data, 4, 2, 10, function(id)
-        return prices[id]
-    end)
-    eq(value, 270, "disenchant value: chance times the average amount times the price, summed")
-    eq(skill, 1, "with the Enchanting skill it needs")
-    eq(
-        L.disenchantValue(data, 4, 2, 30, function(id)
-            return prices[id]
-        end),
-        nil,
-        "no bracket, no value"
-    )
-    eq(
-        L.disenchantValue(data, 4, 2, 10, function(id)
-            return id == 10940 and 100 or nil
-        end),
-        nil,
-        "nor with a material unpriced"
-    )
 end
 
 do
-    local d = L.fillDefaults({})
+    local d = fillDefaults({})
     d.queue[1], d.queue[2], d.queue[3] = "mail:always", "mail", "always"
     eq(L.mailAlways(d, 1), true, "mail every visit reopens the picker as every visit")
     eq(L.mailAlways(d, 2), false, "mail once stays once")
@@ -1007,7 +911,7 @@ do
 end
 
 do
-    local d = L.fillDefaults({})
+    local d = fillDefaults({})
     local e = { itemID = 9, count = 1 }
     eq(#L.tags(d, e), 0, "an item with no rule has no tags")
     d.queue[9] = "mail:always"

@@ -518,7 +518,3 @@ SSD.RegisterCallback("MailboxClosed", function()
         ns.inboxMenu:Hide()
     end
 end)
-
-function ns.applyGameMail()
-    ns.activity.applyGame("mail")
-end

@@ -234,10 +234,6 @@ function ns.groupPrice(e)
     return Logic.listingPrice(picked[keyOf(e)] or k.unit, db().opts)
 end
 
-function ns.priceAttempt(e)
-    return look(e).attempt
-end
-
 function ns.priceTiers(e)
     local l = look(e)
     local state = ns.priceState(e)

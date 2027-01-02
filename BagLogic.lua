@@ -769,13 +769,6 @@ BagLogic.ACTIONS = {
     { key = "protect", label = "Protect", icon = "Interface\\PetBattles\\PetBattle-LockIcon" },
 }
 
-local WEAPON, ARMOR = 2, 4
-
-function BagLogic.canDisenchant(e)
-    local q = e.quality or 1
-    return q >= 2 and q <= 4 and (e.classID == WEAPON or e.classID == ARMOR)
-end
-
 function BagLogic.actionState(e, act, ctx)
     if act == "protect" then
         return true, nil, false, (ctx.protected or ctx.partProtect) and true or false

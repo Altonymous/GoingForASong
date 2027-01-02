@@ -15,20 +15,6 @@ end
 
 ns.mailFilter = rulesetFilter
 
-function ns.mailItemBlock(e)
-    if ns.where() ~= "mail" then
-        return "Open the mailbox to mail this item."
-    end
-    local ok, why = SSD.CanSend()
-    if not ok then
-        return why
-    end
-    if e.bound then
-        return "This item is soulbound, so it cannot be mailed."
-    end
-    return nil
-end
-
 local function held(itemID)
     local n = 0
     for _, o in ipairs(ns.entries or {}) do
