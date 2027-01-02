@@ -184,7 +184,6 @@ function Api.build(bags)
     f:Hide()
     local top = titleBar(bags, f)
     local close, euiClose = closeButton(f, top)
-    bags.closeButton = close
     Win.searchBox(bags, top, close, euiClose)
     local side = Win.sidePanel(bags, f)
     local main = CreateFrame("Frame", nil, f)

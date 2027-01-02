@@ -1,44 +1,66 @@
 local _, ns = ...
-local Skin = ns.Skin
 local Activity = ns.activity
 local Shared = ns.ActivityShared
 local GAME, gameFrame, visitHidden, rect = Shared.GAME, Shared.gameFrame, Shared.visitHidden, Shared.rect
 
-local ICON = "Interface\\AddOns\\GoingForASong\\Media\\icon.png"
-local ICON_SIZE = 30
+local Icons = ns.Icons
+local TOP_H = Shared.TOP_H
 
-function Activity.buildButton()
-    local bags = ns.bags
-    local top, close = bags and bags.search and bags.search:GetParent(), bags and bags.closeButton
-    if Activity.button or not (top and close) then
+local TABS = {
+    { "bank", "openBank" },
+    { "guild", "openGuildBank" },
+    { "mail", "openMailbox" },
+    { "auction", "openAuctionHouse" },
+    { "vendor", "openVendor" },
+}
+local GAP = 4
+
+function Activity.placeTabs()
+    local col, host = Activity.tabs, Shared.inv()
+    if not (col and host) then
         return
     end
-    local b = CreateFrame("Button", "GoingForASongActivityButton", top)
-    b:SetSize(ICON_SIZE, ICON_SIZE)
-    b:SetPoint("RIGHT", close, "LEFT", -10, 0)
-    Skin.framedIcon(b)
-    b.active = b:CreateTexture(nil, "OVERLAY")
-    b.active:SetTexture("Interface\\Buttons\\CheckButtonHilight")
-    b.active:SetBlendMode("ADD")
-    b.active:SetAllPoints()
-    b.active:Hide()
-    b.icon:SetTexture(ICON)
-    b.icon:SetTexCoord(0, 1, 0, 1)
-    b:SetScript("OnClick", function()
-        Activity.toggle()
-    end)
-    b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
-        GameTooltip:AddLine("Activity", 1, 1, 1)
-        GameTooltip:AddLine("Your bank, vendor, auctions and mail, where you are or as last seen.", 0.8, 0.8, 0.8, true)
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function()
-        GameTooltip:Hide()
-    end)
-    bags.search:ClearAllPoints()
-    bags.search:SetPoint("RIGHT", b, "LEFT", -14, 0)
-    Activity.button = b
+    col:ClearAllPoints()
+    local right, screen = host:GetRight(), UIParent:GetRight()
+    local ratio = (host:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+    local fits = not (right and screen) or (right + Icons.SIZE + 2) * ratio <= screen + 1
+    if fits then
+        col:SetPoint("TOPLEFT", host, "TOPRIGHT", 1, -(TOP_H + 4))
+    else
+        col:SetPoint("TOPRIGHT", host, "TOPRIGHT", -4, -(TOP_H + 4))
+    end
+end
+
+function Activity.buildTabs()
+    local host = Shared.inv()
+    if Activity.tabs or not host then
+        return
+    end
+    local col = CreateFrame("Frame", "GoingForASongPlaceTabs", host)
+    col:SetSize(Icons.SIZE, #TABS * (Icons.SIZE + GAP) - GAP)
+    col:SetFrameLevel((host:GetFrameLevel() or 1) + 10)
+    col.buttons = {}
+    for i, t in ipairs(TABS) do
+        local b = Icons.button(col, t[2])
+        b.place = t[1]
+        b:SetPoint("TOPLEFT", col, "TOPLEFT", 0, -(i - 1) * (Icons.SIZE + GAP))
+        b:SetScript("OnClick", function(self)
+            Activity.openFromTab(self.place)
+        end)
+        col.buttons[i] = b
+    end
+    col:Hide()
+    Activity.tabs = col
+end
+
+function Activity.openFromTab(place)
+    if visitHidden() then
+        Activity.gameVisit = nil
+        Activity.applyGame(ns.where())
+    else
+        Activity.autoOpened = nil
+    end
+    Activity.show(place)
 end
 
 function Activity.resetLayout()

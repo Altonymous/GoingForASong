@@ -148,6 +148,7 @@ function Activity.invDragStop()
     if Activity.moving == "inventory" then
         finish()
     end
+    Activity.placeTabs()
 end
 
 Shared.rect = rect

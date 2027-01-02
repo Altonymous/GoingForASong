@@ -11,22 +11,22 @@ function Activity.sync()
         ns.bags.applyLayout()
     end
     if not on then
-        if Activity.button then
-            Activity.button:Hide()
+        if Activity.tabs then
+            Activity.tabs:Hide()
         end
         if Activity.frame then
             Activity.frame:Hide()
         end
         return
     end
-    Activity.buildButton()
+    Activity.buildTabs()
     Activity.build()
     adoptWindows()
     seatAll()
     local s = Activity.state()
-    Activity.button:Show()
     local open = s.open and not visitHidden()
-    Activity.button.active:SetShown(open and true or false)
+    Activity.placeTabs()
+    Activity.tabs:SetShown(not open)
     if open then
         Activity.apply()
         Activity.frame:Show()

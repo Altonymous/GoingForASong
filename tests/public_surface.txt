@@ -3,7 +3,7 @@ BINDING_NAME_GOINGFORASONG_BAGS
 BINDING_NAME_GOINGFORASONG_POST
 BINDING_NAME_GOINGFORASONG_SKIP
 GoingForASongActivity
-GoingForASongActivityButton
+GoingForASongPlaceTabs
 GoingForASongBags
 GoingForASongBank
 GoingForASongCheapestPanel

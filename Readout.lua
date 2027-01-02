@@ -361,7 +361,7 @@ function Readout.screenLine()
         { "panelShown", yes(shown) },
         { "width", f and math.floor((f:GetWidth() or 0) + 0.5) or 0 },
         { "height", f and math.floor((f:GetHeight() or 0) + 0.5) or 0 },
-        { "activityButtonLit", yes(A.button and A.button.active:IsShown()) },
+        { "placeTabsShown", yes(A.tabs and A.tabs:IsShown()) },
         { "job", j },
         { "jobProgress", progress },
         { "jobStop", stop },
@@ -399,14 +399,6 @@ local function inventoryExtra(o, fields)
     local t = rawget(o, "glyph") or rawget(o, "icon")
     if type(t) == "table" then
         fields[#fields + 1] = { "texture", textureOf(t) }
-    end
-    if o == ns.activity.button then
-        fields[#fields + 1] = { "lit", yes(o.active:IsShown()) }
-        for _, kv in ipairs(fields) do
-            if kv[1] == "action" then
-                kv[2] = "activity"
-            end
-        end
     end
 end
 

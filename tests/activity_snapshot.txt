@@ -5777,7 +5777,3 @@ GoingForASongActivity | 9 | region |  | nilxnil | stack | nil | LEFT,6,0,nil,nil
 GoingForASongActivity | 9 | region |  | nilxnil | weeks | nil | LEFT,6,0,nil,nil | 
 GoingForASongActivity | 9 | region |  | nilxnil | weeks | nil | LEFT,6,0,nil,nil | 
 GoingForASongActivity | 9 | region |  | nilxnil | weeks | nil | LEFT,6,0,nil,nil | 
-GoingForASongActivityButton | 0 | Button |  | 30x30 | nil | nil | RIGHT,Button:nil,LEFT,-10,0 | OnClick,OnEnter,OnLeave
-GoingForASongActivityButton | 1 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\Media\icon.png | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
-GoingForASongActivityButton | 1 | region |  | nilxnil | nil | Interface\Buttons\CheckButtonHilight |  | 
-GoingForASongActivityButton | 1 | region |  | nilxnil | nil | nil |  | 

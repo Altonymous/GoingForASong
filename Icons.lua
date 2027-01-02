@@ -109,6 +109,31 @@ Icons.LIST = {
         "Uses the game's own window here and hides this panel until you leave.",
     },
     close = { "Interface\\Buttons\\UI-Panel-MinimizeButton-Up", "Close", "Closes this panel." },
+    openBank = {
+        "Interface\\Minimap\\Tracking\\Banker",
+        "Bank",
+        "Opens the Activity window on your bank, as it is now or as last seen.",
+    },
+    openGuildBank = {
+        I .. "INV_Shirt_GuildTabard_01",
+        "Guild Bank",
+        "Opens the Activity window on your guild bank, as it is now or as last seen.",
+    },
+    openMailbox = {
+        I .. "INV_Letter_01",
+        "Mailbox",
+        "Opens the Activity window on your mail: what is waiting and what is queued to send.",
+    },
+    openAuctionHouse = {
+        I .. "INV_Hammer_15",
+        "Auction House",
+        "Opens the Activity window on the auction house: buying, selling and your auctions.",
+    },
+    openVendor = {
+        "Interface\\Minimap\\Tracking\\Food",
+        "Vendor",
+        "Opens the Activity window on vendors: pinned items and buyback.",
+    },
     cancel = { I .. "INV_Misc_Bone_HumanSkull_01", "Cancel", "Cancels this auction. The item comes back by mail." },
     copyLink = { I .. "INV_Misc_Note_06", "Copy Link", "Shows the addon's page link, ready to copy." },
 }

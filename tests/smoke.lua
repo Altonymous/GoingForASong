@@ -908,16 +908,16 @@ local function readoutLine(l)
     end
     return t
 end
-local function iconByTitle(title)
+local function iconByTitle(title, body)
     for _, def in pairs(ns.Icons.LIST) do
-        if def[2] == title then
+        if def[2] == title and def[3] == body then
             return def
         end
     end
 end
 local function elementRules(name, e, seen)
     if e.kind == "icon" then
-        local def = iconByTitle(e.tooltipTitle)
+        local def = iconByTitle(e.tooltipTitle, e.tooltipBody)
         check(def and e.tooltipBody == def[3], name .. " | " .. tostring(e.action) .. " tooltip matches the icon list")
         check(
             titleCase(e.tooltipTitle or ""),
@@ -2008,10 +2008,12 @@ do
         A.applyGame("mail")
         check(rawget(MailFrame, "alpha") == 1 and not A.frame:IsShown(), "and both stay that way for the visit")
         check(A.state().open, "the panel is still open for the next visit")
-        A.button:GetScript("OnClick")(A.button)
+        local mailTab = A.tabs.buttons[3]
+        check(A.tabs:IsShown() and mailTab.place == "mail", "with the game's window up, the place tabs are back")
+        mailTab:GetScript("OnClick")(mailTab)
         check(
-            A.frame:IsShown() and rawget(MailFrame, "alpha") == 0,
-            "the Activity tab brings the panel back and hides the game's window"
+            A.frame:IsShown() and rawget(MailFrame, "alpha") == 0 and not A.tabs:IsShown(),
+            "the Mailbox tab brings the panel back, hides the game's window and hides the tabs"
         )
         A.gameButton:GetScript("OnClick")(A.gameButton)
         fire("MAIL_CLOSED")
@@ -2021,6 +2023,7 @@ do
             MailFrame:IsShown() and rawget(MailFrame, "alpha") == 0 and A.frame:IsShown(),
             "the next visit hides the game's window and shows the panel again"
         )
+        check(not A.tabs:IsShown(), "a place opening by itself hides the place tabs")
         for _, v in ipairs({ "bank", "vendor", "auction", "mail" }) do
             check(A.GAME[v] == nil or A.GAME[v].frame, v .. " names its game window")
         end
@@ -6156,7 +6159,7 @@ do
         end
         f:Show()
         B.update()
-        check(A.button:IsShown(), "away from every place, Inventory has the Activity button")
+        check(A.tabs:IsShown(), "away from every place, Inventory has the place tabs")
         A.state().open, A.state().view, A.state().sections.vendor = true, "vendor", "Buy"
         A.sync()
         A.paintTabs()
@@ -6190,33 +6193,58 @@ do
             f:Hide()
         end
     end
-    local bp = A.button and (rawget(A.button, "anchors") or {})[1]
-    local sp = (rawget(B.search, "anchors") or {})[1]
+    local cp = A.tabs and (rawget(A.tabs, "anchors") or {})[1]
+    local order = {}
+    for i, t in ipairs(A.tabs.buttons) do
+        order[i] = t.place .. "=" .. t.tipTitle
+    end
     check(
-        A.button
-            and A.button:IsShown()
-            and A.button:GetParent() == B.search:GetParent()
-            and bp
-            and bp.point == "RIGHT"
-            and bp.rel == B.closeButton
-            and bp.relPoint == "LEFT"
-            and sp
-            and sp.point == "RIGHT"
-            and sp.rel == A.button
+        A.tabs:IsShown()
+            and cp
+            and cp.point == "TOPLEFT"
+            and cp.rel == f
+            and cp.relPoint == "TOPRIGHT"
+            and table.concat(order, ",") == "bank=Bank,guild=Guild Bank,mail=Mailbox,auction=Auction House,vendor=Vendor"
             and B.gutter == nil,
-        "screen: The window and the panel | the Activity button sits in Inventory's title bar beside Close, with the search box to its left"
+        "with the Activity window closed, five place tabs hang on Inventory's right edge: Bank, Guild Bank, Mailbox, Auction House, Vendor"
     )
     check(
-        not A.button.active:IsShown(),
-        "screen: The window and the panel | the Activity button is not lit while the panel is closed"
+        not (B.search and (rawget(B.search, "anchors") or {})[1].rel == A.tabs),
+        "Inventory's title bar has no Activity button"
     )
-    A.toggle()
+    local bankTab = A.tabs.buttons[1]
+    bankTab:GetScript("OnClick")(bankTab)
     local s = A.state()
-    local bp2 = (rawget(A.button, "anchors") or {})[1]
     check(
-        s.open and A.button:IsShown() and A.button.active:IsShown() and bp2 and bp2.rel == B.closeButton,
-        "screen: The window and the panel | opening the panel lights the Activity button, which stays in the title bar"
+        s.open and s.view == "bank" and A.frame:IsShown() and not A.tabs:IsShown(),
+        "clicking the Bank tab opens the Activity window on the bank, and the whole column hides"
     )
+    do
+        f.GetRight = function()
+            return 1120
+        end
+        UIParent.GetRight = function()
+            return 1130
+        end
+        A.placeTabs()
+        local tp = (rawget(A.tabs, "anchors") or {})[1]
+        check(
+            tp and tp.point == "TOPRIGHT" and tp.rel == f and tp.relPoint == "TOPRIGHT",
+            "with no room past Inventory's right edge, the place tabs tuck inside it"
+        )
+        f.GetRight, UIParent.GetRight = nil, nil
+        local sideWas = s.side
+        s.side = "left"
+        A.apply()
+        A.placeTabs()
+        tp = (rawget(A.tabs, "anchors") or {})[1]
+        check(
+            tp and tp.point == "TOPLEFT" and tp.rel == f and tp.relPoint == "TOPRIGHT",
+            "docked on Inventory's left, the place tabs still hang on Inventory's right edge"
+        )
+        s.side = sideWas
+        A.apply()
+    end
     local anchor = A.frame.anchors and A.frame.anchors[1]
     check(
         A.frame:IsShown()
@@ -6231,7 +6259,7 @@ do
             and A.frame.anchors[2].relPoint == "BOTTOMRIGHT",
         "the button opens the Activity panel docked on the right of Inventory the first time, sharing its top and bottom edges"
     )
-    check(A.button.active:IsShown(), "and shows pressed while it is open")
+    check(not A.tabs:IsShown(), "nothing hangs off Inventory while the Activity window is open")
     A.frame.GetLeft = function()
         return 1400
     end
@@ -6262,7 +6290,7 @@ do
     top.scripts.OnDragStop(top)
     check(s.docked and s.side == "right", "brought within 20 units of Inventory's edge, it snaps back docked")
     A.toggle()
-    check(not A.frame:IsShown() and not A.button.active:IsShown(), "the button closes it again")
+    check(not A.frame:IsShown() and A.tabs:IsShown(), "closing the Activity window brings the place tabs back")
     A.state().view = "auction"
     A.state().sections.auction = "History"
     A.toggle()
@@ -7624,16 +7652,28 @@ do
         A.show("auction", "Buy")
         local lines = R.screen()
         check(lines[1]:find("^build: commit=dev; designVersion=1798879138%-6a8b"), "the build line comes first")
+        local openInv = R.inventory()
+        s.open = false
+        A.sync()
         local inv = R.inventory()
-        local hasButton
+        s.open = true
+        A.sync()
+        local openTabs = 0
+        for _, l in ipairs(openInv) do
+            if l:find("action=open", 1, true) then
+                openTabs = openTabs + 1
+            end
+        end
+        check(openTabs == 0, "with the Activity window open, the inventory readout has no place tabs")
+        local tabs = 0
         for _, l in ipairs(inv) do
-            if l:find("action=activity", 1, true) and l:find("lit=", 1, true) then
-                hasButton = true
+            if l:find("action=open", 1, true) then
+                tabs = tabs + 1
             end
         end
         check(
-            hasButton and inv[#inv]:find("^end: elements=%d+$"),
-            "the inventory readout has the Activity button and an end line"
+            tabs == 5 and inv[#inv]:find("^end: elements=%d+$") and lines[2]:find("placeTabsShown=", 1, true),
+            "the inventory readout has the five place tabs and an end line; the screen line says if they show"
         )
         local printed = {}
         local printWas = print
