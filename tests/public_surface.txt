@@ -26,3 +26,4 @@ GoingForASong_ViewState
 SLASH_GOINGFORASONG1
 SaibaSelloutDB
 SlashCmdList.GOINGFORASONG
+GoingForASongFrames

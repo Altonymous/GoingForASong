@@ -235,6 +235,7 @@ local function buildFilter(pane, top)
         ns.bags.update()
     end)
     Auctions.filter = box
+    box.dumpName = "filter"
     return box
 end
 
@@ -242,6 +243,7 @@ local function buildEmpty(pane)
     Auctions.emptyHead = Skin.fs(pane, 16, "accent", "LEFT")
     Auctions.emptyHead:SetPoint("TOPLEFT", pane, "TOPLEFT", 12, -12)
     Auctions.emptyHead:SetText("No auctions up")
+    Auctions.emptyHead.headline = true
     Auctions.emptyLine = Skin.fs(pane, 13, "dim", "LEFT")
     Auctions.emptyLine:SetPoint("TOPLEFT", Auctions.emptyHead, "BOTTOMLEFT", 0, -6)
     Auctions.emptyLine:SetText("Post from the Sell tab.")
@@ -271,4 +273,8 @@ function Auctions.build(pane)
     Auctions.foot = foot
     buildEmpty(pane)
     Auctions.paint()
+end
+
+ns.Readout.STATES["auction:Auctions"] = function()
+    return (Auctions.total or 0) == 0 and "empty" or "results"
 end

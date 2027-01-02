@@ -82,6 +82,7 @@ local function buildDurations(p, fieldsY)
     for i, h in ipairs(DURATIONS) do
         local b = button(p, h .. "h", segW + (i < #DURATIONS and 1 or 0), BOX_H)
         b.hours = h
+        b.dumpName = "duration" .. h .. "h"
         b:SetPoint("TOPLEFT", durL, "BOTTOMLEFT", (i - 1) * segW, -4)
         b:SetScript("OnClick", function()
             local e = current()
@@ -143,6 +144,7 @@ local function buildPrice(p, qtyL, inner)
         { "copper", "c", 2, share, 1 },
     }) do
         p[part[1]] = priceBox(p, priceL, part, x)
+        p[part[1]].dumpName = "price" .. part[1]:gsub("^%l", string.upper)
         x = x + part[4] + 6
     end
     p.how = label(p, "", 11)
@@ -374,3 +376,7 @@ local function build()
 end
 
 ns.PostPanel = { PAD = PAD, TIER_H = TIER_H, build = build }
+
+ns.Readout.STATES["auction:Sell"] = function()
+    return ns.activity.bodyTitle.headline and "empty" or "queued"
+end

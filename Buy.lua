@@ -188,6 +188,7 @@ local function runNext(list, i)
         Buy.status:SetText(#Buy.results - #list.searches .. " found across " .. #list.searches .. " searches.")
         return ns.bags.update()
     end
+    Buy.progress = { i - 1, #list.searches }
     Buy.status:SetText("Searching " .. i .. " of " .. #list.searches .. ".")
     local search = list.searches[i]
     local ok = Buy.runOne(search, function(got)

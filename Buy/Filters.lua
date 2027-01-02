@@ -121,7 +121,7 @@ end
 
 local function buildType(f)
     local l = label(f, "Type", f, 0)
-    local box = Skin.textBox(f, 150, 40, 22)
+    local box = Skin.textBox(f, 130, 40, 22)
     box:SetPoint("LEFT", l, "RIGHT", 6, 0)
     box.dumpName = "type"
     local menu = suggestions(f, box)

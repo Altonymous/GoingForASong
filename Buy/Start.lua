@@ -178,6 +178,7 @@ function Buy.buildStart(pane, top)
     s:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -8, 8)
     s.chips, s.rows = {}, {}
     s.title = heading(s, 16, "accent", -4, "Search the auction house")
+    s.title.headline = true
     s.firstRecent = heading(s, 12, "dim", -28, FIRST_RECENT)
     s.recentHead = heading(s, 12, "dim", -36, "Recent searches")
     s.listsHead = Skin.fs(s, 12, "dim", "LEFT")

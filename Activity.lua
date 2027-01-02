@@ -4,8 +4,8 @@ ns.ActivityShared = Shared
 local Activity = {}
 ns.activity = Activity
 
-local W, H, MIN_W, MIN_H, MAX_W, MAX_H = 720, 600, 318, 400, 1400, 1200
-local NARROW_W = 318
+local W, H, MIN_W, MIN_H, MAX_W, MAX_H = 640, 600, 300, 400, 1400, 1200
+local NARROW_W = 300
 local TOP_H, SEC_H, BTN, BAN_H, QUEUE_W = 44, 30, 36, 30, 236
 
 Activity.VIEWS = {

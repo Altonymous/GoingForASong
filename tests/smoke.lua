@@ -896,44 +896,80 @@ local function titleCase(t)
     end
     return true
 end
-local function screenRules(name)
-    local rows = ns.Dump.rows() or {}
-    local mains, seen = 0, {}
-    for i = 2, #rows do
-        local kind, key, text, _, flags = rows[i]:match("^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$")
-        if kind == "icon" then
-            local def = ns.Icons.LIST[key]
-            check(
-                def and text == def[2] and flags:find("tip=" .. def[3], 1, true),
-                name .. " | " .. key .. " tooltip matches the icon list"
-            )
-            check(titleCase(text), name .. " | " .. key .. " tooltip header is in Title Case")
-            seen[key] = true
-        elseif kind == "button" and key ~= "post" then
-            check(
-                text == "" or text:match("^[%d%s]*$") or key == "tab" or key == "pick" or key == "entry",
-                name .. ": button has no word on it: " .. text
-            )
+local function readoutLine(l)
+    local kind, rest = l:match("^(%a+): ?(.*)$")
+    local t = { line = kind }
+    for pair in (rest or ""):gmatch("[^;]+") do
+        local k, v = pair:match("^%s*([^=]+)=(.*)$")
+        if k then
+            t[k] = v:gsub("%%3B", ";"):gsub("%%3D", "="):gsub("%%25", "%%")
         end
-        if flags and flags:find("main", 1, true) then
+    end
+    return t
+end
+local function iconByTitle(title)
+    for _, def in pairs(ns.Icons.LIST) do
+        if def[2] == title then
+            return def
+        end
+    end
+end
+local function elementRules(name, e, seen)
+    if e.kind == "icon" then
+        local def = iconByTitle(e.tooltipTitle)
+        check(def and e.tooltipBody == def[3], name .. " | " .. tostring(e.action) .. " tooltip matches the icon list")
+        check(
+            titleCase(e.tooltipTitle or ""),
+            name .. " | " .. tostring(e.action) .. " tooltip header is in Title Case"
+        )
+        check(e.tooltipTitleColour and #e.tooltipTitleColour == 6, name .. " | tooltip header has a colour")
+        seen[e.action] = true
+    elseif e.kind == "button" then
+        local a = e.action or ""
+        check(
+            e.label == "" or e.label:match("^[%d%s]*$") or a:find("^tab:") or a == "post" or a:find("^duration"),
+            name .. ": button has no word on it: " .. tostring(e.label)
+        )
+    elseif e.kind == "itemRow" then
+        check(e.itemIcon and e.nameColour, name .. ": item row has its icon and quality colour: " .. tostring(e.label))
+    end
+    if e.moneyKind == "cost" or e.moneyKind == "gain" then
+        local m = tonumber(e.money) or 0
+        check((e.moneyKind == "cost") == (m < 0), name .. ": money sign matches its kind: " .. tostring(e.label))
+    end
+    local text = (e.label or "") .. " " .. (e.tooltipBody or "")
+    local lower = text:lower()
+    check(
+        not text:find("COD") and not text:find("Cash On Delivery") and not lower:find("^cash on delivery"),
+        name .. ": Cash on Delivery is spelled in full: " .. text
+    )
+    check(
+        not lower:find("donat")
+            and not lower:find("patreon")
+            and not lower:find("paypal")
+            and not lower:find("buy me a"),
+        name .. ": no donation or support link: " .. text
+    )
+end
+local function screenRules(name)
+    local lines = ns.Readout.screen()
+    local rows, seen, mains = {}, {}, 0
+    check(
+        readoutLine(lines[1]).line == "build" and readoutLine(lines[2]).line == "screen",
+        name .. ": readout starts with build and screen"
+    )
+    local last = readoutLine(lines[#lines])
+    check(last.line == "end" and tonumber(last.elements) == #lines - 3, name .. ": readout ends with the element count")
+    for i = 3, #lines - 1 do
+        local e = readoutLine(lines[i])
+        rows[#rows + 1] = e
+        elementRules(name, e, seen)
+        if e.main == "yes" then
             mains = mains + 1
         end
-        local lower = (text or ""):lower()
-        check(
-            not (text or ""):find("COD")
-                and not (text or ""):find("Cash On Delivery")
-                and not lower:find("^cash on delivery"),
-            name .. ": Cash on Delivery is spelled in full: " .. tostring(text)
-        )
-        check(
-            not lower:find("donat")
-                and not lower:find("patreon")
-                and not lower:find("paypal")
-                and not lower:find("buy me a"),
-            name .. ": no donation or support link: " .. tostring(text)
-        )
     end
     check(mains <= 1, name .. ": at most one main button, saw " .. mains)
+    seen.screen = readoutLine(lines[2])
     return rows, seen
 end
 
@@ -6038,6 +6074,12 @@ do
         check(not BY.filters:IsShown() and not BY.listsBtn:IsShown(), D1 .. "no filters and no Lists icon yet")
         do
             local seenRows, seenIcons = screenRules(D1 .. "rules")
+            check(
+                seenIcons.screen.state == "empty"
+                    and seenIcons.screen.place == "AuctionHouse"
+                    and seenIcons.screen.tab == "Buy",
+                D1 .. "readout says place, tab and state empty"
+            )
             check(#seenRows > 10 and (seenIcons.buy or seenIcons.newList), D1 .. "the screen dump reads the Buy screen")
         end
         BY.search()
@@ -6079,6 +6121,12 @@ do
         )
         do
             local seenRows, seenIcons = screenRules(D3 .. "rules")
+            check(
+                seenIcons.screen.state == "results"
+                    and seenIcons.screen.place == "AuctionHouse"
+                    and seenIcons.screen.tab == "Buy",
+                D3 .. "readout says place, tab and state results"
+            )
             check(#seenRows > 10 and (seenIcons.buy or seenIcons.newList), D3 .. "the screen dump reads the Buy screen")
         end
         check(BY.recent()[1].text == "lin", "a search is remembered in Recent searches")
@@ -6130,6 +6178,12 @@ do
         )
         do
             local seenRows, seenIcons = screenRules(D5 .. "rules")
+            check(
+                seenIcons.screen.state == "list"
+                    and seenIcons.screen.place == "AuctionHouse"
+                    and seenIcons.screen.tab == "Buy",
+                D5 .. "readout says place, tab and state list"
+            )
             check(#seenRows > 10 and (seenIcons.buy or seenIcons.newList), D5 .. "the screen dump reads the Buy screen")
         end
         local whereWas, searchWas, listWas = ns.where, api.Search, api.GetListings
@@ -6255,6 +6309,12 @@ do
         check(#queries == 3 and #BY.results == 6 and not BY.stopBtn:IsShown(), D6 .. "every search in the list runs")
         do
             local seenRows, seenIcons = screenRules(D6 .. "rules")
+            check(
+                seenIcons.screen.state == "list"
+                    and seenIcons.screen.place == "AuctionHouse"
+                    and seenIcons.screen.tab == "Buy",
+                D6 .. "readout says place, tab and state list"
+            )
             check(#seenRows > 10 and (seenIcons.buy or seenIcons.newList), D6 .. "the screen dump reads the Buy screen")
         end
         ns.where, api.Search, api.GetListings = whereWas, searchWas, listWas
@@ -6855,7 +6915,61 @@ do
     ns.setBagsShown(true)
     fire("AUCTION_HOUSE_SHOW")
     A.show("auction", "Buy")
-    local _, seen = screenRules("screen: The window and the panel")
+    local shownRows, seen = screenRules("screen: The window and the panel")
+    do
+        local R = ns.Readout
+        local W = "screen: The window and the panel | "
+        check(R.encode("a;b=c%") == "a%3Bb%3Dc%25", "readout percent-encodes ; = and %")
+        check(
+            R.money(ns.Icons.cost(12345)) == -12345 and select(2, R.money(ns.Icons.gain(5))) == "gain",
+            "readout reads signed copper from money text"
+        )
+        check(
+            R.placesLine():find("^places: AuctionHouse=built; Mailbox=notBuilt", 1)
+                and R.placesLine():find("Frame=built", 1, true),
+            "the places line says which places are built"
+        )
+        local tabRow, pickRow, headerRow
+        for _, e in ipairs(shownRows) do
+            if e.action == "tab:Sell" then
+                tabRow = e
+            elseif e.action == "place" then
+                pickRow = e
+            elseif e.action == "history" then
+                headerRow = e
+            end
+        end
+        check(
+            tabRow and tabRow.kind == "button" and tabRow.name == "Tab2",
+            W .. "tab buttons carry tab:<Tab> and a stable name"
+        )
+        check(pickRow and pickRow.kind == "pick", W .. "the place pick list is kind pick, action place")
+        check(headerRow and headerRow.name == "HeaderHistory", W .. "header icons have stable names")
+        GoingForASongFrames[tabRow.name]:GetScript("OnClick")(GoingForASongFrames[tabRow.name])
+        check(s.sections.auction == "Sell", W .. "a tab button switches tabs when clicked from code")
+        A.show("auction", "Buy")
+        local lines = R.screen()
+        check(lines[1]:find("^build: commit=dev; designVersion=1798879138%-6a8b"), "the build line comes first")
+        local inv = R.inventory()
+        local hasButton
+        for _, l in ipairs(inv) do
+            if l:find("action=activity", 1, true) and l:find("lit=", 1, true) then
+                hasButton = true
+            end
+        end
+        check(
+            hasButton and inv[#inv]:find("^end: elements=%d+$"),
+            "the inventory readout has the Activity button and an end line"
+        )
+        local printed = {}
+        local printWas = print
+        print = function(l)
+            printed[#printed + 1] = l
+        end
+        SlashCmdList.GOINGFORASONG("debug places")
+        print = printWas
+        check(#printed == 1 and printed[1]:find("places: ", 1, true), "/gfas debug places prints one line")
+    end
     for _, key in ipairs({ "history", "settings", "gameWindow", "close" }) do
         check(seen[key], "screen: The window and the panel | header has the " .. key .. " icon")
     end
@@ -6876,7 +6990,7 @@ do
     local narrow = A.frame:GetWidth()
     A.show("auction", "Auctions")
     check(
-        narrow == 318 and wide == 720 and A.frame:GetWidth() == wide,
+        narrow == 300 and wide == 640 and A.frame:GetWidth() == wide,
         "screen: The window and the panel | narrow on Sell, one wide width elsewhere"
     )
     A.show("mail", "Inbox")
@@ -6946,7 +7060,7 @@ do
         keys.post and keys.post.text:GetText() == "Post" and keys.post.main and keys.post.glyph,
         D .. "Post keeps its word with the gavel and is the main button"
     )
-    check(A.frame:GetWidth() == 318, D .. "the panel is narrow on Sell")
+    check(A.frame:GetWidth() == 300, D .. "the panel is narrow on Sell")
     ns.Logic.setQueue(d, e.itemID, queueWas)
     fire("AUCTION_HOUSE_CLOSED")
     s.open, s.view, s.sections.auction = openWas, viewWas, secWas

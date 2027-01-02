@@ -57,9 +57,21 @@ local SLASH = {
     },
     { "^%s*preview", togglePreview },
     {
-        "^%s*dump",
+        "^%s*debug%s+screen",
         function()
-            ns.Dump.run()
+            ns.Readout.run("screen")
+        end,
+    },
+    {
+        "^%s*debug%s+inventory",
+        function()
+            ns.Readout.run("inventory")
+        end,
+    },
+    {
+        "^%s*debug%s+places",
+        function()
+            ns.Readout.run("places")
         end,
     },
     {

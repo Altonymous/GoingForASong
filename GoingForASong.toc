@@ -78,7 +78,7 @@ Activity/Header.lua
 Activity/Build.lua
 Activity/Button.lua
 Activity/Arrival.lua
-Dump.lua
+Readout.lua
 PlaceList.lua
 Buy.lua
 Buy/Saved.lua

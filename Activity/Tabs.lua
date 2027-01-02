@@ -113,6 +113,7 @@ local function paintBody(f, view, secs, pick, top)
     local head = HEADLINE[key]
     local c = Skin.style[head and "accent" or "text"]
     Activity.bodyTitle:SetTextColor(c[1], c[2], c[3])
+    Activity.bodyTitle.headline = head and true or false
     Activity.bodyTitle:SetText(head and head[1] or (view.name .. (pick and (": " .. pick) or "")))
     Activity.bodyNote:SetText(head and head[2] or WAITING[key] or "")
     return key

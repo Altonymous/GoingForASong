@@ -1,4 +1,4 @@
-GoingForASongActivity | 0 | Frame |  | 318x600 | nil | nil | TOPLEFT,region:nil,BOTTOMLEFT,40,700 | 
+GoingForASongActivity | 0 | Frame |  | 300x600 | nil | nil | TOPLEFT,Frame:nil,TOPRIGHT,0,0;BOTTOMLEFT,Frame:nil,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 1 | Button |  | 16x16 | nil | nil | BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,-2,2 | OnDoubleClick,OnMouseDown,OnMouseUp
 GoingForASongActivity | 1 | Frame |  | nilx30 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,1,-45;TOPRIGHT,Frame:nil,TOPRIGHT,-1,-45 | 
 GoingForASongActivity | 1 | Frame |  | nilx44 | nil | nil | TOPLEFT,1,-1,nil,nil;TOPRIGHT,-1,-1,nil,nil | OnDragStart,OnDragStop
@@ -254,7 +254,7 @@ GoingForASongActivity | 4 | Button |  | nilx24 | table | nil | LEFT,Frame:nil,LE
 GoingForASongActivity | 4 | Button |  | nilx34 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-32;RIGHT,Frame:nil,RIGHT,0,0 | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 4 | CheckButton | UICheckButtonTemplate | 22x22 | nil | nil | LEFT,EditBox:,RIGHT,14,0 | 
 GoingForASongActivity | 4 | CheckButton | UICheckButtonTemplate | 22x22 | nil | nil | LEFT,EditBox:,RIGHT,8,0 | 
-GoingForASongActivity | 4 | EditBox |  | 150x22 |  | nil | LEFT,region:Type,RIGHT,6,0 | OnEnterPressed,OnEscapePressed,OnTextChanged
+GoingForASongActivity | 4 | EditBox |  | 130x22 |  | nil | LEFT,region:Type,RIGHT,6,0 | OnEnterPressed,OnEscapePressed,OnTextChanged
 GoingForASongActivity | 4 | EditBox |  | 216x24 |  | nil | LEFT,region:To,LEFT,40,0 | OnEnterPressed,OnEscapePressed,OnTextChanged
 GoingForASongActivity | 4 | EditBox |  | 220x22 | Cooking | nil | TOPLEFT,Frame:nil,TOPLEFT,10,-242 | OnEnterPressed,OnEscapePressed,OnHide,OnShow
 GoingForASongActivity | 4 | EditBox |  | 240x24 |  | nil | LEFT,Button:table,RIGHT,6,0 | OnEnterPressed,OnEscapePressed,OnTextChanged
@@ -265,7 +265,7 @@ GoingForASongActivity | 4 | EditBox |  | 60x22 |  | nil | TOPLEFT,Button:table,B
 GoingForASongActivity | 4 | EditBox |  | 62.787878787879x28 | ## | nil | TOPLEFT,region:Price each,BOTTOMLEFT,108.42424242424,-4 | OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTabPressed,OnTextChanged
 GoingForASongActivity | 4 | EditBox |  | 62.787878787879x28 | ## | nil | TOPLEFT,region:Price each,BOTTOMLEFT,193.21212121212,-4 | OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTabPressed,OnTextChanged
 GoingForASongActivity | 4 | EditBox |  | 86.424242424242x28 | ## | nil | TOPLEFT,region:Price each,BOTTOMLEFT,0,-4 | OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTabPressed,OnTextChanged
-GoingForASongActivity | 4 | Frame |  | 210x146 | nil | nil | TOPLEFT,EditBox:,BOTTOMLEFT,0,-1 | 
+GoingForASongActivity | 4 | Frame |  | 190x146 | nil | nil | TOPLEFT,EditBox:,BOTTOMLEFT,0,-1 | 
 GoingForASongActivity | 4 | Frame |  | 216x4 | nil | nil | TOPLEFT,EditBox:,BOTTOMLEFT,0,-2 | 
 GoingForASongActivity | 4 | Frame |  | 220x24 | nil | nil | TOPRIGHT,Button:table,BOTTOMRIGHT,0,-2 | 
 GoingForASongActivity | 4 | Frame |  | 224xnil | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,-8,8 | 
@@ -471,14 +471,14 @@ GoingForASongActivity | 5 | Button |  | 16x11 | table | nil | BOTTOMLEFT,EditBox
 GoingForASongActivity | 5 | Button |  | 16x11 | table | nil | TOPLEFT,EditBox:#,TOPRIGHT,0,0 | OnClick,OnMouseWheel
 GoingForASongActivity | 5 | Button |  | 16x11 | table | nil | TOPLEFT,EditBox:#,TOPRIGHT,0,0 | OnClick,OnMouseWheel
 GoingForASongActivity | 5 | Button |  | 16x11 | table | nil | TOPLEFT,EditBox:#,TOPRIGHT,0,0 | OnClick,OnMouseWheel
-GoingForASongActivity | 5 | Button |  | 208x18 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,1,-1 | OnClick
-GoingForASongActivity | 5 | Button |  | 208x18 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,1,-109 | OnClick
-GoingForASongActivity | 5 | Button |  | 208x18 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,1,-127 | OnClick
-GoingForASongActivity | 5 | Button |  | 208x18 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,1,-19 | OnClick
-GoingForASongActivity | 5 | Button |  | 208x18 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,1,-37 | OnClick
-GoingForASongActivity | 5 | Button |  | 208x18 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,1,-55 | OnClick
-GoingForASongActivity | 5 | Button |  | 208x18 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,1,-73 | OnClick
-GoingForASongActivity | 5 | Button |  | 208x18 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,1,-91 | OnClick
+GoingForASongActivity | 5 | Button |  | 188x18 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,1,-1 | OnClick
+GoingForASongActivity | 5 | Button |  | 188x18 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,1,-109 | OnClick
+GoingForASongActivity | 5 | Button |  | 188x18 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,1,-127 | OnClick
+GoingForASongActivity | 5 | Button |  | 188x18 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,1,-19 | OnClick
+GoingForASongActivity | 5 | Button |  | 188x18 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,1,-37 | OnClick
+GoingForASongActivity | 5 | Button |  | 188x18 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,1,-55 | OnClick
+GoingForASongActivity | 5 | Button |  | 188x18 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,1,-73 | OnClick
+GoingForASongActivity | 5 | Button |  | 188x18 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,1,-91 | OnClick
 GoingForASongActivity | 5 | Button |  | 212x20 | table | nil | TOPLEFT,2,-2,nil,nil | OnClick
 GoingForASongActivity | 5 | Button |  | 22x18 | table | nil | BOTTOMRIGHT,-10,3,nil,nil | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 5 | Button |  | 28x28 | table | nil | BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,-10,10 | OnClick,OnEnter,OnLeave

@@ -125,6 +125,7 @@ local function buildIcons(top)
 end
 
 function Activity.buildHeader(top)
+    Activity.header = top
     local pick = buildPick(top)
     buildTabs(top, pick)
     buildIcons(top)

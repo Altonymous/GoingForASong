@@ -176,3 +176,17 @@ function Buy.build(pane)
     Buy.showStart()
     Buy.paintPanel()
 end
+
+local function startState()
+    if Buy.openList or Buy.naming then
+        return "list"
+    end
+    return (#Buy.recent() == 0 and #Buy.lists() == 0) and "empty" or "start"
+end
+
+ns.Readout.STATES["auction:Buy"] = function()
+    if Buy.mode == "start" then
+        return startState()
+    end
+    return Buy.groupTitle and "list" or "results"
+end
