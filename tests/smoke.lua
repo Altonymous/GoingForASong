@@ -424,6 +424,14 @@ Enum.TooltipDataLineType = { SellPrice = 11 }
 Enum.BagIndex, Enum.BankType = { CharacterBankTab_1 = 6, Characterbanktab = -5 }, { Character = 0 }
 C_Bank = { FetchMaxNumBankTabs = function() return 4 end, FetchPurchasedBankTabData = function() return { {}, {} } end,
     CanPurchaseBankTab = function() return false end }
+-- the game runs Lua 5.1, which has no goto; luajit here would load it and hide the failure
+for line in io.lines("GoingForASong.toc") do
+    local f = line:match("^([%w_/]+%.lua)%s*$")
+    if f then
+        local src = io.open(f):read("*a")
+        check(not src:find("%f[%w]goto%f[%W]") and not src:find("::[%a_][%w_]*::"), f .. " has no goto, which the game cannot load")
+    end
+end
 for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "Dock.lua", "Activity.lua", "PlaceList.lua", "Buy.lua", "Auctions.lua", "History.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua", "Crafting.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
@@ -1982,6 +1990,17 @@ do
     check(ns.db().bags.colWidths.vendor == 240, "and no wider than 240")
     g:GetScript("OnDoubleClick")(g)
     check(ns.db().bags.colWidths.vendor == nil, "a double-click puts it back")
+    local vendorCol, countCol = { "vendor", "Vendor", 96 }, { "count", "#", 50 }
+    ns.db().bags.colWidths.count = 30
+    B.fitColumns(3000)
+    check(B.colW(vendorCol) == 96 and B.colW(countCol) == 60, "a wide list keeps its widths, and # keeps room for its stacks line")
+    B.fitColumns(900)
+    local v = B.colW(vendorCol)
+    check(v < 96 and v >= 64, "a narrow list shrinks the value columns before the names")
+    B.fitColumns(300)
+    check(B.colW(vendorCol) == 64 and B.colW(countCol) == 60, "and no narrower than their text")
+    B.fitColumns(3000)
+    ns.db().bags.colWidths.count = nil
     GetCursorPosition = gcp
     ns.toggleBags()
 end
