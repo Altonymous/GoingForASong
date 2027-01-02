@@ -15,7 +15,6 @@ local function on(opts, key)
     return not opts or opts[key] ~= false
 end
 
--- The game's own coin icons; zero parts are left out.
 function Tooltip.coins(n)
     n = math.max(0, math.floor(n))
     if GetMoneyString then
@@ -34,7 +33,6 @@ local ICON = {
     "Interface\\MoneyFrame\\UI-CopperIcon",
 }
 
--- An invisible texture as wide as n digits: tooltip fonts are proportional, so spaces cannot pad a number.
 function Tooltip.gap(digits, digit)
     if digits <= 0 then
         return ""
@@ -42,8 +40,6 @@ function Tooltip.gap(digits, digit)
     return ("|T%s:1:%d|t"):format(BLANK, math.max(1, math.floor(digits * (digit or 7) + 0.5)))
 end
 
--- Right-aligned money in fixed-width fields: every part two digits wide (the first padded, the rest zero-filled),
--- so 9c and 26c take the same room and gold, silver and copper line up down a column.
 function Tooltip.column(n, digit)
     n = math.floor(n)
     local sign = n < 0 and "-" or ""
@@ -75,9 +71,6 @@ local function days(seconds)
     return d == 1 and "1 day old" or (d .. " days old")
 end
 
--- One line per source: { label, value, style } where style holds "unknown" (grey value) and/or "material" (softer label).
--- Prices are each; with item.shift on a stack, the same lines show the stack total and the label gains the count.
--- item: { link, itemID, count, vendor, shift }; look: { price(link, itemID) -> unit, seenAt; disenchant(link, itemID) -> results; now; money; chance }
 function Tooltip.lines(item, opts, look)
     local out = {}
     local money = look.money or Tooltip.coins
@@ -90,7 +83,6 @@ function Tooltip.lines(item, opts, look)
     local function add(label, value, style)
         out[#out + 1] = { label, value, style }
     end
-    -- the toggle alone decides whether a line shows; an unknown value reads plainly instead of hiding it
     if on(opts, "tipVendor") then
         if (item.vendor or 0) > 0 then
             add("Vendor" .. suffix, money(item.vendor * times))
@@ -110,7 +102,6 @@ function Tooltip.lines(item, opts, look)
             add("Auction", "no price seen", "unknown")
         end
     end
-    -- a heading over the materials, each with the price of one: an expected total read as a sum that did not add up
     local de = on(opts, "tipDisenchant")
         and on(opts, "tipMaterials")
         and look.disenchant
@@ -135,7 +126,6 @@ function Tooltip.lines(item, opts, look)
     return out
 end
 
--- Static per item, so one lookup each; prices are not cached here as their own lookup already is.
 local deCache = {}
 local function disenchant(link, itemID)
     local api = _G.DustToDust and _G.DustToDust.API
@@ -145,7 +135,6 @@ local function disenchant(link, itemID)
     local hit = deCache[itemID]
     if hit == nil then
         local ok, got, why = pcall(api.GetResults, link or itemID)
-        -- "loading" is asked again next time; every other answer sticks
         if ok and not got and why == "loading" then
             return nil
         end
@@ -191,7 +180,6 @@ local function countOf(tooltip)
 end
 
 local measure
--- Widest digit in a fontstring's font, cached per font, so a padded field is exactly one digit wide.
 local digitCache = {}
 function Tooltip.digitWidthOf(fs)
     local font, size, flags
@@ -266,9 +254,7 @@ function Tooltip.onItem(tooltip, data)
     if #lines == 0 then
         return
     end
-    -- only a stack reacts to Shift, so only then is the tooltip redrawn when Shift changes
     Tooltip.stackTip = count > 1 and tooltip or nil
-    -- a gap first, so the block reads as one group under the game's lines
     tooltip:AddLine(" ")
     local label = NORMAL_FONT_COLOR or { r = 1, g = 0.82, b = 0 }
     for _, l in ipairs(lines) do
@@ -301,8 +287,6 @@ end
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("MODIFIER_STATE_CHANGED")
--- With the Vendor lines on, the game's Sell Price line is skipped, as the Vendor lines carry the same number.
--- A line pre-call that returns true stops the game drawing that line, with no frame touched and no taint.
 function Tooltip.skipSellPrice()
     local opts = ns.db and ns.db() and ns.db().opts
     return on(opts, "tipVendor")

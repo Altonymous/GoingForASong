@@ -15,7 +15,6 @@ end
 
 ns.mailFilter = rulesetFilter
 
--- why this item itself cannot be mailed right now, whoever gets it, or nil
 function ns.mailItemBlock(e)
     if ns.where() ~= "mail" then
         return "Open the mailbox to mail this item."
@@ -50,8 +49,6 @@ local function asItems(list)
     return items
 end
 
--- Protection covers every addon's sends: the library asks before each stack goes. The protected amount is for the
--- whole item, so within one send it is counted down stack by stack, in the order the library asks.
 local allowOnce = {}
 local sendLeft = {}
 
@@ -69,7 +66,6 @@ local function protectCheck(item)
     end
     local key = item.sendRunId or ("attach" .. tostring(item.attachId))
     if not item.sendRunId then
-        -- an attach call's checks all run inside it, so the ones before it are finished
         for k in pairs(sendLeft) do
             if type(k) == "string" and k ~= key then
                 sendLeft[k] = nil
@@ -94,8 +90,6 @@ local function protectCheck(item)
 end
 SSD.RegisterSendCheck(ADDON, protectCheck)
 
--- Puts qty of the item into the open Send Mail window, splitting a part off first, without sending it.
--- confirmed is set after the gamer said yes to mailing protected ones.
 local attaching = false
 
 function ns.attachToMail(row, qty, confirmed)
@@ -114,17 +108,14 @@ function ns.attachToMail(row, qty, confirmed)
     end
 end
 
--- the library's checks run inside the attach call, so a hold reported during it is one of ours and says why
 SSD.RegisterCallback("ItemHeldBack", function(sendRunId, _, reason)
     if attaching and not sendRunId and reason then
         ns.alert(reason)
     end
 end)
 
--- what each of this addon's runs held when it started: a Once item leaves the queue only once all of it has gone
 local runs = {}
 
--- the character set to post your auctions, unless it is the one being played
 function ns.postCharacter()
     local t = db().opts.mailTo
     if not t or t == "" or SSD.IsSelf(t) then
@@ -133,8 +124,6 @@ function ns.postCharacter()
     return t
 end
 
--- One recipient's share of everything queued for Mail, sent as one run: the library splits part stacks and fills
--- 12 to a mail. to may differ from the group's name, for this mail only.
 function ns.sendGroup(group, to, codCopper, moneyCopper)
     to = to or group.name
     if not to or to == "" then
@@ -199,7 +188,6 @@ SSD.RegisterCallback("MailSent", function(sendRunId, sentMailId)
             end
         end
     end
-    -- a Once item leaves the queue when all of it has gone; a shortfall someone is still owed keeps it queued
     for id, n in pairs(run.sent) do
         if run.forPost then
             if n >= (run.have[id] or 0) then
@@ -228,8 +216,6 @@ SSD.RegisterCallback("RunFinished", function(sendRunId)
     ns.refresh()
 end)
 
--- This character's mail history on this ruleset, in the History view's row shape. Until the old log has been
--- copied into the mail library, its rows are shown too.
 function ns.mailHistory()
     local out, me, full = {}, ns.me, SSD.FullName("player")
     local filter = rulesetFilter()
@@ -262,7 +248,6 @@ function ns.mailHistory()
     return out
 end
 
--- The mail this addon logged before the library existed is offered to the library once, for every ruleset.
 function ns.offerMailImport()
     if SSD.HasImported(ADDON) then
         return
@@ -304,7 +289,6 @@ function ns.setMailQty(row, n)
     mailQty[row.itemID] = n and math.max(1, math.min(n, row.count)) or nil
 end
 
--- the stacks to send for a quantity, largest first; the last one may be a part of a stack
 function ns.mailPlan(row, qty)
     local stacks = {}
     for _, s in ipairs(row.stacks or { row }) do

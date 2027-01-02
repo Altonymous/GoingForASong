@@ -9,7 +9,6 @@ local Logic, Skin = ns.Logic, ns.Skin
 local SSD = SignedSealedDelivered.API
 local PAD, W = 12, 280
 local SLOTS, SLOT_W = 12, 38
--- the game's postage is 30 copper per stack attached
 local POSTAGE = 30
 
 local function panel()
@@ -50,7 +49,6 @@ local function panel()
         end
         ns.paintMailPanel()
     end)
-    -- suggestions drop over what is below, so nothing moves as they come and go
     p.suggest = CreateFrame("Frame", nil, p)
     p.suggest:SetFrameStrata("FULLSCREEN_DIALOG")
     p.suggest:SetPoint("TOPLEFT", p.to, "BOTTOMLEFT", 0, -2)
@@ -66,7 +64,6 @@ local function panel()
     p.what = Skin.fs(p, 12, "text", "LEFT")
     p.what:SetPoint("TOPLEFT", p.why, "BOTTOMLEFT", 0, -12)
     p.what:SetWidth(W - PAD * 2)
-    -- the first mail's attachments, two rows of six; a click takes one out of this mail, and it stays queued
     p.slots = {}
     for i = 1, SLOTS do
         local b = CreateFrame("Button", nil, p)
@@ -111,7 +108,6 @@ local function panel()
     p.more:SetPoint("TOPLEFT", p.slots[7], "BOTTOMLEFT", 0, -4)
     p.postage = Skin.fs(p, 12, "text", "LEFT")
     p.postage:SetPoint("TOPLEFT", p.more, "BOTTOMLEFT", 0, -8)
-    -- money or cash on delivery, one at a time, in boxes typed in at once
     p.moneyBtn = Skin.button(p, "Send money", 110, 20, 11)
     p.moneyBtn:SetPoint("TOPLEFT", p.postage, "BOTTOMLEFT", 0, -12)
     p.codBtn = Skin.button(p, "COD", 60, 20, 11)
@@ -128,7 +124,6 @@ local function panel()
     end)
     p.coins = {}
     local x = 0
-    -- a coin's step moves the whole amount, so copper past 99 adds a silver
     for i, coin in ipairs({ { "g", 60, 6, 10000 }, { "s", 36, 2, 100 }, { "c", 36, 2, 1 } }) do
         local eb = Skin.editBox(p, coin[2], coin[3], 22)
         eb:SetPoint("TOPLEFT", p.moneyBtn, "BOTTOMLEFT", x, -8)
@@ -180,10 +175,8 @@ local function panel()
     return p
 end
 
--- the groups that can be sent now, in order, after the ones skipped this visit
 local function sendable()
     local out = {}
-    -- a reply starts empty: what goes in is right-clicked in from the bags
     if ns.mailReply then
         out[1] = { name = ns.mailReply, reply = true, items = {}, count = 0 }
     end
@@ -195,13 +188,11 @@ local function sendable()
     return out
 end
 
--- For this visit only: items taken out of a person's mail, and items right-clicked into it, by the group's key
 ns.mailOut, ns.mailExtra = {}, {}
 local function groupKey(g)
     return (g.forPost and "post:" or g.reply and "reply:" or "") .. SSD.NameKey(g.name)
 end
 
--- the group as it will be sent: without what was taken out, with what was right-clicked in
 local function asSent(g)
     local key = groupKey(g)
     local out, extra = ns.mailOut[key] or {}, ns.mailExtra[key] or {}
@@ -242,7 +233,6 @@ function ns.takeOutOfMail(item)
     ns.paintMailPanel()
 end
 
--- Right-click on a row at the mailbox: into the mail being filled, whether queued or not
 function ns.attachToCurrentMail(e)
     local g = current()
     if not g then
@@ -476,8 +466,6 @@ function ns.cannotGetMail(name)
     end
 end
 
--- who to offer as a name is typed: your characters, people mailed before, friends and guild, each saying why;
--- anyone mail cannot reach from here (another ruleset or faction) is left out, as picking them could only fail
 local function candidates()
     local out, seen = {}, {}
     local function add(name, why)

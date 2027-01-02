@@ -55,7 +55,6 @@ function Skin.fs(parent, size, role, justify)
     return f
 end
 
--- Blizzard-template widgets bring their own font; this puts them in the same one as the rest of the window.
 function Skin.font(fs, size, role, keepColor)
     if not fs then
         return
@@ -108,7 +107,6 @@ function Skin.textBox(parent, w, letters, h)
     return eb
 end
 
--- Up and down buttons on the right of a number box, and the mouse wheel over either; step(1) or step(-1) runs.
 function Skin.steps(eb, step)
     local parent = eb:GetParent()
     local h = eb:GetHeight()
@@ -132,9 +130,6 @@ function Skin.steps(eb, step)
     return up, down
 end
 
--- A number box with up and down buttons; the mouse wheel steps it while the pointer is over any part of it.
--- onChange(n) runs on every change, typed or stepped. Off, it fades and takes no input, keeping its place.
--- SetValue(n, true) shows n without running onChange, for painting a stored value.
 function Skin.stepper(parent, w, lo, hi, onChange)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(w + 16, 22)
@@ -186,8 +181,6 @@ function Skin.stepper(parent, w, lo, hi, onChange)
     return f
 end
 
--- One arrow for every fold and pick list: EllesmereUI's own art when it is loaded, else a plain glyph.
--- dir is left, right, down or up; the art points left, so it turns from there.
 local EUI_ARROW = "Interface\\AddOns\\EllesmereUI\\media\\icons\\eui-arrow-left.png"
 local TURN = { left = 0, right = math.pi, down = math.pi / 2, up = -math.pi / 2 }
 local GLYPH = { left = "<", right = ">", down = "v", up = "^" }
@@ -220,8 +213,6 @@ function Skin.arrow(parent, size)
     return a
 end
 
--- A button showing the picked choice; a click opens the list of choices under it and a pick closes it.
--- choices are { value, label } pairs.
 function Skin.dropdown(parent, w, choices, onPick)
     local ITEM = 20
     local b = Skin.button(parent, "", w, 22, 11)
@@ -295,7 +286,6 @@ function Skin.dropdown(parent, w, choices, onPick)
     return b
 end
 
--- One choice of a group: a round mark and its label. Skin.radioGroup keeps one of them picked.
 function Skin.radio(parent, label, w)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(w or 150, 18)
@@ -392,7 +382,6 @@ local function skinWidget(kind, w)
     end
 end
 
--- Blizzard-template widgets are registered so a skin that arrives later still reaches them.
 function Skin.widget(kind, w)
     widgets[#widgets + 1] = { kind, w }
     skinWidget(kind, w)
@@ -412,7 +401,6 @@ local function useEllesmere(S)
     if S.GetAccentColor then
         ar, ag, ab = S.GetAccentColor()
     end
-    -- the skin's colour, never its see-through: nameplates and unit frames behind an item list read as part of it
     style.bg = { panel[1] or 0.05, panel[2] or 0.05, panel[3] or 0.05, 1 }
     style.border = { 0.16, 0.18, 0.2, 1 }
     style.accent = { ar, ag, ab, 1 }

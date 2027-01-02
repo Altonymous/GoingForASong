@@ -7,10 +7,7 @@ local NUM_W, CHOICE_W = 52, 96
 local TIME_UNITS = { { "minutes", "minutes" }, { "hours", "hours" }, { "days", "days" }, { "weeks", "weeks" } }
 local KEEP_UNITS = { { "hours", "hours" }, { "days", "days" }, { "weeks", "weeks" }, { "months", "months" } }
 
--- A row may carry a check, a number box and a choice list; box rows sit indented in a border under the row before them,
--- faded while `when` is false so nothing moves.
 local SECTIONS = {
-    -- place: under the new design, the section lives in that Activity view's Settings tab instead of here
     {
         title = "Selling",
         place = "vendor",
@@ -220,7 +217,6 @@ local SECTIONS = {
     {
         title = "Window",
         rows = {
-            -- the minimap setting is account-wide, outside the character's opts
             { check = "minimapHide", account = true, invert = true, label = "Show the minimap icon" },
             {
                 label = "Window scale",
@@ -294,7 +290,6 @@ local function numMax(row, o)
     return type(row.max) == "function" and row.max(o) or row.max
 end
 
--- builds one row's widgets in parent at y; returns the painter for it
 local function buildRow(parent, row, y, width)
     local w = {}
     if row.text then
@@ -473,7 +468,6 @@ local function panel()
     p:SetWidth(W)
     p:SetPoint("TOPLEFT", bags.frame, "TOPRIGHT", 4, 0)
     p:SetPoint("BOTTOMLEFT", bags.frame, "BOTTOMRIGHT", 4, 0)
-    -- over the post, mail and buyback panels, which share this spot and come back when it closes
     p:SetFrameLevel((bags.frame:GetFrameLevel() or 1) + 30)
     p:EnableMouse(true)
     local bg = Skin.tex(p, "BACKGROUND", "bg")
@@ -500,10 +494,8 @@ local function panel()
             p.layout()
         end)
     end
-    -- one section open at a time keeps the panel within the bag window's height
     function p.layout()
         local y = -PAD - 30
-        -- a place's settings live in its Activity view's Settings tab
         for _, sec in ipairs(SECTIONS) do
             sec.head:SetShown(not sec.place)
             if sec.place then
@@ -544,7 +536,6 @@ local function panel()
 end
 ns.settingsPanelBuild = panel
 
--- One place's settings in its Activity view's Settings tab: the same rows as the cog's section, all open.
 function ns.settingsInto(parent, place)
     local holder = CreateFrame("Frame", nil, parent)
     holder:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
@@ -553,7 +544,6 @@ function ns.settingsInto(parent, place)
     local y = -PAD
     for _, sec in ipairs(SECTIONS) do
         if sec.place == place then
-            -- a copy, so the cog's own widgets for the section stay its own
             local mine = setmetatable({}, { __index = sec })
             buildSection(holder, mine)
             mine.head:SetPoint("TOPLEFT", holder, "TOPLEFT", PAD, y)

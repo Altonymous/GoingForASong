@@ -5,8 +5,6 @@ local db = ns.db
 local SSD = SignedSealedDelivered.API
 local W, ROW_H, MOST = 290, 20, 5
 
--- People with a reason to get this item: your auction character, your other characters, then who it was mailed to before, newest first.
--- Everyone else is typed in. Anyone mail cannot reach from here is left out.
 local function suggestions(itemID)
     local out, seen = {}, {}
     local function add(name, why, disenchant)
@@ -58,7 +56,6 @@ local function suggestions(itemID)
     return out
 end
 
--- What this character can do, kept in its profile so the others can guess who uses an item
 local told = {}
 
 function ns.recordProfessions()
@@ -66,7 +63,6 @@ function ns.recordProfessions()
         return
     end
     local got = {}
-    -- a missing profession is a nil in the middle (no second profession, but fishing), so ipairs would stop there
     local list = { GetProfessions() }
     for i = 1, 5 do
         local index = list[i]
@@ -79,7 +75,6 @@ function ns.recordProfessions()
     end
     local changed = Logic.encodeProfessions(got) ~= Logic.encodeProfessions(db().professions)
     db().professions = got
-    -- friends already told hear again only when the professions themselves change
     if changed and next(told) then
         told = {}
         ns.tellFriends()
@@ -99,7 +94,6 @@ function ns.mailGuess(e)
     end)
 end
 
--- Read-only, for checks outside the addon that need the same guess without keeping a copy of the rule
 GoingForASongDebug = GoingForASongDebug or {}
 function GoingForASongDebug.mailGuess(itemID)
     if type(itemID) ~= "number" then
@@ -110,7 +104,6 @@ end
 
 local PREFIX = "GFAS"
 
--- Battle.net friends playing this game now, by the name mail takes; online ones only, as only they can answer
 function ns.bnetCharacters()
     local out = {}
     if not (C_BattleNet and BNGetNumFriends) then
@@ -143,8 +136,6 @@ function ns.bnetWhy(name)
     return known ~= "" and ("Battle.net friend, " .. known) or "Battle.net friend"
 end
 
--- Each friend's game account hears this character's professions once a session, and answers once in turn. It is a
--- sync, so nothing goes out until the gamer says yes (shareProfessions nil is not asked yet).
 local function tell(gameAccountID)
     if SaibaSelloutDB.shareProfessions ~= true then
         return
@@ -159,7 +150,6 @@ end
 if StaticPopupDialogs then
     StaticPopupDialogs["GOINGFORASONG_SHARE_PROFESSIONS"] = {
         text = "Share your characters' professions with Battle.net friends who use Going for a Song?",
-        -- Escape, or another popup taking its place, leaves it unanswered, to ask again next session; only No is a no
         button1 = YES,
         button2 = NO,
         timeout = 0,
@@ -184,7 +174,6 @@ function ns.tellFriends()
         return
     end
     if SaibaSelloutDB.shareProfessions == nil then
-        -- once a session: an unanswered prompt closed with Escape should not come back on every friend update
         if not ns.shareAsked and StaticPopup_Show then
             StaticPopup_Show("GOINGFORASONG_SHARE_PROFESSIONS")
         end
@@ -346,7 +335,6 @@ local function layout(f)
     f.search:ClearAllPoints()
     f.search:SetPoint("TOPLEFT", 12, y - 6)
     y = y - 36
-    -- a single item has no amount to ask, so the row stays, faded, rather than moving what is under it
     f.howLabel:ClearAllPoints()
     f.howLabel:SetPoint("TOPLEFT", 12, y - 4)
     for _, w in ipairs({ f.how, f.how.up, f.how.down }) do
@@ -370,8 +358,6 @@ local function layout(f)
     f:SetHeight(-y + 52)
 end
 
--- Opens beside the Mail button: picking someone queues the item for Mail the way the click that opened it does,
--- and for a stack asks how many first, then stays open for the next person.
 function ns.openMailPick(e, anchor, always, free)
     local f = box()
     f.e, f.always, f.free = e, always, free or e.count or 1

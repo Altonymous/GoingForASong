@@ -11,7 +11,6 @@ local function usable(v)
     return v ~= nil and not (issecretvalue and issecretvalue(v))
 end
 
--- The game tells a vendor's price only while its window is open, so what was seen is kept.
 function Crafting.recordMerchant(store, now)
     if not (GetMerchantNumItems and GetMerchantItemInfo and GetMerchantItemID) then
         return
@@ -25,8 +24,6 @@ function Crafting.recordMerchant(store, now)
     end
 end
 
--- reagents: { { itemID, quantity } }; product: { itemID, link, count }
--- look: { auction(link, itemID) -> unit, seenAt; vendorBuy(itemID) -> unit; vendorSell(itemID) -> unit; now }
 function Crafting.summary(reagents, product, look)
     local cost, unpriced, oldest = 0, 0, nil
     local function age(at)
@@ -74,8 +71,6 @@ local function days(seconds)
     return d == 1 and "1 day old" or (d .. " days old")
 end
 
--- { label, value, colour } rows; colour "good", "bad" or nil (white)
--- loss(n), when given, formats a negative amount itself, so its minus can sit beside the digits inside a padded field
 function Crafting.lines(s, money, loss)
     local out = {}
     local costAge = s.costAge and ("  " .. GREY .. days(s.costAge) .. "|r") or ""
@@ -93,7 +88,6 @@ function Crafting.lines(s, money, loss)
         local p = s.profit
         local cap = s.unpriced > 0 and p >= 0 and (GREY .. "at most|r ") or ""
         local text = p < 0 and (loss and loss(p) or ("-" .. money(-p))) or (cap .. money(p))
-        -- with a reagent unpriced the cost is a floor, so a loss is certain but a gain is not
         local colour = p < 0 and "bad" or (s.unpriced == 0 and "good" or nil)
         out[#out + 1] = { "Profit, after the cut", text, colour }
     else
@@ -144,7 +138,6 @@ function Crafting.read(form)
     end
     local reagents = {}
     for _, slot in ipairs(schematic.reagentSlotSchematics) do
-        -- optional and finishing slots change the result, not the cost of the craft itself
         local basic = not (Enum and Enum.CraftingReagentType) or slot.reagentType == Enum.CraftingReagentType.Basic
         local first = slot.reagents and slot.reagents[1]
         if basic and first and first.itemID then
@@ -185,7 +178,6 @@ local function build(form)
     end
 end
 
--- The window's own reagent name text, so the lines wear whatever font the window has, skinned or plain.
 local function windowFont(form)
     local function font(fs)
         return type(fs) == "table" and fs.GetFont and fs:GetFont() and fs or nil
@@ -313,7 +305,6 @@ function Crafting.attach()
     local function update()
         Crafting.update(form)
     end
-    -- Init rather than an event: the event can fire before the form has finished laying out a recipe
     hooksecurefunc(form, "Init", update)
     if form.RegisterCallback and ProfessionsRecipeSchematicFormMixin and ProfessionsRecipeSchematicFormMixin.Event then
         form:RegisterCallback(ProfessionsRecipeSchematicFormMixin.Event.AllocationsModified, update, panel)

@@ -23,7 +23,6 @@ local function inbox()
     return SSD.GetInbox() or {}
 end
 
--- Opened mails by receivedMailId, and their text once read: reading it marks the mail read, so only on opening.
 ns.inboxOpen, ns.inboxText = {}, {}
 
 local function indexOf(id)
@@ -60,7 +59,6 @@ local function firstItem(m)
     end
 end
 
--- the Inbox view's rows: a header per kind, then its mails, each as a history-style row
 function ns.inboxRows(query)
     local now, byKind = time(), {}
     for _, m in ipairs(inbox()) do
@@ -146,8 +144,6 @@ function ns.inboxRows(query)
     return out
 end
 
--- One mail taken by hand, a thing per moment as the game allows; the library's Collect does the rest, but never a COD,
--- which this pays after the player says yes.
 local taking
 
 local function stopTaking(why)
@@ -245,7 +241,6 @@ if StaticPopupDialogs then
     }
 end
 
--- a COD asks first, saying what it costs
 local function askOrTake(m, a)
     if (m.codCopper or 0) > 0 then
         local what = (a or firstItem(m) or {}).itemLink or "it"
@@ -265,7 +260,6 @@ local function askOrTake(m, a)
     takeMail(m)
 end
 
--- mail from the auction house or the game cannot be answered or sent back
 local function fromPlayer(m)
     local k = kindOf(m)
     return k == "players" or k == "cod"
@@ -340,7 +334,6 @@ local function toggleOpen(m)
     ns.refresh()
 end
 
--- Left-click opens the mail under its row, or takes the one attachment clicked; right-click offers the rest.
 function ns.inboxClick(rec, button, anchor)
     local m = rec.mail
     if button == "RightButton" then
