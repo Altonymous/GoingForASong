@@ -8,10 +8,11 @@ ns.PlaceList = PlaceList
 local HEAD_H = 26
 
 -- cols: the value columns it shows, by key; Item takes the rest. right: room kept at the right for a side panel.
-function PlaceList.new(pane, area, cols, right)
-    local t = { area = area, cols = cols, offset = 0 }
+-- left: room kept at the left, for a search column
+function PlaceList.new(pane, area, cols, right, left)
+    local t = { area = area, cols = cols, offset = 0, right = right, left = left or 0 }
     local f = CreateFrame("Frame", nil, pane)
-    f:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, 0)
+    f:SetPoint("TOPLEFT", pane, "TOPLEFT", t.left, 0)
     f:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -(right or 0), 0)
     t.frame = f
     local head = CreateFrame("Frame", nil, f)
@@ -49,6 +50,6 @@ function PlaceList.setRight(t, right)
     if t.right == right then return end
     t.right = right
     t.frame:ClearAllPoints()
-    t.frame:SetPoint("TOPLEFT", t.frame:GetParent(), "TOPLEFT", 0, 0)
+    t.frame:SetPoint("TOPLEFT", t.frame:GetParent(), "TOPLEFT", t.left, 0)
     t.frame:SetPoint("BOTTOMRIGHT", t.frame:GetParent(), "BOTTOMRIGHT", -(right or 0), 0)
 end

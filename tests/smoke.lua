@@ -416,7 +416,7 @@ TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) tipHooks[kind] 
 Enum = Enum or {}
 Enum.TooltipDataType = { Item = 0 }
 Enum.TooltipDataLineType = { SellPrice = 11 }
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "SidePanel.lua", "Bags.lua", "Dock.lua", "Activity.lua", "PlaceList.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua", "Crafting.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "SidePanel.lua", "Bags.lua", "Dock.lua", "Activity.lua", "PlaceList.lua", "Buy.lua", "Auctions.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua", "Crafting.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -3491,9 +3491,58 @@ do
     A.toggle()
     check(not A.frame:IsShown() and not A.button.active:IsShown(), "the button closes it again")
     A.state().view = "auction"
+    A.state().sections.auction = "History"
     A.toggle()
-    check(A.bodyTitle.text == "Auction: Buy" and A.secRow:IsShown() and A.bodyNote.text:find("^Coming in build stage 5: Search"),
+    check(A.bodyTitle.text == "Auction: History" and A.bodyTitle:IsShown() and A.secRow:IsShown() and A.bodyNote.text:find("^Coming in build stage 7: "),
         "each view has its section tabs, and an empty one says what is coming")
+    local invShown = f:IsShown()
+    f:Show()
+    A.state().sections.auction = "Buy"
+    A.paintTabs()
+    check(not A.bodyTitle:IsShown() and ns.buy.panel and ns.buy.panel.buyBtn.alpha == 0.45 and ns.buy.list.frame:IsVisible(),
+        "Auction: Buy has its search, results and buy panel, with Buy greyed away from the auction house")
+    do
+        local ls = { { kind = "commodity", itemId = 7, quantity = 5, unitPrice = 48 }, { kind = "commodity", itemId = 7, quantity = 30, unitPrice = 52, ownedQuantity = 10 } }
+        local total, top, got = ns.buy.cost(ls, 20)
+        check(total == 5 * 48 + 15 * 52 and top == 52 and got == 20, "buying 20 takes the cheapest first and skips your own listings")
+        local _, _, most = ns.buy.cost(ls, 99)
+        check(most == 25, "and stops at what others have up")
+        local below, units, low = ns.auctions.undercut({ { unitPrice = 40, quantity = 3, listingCount = 2 }, { unitPrice = 41, isMine = true, quantity = 1 },
+            { unitPrice = 10, isBait = true, quantity = 1 }, { unitPrice = 60, quantity = 9 } }, 47)
+        check(below == 2 and units == 3 and low == 40, "an undercut counts listings under yours, not your own or bait")
+        check(ns.auctions.timeLeft({ postedAt = 1000, durationHours = 8 }, 1000 + 3 * 3600) == "about 5 hours"
+            and ns.auctions.timeLeft({ postedAt = 1000, durationHours = 2 }, 1000 + 3 * 3600) == "ended or about to",
+            "time left counts down from the post")
+        local api = GoingRate.API
+        local was = { api.GetMyAuctions, api.GetLatestListings }
+        api.GetMyAuctions = function() return { { auctionId = 9, itemId = 7, itemName = "Linen Cloth", quantity = 40, unitPrice = 47, postedAt = time() - 3600, durationHours = 8 } } end
+        api.GetLatestListings = function() return { observedAt = time() - 60, tiers = { { unitPrice = 44, quantity = 45, listingCount = 3 } } } end
+        A.state().sections.auction = "Auctions"
+        A.paintTabs()
+        B.update()
+        local rows = ns.auctions.list.data or {}
+        check(#rows == 1 and rows[1].cells.profit[1]:find("3 listings, 45 units below") and rows[1].button.label == "Cancel" and not rows[1].button.enabled
+            and ns.auctions.bar.text.text == "1 of 1 auctions undercut" and ns.auctions.bar.check.alpha == 0.45,
+            "Auction: Auctions lists yours with time left and undercut, Cancel and Check undercuts greyed away")
+        api.GetMyAuctions, api.GetLatestListings = was[1], was[2]
+        local whereWas, searchWas, listWas = ns.where, api.Search, api.GetListings
+        ns.where = function() return "auction" end
+        local asked
+        api.Search = function(q, fn) asked = q; fn({ { item = 7, itemId = 7, itemName = "Linen Cloth", quantity = 35, lowestUnitPrice = 48 } }, true); return true end
+        api.GetListings = function(_, fn) fn(ls, "ready"); return true end
+        ns.buy.box:SetText("linen")
+        ns.buy.search(7)
+        local res = ns.buy.results
+        check(asked and asked.text == "linen" and asked.categories[1].classId == 7 and #res == 1 and res[1].cells.count == "35",
+            "at the auction house, Search asks Going Rate with the words and category, and lists what comes back")
+        res[1].onClick(res[1])
+        ns.buy.panel.qty:SetValue(20)
+        check(ns.buy.order and ns.buy.order.kind == "commodity" and ns.buy.order.quantity == 20 and ns.buy.order.top == 52 and ns.buy.panel.buyBtn.alpha == 1,
+            "picking one reads its listings, and Buy is ready for 20 at up to 52c each")
+        ns.where, api.Search, api.GetListings = whereWas, searchWas, listWas
+        A.state().sections.auction = "Buy"
+    end
+    if not invShown then f:Hide() end
     A.state().view = "bank"
     A.toggle(); A.toggle()
     check(A.bodyTitle.text == "Bank" and not A.secRow:IsShown(), "and the bank has none")

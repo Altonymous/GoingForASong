@@ -1095,16 +1095,52 @@ local function fillLog(r, rec, width)
     r.icon:SetAlpha(1)
     r.name:SetAlpha(1)
     local x = width
+    -- an Activity list of its own records (auction results, your auctions) picks its columns and fills them itself
+    local own = drawTarget and not drawTarget.logAll
     for c = #COLS, 1, -1 do
         local col, cl = COLS[c], r.cells[c]
-        x = x - colW(col, true)
+        local w = own and colShown(col) or colW(col, true)
+        x = x - w
         cl.main:ClearAllPoints()
         cl.sub:ClearAllPoints()
         cl.main:SetAlpha(1)
-        cl.main:SetWidth(colW(col, true) - 8)
-        cl.main:SetPoint("LEFT", r, "LEFT", x, 0)
-        cl.main:SetText(logCell(rec, col[1]))
-        cl.sub:SetText("")
+        cl.main:SetShown(w > 0)
+        cl.sub:SetShown(w > 0)
+        cl.main:SetWidth(math.max(1, w - 8))
+        cl.sub:SetWidth(math.max(1, w - 8))
+        local main, sub = "", ""
+        if rec.cells then
+            local v = rec.cells[col[1]]
+            if type(v) == "table" then main, sub = v[1] or "", v[2] or "" else main = v or "" end
+        else
+            main = logCell(rec, col[1])
+        end
+        if sub ~= "" then
+            cl.main:SetPoint("BOTTOMLEFT", r, "LEFT", x, 1)
+            cl.sub:SetPoint("TOPLEFT", r, "LEFT", x, -1)
+        else
+            cl.main:SetPoint("LEFT", r, "LEFT", x, 0)
+        end
+        cl.main:SetText(main)
+        cl.sub:SetText(sub)
+        if col[1] == "unqueue" and rec.button and w > 0 then
+            local spec = rec.button
+            local b = extraButton(r, "logBtn", w - 8, function(it) if it.button and it.button.enabled then it.button.onClick(it) end end)
+            b.text:SetText(spec.label)
+            b:SetAlpha(spec.enabled and 1 or 0.45)
+            b:SetScript("OnEnter", function(self)
+                local it = r.rec and r.rec.button
+                if not (it and it.tip) then return end
+                GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
+                GameTooltip:AddLine(it.label, 1, 1, 1)
+                GameTooltip:AddLine(it.tip, 0.8, 0.8, 0.8, true)
+                GameTooltip:Show()
+            end)
+            b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            b:ClearAllPoints()
+            b:SetPoint("LEFT", r, "LEFT", x + 4, 0)
+            b:Show()
+        end
     end
     r.icon:Show()
     r.icon:ClearAllPoints()
@@ -1339,6 +1375,7 @@ function bags.onRowClick(row, button)
         local link = rec.kind == "log" and rec.link or rec.e and rec.e.link
         if link then return linkToChat(link) end
     end
+    if rec.onClick then return rec.onClick(rec, button, row) end
     if rec.kind == "log" and rec.mail then return ns.inboxClick(rec, button, row) end
     if rec.kind == "log" and rec.rule then return bags.ruleClick(rec, row) end
     if rec.kind == "log" then
@@ -1977,7 +2014,7 @@ function bags.drawInto(t)
         t.offset = drawRows(t.list, t.rows, t.data or {}, t.offset)
         if t.head then
             -- the titles sit where fillRow puts each column's cells, counted from the right
-            local log = t.area == "gfas:inbox"
+            local log = t.logAll
             t.heads = t.heads or {}
             local x = t.list:GetWidth()
             for c = #COLS, 1, -1 do
@@ -1989,7 +2026,7 @@ function bags.drawInto(t)
                 fs:ClearAllPoints()
                 fs:SetPoint("LEFT", t.head, "LEFT", x, 0)
                 fs:SetWidth(math.max(1, w - 8))
-                fs:SetText(w > 0 and (log and HISTORY_HEAD[col[1]] or col[2]) or "")
+                fs:SetText(w > 0 and (t.labels and t.labels[col[1]] or log and HISTORY_HEAD[col[1]] or col[2]) or "")
             end
         end
     end)
@@ -2394,6 +2431,7 @@ local function awayData(area, allEntries)
 end
 
 local function targetData(t, allEntries)
+    if t.source then return t.source() end
     local area = t.area
     if t.away then return awayData(area, allEntries) end
     if area == "gfas:inbox" then return ns.inboxRows("") end

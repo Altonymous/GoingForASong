@@ -20,8 +20,6 @@ Activity.VIEWS = {
 }
 -- what each view will hold, so a look at an early build stage says what is coming
 local COMING = {
-    ["auction:Buy"] = { 5, "Search the auction house and buy or bid; away, a price lookup over the last scan." },
-    ["auction:Auctions"] = { 5, "Your auctions with time left and an undercut check; cancelling happens at an auctioneer." },
     History = { 7, "What happened here: sales, posts, mail and buybacks, one line per item or amount of gold." },
     Settings = { 6, "This view's own settings." },
 }
@@ -445,6 +443,9 @@ function Activity.paintTabs()
             if k == key and l.t.frame:IsShown() then filled = true end
         end
     end
+    -- Buy and Auctions draw themselves, at the auction house or away
+    if key == "auction:Buy" or key == "auction:Auctions" then filled = true end
+    if key == "auction:Buy" then ns.buy.paintPanel() end
     for k, p in pairs(panes) do p:SetShown(k == key) end
     for _, h in pairs(hosts) do if h.key == key and h.seated and h.frame:IsShown() then filled = true end end
     Activity.painting = nil
@@ -548,8 +549,11 @@ function Activity.build()
         local view, section = key:match("^(.-):(.+)$")
         local pane = paneFor(keyOf(view, section))
         l.t = ns.PlaceList.new(pane, l.area, l.cols, l.right)
+        l.t.logAll = l.area == "gfas:inbox"
         if l.away then l.queue = Activity.queuePanel(pane, l.away, WHERE_LABEL[view]) end
     end
+    ns.buy.build(paneFor("auction:Buy"))
+    ns.auctions.build(paneFor("auction:Auctions"))
 
     local ban = CreateFrame("Frame", nil, f)
     ban:SetHeight(BAN_H)

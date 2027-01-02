@@ -28,6 +28,8 @@ Bags.lua
 Dock.lua
 Activity.lua
 PlaceList.lua
+Buy.lua
+Auctions.lua
 TopBar.lua
 Drop.lua
 Split.lua

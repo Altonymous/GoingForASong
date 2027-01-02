@@ -1,0 +1,281 @@
+local _, ns = ...
+local Skin, Logic = ns.Skin, ns.Logic
+
+-- Auction: Buy. A search of the auction house through Going Rate, its results in Inventory's rows, and a panel to buy
+-- or bid on the picked one. Away, the search looks over your own items' last seen prices and Buy and Bid wait.
+local Buy = {}
+ns.buy = Buy
+
+local SIDE_W, PANEL_W = 184, 260
+local AT_AH = "At the auction house."
+-- the game's item class numbers
+local CATEGORIES = { { "Weapons", 2 }, { "Armor", 4 }, { "Containers", 1 }, { "Consumables", 0 }, { "Trade Goods", 7 },
+    { "Recipes", 9 }, { "Gems", 3 }, { "Miscellaneous", 15 } }
+
+local function GR() return GoingRate and GoingRate.API end
+local function atAH() return ns.where() == "auction" end
+
+local function iconOf(itemID) return C_Item.GetItemIconByID and C_Item.GetItemIconByID(itemID) or 134400 end
+
+local function greyed(b, on, tip)
+    b.enabled = on
+    b:SetAlpha(on and 1 or 0.45)
+    b.tip = not on and tip or nil
+end
+
+local function tipped(b, label)
+    b:SetScript("OnEnter", function(self)
+        if not self.tip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
+        GameTooltip:AddLine(label, 1, 1, 1)
+        GameTooltip:AddLine(self.tip, 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+function Buy.record(row)
+    local price = row.lowestUnitPrice
+    local rec = { kind = "log", itemID = row.itemId, link = type(row.item) == "string" and row.item or nil, search = row,
+        icon = iconOf(row.itemId), quality = row.quality, name = row.itemName or ("item " .. tostring(row.itemId)),
+        cells = { count = row.quantity and tostring(row.quantity) or "",
+            ah = price and { Logic.money(price), row.seenAt and ("checked " .. row.seenAt) or "" } or "|cff8898a8not in the last scan|r" } }
+    rec.onClick = function(r) Buy.pick(r) end
+    return rec
+end
+
+-- away: your own items matching the words, at the price Going Rate last saw
+local function lookUp(text)
+    local out, seen = {}, {}
+    local api = GR()
+    for _, e in ipairs(ns.entries or {}) do
+        if not seen[e.itemID] and (text == "" or Logic.matches(text, e.name or "", e.categoryName or "")) then
+            seen[e.itemID] = true
+            local look = api and api.GetLatestListings(e.link or e.itemID)
+            local tier = look and look.tiers and look.tiers[1]
+            local age = look and look.observedAt and Logic.ago and Logic.ago(time() - look.observedAt)
+            out[#out + 1] = Buy.record({ itemId = e.itemID, item = e.link or e.itemID, itemName = e.name, quality = e.quality,
+                quantity = look and look.quantity, lowestUnitPrice = tier and tier.unitPrice, seenAt = age })
+        end
+    end
+    return out
+end
+
+function Buy.search(categoryId)
+    local text = Buy.box and Buy.box:GetText() or ""
+    Buy.category = categoryId
+    Buy.results, Buy.picked = {}, nil
+    Buy.paintPanel()
+    if not atAH() then
+        Buy.results = lookUp(text)
+        Buy.status:SetText(#Buy.results .. " of your items, at the last prices seen")
+        return ns.bags.update()
+    end
+    local query = { text = text }
+    if categoryId then query.categories = { { classId = categoryId } } end
+    Buy.status:SetText("Searching...")
+    local ok, why = GR().Search(query, function(rows, done, message)
+        for _, row in ipairs(rows or {}) do Buy.results[#Buy.results + 1] = Buy.record(row) end
+        if done then Buy.status:SetText(message or (#Buy.results .. " found")) end
+        ns.bags.update()
+    end)
+    if not ok then Buy.status:SetText(why or "The auction house is busy.") end
+    ns.bags.update()
+end
+
+function Buy.pick(rec)
+    Buy.picked, Buy.listings = rec, nil
+    Buy.paintPanel()
+    if not atAH() then return end
+    GR().GetListings(rec.search.item, function(listings, state)
+        if Buy.picked ~= rec then return end
+        Buy.listings = listings or {}
+        Buy.listState = state
+        Buy.paintPanel()
+    end)
+end
+
+-- the total for n of a commodity, cheapest first, and the highest price each it reaches
+function Buy.cost(listings, n)
+    local total, top, left = 0, 0, n
+    for _, l in ipairs(listings or {}) do
+        if left <= 0 then break end
+        local take = math.min(left, (l.quantity or 0) - (l.ownedQuantity or 0))
+        if take > 0 then
+            total, top, left = total + take * l.unitPrice, l.unitPrice, left - take
+        end
+    end
+    return total, top, n - left
+end
+
+local function available(listings)
+    local n = 0
+    for _, l in ipairs(listings or {}) do n = n + (l.quantity or 0) - (l.ownedQuantity or 0) end
+    return n
+end
+
+local function cheapest(listings)
+    for _, l in ipairs(listings or {}) do if not l.isMine then return l end end
+end
+
+function Buy.paintPanel()
+    local p = Buy.panel
+    if not p then return end
+    local rec = Buy.picked
+    local here = atAH()
+    p.name:SetText(rec and rec.name or "Pick a result")
+    local ls = Buy.listings
+    local first = ls and ls[1]
+    local commodity = first and first.kind == "commodity"
+    p.qty:SetShown(commodity and true or false)
+    p.qtyLabel:SetShown(commodity and true or false)
+    local lines = {}
+    if not rec then
+        lines[1] = here and "Search, then pick a result to see its listings." or "Prices as of the last scan. Buy and Bid work at the auction house."
+    elseif not here then
+        lines[1] = rec.search.lowestUnitPrice and ("Last seen at " .. Logic.money(rec.search.lowestUnitPrice) .. " each.") or "Not seen in a scan yet."
+    elseif not ls then
+        lines[1] = "Reading its listings..."
+    elseif #ls == 0 then
+        lines[1] = "Nobody sells it now."
+    end
+    local buyOn, bidOn = false, false
+    if here and commodity then
+        p.qty:SetRange(1, math.max(1, available(ls)))
+        local n = p.qty.GetValue()
+        local total, top, got = Buy.cost(ls, n)
+        lines[#lines + 1] = "Price each, lowest first: " .. Logic.money(first.unitPrice) .. (top ~= first.unitPrice and (", then up to " .. Logic.money(top)) or "")
+        lines[#lines + 1] = "Total for " .. got .. ": " .. Logic.money(total)
+        Buy.order = { kind = "commodity", itemId = first.itemId, quantity = got, top = top }
+        buyOn = got > 0
+    elseif here and first then
+        local l = cheapest(ls)
+        if l then
+            lines[#lines + 1] = "Cheapest: " .. (l.buyoutAmount and Logic.money(l.buyoutAmount) or "bids only")
+            lines[#lines + 1] = "Current bid: " .. (l.bidAmount and l.bidAmount > 0 and Logic.money(l.bidAmount) or "no bids")
+                .. ", lowest bid " .. Logic.money(l.minBid or 0)
+            Buy.order = { kind = "item", auctionId = l.auctionId, minBid = l.minBid or 0 }
+            buyOn = l.buyoutAmount ~= nil
+            bidOn = true
+            if not p.bid:HasFocus() then p.bid:SetText(tostring(math.ceil((l.minBid or 0) / 10000))) end
+        end
+    end
+    p.info:SetText(table.concat(lines, "\n"))
+    p.bid:SetShown(not commodity)
+    p.bidLabel:SetShown(not commodity)
+    p.bidBtn:SetShown(not commodity)
+    greyed(p.buyBtn, buyOn, not here and AT_AH or nil)
+    greyed(p.bidBtn, bidOn, not here and AT_AH or nil)
+end
+
+function Buy.buyNow()
+    local o = Buy.order
+    if not (o and atAH()) then return end
+    local done = function(ok, message)
+        ns.notice(ok and "Bought." or (message or "The auction house said no."))
+        if Buy.picked then Buy.pick(Buy.picked) end
+    end
+    if o.kind == "commodity" then GR().BuyCommodity(o.itemId, o.quantity, o.top, done)
+    else GR().BuyAuction(o.auctionId, done) end
+end
+
+function Buy.bidNow()
+    local o = Buy.order
+    if not (o and o.kind == "item" and atAH()) then return end
+    local amount = math.floor((tonumber(Buy.panel.bid:GetText()) or 0) * 10000)
+    if amount < o.minBid then return ns.notice("The lowest bid is " .. Logic.money(o.minBid) .. ".") end
+    GR().PlaceBid(o.auctionId, amount, function(ok, message)
+        ns.notice(ok and "Bid placed. If you win, it arrives by mail." or (message or "The auction house said no."))
+        if Buy.picked then Buy.pick(Buy.picked) end
+    end)
+end
+
+function Buy.build(pane)
+    if Buy.frame then return end
+    local side = CreateFrame("Frame", nil, pane)
+    side:SetPoint("TOPLEFT", pane, "TOPLEFT", 8, -8)
+    side:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 8, 8)
+    side:SetWidth(SIDE_W - 16)
+    Buy.frame = side
+    local box = CreateFrame("EditBox", nil, side)
+    box:SetSize(SIDE_W - 16, 24)
+    box:SetPoint("TOPLEFT")
+    box:SetAutoFocus(false)
+    box:SetTextInsets(6, 6, 0, 0)
+    Skin.font(box, 13)
+    box.bg = Skin.tex(box, "BACKGROUND", "field")
+    box.bg:SetAllPoints()
+    Skin.border(box)
+    box:SetScript("OnEnterPressed", function(self) self:ClearFocus(); Buy.search(Buy.category) end)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    Buy.box = box
+    local head = Skin.fs(side, 12, "dim", "LEFT")
+    head:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -10)
+    head:SetText("Categories")
+    Buy.cats = {}
+    local prev = head
+    for i, c in ipairs(CATEGORIES) do
+        local b = Skin.button(side, c[1], SIDE_W - 16, 24, 12)
+        b:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, i == 1 and -6 or -2)
+        b.on = Skin.tex(b, "BORDER", "tabOn")
+        b.on:SetAllPoints()
+        b.on:Hide()
+        b:SetScript("OnClick", function()
+            local same = Buy.category == c[2]
+            for _, o in ipairs(Buy.cats) do o.on:Hide() end
+            if not same then b.on:Show() end
+            Buy.search(not same and c[2] or nil)
+        end)
+        Buy.cats[i] = b
+        prev = b
+    end
+    Buy.status = Skin.fs(side, 11, "dim", "LEFT")
+    Buy.status:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -10)
+    Buy.status:SetPoint("RIGHT", side, "RIGHT", 0, 0)
+    Buy.status:SetText("Type a name and press Enter.")
+
+    Buy.list = ns.PlaceList.new(pane, "gfas:buy", { count = true, ah = true }, PANEL_W, SIDE_W)
+    Buy.list.labels = { count = "Available", ah = "Price each" }
+    Buy.list.source = function() return Buy.results or {} end
+
+    local p = CreateFrame("Frame", nil, pane)
+    p:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -8, -8)
+    p:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -8, 8)
+    p:SetWidth(PANEL_W - 16)
+    p.bg = Skin.tex(p, "BACKGROUND", "bg")
+    p.bg:SetAllPoints()
+    Skin.border(p)
+    p.name = Skin.fs(p, 14, "text", "LEFT")
+    p.name:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -10)
+    p.name:SetPoint("RIGHT", p, "RIGHT", -10, 0)
+    p.name:SetWordWrap(false)
+    p.qtyLabel = Skin.fs(p, 12, "dim", "LEFT")
+    p.qtyLabel:SetPoint("TOPLEFT", p.name, "BOTTOMLEFT", 0, -12)
+    p.qtyLabel:SetText("Quantity")
+    p.qty = Skin.stepper(p, 70, 1, 1, function() Buy.paintPanel() end)
+    p.qty:SetPoint("LEFT", p.qtyLabel, "RIGHT", 10, 0)
+    p.qty:SetValue(1, true)
+    p.info = Skin.fs(p, 12, "text", "LEFT")
+    p.info:SetPoint("TOPLEFT", p.qtyLabel, "BOTTOMLEFT", 0, -12)
+    p.info:SetPoint("RIGHT", p, "RIGHT", -10, 0)
+    p.buyBtn = Skin.button(p, "Buy", PANEL_W - 36, 30, 14)
+    p.buyBtn:SetPoint("TOPLEFT", p.info, "BOTTOMLEFT", 0, -12)
+    p.buyBtn:SetScript("OnClick", function(self) if self.enabled then Buy.buyNow() end end)
+    tipped(p.buyBtn, "Buy")
+    p.bidLabel = Skin.fs(p, 12, "dim", "LEFT")
+    p.bidLabel:SetPoint("TOPLEFT", p.buyBtn, "BOTTOMLEFT", 0, -14)
+    p.bidLabel:SetText("Or bid, in gold")
+    p.bid = Skin.editBox(p, 80, 7, 22)
+    p.bid:SetNumeric(false)
+    p.bid:SetPoint("LEFT", p.bidLabel, "RIGHT", 10, 0)
+    p.bidBtn = Skin.button(p, "Bid", PANEL_W - 36, 26, 13)
+    p.bidBtn:SetPoint("TOPLEFT", p.bidLabel, "BOTTOMLEFT", 0, -10)
+    p.bidBtn:SetScript("OnClick", function(self) if self.enabled then Buy.bidNow() end end)
+    tipped(p.bidBtn, "Bid")
+    p.note = Skin.fs(p, 11, "dim", "LEFT")
+    p.note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 10, 10)
+    p.note:SetPoint("RIGHT", p, "RIGHT", -10, 0)
+    p.note:SetText("A bid at or over the buyout buys it. If you win, it arrives by mail.")
+    Buy.panel = p
+    Buy.paintPanel()
+end
