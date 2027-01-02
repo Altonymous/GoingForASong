@@ -62,7 +62,6 @@ end
 
 ns.iconButton = iconButton
 
--- Buttons that cannot act on what the window shows stay in place, greyed, so the bar does not jump about.
 function ns.restButton(b, off)
     b:EnableMouse(not off)
     b:SetAlpha(off and 0.35 or 1)
@@ -83,8 +82,6 @@ local function hasKeyring()
     return KEYRING and (C_Container.GetContainerNumSlots(KEYRING) or 0) > 0
 end
 
--- Bag bar: the backpack and the equipped bags. Dropping a bag on a slot equips or swaps it, any other item goes
--- into that bag, and a bag can be dragged out of its slot, as on the game's own bag bar.
 local function bagSlot(bar, i)
     local b = CreateFrame("Button", nil, bar)
     b:SetSize(30, 30)
@@ -159,7 +156,6 @@ end
 local function buildBagBar(anchor)
     local bar = CreateFrame("Frame", nil, bags.frame)
     bar:SetHeight(42)
-    -- Above the window, on its top edge and lined up with the Bags icon, as EllesmereUI hangs its bag popup.
     local function place(self)
         local f = bags.frame
         self:ClearAllPoints()
@@ -201,13 +197,9 @@ local function hasHearth()
     return (count or 0) > 0
 end
 
--- Using an item takes a secure button, and a secure child would stop the window opening in combat, so this one
--- hangs off UIParent over a spot in the top bar. Being pinned to the spot locks the window in combat too, so it
--- is unpinned as well as hidden just before combat (the game will not hearth then anyway) and pinned back after.
 local function makeHearth(top, spot)
     local b = CreateFrame("Button", "GoingForASongHearth", UIParent, "SecureActionButtonTemplate")
     b:SetAllPoints(spot)
-    -- the window is top-level and rises over anything in its own strata when clicked, so this sits one above
     b:SetFrameStrata("DIALOG")
     b:RegisterForClicks("AnyUp", "AnyDown")
     b:SetAttribute("type", "item")
@@ -222,7 +214,6 @@ local function makeHearth(top, spot)
     b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
     b.cd:SetAllPoints(b.icon)
-    -- the game sizes its countdown for 36 px action buttons, which spills off this 30 px icon
     local count = b.cd.GetCountdownFontString and b.cd:GetCountdownFontString()
     if count then
         count:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
@@ -245,8 +236,6 @@ local function makeHearth(top, spot)
     b:Hide()
     bags.hearthBtn = b
 
-    -- a plain stand-in on the window's own spot, so the button does not vanish in combat; not secure, so it
-    -- cannot lock the window
     local ghost = CreateFrame("Frame", nil, spot)
     ghost:SetAllPoints(spot)
     ghost:SetFrameLevel((spot:GetFrameLevel() or 1) + 5)
@@ -265,7 +254,6 @@ local function makeHearth(top, spot)
     swords:SetPoint("CENTER")
     swords:SetTexture("Interface\\CharacterFrame\\UI-StateIcon")
     swords:SetTexCoord(0.5, 1, 0, 0.5)
-    -- drawn twice, the copy added on top, as the game's icon alone is too faint over the dimmed stone
     local glow = ghost:CreateTexture(nil, "OVERLAY", nil, 1)
     glow:SetAllPoints(swords)
     glow:SetTexture(swords:GetTexture())
@@ -310,7 +298,6 @@ local function makeHearth(top, spot)
         w:RegisterEvent(ev)
     end
     w:SetScript("OnEvent", function(_, event)
-        -- fires just before the lockdown, the last moment the button may be hidden or moved
         if event == "PLAYER_REGEN_DISABLED" then
             b:Hide()
             b:ClearAllPoints()
@@ -329,7 +316,6 @@ local function makeHearth(top, spot)
     sync()
 end
 
--- built only once the character carries a Hearthstone, so one without never has a secure button by the window
 function ns.buildHearth(top, spot)
     local function try()
         if bags.hearthBtn or InCombatLockdown() or not hasHearth() then
@@ -388,9 +374,6 @@ function ns.buildTopBar(top, search)
     bags.bagBtn, bags.bagBar = bagBtn, bar
     place(bagBtn)
 
-    -- the icons right of this act on the bags; those left of it go somewhere else
-    -- a frame, not a bare texture: the Hearthstone is a protected button anchored along this chain, and
-    -- protected frames cannot hang off a region
     local function divider()
         local d = CreateFrame("Frame", nil, top)
         d:SetSize(1, ICON)

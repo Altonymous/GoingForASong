@@ -1,8 +1,6 @@
 local _, ns = ...
 local Skin = ns.Skin
 
--- Every character's bags and bank, and every guild bank, come from Syndicator, which saves their slots as each
--- character plays; this addon keeps no copies of its own.
 local function synd()
     local api = _G.Syndicator and _G.Syndicator.API
     return api and api.GetAllCharacters and api.GetByCharacterFullName and api or nil
@@ -11,7 +9,6 @@ ns.hasSyndicator = function()
     return synd() ~= nil
 end
 
--- Bags of an alt get bag numbers no real container has, so a lookup of a live slot finds nothing.
 local FAKE_BAG = 1000
 
 local function classColored(name, class)
@@ -62,7 +59,6 @@ local function guildData(key)
     return api and api.GetByGuildFullName and key and api.GetByGuildFullName(key) or nil
 end
 
--- every guild bank Syndicator has seen but your own, which is the window's own entry
 local function otherGuilds()
     local out = {}
     local api = synd()
@@ -158,8 +154,6 @@ local function fromSlots(bags)
     return out, free, total
 end
 
--- Returns the items, free slots and total slots Syndicator last saw, or nil when it knows nothing of them.
--- A nil key is your own character, or your own guild for the guild bank.
 function ns.characterItems(key, kind)
     if kind == "guild" then
         local g = guildData(key or myGuildKey())
@@ -180,7 +174,6 @@ function ns.characterItems(key, kind)
     return fromSlots(containers(c, kind))
 end
 
--- Syndicator keeps no time of a visit, so the time alone is saved here, account-wide, by its Syndicator key.
 local function visits(kind)
     if not SaibaSelloutDB then
         return {}
@@ -215,7 +208,6 @@ function ns.characterMoney(key, kind)
     return c and c.money or nil
 end
 
--- A small list of characters under the icon; the game's dropdown menus taint secure frames when opened from here.
 local menu
 local function row(i)
     local b = menu.rows[i]

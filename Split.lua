@@ -2,7 +2,6 @@ local _, ns = ...
 local BagLogic, Skin = ns.BagLogic, ns.Skin
 local bags = ns.bags
 
--- One move per server round trip: issue it, wait for the stack to settle at the expected count, repeat.
 local STEP, GIVE_UP = 0.05, 2
 
 local dialog, job
@@ -11,7 +10,6 @@ local function info(bag, slot)
     return C_Container.GetContainerItemInfo(bag, slot)
 end
 
--- the item's stacks are listed under it, so the new piece can be seen
 local function openStacks(e)
     bags.openStacks = bags.openStacks or {}
     bags.openStacks[BagLogic.stackKey(e)] = true
@@ -44,7 +42,6 @@ local function waiting(i)
     job.pending = nil
 end
 
--- A piece bigger than any one stack: the biggest is filled up from the others.
 local function stepGather()
     local i = info(job.bag, job.slot)
     if not i or i.itemID ~= job.itemID then
@@ -298,7 +295,6 @@ local function build()
     return d
 end
 
--- Its OnHide replays held keys through RunBinding, so the game's popup is left alone while a key is down.
 local function gamePopup(owner)
     local ssf = StackSplitFrame
     if not ssf or not ssf:IsShown() or ssf.owner ~= owner then

@@ -17,7 +17,6 @@ local function lockedGearSlot()
     end
 end
 
--- Picking an item up locks the bag slot it came from, so a locked slot holding the cursor's item means the bags.
 local function fromBags(itemID)
     for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
         for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
@@ -44,7 +43,6 @@ local function bankSpace()
     return list
 end
 
--- Picking an item up locks its slot, so a locked bank slot holding the cursor's item means the bank.
 local function fromBank(itemID)
     for _, bag in ipairs(ns.bankBags()) do
         for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
@@ -57,7 +55,6 @@ local function fromBank(itemID)
     return false
 end
 
--- One "Drop here" box per window: it puts what the cursor holds in that window's first free slot.
 local function dropBox(w, space, where, target)
     local box
     local function put()
@@ -113,7 +110,6 @@ local function dropBox(w, space, where, target)
         w.dropWin = box
         return box
     end
-    -- Pinned to its window: right-click would drop what the cursor holds, so it cannot be dragged away.
     local function anchor(b)
         b:ClearAllPoints()
         b:SetPoint("BOTTOMRIGHT", w.frame, "BOTTOMRIGHT", -40, 60)

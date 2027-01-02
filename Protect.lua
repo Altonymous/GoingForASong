@@ -12,7 +12,6 @@ local function isProtected(itemID)
     return itemID and ns.db().ignore[itemID] ~= nil
 end
 
--- What a plain click on a protected item would do to it here, or nil.
 local function threat()
     local where = ns.where()
     if where == "vendor" or where == "auction" then
@@ -38,13 +37,10 @@ local function threat()
     end
 end
 
--- how many of a partly protected row's item are held back, by guard
 local partOf = setmetatable({}, { __mode = "k" })
 
--- A right-click at Send Mail attaches what is above the protected amount at once, and asks before it takes protected ones.
 local function mailProtected(r, g)
     local e = r.rec.e
-    -- the drawn row can be behind the bags (part of it already went into this mail), so the bags are read again
     ns.scan()
     local whole = ns.stackedRow(e)
     local held, keep = whole.count, partOf[g]
@@ -63,8 +59,6 @@ local function mailProtected(r, g)
     end)
 end
 
--- A plain button of our own over the row's item button takes its clicks and drags while a click would lose the
--- item, so the game's secure button is never touched.
 local function guardFor(r)
     if r.guard then
         return r.guard
@@ -73,7 +67,6 @@ local function guardFor(r)
     g:SetFrameLevel((r:GetFrameLevel() or 1) + 20)
     g:RegisterForClicks("AnyUp")
     g:RegisterForDrag("LeftButton")
-    -- the game sells a whole stack on right-click, so a partly protected item sells only what is above its amount
     local function sellsSome()
         local e = r.rec and r.rec.e
         if not (e and partOf[g] and ns.where() == "vendor") then
@@ -94,7 +87,6 @@ local function guardFor(r)
         if button == "RightButton" and threat() == "mailed" and ns.attachToMail then
             return mailProtected(r, g)
         end
-        -- a right-click that would sell or post asks first, the same as the row's Vendor or Auction button
         local act = ({ vendor = "vendor", auction = "auction" })[ns.where()]
         if act and button == "RightButton" and ns.onProtectedClick then
             return ns.onProtectedClick(r, act)
@@ -107,7 +99,6 @@ local function guardFor(r)
             ns.alert("Protected")
         end
     end)
-    -- the guard hides the game's sell cursor, so it is shown again where a right-click still sells some
     g:SetScript("OnEnter", function()
         r:GetScript("OnEnter")(r)
         local e = sellsSome() and r.rec.e
@@ -129,7 +120,6 @@ local function guardFor(r)
     return g
 end
 
--- part: how many of a partly protected item are held back; the whole item is guarded then too
 function ns.placeGuard(r, x, protected, part)
     if not (protected or part) or not threat() then
         if r.guard then
@@ -151,7 +141,6 @@ local function redraw()
     end
 end
 
--- Blizzard's delete dialog hides itself once the cursor is empty.
 local function onDelete()
     local kind, itemID, link = GetCursorInfo()
     if kind ~= "item" or not isProtected(itemID) then
@@ -161,7 +150,6 @@ local function onDelete()
     ns.alert("Protected")
 end
 
--- a grey protected only by an amount counts too: Sell All Junk sells the whole stack, kept ones and all
 local function protectedGreys()
     local links, named = {}, {}
     local keep = ns.db().keep or {}
@@ -180,9 +168,6 @@ local function protectedGreys()
     return links
 end
 
--- The game's Sell All Junk sells every grey on the server and cannot be stopped once clicked, so while a protected
--- grey is in the bags its button is greyed out; Going for a Song's own Sell All Junk still sells the rest. The game
--- turns the button back on whenever it redraws the merchant, so it is turned off again after each.
 local junkHeld = {}
 local junkHooked = false
 
@@ -209,7 +194,6 @@ local function hookJunkButton()
         return
     end
     junkHooked = true
-    -- a disabled button sends no OnEnter unless asked, and the tooltip is there to say why it is disabled
     if b.SetMotionScriptsWhileDisabled then
         b:SetMotionScriptsWhileDisabled(true)
     end
@@ -248,7 +232,6 @@ end
 
 ns.holdJunkButton = holdJunkButton
 
--- Reached only if the button was pressed anyway; the protected greys it sells are named.
 local function onSellAllJunk()
     for _, link in ipairs(protectedGreys()) do
         ns.alert(("Sell All Junk sells %s even though it is protected."):format(link))
@@ -271,7 +254,6 @@ for _, ev in ipairs({
 }) do
     pcall(watch.RegisterEvent, watch, ev)
 end
--- the Send tab can open without any event, so the guards follow its window
 local sendHooked = false
 local function hookSend()
     if sendHooked or not (SendMailFrame and SendMailFrame.HookScript) then
@@ -302,7 +284,6 @@ watch:SetScript("OnEvent", function(_, event)
     if event == "MAIL_SHOW" then
         hookSend()
     end
-    -- the windows show a moment after their events
     C_Timer.After(0, redraw)
 end)
 if EventRegistry and EventRegistry.RegisterCallback then
@@ -367,7 +348,6 @@ local function confirmBox()
     return f
 end
 
--- Asks before an action reaches protected ones; onYes(removeProtection) runs on Yes.
 function ns.confirmProtected(e, act, ctx, onYes)
     local f = confirmBox()
     local held = ctx.held or e.count or 1

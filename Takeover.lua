@@ -1,9 +1,5 @@
 local _, ns = ...
 
--- While EllesmereUI Bags runs, this window rides along with its frame, which opens from keys, merchants and
--- mail alike. Without it, this window is the bags: the game's bag frames are parked and its bag calls open
--- this one.
-
 local function account()
     return SaibaSelloutDB
 end
@@ -24,7 +20,6 @@ end
 
 local KEYRING = Enum and Enum.BagIndex and Enum.BagIndex.Keyring
 
--- Reparented, never hidden by hand: writing Show or Hide onto Blizzard's frames taints them.
 local parked = CreateFrame("Frame")
 parked:Hide()
 parked:SetAllPoints(UIParent)
@@ -45,7 +40,6 @@ local function takeOver()
     parkBlizzard()
     local lastToggle
     local function toggle()
-        -- one key press can reach ToggleAllBags and ToggleBackpack in the same frame
         if lastToggle == GetTime() then
             return
         end
@@ -59,8 +53,6 @@ local function takeOver()
             toggle()
         end
     end)
-    -- The window that opened the bags (merchant, mailbox, bank) closes them again; a close naming no window
-    -- counts as the opener's once the opener is gone, as MailFrame_Hide passes none.
     local opener
     hooksecurefunc("OpenAllBags", function(frame)
         local f = _G.GoingForASongBags

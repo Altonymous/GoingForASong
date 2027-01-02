@@ -4,8 +4,6 @@ local bank = ns.bank
 
 local FOOT_H = 30
 
--- The character bank's containers: WoW Forever numbers them as bank tabs, the base bank and its bag slots;
--- an older client has the bank itself and its bag slots.
 function ns.bankBags()
     local out, idx = {}, Enum and Enum.BagIndex
     if not idx then
@@ -52,8 +50,6 @@ local function sortBank()
     end
 end
 
--- WoW Forever's character bank tabs are bag slots: a bought tab holds nothing until a bag goes in it. They sit
--- in one holder container, slot 1 the bank itself, bag slots from 2.
 local function holder()
     return Enum and Enum.BagIndex and Enum.BagIndex.Characterbanktab
 end
@@ -129,8 +125,6 @@ local function bagSlot(bar, i)
     return b
 end
 
--- Buying a bag slot buys the next bank tab, which only the game's own purchase button may do; one is laid over
--- every slot not bought yet, and each buys the next one in line through the game's confirmation.
 local function buyButton(bar, i)
     bar.buys[i] = bar.buys[i] or false
     if bar.buys[i] then
@@ -285,8 +279,6 @@ function ns.buildBankFoot(foot, w)
     w.depositBtn = b
 end
 
--- Blizzard's bank frame is moved under a hidden parent, never hidden: hiding it closes the bank, and
--- scripts written onto it taint its secure buttons.
 local parked = CreateFrame("Frame")
 parked:Hide()
 
@@ -299,7 +291,6 @@ function ns.bankClosedByWindow()
     if closing or not ns.bankOpen then
         return
     end
-    -- closing just this window leaves the bags as they are
     bank.openedBags = nil
     if C_Bank and C_Bank.CloseBankFrame then
         C_Bank.CloseBankFrame()
@@ -321,13 +312,11 @@ f:SetScript("OnEvent", function(_, event)
             BankFrame:SetParent(parked)
         end
     elseif event == "BANKFRAME_OPENED" then
-        -- Core sets this too, but the window must not read the bank as away if this handler runs first
         ns.bankOpen, ns.openedAt.bank = true, GetTime()
         bank.viewing = nil
         if BankFrame then
             BankFrame:SetParent(parked)
         end
-        -- a parked bank frame never runs its OnShow, which is what opened the bags with it
         local bagsFrame = ns.bags.frame
         bank.openedBags = not (bagsFrame and bagsFrame:IsShown())
         if bank.openedBags then
@@ -335,7 +324,6 @@ f:SetScript("OnEvent", function(_, event)
         end
         bank.setShown(true)
         ns.noteVisit("bank")
-        -- bank items arrive a moment after the bank opens
         C_Timer.After(0.2, function()
             if bank.frame:IsShown() then
                 bank.update()

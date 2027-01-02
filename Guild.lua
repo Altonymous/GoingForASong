@@ -3,7 +3,6 @@ local Skin, Logic = ns.Skin, ns.Logic
 local guild = ns.guild
 
 local SLOTS = 98
--- Guild slots get bag numbers no container has, so lookups of live bag slots find nothing for them.
 local GUILD_BAG = 2000
 
 local function numTabs()
@@ -37,7 +36,6 @@ end
 
 function ns.readGuild(w)
     w.offline = not ns.guildOpen
-    -- away from the guild bank, as Syndicator last saw it
     if w.offline then
         local items, free, total = ns.characterItems(nil, "guild")
         w.known = items ~= nil
@@ -86,7 +84,6 @@ function ns.readGuild(w)
     return out, free, total
 end
 
--- the tab a drop or deposit goes to: the one picked, else the first that takes deposits and has room
 local function firstFree(t)
     for slot = 1, SLOTS do
         if not GetGuildBankItemLink(t, slot) then
@@ -113,7 +110,6 @@ function ns.guildDropTarget()
     end
 end
 
--- Moving an item needs its tab to be the guild bank's current one.
 local function onTab(t)
     if GetCurrentGuildBankTab and GetCurrentGuildBankTab() ~= t and SetCurrentGuildBankTab then
         SetCurrentGuildBankTab(t)
@@ -147,7 +143,6 @@ function ns.guildRowClick(row, button)
     if not e then
         return
     end
-    -- the first stack the game has not locked, so repeated clicks take every stack
     local st = e
     for _, s in ipairs(e.stacks or { e }) do
         local _, _, locked = GetGuildBankItemInfo(s.tab, s.slot)
@@ -497,7 +492,6 @@ function ns.drawGuildFoot(w)
     local canCash = CanWithdrawGuildBankMoney and CanWithdrawGuildBankMoney()
     local held = GetGuildBankMoney and GetGuildBankMoney() or 0
     if cash and canCash then
-        -- no limit (the guild master's) comes back as -1 or as the largest 64-bit number
         local unlimited = cash < 0 or cash >= 2 ^ 53
         if unlimited then
             parts[#parts + 1] = "No Limit"
@@ -514,9 +508,6 @@ function ns.drawGuildFoot(w)
     ns.restButton(w.withdrawBtn, not canCash or held == 0)
 end
 
--- The game's guild bank frame stays shown, only invisible and too small to click: it loads as the vault opens,
--- and hiding or reparenting it then ends the visit and starts a broken one that never closes when you walk away.
--- /gfas debug gameguild leaves the guild bank to the game's own frame until the next reload, to compare with it.
 local gameOnly = false
 local hooked = false
 local function conceal()
@@ -548,7 +539,6 @@ end
 
 local closing, closed
 local GUILD_BANKER = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.GuildBanker
--- the interaction type the guild bank opened with, in case this client numbers it its own way
 local openedAs
 
 function ns.guildClosedByWindow()
@@ -562,9 +552,7 @@ function ns.guildClosedByWindow()
     if _G.CloseGuildBankFrame then
         _G.CloseGuildBankFrame()
     end
-    -- closing just this window leaves the bags as they are
     guild.openedBags = nil
-    -- the window is gone either way; waiting for the game's event left the visit counted as open
     closed()
 end
 
@@ -585,7 +573,6 @@ local function queryAll()
     end
 end
 
--- what the guild bank's events did, for /gfas debug guild
 local trace = {}
 local function note(event, arg)
     local talk = C_PlayerInteractionManager and C_PlayerInteractionManager.IsInteractingWithNpcOfType
