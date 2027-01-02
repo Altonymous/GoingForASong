@@ -27,6 +27,7 @@ SidePanel.lua
 Bags.lua
 Dock.lua
 Activity.lua
+PlaceList.lua
 TopBar.lua
 Drop.lua
 Split.lua

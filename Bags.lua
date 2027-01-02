@@ -178,6 +178,16 @@ local function colW(col, all)
 end
 bags.colW = colW
 
+-- The Activity panel's place lists are drawn with Inventory's own rows; while one draws, drawTarget is that list.
+local drawTarget
+local function areaNow() return drawTarget and drawTarget.area or state().area end
+local function colShown(col)
+    if not drawTarget then return colW(col) end
+    if not drawTarget.cols[col[1]] then return 0 end
+    local saved = resizable(col) and state().colWidths and state().colWidths[col[1]]
+    return saved or col[3]
+end
+
 function bags.readBank()
     bags.offline = ns.where() ~= "bank"
     -- away from the banker, the bank as Syndicator last saw it
@@ -593,7 +603,8 @@ function bags.addSlots()
 end
 
 local function makeRow(i)
-    local r = CreateFrame("Button", nil, bags.list)
+    local r = CreateFrame("Button", nil, drawTarget and drawTarget.list or bags.list)
+    r.target = drawTarget or false
     r:RegisterForClicks("AnyUp")
     r:EnableMouseWheel(true)
     r.bg = Skin.tex(r, "BACKGROUND", (i % 2 == 0) and "rowA" or "rowB")
@@ -665,7 +676,9 @@ local function makeRow(i)
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    r:SetScript("OnMouseWheel", function(_, delta) bags.scroll(-delta) end)
+    r:SetScript("OnMouseWheel", function(self, delta)
+        if self.target then self.target.scroll(-delta) else bags.scroll(-delta) end
+    end)
     r.slot, r.guard, r.fold, r.hdrArrow = false, false, false, false
     -- the tooltip's owner is the row itself when the name is hovered
     rowOfButton[r] = r
@@ -756,7 +769,7 @@ end
 
 local function layoutRow(r, y, height, width)
     r:ClearAllPoints()
-    r:SetPoint("TOPLEFT", bags.list, "TOPLEFT", 0, -y)
+    r:SetPoint("TOPLEFT", r.target and r.target.list or bags.list, "TOPLEFT", 0, -y)
     r:SetSize(width, height)
 end
 
@@ -1114,7 +1127,7 @@ local function fillRow(r, rec, width)
     r.title:SetShown(not isItem)
     local ctx = isItem and actionContext(rec.e, rec)
     r.fail:SetShown(isItem and not ctx.protected and ns.failWarn(rec.e) and true or false)
-    local isNext = isItem and not rec.stack and bags.postNextE and state().area == "gfas:auction"
+    local isNext = isItem and not rec.stack and bags.postNextE and areaNow() == "gfas:auction"
         and BagLogic.stackKey(rec.e) == BagLogic.stackKey(bags.postNextE) or false
     r.next:SetShown(isNext)
     r.nextBar:SetShown(isNext)
@@ -1126,7 +1139,7 @@ local function fillRow(r, rec, width)
     local canAct = ns.merchantOpen or ns.ahOpen or SignedSealedDelivered.API.IsMailboxOpen()
     local allKept = isItem and hasActs and canAct and (ctx.protected or (ctx.partProtect or 0) >= (ctx.held or 1))
     -- a pass through protection, said yes to, makes the item this view's to act on until the pass ends
-    local passed = isItem and ctx.override ~= nil and ("gfas:" .. ctx.override) == state().area
+    local passed = isItem and ctx.override ~= nil and ("gfas:" .. ctx.override) == areaNow()
     if passed then allKept = false end
     local fade = (moved or noFit) and 0.35 or allKept and 0.5 or 1
     r.icon:SetAlpha(fade)
@@ -1136,14 +1149,14 @@ local function fillRow(r, rec, width)
     for c = #COLS, 1, -1 do
         local col = COLS[c]
         local cl = r.cells[c]
-        x = x - colW(col)
+        x = x - colShown(col)
         cl.main:ClearAllPoints()
         cl.sub:ClearAllPoints()
-        local hidden = colW(col) == 0
+        local hidden = colShown(col) == 0
         cl.main:SetShown(not hidden)
         cl.sub:SetShown(not hidden)
-        cl.main:SetWidth(math.max(1, colW(col) - 8))
-        cl.sub:SetWidth(math.max(1, colW(col) - 8))
+        cl.main:SetWidth(math.max(1, colShown(col) - 8))
+        cl.sub:SetWidth(math.max(1, colShown(col) - 8))
         if col[1] == "actions" then
             local n = 0
             for _, b in ipairs(r.acts) do
@@ -1243,18 +1256,18 @@ local function fillRow(r, rec, width)
         end
         local label = e.name or (e.link and e.link:match("%[(.-)%]")) or "Loading..."
         local tag = ""
-        if state().area == "gfas:auction" and not rec.stack and bags.skipped and bags.skipped[BagLogic.stackKey(e)] then
+        if areaNow() == "gfas:auction" and not rec.stack and bags.skipped and bags.skipped[BagLogic.stackKey(e)] then
             tag = "  |cff8898a8skipped|r"
         elseif passed then
             tag = "  |cff8898a8pass|r"
-        elseif state().area == "gfas:vendor" and bags.repairStale and bags.repairStale[BagLogic.stackKey(e)] then
+        elseif areaNow() == "gfas:vendor" and bags.repairStale and bags.repairStale[BagLogic.stackKey(e)] then
             tag = "  |cffffe14dprice over " .. (db().opts.repairFreshMins or 15) .. " min old: scan the auction house|r"
         end
         -- nothing spare to act on: the name goes grey as well, as dimming alone is easy to miss
         r.name:SetText((allKept and "|cff8a8a8a" or qualityHex(e.quality)) .. label .. "|r" .. tag)
         paintHeld(r.icon)
         if ns.placeGuard then ns.placeGuard(r, x, ctx.protected, ctx.partProtect) end
-        rec.pick = hasActs and state().area == "gfas:auction" or false
+        rec.pick = hasActs and areaNow() == "gfas:auction" or false
         -- a saved copy's slots are not there to click
         if r.slot and (bags.offline or rec.pick) then
             if not InCombatLockdown() then r.slot:Hide() end
@@ -1328,8 +1341,15 @@ function bags.onRowClick(row, button)
     end
     local e = rec.e
     if hasActs and not rec.stack and button == "MiddleButton" then return bags.toggleProtect(row) end
-    if hasActs and state().area == "gfas:mail" and button == "RightButton" and ns.attachToCurrentMail then
+    local area = row.target and row.target.area or state().area
+    if hasActs and area == "gfas:mail" and button == "RightButton" and ns.attachToCurrentMail then
         return ns.attachToCurrentMail(e)
+    end
+    -- the Activity panel's Auto-Sell list has no action buttons: a click there takes the item off the list
+    if row.target and area == "gfas:autosell" and button == "LeftButton" and not (IsModifiedClick and IsModifiedClick()) then
+        Logic.setAuto(db(), e.itemID, false)
+        bags.update()
+        return
     end
     if hasActs and not rec.stack and IsAltKeyDown and IsAltKeyDown() and not IsControlKeyDown() and not IsShiftKeyDown() then
         return bags.queueRecommended(row, button)
@@ -1609,7 +1629,8 @@ function bags.drawSide()
     -- with the View pick list, its four views leave the rows; the rail keeps them as icons
     function sideArea(key)
         if not newDesign() then return true end
-        if PLACE_AREA[key] then return ns.where() == PLACE_AREA[key] end
+        -- the places are the Activity panel's now, so Inventory stays the bag list there
+        if PLACE_AREA[key] then return false end
         return not picker and VIEW_LIST[key or false] or false
     end
     local items = {}
@@ -1914,27 +1935,68 @@ local function paintHeader()
     if bags.layoutHead then bags.layoutHead() end
 end
 
-function bags.drawList()
-    local list = bags.list
+local function drawRows(list, rows, data, offset)
     local width, height = list:GetWidth(), list:GetHeight()
-    local data = bags.data or {}
-    bags.offset = math.max(0, math.min(bags.offset or 0, math.max(0, #data - 1)))
-    bags.rows = bags.rows or {}
+    offset = math.max(0, math.min(offset or 0, math.max(0, #data - 1)))
     local y, used = 0, 0
-    for i = 1 + bags.offset, #data do
+    for i = 1 + offset, #data do
         local rec = data[i]
         local h = (rec.kind == "item" or rec.kind == "log") and ITEM_H or GROUP_H
         if y + h > height then break end
         used = used + 1
-        local r = bags.rows[used] or makeRow(used)
-        bags.rows[used] = r
+        local r = rows[used] or makeRow(used)
+        rows[used] = r
         layoutRow(r, y, h, width)
         fillRow(r, rec, width)
         r:Show()
         y = y + h
     end
-    for i = used + 1, #bags.rows do bags.rows[i]:Hide() end
+    for i = used + 1, #rows do rows[i]:Hide() end
+    return offset
+end
+
+-- t: a list of the Activity panel ({ list, area, cols, data, scroll, empty }), drawn with Inventory's rows
+function bags.drawInto(t)
+    drawTarget = t
+    t.rows = t.rows or {}
+    local ok, err = pcall(function()
+        t.offset = drawRows(t.list, t.rows, t.data or {}, t.offset)
+        if t.head then
+            -- the titles sit where fillRow puts each column's cells, counted from the right
+            local log = t.area == "gfas:inbox"
+            t.heads = t.heads or {}
+            local x = t.list:GetWidth()
+            for c = #COLS, 1, -1 do
+                local col = COLS[c]
+                local w = log and colW(col, true) or colShown(col)
+                x = x - w
+                local fs = t.heads[c] or Skin.fs(t.head, 12, "dim", "RIGHT")
+                t.heads[c] = fs
+                fs:ClearAllPoints()
+                fs:SetPoint("LEFT", t.head, "LEFT", x, 0)
+                fs:SetWidth(math.max(1, w - 8))
+                fs:SetText(w > 0 and (log and HISTORY_HEAD[col[1]] or col[2]) or "")
+            end
+        end
+    end)
+    drawTarget = nil
+    if not ok then error(err, 0) end
+    if t.empty then t.empty:SetShown(#(t.data or {}) == 0) end
+end
+
+function bags.addTarget(t)
+    bags.targets = bags.targets or {}
+    bags.targets[#bags.targets + 1] = t
+end
+
+function bags.drawList()
+    local data = bags.data or {}
+    bags.rows = bags.rows or {}
+    bags.offset = drawRows(bags.list, bags.rows, data, bags.offset)
     bags.empty:SetShown(#data == 0)
+    for _, t in ipairs(bags.targets or {}) do
+        if t.data and t.list:IsVisible() then bags.drawInto(t) end
+    end
 end
 
 local function netAH(ahUnit) return Logic.netAH(ahUnit, db().opts) end
@@ -2259,6 +2321,46 @@ local function mailDefs(groups)
     return defs
 end
 
+local function sectionOpts()
+    local s = state()
+    return { hideEmpty = true, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending }
+end
+
+local function vendorData(pool, selected, matches)
+    local fresh, stale = {}, {}
+    if CanMerchantRepair and CanMerchantRepair() then
+        fresh, stale = Logic.toRepair(ns.entries or {}, db(), db().opts, ns.ahAge)
+    end
+    local keys = {}
+    bags.repairFresh, bags.repairStale = fresh, {}
+    for _, e in ipairs(fresh) do keys[BagLogic.stackKey(e)] = true end
+    for _, e in ipairs(stale) do keys[BagLogic.stackKey(e)] = true; bags.repairStale[BagLogic.stackKey(e)] = true end
+    return BagLogic.sections(pool, bags.tree, selected, matches, sectionOpts(), vendorDefs(keys))
+end
+
+local function mailData(pool, selected, matches)
+    bags.mailGroups = Logic.mailGroups(db(), bags.mailRows(), bags.mailFree, ns.postCharacter())
+    return BagLogic.sections(pool, bags.tree, selected, matches, sectionOpts(), mailDefs(bags.mailGroups))
+end
+
+-- what an Activity panel list shows: the place's view, whole, whatever Inventory is filtered to
+local function targetData(t, allEntries)
+    local area = t.area
+    if area == "gfas:inbox" then return ns.inboxRows("") end
+    if not BagLogic.find(bags.tree, area) then return {} end
+    local pool = BagLogic.inArea(allEntries, bags.tree, area)
+    if area == "gfas:auction" then return (BagLogic.sections(pool, bags.tree, nil, nil, sectionOpts(), auctionDefs())) end
+    if area == "gfas:vendor" then return vendorData(pool) end
+    if area == "gfas:mail" then return mailData(pool) end
+    local data = BagLogic.rows(pool, bags.tree, nil, nil, sectionOpts())
+    if area == "gfas:autosell" and not bags.offline then
+        local carried = {}
+        for _, e in ipairs(allEntries) do carried[e.itemID] = true end
+        for _, rec in ipairs(BagLogic.ruleRows("auto", db(), carried, "", state().collapsed)) do data[#data + 1] = rec end
+    end
+    return data
+end
+
 -- what can be mailed of an item, one row for all its stacks, above any protected amount
 function bags.mailRows()
     local rows, seen = {}, {}
@@ -2277,7 +2379,7 @@ end
 
 -- Opening the auction house or a merchant takes the window to its view, and closing it goes back to where you were.
 local function placeArea(key, open)
-    if not hasActs then return end
+    if not hasActs or newDesign() then return end
     local s = state()
     if open then
         if s.area ~= key then s.areaBefore = s.area or false end
@@ -2695,6 +2797,7 @@ function bags.update()
     local f = bags.frame
     if not (f and f:IsShown()) then return end
     bags.lastUpdate = time()
+    if hasActs and ns.activity then ns.activity.onUpdate() end
     if hasActs then bags.trackRecent() end
     local entries = bags.read()
     local cats = ns.allCategories and ns.allCategories() or {}
@@ -2761,20 +2864,9 @@ function bags.update()
     elseif s.area == "gfas:auction" then
         bags.data = auctionData
     elseif s.area == "gfas:vendor" then
-        local fresh, stale = {}, {}
-        if CanMerchantRepair and CanMerchantRepair() then
-            fresh, stale = Logic.toRepair(ns.entries or {}, db(), db().opts, ns.ahAge)
-        end
-        local keys = {}
-        bags.repairFresh, bags.repairStale = fresh, {}
-        for _, e in ipairs(fresh) do keys[BagLogic.stackKey(e)] = true end
-        for _, e in ipairs(stale) do keys[BagLogic.stackKey(e)] = true; bags.repairStale[BagLogic.stackKey(e)] = true end
-        bags.data = BagLogic.sections(entries, bags.tree, s.selected, matches,
-            { hideEmpty = true, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending }, vendorDefs(keys))
+        bags.data = vendorData(entries, s.selected, matches)
     elseif s.area == "gfas:mail" then
-        bags.mailGroups = Logic.mailGroups(db(), bags.mailRows(), bags.mailFree, ns.postCharacter())
-        bags.data = BagLogic.sections(entries, bags.tree, s.selected, matches,
-            { hideEmpty = true, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending }, mailDefs(bags.mailGroups))
+        bags.data = mailData(entries, s.selected, matches)
     else
         bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
             { hideEmpty = (act or s.area) and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending })
@@ -2815,6 +2907,9 @@ function bags.update()
     end
     bags.drawSide()
     paintHeader()
+    for _, t in ipairs(bags.targets or {}) do
+        t.data = t.list:IsVisible() and targetData(t, allEntries) or nil
+    end
     bags.drawList()
     bags.drawFoot()
     if hasActs and ns.postPanelInit then
@@ -3545,6 +3640,7 @@ function bags.applyNewDesign(on, gutter)
         end
     end
     if not on and s.area == "gfas:cheapest" then s.area = nil end
+    if on and PLACE_AREA[s.area or ""] then s.area, s.areaBefore = s.areaBefore or nil, nil end
     if bags.topBarNewDesign then bags.topBarNewDesign(on) end
     if bags.historyBtn then
         bags.historyBtn:SetShown(on)

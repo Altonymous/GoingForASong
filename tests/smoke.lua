@@ -26,6 +26,13 @@ function Frame.Show(self) self.shown = true; if rawget(self, "scripts").OnShow t
 function Frame.Hide(self) self.shown = false; if rawget(self, "scripts").OnHide then self.scripts.OnHide(self) end end
 function Frame.SetShown(self, s) if s then self:Show() else self:Hide() end end
 function Frame.IsShown(self) return rawget(self, "shown") and true or false end
+-- a frame the game makes is shown until hidden, so one never shown or hidden counts as shown here
+function Frame.IsVisible(self)
+    if rawget(self, "shown") == false then return false end
+    local p = rawget(self, "parent")
+    if p == nil or p == UIParent then return true end
+    return Frame.IsVisible(p)
+end
 function Frame.SetScript(self, name, fn) self.scripts[name] = fn end
 function Frame.GetScript(self, name) return self.scripts[name] end
 function Frame.HookScript(self, name, fn)
@@ -409,7 +416,7 @@ TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) tipHooks[kind] 
 Enum = Enum or {}
 Enum.TooltipDataType = { Item = 0 }
 Enum.TooltipDataLineType = { SellPrice = 11 }
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "SidePanel.lua", "Bags.lua", "Dock.lua", "Activity.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua", "Crafting.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "SidePanel.lua", "Bags.lua", "Dock.lua", "Activity.lua", "PlaceList.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua", "Crafting.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -3429,6 +3436,14 @@ do
         check(not h:IsShown(), "turning the new design on hides the Make room button at once, with no reload")
         B.update()
         check(not h:IsShown() and A.button:IsShown(), "and it stays hidden on every repaint, leaving only the Activity button")
+        local auto = A.LISTS["vendor:Auto-Sell"].t
+        A.state().open, A.state().view, A.state().sections.vendor = true, "vendor", "Auto-Sell"
+        A.sync()
+        B.update()
+        check(auto.frame:IsVisible() and auto.data ~= nil and not A.LISTS["vendor:Sell"].t.frame:IsShown(),
+            "away, the Auto-Sell list still shows, and Vendor: Sell waits for a vendor")
+        A.state().open = false
+        A.sync()
         ns.where = whereWas
         if not shownWas then f:Hide() end
     end
@@ -3472,18 +3487,27 @@ do
         local whereWas, shownWas = ns.where, f:IsShown()
         f:Show()
         ns.where = function() return "vendor" end
-        B.paintBuyback()
+        B.update()
         local bb = B.buybackPanel
         local s2 = A.state()
-        check(bb:IsShown() and s2.open and A.frame:IsShown() and s2.view == "vendor" and s2.sections.vendor == "Buyback"
-            and bb.parent.parent == A.body and bb.parent:IsShown() and not A.bodyTitle:IsShown(),
-            "at a vendor, today's Buyback panel opens the Activity panel on Vendor: Buyback, inside it")
-        B.paintBuyback()
-        A.state().sections.vendor = "Sell"
+        local sell = A.LISTS["vendor:Sell"].t
+        check(s2.open and A.autoOpened and A.frame:IsShown() and s2.view == "vendor" and s2.sections.vendor == "Sell"
+            and sell.frame:IsVisible() and not A.bodyTitle:IsShown() and not B.sideButtons[1].name:find("Vendor"),
+            "arriving at a vendor opens the Activity panel on Vendor: Sell, its list drawn there, and Inventory stays the bag list")
+        check(sell.data and #sell.data > 0 and sell.rows[1] and sell.rows[1].target == sell, "the Sell list is drawn with Inventory's own rows")
+        check(bb and bb:IsShown() and bb.parent.parent == A.body and not bb.parent:IsShown(), "today's Buyback panel waits in the Buyback tab")
+        local first
+        for _, r in ipairs(sell.rows) do if r:IsShown() and r.rec and r.rec.kind == "item" then first = first or r end end
+        check(first and first.acts[1]:IsShown() and sell.heads and sell.heads[#sell.heads].text == "Actions",
+            "its rows keep the Actions buttons, under the same column titles")
+        s2.sections.vendor = "Buyback"
         A.paintTabs()
-        check(not bb.parent:IsShown() and A.bodyTitle:IsShown(), "another section hides it, and a repaint at the vendor keeps the section picked")
+        check(bb.parent:IsShown() and not A.bodyTitle:IsShown(), "and shows there when that tab is picked")
+        B.paintBuyback()
+        check(s2.sections.vendor == "Buyback", "a repaint at the vendor keeps the section picked")
         ns.where = function() return nil end
         B.paintBuyback()
+        B.update()
         check(not s2.open and not A.frame:IsShown(), "leaving the vendor closes the panel it opened")
         A.setEnabled(false)
         local a1 = bb.anchors and bb.anchors[1]

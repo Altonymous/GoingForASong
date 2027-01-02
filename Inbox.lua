@@ -312,7 +312,7 @@ end
 
 function ns.paintInboxPanel()
     local bags = ns.bags
-    local show = bags.frame and bags.frame:IsShown() and SSD.IsMailboxOpen() and bags.state().area == "gfas:inbox"
+    local show = bags.frame and bags.frame:IsShown() and SSD.IsMailboxOpen() and (bags.newDesign() or bags.state().area == "gfas:inbox")
     if not show then
         if ns.inboxPanel then ns.inboxPanel:Hide() end
         return

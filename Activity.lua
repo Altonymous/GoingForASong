@@ -20,8 +20,6 @@ Activity.VIEWS = {
 }
 -- what each view will hold, so a look at an early build stage says what is coming
 local COMING = {
-    ["vendor:Sell"] = { 3, "Queued for Vendor and Auto-Sell, Recommended for Vendor, Other Sellable Items, and Repair." },
-    ["vendor:Auto-Sell"] = { 3, "The items that sell by themselves when a vendor opens; add items or take them off." },
     ["auction:Buy"] = { 5, "Search the auction house and buy or bid; away, a price lookup over the last scan." },
     ["auction:Auctions"] = { 5, "Your auctions with time left and an undercut check; cancelling happens at an auctioneer." },
     History = { 7, "What happened here: sales, posts, mail and buybacks, one line per item or amount of gold." },
@@ -32,11 +30,24 @@ local COMING = {
 local WAITING = {
     bank = "Your bank opens here, at a banker or as last seen.",
     guild = "Your guild bank opens here, at the guild vault or as last seen.",
+    ["vendor:Sell"] = "Shows here at a vendor: Repair, Recommended for Vendor and Other Sellable Items.",
     ["vendor:Buyback"] = "Shows here at a vendor: what you sold this visit, to buy back.",
     ["auction:Sell"] = "Shows here at the auction house, for the item picked in Inventory.",
     ["mail:Inbox"] = "Shows here at a mailbox, with Inbox picked in Inventory's sidebar.",
     ["mail:Send"] = "Shows here at a mailbox, with Mail picked in Inventory's sidebar.",
 }
+
+-- each place's list, drawn with Inventory's rows; right is the room its side panel takes
+local LISTS = {
+    ["vendor:Sell"] = { area = "gfas:vendor", at = "vendor", cols = { count = true, vendor = true, profit = true, actions = true } },
+    ["vendor:Auto-Sell"] = { area = "gfas:autosell", cols = { count = true, vendor = true } },
+    ["auction:Sell"] = { area = "gfas:auction", at = "auction", cols = { count = true, ah = true, profit = true }, right = 316 },
+    ["mail:Inbox"] = { area = "gfas:inbox", at = "mail", cols = {}, right = 296 },
+    ["mail:Send"] = { area = "gfas:mail", at = "mail", cols = { count = true, vendor = true }, right = 296 },
+}
+Activity.LISTS = LISTS
+-- arriving at a place opens the panel on that place's view
+local ARRIVE = { vendor = { "vendor", "Sell" }, auction = { "auction", "Sell" }, mail = { "mail", "Inbox" }, bank = { "bank" } }
 
 local byKey = {}
 for _, v in ipairs(Activity.VIEWS) do byKey[v.key] = v end
@@ -240,8 +251,11 @@ local function seat(h, on)
         end
         f:SetParent(pane)
         f:ClearAllPoints()
-        f:SetPoint("TOPLEFT", pane, "TOPLEFT", 8, -8)
-        f:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 8, 8)
+        -- beside a list, the panel sits at the tab's right edge, where the list leaves it room
+        local edge = LISTS[h.key] and "RIGHT" or "LEFT"
+        local x = edge == "RIGHT" and -8 or 8
+        f:SetPoint("TOP" .. edge, pane, "TOP" .. edge, x, -8)
+        f:SetPoint("BOTTOM" .. edge, pane, "BOTTOM" .. edge, x, 8)
     elseif h.win then
         h.win.hostIn(nil)
     else
@@ -265,8 +279,11 @@ local function shownChanged(h)
     if not h.seated or Activity.painting then return end
     local s = Activity.state()
     if now then
-        s.view = h.view
-        if h.section then s.sections[h.view] = h.section end
+        -- at a place the arrival has already picked its view; the guild vault is the one place that has none
+        if not ARRIVE[ns.where() or ""] then
+            s.view = h.view
+            if h.section then s.sections[h.view] = h.section end
+        end
         if not s.open then s.open, Activity.autoOpened = true, true end
         Activity.sync()
     elseif Activity.autoOpened and not anyShown() then
@@ -341,6 +358,13 @@ function Activity.paintTabs()
     Activity.painting = true
     if f:IsShown() then openAway(key) end
     local filled = false
+    local here = ns.where()
+    for k, l in pairs(LISTS) do
+        if l.t then
+            l.t.frame:SetShown(not l.at or here == l.at)
+            if k == key and l.t.frame:IsShown() then filled = true end
+        end
+    end
     for k, p in pairs(panes) do p:SetShown(k == key) end
     for _, h in pairs(hosts) do if h.key == key and h.seated and h.frame:IsShown() then filled = true end end
     Activity.painting = nil
@@ -439,6 +463,10 @@ function Activity.build()
     Activity.bodyNote = Skin.fs(body, 13, "dim", "LEFT")
     Activity.bodyNote:SetPoint("TOPLEFT", Activity.bodyTitle, "BOTTOMLEFT", 0, -6)
     Activity.bodyNote:SetPoint("RIGHT", body, "RIGHT", -12, 0)
+    for key, l in pairs(LISTS) do
+        local view, section = key:match("^(.-):(.+)$")
+        l.t = ns.PlaceList.new(paneFor(keyOf(view, section)), l.area, l.cols, l.right)
+    end
 
     local sizer = CreateFrame("Button", nil, f)
     sizer:SetSize(16, 16)
@@ -537,6 +565,24 @@ function Activity.sync()
     else
         Activity.frame:Hide()
     end
+end
+
+-- Inventory redraws on every arrival and leaving, so this is where the panel follows you to a place and back
+function Activity.onUpdate()
+    if not (Activity.enabled() and Activity.frame) then return end
+    local here = ns.where()
+    if here == Activity.lastPlace then return end
+    Activity.lastPlace = here
+    local s = Activity.state()
+    local go = here and ARRIVE[here]
+    if go then
+        s.view = go[1]
+        if go[2] then s.sections[go[1]] = go[2] end
+        if not s.open then s.open, Activity.autoOpened = true, true end
+    elseif Activity.autoOpened and not anyShown() then
+        s.open, Activity.autoOpened = false, nil
+    end
+    Activity.sync()
 end
 
 function Activity.toggle()
