@@ -11,18 +11,7 @@ local PAD, W = 12, 280
 local SLOTS, SLOT_W = 12, 38
 local POSTAGE = 30
 
-local function panel()
-    if ns.mailPanel then
-        return ns.mailPanel
-    end
-    local bags = ns.bags
-    local p = CreateFrame("Frame", "GoingForASongMailPanel", bags.frame)
-    p:SetWidth(W)
-    Skin.panel(p)
-    Skin.accentLine(p)
-    p.title = Skin.fs(p, 15, "text", "LEFT")
-    p.title:SetPoint("TOPLEFT", PAD, -PAD)
-    p.title:SetText("Send mail")
+local function buildTo(p)
     local toLabel = Skin.fs(p, 12, "dim", "LEFT")
     toLabel:SetPoint("TOPLEFT", p.title, "BOTTOMLEFT", 0, -14)
     toLabel:SetText("To")
@@ -51,56 +40,75 @@ local function panel()
     Skin.border(p.suggest)
     p.suggest.rows = {}
     p.suggest:Hide()
-    p.why = Skin.fs(p, 11, "dim", "LEFT")
-    p.why:SetPoint("TOPLEFT", toLabel, "BOTTOMLEFT", 0, -14)
-    p.why:SetWidth(W - PAD * 2)
-    p.what = Skin.fs(p, 12, "text", "LEFT")
-    p.what:SetPoint("TOPLEFT", p.why, "BOTTOMLEFT", 0, -12)
-    p.what:SetWidth(W - PAD * 2)
-    p.slots = {}
-    for i = 1, SLOTS do
-        local b = CreateFrame("Button", nil, p)
-        b:SetSize(SLOT_W, SLOT_W)
-        b:SetPoint(
-            "TOPLEFT",
-            p.what,
-            "BOTTOMLEFT",
-            ((i - 1) % 6) * (SLOT_W + 4),
-            -10 - math.floor((i - 1) / 6) * (SLOT_W + 4)
-        )
-        b.bg = Skin.tex(b, "BACKGROUND", "field")
-        b.bg:SetAllPoints()
-        Skin.border(b)
-        b.icon = b:CreateTexture(nil, "ARTWORK")
-        b.icon:SetPoint("TOPLEFT", 1, -1)
-        b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
-        b.count = Skin.fs(b, 11, "text", "RIGHT")
-        b.count:SetPoint("BOTTOMRIGHT", -2, 2)
-        b:SetScript("OnClick", function(self)
-            if self.item then
-                ns.takeOutOfMail(self.item)
-            end
-        end)
-        b:SetScript("OnEnter", function(self)
-            if not self.item then
-                return
-            end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            if self.item.link then
-                GameTooltip:SetHyperlink(self.item.link)
-            end
-            GameTooltip:AddLine("Click to take it out of this mail. It stays queued for the next.", 0.6, 0.6, 0.6, true)
-            GameTooltip:Show()
-        end)
-        b:SetScript("OnLeave", function()
-            GameTooltip:Hide()
-        end)
-        p.slots[i] = b
-    end
-    p.more = Skin.fs(p, 11, "dim", "LEFT")
-    p.more:SetPoint("TOPLEFT", p.slots[7], "BOTTOMLEFT", 0, -4)
-    p.postage = Skin.fs(p, 12, "text", "LEFT")
-    p.postage:SetPoint("TOPLEFT", p.more, "BOTTOMLEFT", 0, -8)
+    return toLabel
+end
+
+local function mailSlot(p, i)
+    local b = CreateFrame("Button", nil, p)
+    b:SetSize(SLOT_W, SLOT_W)
+    b:SetPoint(
+        "TOPLEFT",
+        p.what,
+        "BOTTOMLEFT",
+        ((i - 1) % 6) * (SLOT_W + 4),
+        -10 - math.floor((i - 1) / 6) * (SLOT_W + 4)
+    )
+    b.bg = Skin.tex(b, "BACKGROUND", "field")
+    b.bg:SetAllPoints()
+    Skin.border(b)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("TOPLEFT", 1, -1)
+    b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.count = Skin.fs(b, 11, "text", "RIGHT")
+    b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+    b:SetScript("OnClick", function(self)
+        if self.item then
+            ns.takeOutOfMail(self.item)
+        end
+    end)
+    b:SetScript("OnEnter", function(self)
+        if not self.item then
+            return
+        end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if self.item.link then
+            GameTooltip:SetHyperlink(self.item.link)
+        end
+        GameTooltip:AddLine("Click to take it out of this mail. It stays queued for the next.", 0.6, 0.6, 0.6, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    return b
+end
+
+local function coinBox(p, coin, x)
+    local eb = Skin.editBox(p, coin[2], coin[3], 22)
+    eb:SetPoint("TOPLEFT", p.moneyBtn, "BOTTOMLEFT", x, -8)
+    eb:SetScript("OnEnterPressed", function(self)
+        self:ClearFocus()
+    end)
+    eb:SetScript("OnTextChanged", function()
+        ns.paintMailPanel()
+    end)
+    local up = Skin.steps(eb, function(d)
+        local total = math.max(0, math.min(ns.mailCoins(p) + d * coin[4], 999999 * 10000 + 9999))
+        local g, sv, c = Logic.splitCopper(total)
+        for j, n in ipairs({ g, sv, c }) do
+            p.coins[j]:ClearFocus()
+            p.coins[j]:SetText(n > 0 and tostring(n) or "")
+        end
+        ns.paintMailPanel()
+    end)
+    local u = p:CreateTexture(nil, "OVERLAY")
+    u:SetSize(13, 13)
+    u:SetTexture(COIN[coin[1]])
+    u:SetPoint("LEFT", up, "RIGHT", 4, 0)
+    return eb
+end
+
+local function buildMoney(p)
     p.moneyBtn = Skin.button(p, "Send money", 110, 20, 11)
     p.moneyBtn:SetPoint("TOPLEFT", p.postage, "BOTTOMLEFT", 0, -12)
     p.codBtn = Skin.button(p, "COD", 60, 20, 11)
@@ -118,30 +126,12 @@ local function panel()
     p.coins = {}
     local x = 0
     for i, coin in ipairs({ { "g", 60, 6, 10000 }, { "s", 36, 2, 100 }, { "c", 36, 2, 1 } }) do
-        local eb = Skin.editBox(p, coin[2], coin[3], 22)
-        eb:SetPoint("TOPLEFT", p.moneyBtn, "BOTTOMLEFT", x, -8)
-        eb:SetScript("OnEnterPressed", function(self)
-            self:ClearFocus()
-        end)
-        eb:SetScript("OnTextChanged", function()
-            ns.paintMailPanel()
-        end)
-        local up = Skin.steps(eb, function(d)
-            local total = math.max(0, math.min(ns.mailCoins(p) + d * coin[4], 999999 * 10000 + 9999))
-            local g, sv, c = Logic.splitCopper(total)
-            for j, n in ipairs({ g, sv, c }) do
-                p.coins[j]:ClearFocus()
-                p.coins[j]:SetText(n > 0 and tostring(n) or "")
-            end
-            ns.paintMailPanel()
-        end)
-        local u = p:CreateTexture(nil, "OVERLAY")
-        u:SetSize(13, 13)
-        u:SetTexture(COIN[coin[1]])
-        u:SetPoint("LEFT", up, "RIGHT", 4, 0)
-        p.coins[i] = eb
+        p.coins[i] = coinBox(p, coin, x)
         x = x + coin[2] + 16 + 18
     end
+end
+
+local function buildFoot(p)
     p.moneyNote = Skin.fs(p, 11, "dim", "LEFT")
     p.moneyNote:SetPoint("TOPLEFT", p.coins[1], "BOTTOMLEFT", 0, -6)
     p.moneyNote:SetWidth(W - PAD * 2)
@@ -162,6 +152,37 @@ local function panel()
         ns.mailSkip = (ns.mailSkip or 0) + 1
         ns.paintMailPanel()
     end)
+end
+
+local function panel()
+    if ns.mailPanel then
+        return ns.mailPanel
+    end
+    local bags = ns.bags
+    local p = CreateFrame("Frame", "GoingForASongMailPanel", bags.frame)
+    p:SetWidth(W)
+    Skin.panel(p)
+    Skin.accentLine(p)
+    p.title = Skin.fs(p, 15, "text", "LEFT")
+    p.title:SetPoint("TOPLEFT", PAD, -PAD)
+    p.title:SetText("Send mail")
+    local toLabel = buildTo(p)
+    p.why = Skin.fs(p, 11, "dim", "LEFT")
+    p.why:SetPoint("TOPLEFT", toLabel, "BOTTOMLEFT", 0, -14)
+    p.why:SetWidth(W - PAD * 2)
+    p.what = Skin.fs(p, 12, "text", "LEFT")
+    p.what:SetPoint("TOPLEFT", p.why, "BOTTOMLEFT", 0, -12)
+    p.what:SetWidth(W - PAD * 2)
+    p.slots = {}
+    for i = 1, SLOTS do
+        p.slots[i] = mailSlot(p, i)
+    end
+    p.more = Skin.fs(p, 11, "dim", "LEFT")
+    p.more:SetPoint("TOPLEFT", p.slots[7], "BOTTOMLEFT", 0, -4)
+    p.postage = Skin.fs(p, 12, "text", "LEFT")
+    p.postage:SetPoint("TOPLEFT", p.more, "BOTTOMLEFT", 0, -8)
+    buildMoney(p)
+    buildFoot(p)
     p:Hide()
     ns.mailPanel = p
     ns.activity.adopt(p, "mail", "Send")
@@ -262,40 +283,25 @@ local function whyFor(name, forPost, reply)
     return "Picked for these items. Change it here for this mail only."
 end
 
-function ns.paintMailPanel()
-    local bags = ns.bags
-    local show = bags.frame and bags.frame:IsShown() and ns.where() == "mail"
-    if not show then
-        if ns.mailPanel then
-            ns.mailPanel:Hide()
-        end
-        return
+local function paintEmpty(p)
+    for _, b in ipairs(p.slots) do
+        b.item = nil
+        b.icon:SetTexture(nil)
+        b.count:SetText("")
     end
-    local p = panel()
-    p:Show()
-    local g, list, i = current()
-    if not g then
-        for _, b in ipairs(p.slots) do
-            b.item = nil
-            b.icon:SetTexture(nil)
-            b.count:SetText("")
-        end
-        p.more:SetText("")
-        p.title:SetText("Send mail")
-        p.to:SetText("")
-        p.why:SetText("Nothing queued for Mail has someone picked. Mail on an item asks who.")
-        p.what:SetText("")
-        p.postage:SetText("")
-        p.next:SetText("")
-        p.send:SetEnabled(false)
-        p.send:SetAlpha(0.4)
-        p.status:SetText(ns.mailSending and "Sending..." or (p.lastWhy or ""))
-        return
-    end
-    if p.group ~= g.name then
-        p.group = g.name
-        p.to:SetText(g.name)
-    end
+    p.more:SetText("")
+    p.title:SetText("Send mail")
+    p.to:SetText("")
+    p.why:SetText("Nothing queued for Mail has someone picked. Mail on an item asks who.")
+    p.what:SetText("")
+    p.postage:SetText("")
+    p.next:SetText("")
+    p.send:SetEnabled(false)
+    p.send:SetAlpha(0.4)
+    p.status:SetText(ns.mailSending and "Sending..." or (p.lastWhy or ""))
+end
+
+local function plannedSlots(g)
     local stacks, planned = 0, {}
     for _, it in ipairs(g.items) do
         if it.give > 0 then
@@ -305,6 +311,10 @@ function ns.paintMailPanel()
             end
         end
     end
+    return stacks, planned
+end
+
+local function paintSlots(p, planned, stacks)
     for n, b in ipairs(p.slots) do
         local s = planned[n]
         b.item = s
@@ -316,6 +326,9 @@ function ns.paintMailPanel()
                 and ("and " .. (stacks - SLOTS) .. " more in the next mail" .. (stacks > 2 * SLOTS and "s" or ""))
             or ""
     )
+end
+
+local function paintSummary(p, g, list, i, stacks)
     local mails = math.max(1, math.ceil(stacks / 12))
     p.title:SetText("Send mail" .. (#list > 1 and ("  |cff8898a8" .. i .. " of " .. #list .. "|r") or ""))
     p.why:SetText(whyFor(g.name, g.forPost, g.reply))
@@ -341,7 +354,9 @@ function ns.paintMailPanel()
                 and ("Next: " .. after.name .. ", " .. after.count .. (after.count == 1 and " item" or " items"))
             or ""
     )
-    local to = p.to:GetText():gsub("^%s+", ""):gsub("%s+$", "")
+end
+
+local function paintMoney(p, to)
     p.codAllowed = not ns.isOwnCharacter(to)
     if not p.codAllowed then
         p.cod = false
@@ -355,12 +370,43 @@ function ns.paintMailPanel()
                 or "Sent with the mail. COD is off for your own characters."
             )
     )
+end
+
+local function paintSend(p, g, to)
     local cant = ns.cannotGetMail(to)
     local busy = ns.mailSending ~= nil
     local ok = not busy and not cant and g.count > 0
     p.send:SetEnabled(ok)
     p.send:SetAlpha(ok and 1 or 0.4)
     p.status:SetText(cant and ("|cffff6060" .. cant .. "|r") or busy and "Sending..." or (p.lastWhy or ""))
+end
+
+function ns.paintMailPanel()
+    local bags = ns.bags
+    local show = bags.frame and bags.frame:IsShown() and ns.where() == "mail"
+    if not show then
+        if ns.mailPanel then
+            ns.mailPanel:Hide()
+        end
+        return
+    end
+    local p = panel()
+    p:Show()
+    local g, list, i = current()
+    if not g then
+        paintEmpty(p)
+        return
+    end
+    if p.group ~= g.name then
+        p.group = g.name
+        p.to:SetText(g.name)
+    end
+    local stacks, planned = plannedSlots(g)
+    paintSlots(p, planned, stacks)
+    paintSummary(p, g, list, i, stacks)
+    local to = p.to:GetText():gsub("^%s+", ""):gsub("%s+$", "")
+    paintMoney(p, to)
+    paintSend(p, g, to)
 end
 
 function ns.sendMailNow()
@@ -459,6 +505,26 @@ function ns.cannotGetMail(name)
     end
 end
 
+local function addFriends(add)
+    if not (C_FriendList and C_FriendList.GetNumFriends) then
+        return
+    end
+    for i = 1, C_FriendList.GetNumFriends() or 0 do
+        local f = C_FriendList.GetFriendInfoByIndex(i)
+        if f and f.name then
+            add(f.name, "friend")
+        end
+    end
+end
+
+local function addGuild(add)
+    if IsInGuild and IsInGuild() and GetNumGuildMembers then
+        for i = 1, GetNumGuildMembers() or 0 do
+            add((GetGuildRosterInfo(i)), "guild")
+        end
+    end
+end
+
 local function candidates()
     local out, seen = {}, {}
     local function add(name, why)
@@ -481,19 +547,8 @@ local function candidates()
     for _, m in ipairs(SSD.GetSent({}) or {}) do
         add(m.recipientName, "mailed before")
     end
-    if C_FriendList and C_FriendList.GetNumFriends then
-        for i = 1, C_FriendList.GetNumFriends() or 0 do
-            local f = C_FriendList.GetFriendInfoByIndex(i)
-            if f and f.name then
-                add(f.name, "friend")
-            end
-        end
-    end
-    if IsInGuild and IsInGuild() and GetNumGuildMembers then
-        for i = 1, GetNumGuildMembers() or 0 do
-            add((GetGuildRosterInfo(i)), "guild")
-        end
-    end
+    addFriends(add)
+    addGuild(add)
     return out
 end
 
