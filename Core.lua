@@ -158,7 +158,7 @@ local function migrate()
     -- a place's list lives in its Activity tab now, and the single-window layout and its switch are gone
     local placeArea = { ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:inbox"] = true, ["gfas:mail"] = true }
     for _, p in pairs(SaibaSelloutDB.profiles or {}) do
-        if p.opts then p.opts.newDesign = nil end
+        if p.opts then p.opts.newDesign, p.opts.mailOffer = nil, nil end
         local b = p.bags
         if b then
             if placeArea[b.area or ""] then b.area = nil end

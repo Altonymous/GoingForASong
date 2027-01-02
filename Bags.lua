@@ -3570,23 +3570,17 @@ function bags.applyScale()
 end
 
 
--- Inside the Activity panel the window fills its tab: the panel already carries the scale, and the window keeps
--- no spot or size of its own there, so its saved ones are back when the new design is off.
+-- Inside the Activity panel the window fills its tab: the panel already carries the scale and the size
 function bags.hostIn(pane)
     local f = bags.frame
     if not f then return end
     bags.hosted = pane
-    f:SetParent(pane or UIParent)
-    f:SetToplevel(not pane)
-    if bags.sizer then bags.sizer:SetShown(not pane) end
-    if pane then
-        f:SetScale(1)
-        f:ClearAllPoints()
-        f:SetAllPoints(pane)
-    else
-        f:SetFrameStrata("HIGH")
-        place(f)
-    end
+    f:SetParent(pane)
+    f:SetToplevel(false)
+    if bags.sizer then bags.sizer:Hide() end
+    f:SetScale(1)
+    f:ClearAllPoints()
+    f:SetAllPoints(pane)
 end
 
 local SMALL_W = 1860

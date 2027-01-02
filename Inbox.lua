@@ -349,7 +349,7 @@ end)
 -- and hiding or reparenting it would run its OnHide, which closes the mailbox.
 local function gameMailHidden()
     local o = ns.db and ns.db() and ns.db().opts or {}
-    return o.hideGameMail ~= false and o.mailOffer ~= false
+    return o.hideGameMail ~= false
 end
 
 function ns.applyGameMail()

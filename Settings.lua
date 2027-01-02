@@ -49,11 +49,8 @@ local SECTIONS = {
     { title = "Mail", place = "mail", rows = {
         { label = "Auction character", name = "mailTo",
             tip = "The character who posts your auctions. At a mailbox on any other character, what you queued for Auction is ready to mail there. Leave empty for none." },
-        { check = "mailOffer", label = "Open the Mail view when a mailbox opens" },
-        { box = function(o) return o.mailOffer ~= false end, rows = {
-            { check = "hideGameMail", label = "Hide the game's mail window",
-                tip = "The mailbox is used from this window's Mail and Inbox views. Turn off to see the game's own window too." },
-        } },
+        { check = "hideGameMail", label = "Hide the game's mail window",
+            tip = "The mailbox is used from the Activity panel's Mailbox tab. Turn off to see the game's own window too." },
         { check = "shareProfessions", account = true, label = "Share professions with Battle.net friends",
             onChange = function(on) if on and ns.tellFriends then ns.tellFriends() end end,
             tip = "Tells Battle.net friends who use Going for a Song which professions your characters have, so their Mail to can suggest you. What friends share is shown either way." },
