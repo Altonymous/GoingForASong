@@ -27,6 +27,11 @@ Icons.LIST = {
     sendAll = { I .. "INV_Letter_07", "Send All", "Sends every person's mail. Items with no person are skipped." },
     send = { I .. "INV_Letter_06", "Send", "Sends this person's mail only." },
     newMail = { I .. "INV_Letter_05", "New Mail", "Starts a mail to a new person." },
+    choose = {
+        I .. "INV_Misc_GroupNeedMore",
+        "Choose Who Gets It",
+        "Picks one of your characters, or a typed name, for every item in this group.",
+    },
     lists = { I .. "INV_Misc_Book_09", "Lists", "Back to your saved lists and recent searches." },
     newList = { I .. "INV_Inscription_Scroll", "New List", "Starts a list. Name it in place." },
     saveToList = { I .. "INV_Scroll_05", "Save To List", "Adds this search, with its filters, to a list." },

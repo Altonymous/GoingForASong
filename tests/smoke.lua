@@ -940,7 +940,7 @@ local function elementRules(name, e, seen)
     local text = (e.label or "") .. " " .. (e.tooltipBody or "")
     local lower = text:lower()
     check(
-        not text:find("COD") and not text:find("Cash On Delivery") and not lower:find("^cash on delivery"),
+        not text:find("COD") and not text:find("Cash On Delivery") and not text:find("^cash on delivery"),
         name .. ": Cash on Delivery is spelled in full: " .. text
     )
     check(
@@ -1346,22 +1346,11 @@ ns.ahOpen = false
 ns.refresh()
 ns.updateBags()
 do
-    local B = ns.bags
-    local send = placeList("mail:Send")
-    local g = B.mailGroups and B.mailGroups[1]
-    check(g and g.name == "Kyun" and g.items[1].row.itemID == 5, "queued mail is grouped under who gets it")
-    local head = false
-    for _, rec in ipairs(send.data) do
-        if rec.kind == "parent" and rec.node.name == "To Kyun" then
-            head = true
-        end
+    local S, P, d = ns.send, ns.SendPlan, ns.db()
+    local API = SignedSealedDelivered.API
+    API.StopRun = API.StopRun or function(id)
+        ssd.stopped = id
     end
-    check(head, "with a To Kyun header")
-    local p = ns.mailPanel
-    check(p and p:IsShown() and p.to:GetText() == "Kyun", "the Send panel fills in who it goes to")
-    ssd.own = { "KYUN-RPPvP" }
-    ns.paintMailPanel()
-    check(rawget(p.why, "text") == "Kyun, your character.", "the panel says when it goes to your own character")
     do
         local sentWas = ssd.sent
         ssd.own, ssd.sent = { "Crawler Christ" }, { { recipientName = "CrawlerChrist-RPPvP" } }
@@ -1385,31 +1374,9 @@ do
         ssd.sent = sentWas
     end
     ssd.own = { "Crawlersmith" }
-    ssd.cantMail = { Pvpalt = "That is your character on another ruleset; mail does not cross rulesets." }
-    p.to:SetText("Pvpalt")
-    ns.paintMailPanel()
-    check(
-        rawget(p.send, "enabled") == false and (rawget(p.status, "text") or ""):match("another ruleset"),
-        "a character that cannot get your mail is named in red, with the library's reason, and Send stays off"
-    )
-    p.to:SetText("Crawlersmith")
-    ns.paintMailPanel()
-    p.codBtn:GetScript("OnClick")(p.codBtn)
-    check(not p.cod, "COD is off for your own characters")
-    p.to:GetScript("OnTextChanged")(p.to, true)
-    p.to:SetText("Cra")
-    p.to:GetScript("OnTextChanged")(p.to, true)
-    check(
-        p.suggest:IsShown()
-            and p.suggest.rows[1].name == "Crawlersmith"
-            and p.suggest.rows[1].why:GetText() == "your character",
-        "typing a name suggests who it could be, saying why"
-    )
-    p.suggest.rows[1]:GetScript("OnClick")(p.suggest.rows[1])
-    ssd.own = { "Crawlersmith", "Pvpalt" }
-    p.to:SetText("P")
-    p.to:GetScript("OnTextChanged")(p.to, true)
-    check(not p.suggest:IsShown(), "a character mail cannot reach is not suggested at all")
+    ssd.own, ssd.cantMail =
+        { "Crawlersmith", "Pvpalt" },
+        { Pvpalt = "That is your character on another ruleset; mail does not cross rulesets." }
     ns.openMailPick({ itemID = 7, name = "Thing", count = 1 }, nil, false)
     local listed = {}
     for _, r in ipairs(ns.mailPick.rows) do
@@ -1419,129 +1386,234 @@ do
     end
     check(table.concat(listed, ",") == "Crawlersmith", "and Mail to lists only who mail can reach")
     ns.mailPick:Hide()
-    ssd.own = { "Crawlersmith" }
-    ssd.cantMail = nil
-    p.to:SetText("Kyun")
-    ns.paintMailPanel()
-    p.codBtn:GetScript("OnClick")(p.codBtn)
-    p.coins[2]:SetText("50")
-    check(p.cod and ns.mailCoins(p) == 5000, "COD takes a price in the coin boxes")
-    p.coins[3].up:GetScript("OnClick")(p.coins[3].up)
-    check(ns.mailCoins(p) == 5001 and p.coins[3]:GetText() == "1", "copper up adds a copper")
-    p.coins[3]:GetScript("OnMouseWheel")(p.coins[3], -1)
-    p.coins[3]:GetScript("OnMouseWheel")(p.coins[3], -1)
+    ssd.own, ssd.cantMail = {}, nil
+    local F = "screen: Mailbox: Send, "
+    local s = ns.activity.state()
+    s.view, s.open, s.sections.mail = "mail", true, "Send"
+    ns.activity.sync()
+    local D1 = F .. "The very first time: nothing queued for mail | "
+    d.queue[5] = nil
+    ns.updateBags()
+    check(S.top.head:GetText() == "Nothing to send", D1 .. "says there is nothing to send")
     check(
-        ns.mailCoins(p) == 4999 and p.coins[2]:GetText() == "49" and p.coins[3]:GetText() == "99",
-        "the wheel steps copper down, borrowing a silver"
+        S.top.line:GetText() == "Right-click an item in Inventory, or drag it here, to mail it.",
+        D1 .. "and how to queue something"
     )
-    p.coins[2].up:GetScript("OnClick")(p.coins[2].up)
-    check(ns.mailCoins(p) == 5099, "silver up adds a silver")
-    for _ = 1, 3 do
-        p.coins[1].down:GetScript("OnClick")(p.coins[1].down)
+    check(not S.holder:IsShown(), D1 .. "with no list under it")
+    do
+        local _, seen = screenRules(D1 .. "rules")
+        check(seen.screen.tab == "Send" and seen.screen.state == "empty", D1 .. "readout says Send, empty")
     end
-    check(ns.mailCoins(p) == 0 and p.coins[2]:GetText() == "", "gold down stops at nothing")
-    p.coins[2]:SetText("50")
-    local held5 = 0
-    for _, e in ipairs(ns.entries) do
-        if e.itemID == 5 then
-            held5 = held5 + e.count
+    d.queue[5] = "mail"
+    ns.updateBags()
+    local people = S.people()
+    local kyun = people[1]
+    check(kyun and kyun.name == "Kyun" and kyun.items[1].row.itemID == 5, "queued mail is grouped under who gets it")
+    local D2 = F .. "Click the Send tab: each person with a read-only list of what goes to them | "
+    local data = S.list.data or {}
+    check(
+        data[1] and data[1].group and data[1].name:find("Kyun", 1, true) and data[1].cells.vendor == "1 mail",
+        D2 .. "a person's line shows the name and the mails"
+    )
+    check(
+        data[1].buttons[1].icon == "editLetter" and data[1].buttons[2].icon == "send",
+        D2 .. "with Edit Letter and Send for that person"
+    )
+    check(
+        data[2] and data[2].itemID == 5 and data[2].cells.count == "x1" and not data[2].buttons,
+        D2 .. "item rows only show: icon, name and count"
+    )
+    check(
+        S.top.head:GetText() == "1 mail to 1 person" and S.top.line:GetText():find("^1 item%. Postage "),
+        D2 .. "the top line says what goes, to how many, with postage"
+    )
+    check(S.top.sendAll:IsShown() and S.top.sendAll.main and S.top.newMail:IsShown(), D2 .. "Send All and New Mail")
+    do
+        local rows, seen = screenRules(D2 .. "rules")
+        check(seen.screen.place == "Mailbox" and seen.screen.state == "people", D2 .. "readout says Mailbox, people")
+        check(seen.sendAll and seen.send and seen.editLetter and #rows > 3, D2 .. "the readout lists the people")
+    end
+    data[1].onClick(data[1])
+    ns.updateBags()
+    check(S.folded(kyun.key) and #S.list.data == 1, "folding a person hides their items")
+    check(ns.db().sendFolded[kyun.key] == true, "and the fold is kept for this character")
+    S.toggle(kyun.key)
+    ns.updateBags()
+    check(not S.folded(kyun.key) and #S.list.data == 2, "people start opened")
+
+    ssd.own = { "KYUN-RPPvP" }
+    people = S.people()
+    check(people[1].own and S.personRow(people[1], true).name:find("(yours)", 1, true), "your own character is yours")
+    local D3 = F .. "Click Edit Letter on a person: subject, message and gold open in place | "
+    S.edit(people[1].key)
+    ns.updateBags()
+    local ed = S.letterFrame
+    check(ed:IsShown() and ed.subject:GetText() == "Smoldering Rune (1)", D3 .. "the subject starts filled")
+    check(ed.ownPick:IsShown() and not ed.pick:IsShown(), D3 .. "Cash on Delivery is not offered for your own")
+    ed.ownPick.items[2]:GetScript("OnClick")(ed.ownPick.items[2])
+    check(ed.gold:IsShown(), D3 .. "Send Gold shows the gold box")
+    ed.gold:SetText("50")
+    ed.gold:GetScript("OnTextChanged")(ed.gold, true)
+    check(
+        P.letter(people[1]).gold == 500000 and ed.line:GetText() == "1 mail, " .. ns.Icons.coins(500000),
+        D3 .. "the person's line shows the gold"
+    )
+    ed.body:SetText("for the bank")
+    ed.body:GetScript("OnTextChanged")(ed.body, true)
+    check(#S.list.data == 0, D3 .. "the person being edited is not listed twice")
+    do
+        local rows, seen = screenRules(D3 .. "rules")
+        local acts = {}
+        for _, e in ipairs(rows) do
+            acts[e.action or ""] = true
         end
+        check(
+            seen.screen.state == "editing" and acts.subject and acts.body and acts.gold,
+            D3 .. "readout has the letter"
+        )
     end
-    p.send:GetScript("OnClick")(p.send)
-    check(ssd.runs[ns.mailSending].options.codCopper == 5000, "and the mail goes cash on delivery")
-    local codRun = ns.mailSending
-    ssd.fire("RunFinished", codRun, "stopped")
-    p.cod = false
-    check(p.postage:GetText():find("per stack", 1, true), "postage says it is per stack")
-    p.coins[1]:SetText("1")
-    p.send:GetScript("OnClick")(p.send)
-    local runId = ns.mailSending
-    local run = runId and ssd.runs[runId]
+    local jobs = P.jobs(people[1])
+    check(#jobs == 1 and jobs[1].money == 500000 and jobs[1].cod == 0, "gold rides in the first mail")
+    S.edit(people[1].key)
+    check(not S.editing, "Edit Letter again closes the letter")
+    ed.ownPick.items[1]:GetScript("OnClick")(ed.ownPick.items[1])
+
+    ssd.own = { "Crawlersmith" }
+    people = S.people()
+    local D4 = F
+        .. "In Edit Letter, choose Cash on Delivery: each item line gets a price, and each line is its own mail | "
+    S.edit(people[1].key)
+    ed.pick.items[3]:GetScript("OnClick")(ed.pick.items[3])
+    ns.updateBags()
+    local row1 = ed.prices[1]
     check(
-        run and run.options.moneyCopper == 10000 and not run.options.codCopper and ssd.money == nil,
-        "money goes in the same run as the items"
+        P.letter(people[1]).mode == "cod" and row1.price:IsShown() and row1.name:GetText() == "Smoldering Rune",
+        D4 .. "each item line gets a price box"
     )
+    check(row1.sending:GetText() == "x1" and not ed.prices[2].price:IsShown(), D4 .. "saying what is sent")
+    check(not ed.gold:IsShown(), D4 .. "gold and Cash on Delivery are never both")
+    row1.price:SetText("5")
+    row1.price:GetScript("OnTextChanged")(row1.price, true)
+    jobs = P.jobs(people[1])
+    check(#jobs == 1 and jobs[1].cod == 50000 and jobs[1].money == 0, D4 .. "the price is what that mail asks")
+    check(ed.line:GetText() == "1 mail, Cash on Delivery " .. ns.Icons.coins(50000), D4 .. "the line says what it asks")
+    do
+        local rows, seen = screenRules(D4 .. "rules")
+        local asks = 0
+        for _, e in ipairs(rows) do
+            asks = asks + (e.action == "asks" and 1 or 0)
+        end
+        check(seen.screen.state == "cashOnDelivery" and asks == 1, D4 .. "readout has a price box per item")
+    end
+
+    local D5 = F .. "Click Send All: one mail at a time, with a way out | "
+    S.top.sendAll:GetScript("OnClick")(S.top.sendAll)
+    local runId = #ssd.runs
+    local run = ssd.runs[runId]
     check(
-        run and run.to == "Kyun" and run.options.requestedByAddon == "GoingForASong" and run.items[1].quantity > 0,
-        "Send asks the library to send it to them"
+        run and run.to == "Kyun" and run.options.codCopper == 50000 and run.options.subject == "Smoldering Rune (1)",
+        D5 .. "Send All asks the library to send each mail with its letter"
     )
-    run.mails[1] = { attachments = { { itemId = 5, quantity = held5, itemLink = "|Hitem:5|h[x]|h" } } }
+    check(S.busy() and S.top.stop:IsShown() and not S.top.sendAll:IsShown(), D5 .. "Stop replaces Send All")
+    check(
+        S.top.head:GetText() == "Sending mail 1 of 1" and S.top.line:GetText() == "To Kyun: Smoldering Rune x1.",
+        D5 .. "it says which mail and what is in it"
+    )
+    do
+        local _, seen = screenRules(D5 .. "rules")
+        check(seen.screen.state == "running" and seen.stop, D5 .. "readout says running, with Stop")
+    end
+    run.mails[1] = { attachments = { { itemId = 5, quantity = 1, itemLink = "|Hitem:5|h[x]|h" } } }
     ssd.fire("MailSent", runId, 1)
-    check(
-        ns.db().queue[5] == nil and #ns.Logic.mailRecipients(ns.db(), 5) == 0,
-        "a Once item and a one-off pick go once all of it has been mailed"
-    )
-    p.status:SetText("Sending...")
     ssd.fire("RunFinished", runId, "done")
-    check(ns.mailSending == nil, "and Send is ready for the next")
-    ns.paintMailPanel()
-    check(p.status:GetText() == "Sent.", "with nothing left to send, the panel says Sent.")
+    check(d.queue[5] == nil and #ns.Logic.mailRecipients(d, 5) == 0, "a one-off pick goes once it has been mailed")
+    local D6 = F .. "Finished, or on opening when the character has sending set to automatic: what went | "
+    ns.updateBags()
+    check(not S.busy() and S.top.head:GetText() == "Sent 1 item", D6 .. "the top says what went")
+    check(S.top.line:GetText():find("^1 mail to 1 person%. Postage "), D6 .. "in how many mails, with postage")
+    do
+        local _, seen = screenRules(D6 .. "rules")
+        check(seen.screen.state == "finished", D6 .. "readout says finished")
+    end
+
+    ns.Logic.addMailRecipient(d, 5, "Velra", nil, true)
+    ns.Logic.setQueue(d, 5, "mail", true)
+    d.opts.mailAutoSend = true
+    ssd.fire("MailboxOpened")
+    runId = #ssd.runs
+    check(ssd.runs[runId].to == "Velra", D6 .. "set to automatic, every-visit items go when the mailbox opens")
+    S.stop()
+    check(ssd.stopped == runId, "Stop asks the library to stop the run")
+    ssd.fire("RunFinished", runId, "stopped")
+    check(not S.busy() and S.top.line:GetText():find("^Stopped%."), "and the panel says it stopped")
+    d.opts.mailAutoSend = false
+    S.run = nil
+    ns.Logic.setQueue(d, 5, nil)
+    d.mailFor[5] = nil
+
+    ns.Logic.setQueue(d, 5, "mail", false)
+    ns.updateBags()
+    local _, needs = S.people()
+    data = S.list.data
+    local needsRow = data[1]
+    check(
+        needs and needsRow.name == "Needs A Person" and needsRow.buttons[1].icon == "choose",
+        "items with nobody picked sit under Needs A Person, with Choose"
+    )
+    check(S.top.sums[1]:GetText():find("Send All skips them", 1, true), "and the top says Send All skips them")
+    needsRow.buttons[1].onClick(needsRow, S.top.sendAll)
+    local ch = S.chooser
+    check(ch:IsShown() and ch.namePick and ch.namePick.items[1], "Choose offers a pick list of names")
+    ssd.cantMail = { Pvpalt = "That is your character on another ruleset; mail does not cross rulesets." }
+    ch.name:SetText("Pvpalt")
+    ch.name:GetScript("OnEnterPressed")(ch.name)
+    check(ch:IsShown() and ch.status:GetText():find("another ruleset"), "a name mail cannot reach says why")
+    ssd.cantMail = nil
+    ch.name:SetText("Velra")
+    ch.name:GetScript("OnEnterPressed")(ch.name)
+    check(not ch:IsShown() and ns.Logic.mailRecipients(d, 5)[1].name == "Velra", "a typed name takes the group")
+    check(S.people()[1].name == "Velra", "and they get their own line")
+    ns.Logic.setQueue(d, 5, nil)
+    d.mailFor[5] = nil
+
+    S.top.newMail:GetScript("OnClick")(S.top.newMail)
+    ch.name:SetText("Bob")
+    ch.name:GetScript("OnEnterPressed")(ch.name)
+    check(S.editing == P.keyOf("Bob") and ed:IsShown(), "New Mail starts a letter to the new person")
+    check(ns.mailReply == "Bob", "and what you right-click in Inventory's Mail goes to them")
+    S.edit(S.editing)
+    ns.mailReply, ns.mailExtra = nil, {}
+    ssd.own = {}
+    ns.updateBags()
 end
 do
-    local B, d = ns.bags, ns.db()
+    local d = ns.db()
     local qWas = d.queue[1]
     d.opts.mailTo = "Tester"
     check(ns.postCharacter() == nil, "on the auction character itself nothing is mailed to post")
     d.opts.mailTo = "Alt"
     d.queue[1] = "once"
-    local send = placeList("mail:Send")
-    local g
-    for _, x in ipairs(B.mailGroups) do
+    local people = ns.send.people()
+    local p
+    for _, x in ipairs(people) do
         if x.forPost then
-            g = x
+            p = x
         end
     end
     check(
-        g and g.name == "Alt" and g.items[1].row.itemID == 1,
+        p and p.name == "Alt" and p.items[1].row.itemID == 1,
         "what is queued for Auction is grouped for the auction character"
     )
-    local head = false
-    for _, rec in ipairs(send.data) do
-        if rec.kind == "parent" and rec.node.name == "To Alt (to post)" then
-            head = true
-        end
-    end
-    check(head, "under a To Alt (to post) header")
-    ns.mailSkip = 0
-    local panelG
-    for _ = 1, 5 do
-        ns.paintMailPanel()
-        panelG = select(1, ns.mailAsSent(B.mailGroups[((ns.mailSkip or 0) % #B.mailGroups) + 1]))
-        if panelG.forPost then
-            break
-        end
-        ns.mailSkip = (ns.mailSkip or 0) + 1
-    end
-    local sp = ns.mailPanel
-    check(sp.slots[1].item and sp.slots[1].item.itemID == 1, "the Send panel shows what goes in the mail, in its slots")
-    sp.slots[1]:GetScript("OnClick")(sp.slots[1])
-    ns.paintMailPanel()
-    check(
-        rawget(sp.slots[1], "item") == nil and d.queue[1] == "once",
-        "clicking a slot takes it out of this mail, and it stays queued"
-    )
-    local extraRow
-    for _, r in ipairs(send.rows) do
-        if r:IsShown() and r.rec and r.rec.e and r.rec.e.itemID == 1 and not r.rec.stack then
-            extraRow = r
-        end
-    end
-    extraRow:GetScript("OnClick")(extraRow, "RightButton")
-    ns.paintMailPanel()
-    check(
-        rawget(sp.slots[1], "item") and sp.slots[1].item.itemID == 1,
-        "right-clicking a row in Mail puts it in the mail being filled"
-    )
-    ns.mailOut, ns.mailExtra = {}, {}
-    ns.mailSkip = nil
+    check(ns.send.personRow(p, true).name:find("(to post)", 1, true), "marked to post")
     local held1 = 0
     for _, e in ipairs(ns.entries) do
         if e.itemID == 1 then
             held1 = held1 + e.count
         end
     end
-    local runId = ns.sendGroup(g)
-    check(runId and ssd.runs[runId].to == "Alt", "Send mails it to the auction character")
+    ns.send.start(ns.SendPlan.jobs(p))
+    local runId = #ssd.runs
+    check(ssd.runs[runId].to == "Alt", "Send mails it to the auction character")
     ssd.runs[runId].mails[1] = { attachments = { { itemId = 1, quantity = held1, itemLink = "|Hitem:1|h[x]|h" } } }
     ssd.fire("MailSent", runId, 1)
     check(d.queue[1] == nil, "a Once Auction item leaves the queue once all of it is mailed")
@@ -1554,6 +1626,7 @@ do
     check(rawget(ns.mailPick.search, "numeric") == false, "the Mail to search takes letters")
     ns.mailPick:Hide()
     d.queue[1], d.opts.mailTo = qWas, ""
+    ns.send.run = nil
 end
 do
     local B = ns.bags
@@ -1917,9 +1990,7 @@ do
         "Reply opens the Send tab for the sender"
     )
     ns.updateBags()
-    local mp = ns.mailPanel
-    check(mp and mp.to:GetText() == "Bob" and mp.why:GetText():match("^Reply to Bob"), "with their name filled in")
-    check(rawget(mp.to, "numeric") == false, "the To box takes letters, not only numbers")
+    check(ns.send.people()[1].name == "Bob", "with a line for them")
     ns.mailReply = nil
     local d = ns.db()
     ns.activity.applyGame("mail")

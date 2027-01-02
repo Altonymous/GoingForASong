@@ -83,6 +83,7 @@ local function optionDefaults()
         staleUnit = "days",
         mailTo = "",
         hideGameMail = true,
+        mailAutoSend = false,
         hideGameAuction = true,
         postRule = "undercut",
         postUndercutNum = 1,

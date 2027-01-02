@@ -42,6 +42,7 @@ local HEADLINE = {
     },
 }
 
+local PANELS = { ["auction:Buy"] = true, ["auction:Auctions"] = true, ["mail:Inbox"] = true, ["mail:Send"] = true }
 local AT_ONLY = { ["vendor:Buyback"] = true }
 local function awayFrom(view)
     if view == "guild" then
@@ -146,7 +147,7 @@ end
 
 local function paintPanes(key, pick)
     local filled = paintLists(key)
-    if key == "auction:Buy" or key == "auction:Auctions" or pick == "Settings" then
+    if PANELS[key] or pick == "Settings" then
         filled = true
     end
     if key == "auction:Buy" then

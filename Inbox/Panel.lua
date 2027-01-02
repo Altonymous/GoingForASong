@@ -8,26 +8,10 @@ local TOP_H = 104
 local FIRST_LINE = "New mail shows here when it arrives. To mail something, use the Send tab."
 local AUTHOR = "Made by Saiba_Samurai. Updates and feedback on the addon's page."
 
-local function fs(parent, size, role, anchor, y)
-    local t = Skin.fs(parent, size, role, "LEFT")
-    t:SetPoint("TOPLEFT", anchor, anchor == parent and "TOPLEFT" or "BOTTOMLEFT", anchor == parent and 10 or 0, y)
-    return t
-end
+local fs = ns.PlaceList.text
 
 local function buildTop(pane)
-    local top = CreateFrame("Frame", nil, pane)
-    top:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, 0)
-    top:SetPoint("RIGHT", pane, "RIGHT")
-    top:SetHeight(TOP_H)
-    top.head = fs(top, 16, "accent", top, -10)
-    top.head.headline = true
-    top.line = fs(top, 12, "text", top.head, -6)
-    top.sums = {}
-    local prev = top.line
-    for i = 1, 3 do
-        top.sums[i] = fs(top, 12, "dim", prev, i == 1 and -8 or -3)
-        prev = top.sums[i]
-    end
+    local top = ns.PlaceList.top(pane, TOP_H, 3)
     top.collectAll = Icons.button(top, "collectAll", { main = true })
     top.collectAll:SetPoint("TOPRIGHT", top, "TOPRIGHT", -10, -10)
     top.collectAll:SetScript("OnClick", Inbox.collectAll)

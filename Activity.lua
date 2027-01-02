@@ -43,17 +43,6 @@ local LISTS = {
         },
     },
     ["vendor:Auto-Sell"] = { area = "gfas:autosell", cols = { count = true, vendor = true } },
-    ["mail:Send"] = {
-        area = "gfas:mail",
-        at = "mail",
-        cols = { count = true, vendor = true },
-        right = 296,
-        away = {
-            cols = { count = true, unqueue = true },
-            action = "Send",
-            note = "Queue from Inventory or remove here. Postage and money show at a mailbox.",
-        },
-    },
 }
 
 local PLACE = { bank = "bank", vendor = "vendor", auction = "auction", mail = "mail" }

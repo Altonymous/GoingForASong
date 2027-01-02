@@ -132,7 +132,7 @@ local function nonZero(n)
     return (n or 0) > 0 and n or nil
 end
 
-function ns.sendGroup(group, to, codCopper, moneyCopper)
+function ns.sendGroup(group, to, codCopper, moneyCopper, letter)
     to = to or group.name
     if not to or to == "" then
         return nil, "Choose who gets this mail."
@@ -146,7 +146,8 @@ function ns.sendGroup(group, to, codCopper, moneyCopper)
     end
     local have = heldCounts()
     local sendRunId, why = SSD.SendItems(to, asItems(list), {
-        subject = ns.mailSubject(group),
+        subject = letter and letter.subject or ns.mailSubject(group),
+        body = letter and letter.body ~= "" and letter.body or nil,
         requestedByAddon = ADDON,
         codCopper = nonZero(codCopper),
         moneyCopper = nonZero(moneyCopper),

@@ -131,6 +131,11 @@ local SECTIONS = {
                 tip = "The mailbox is used from the Activity panel's Mailbox tab. Turn off to see the game's own window too.",
             },
             {
+                check = "mailAutoSend",
+                label = "Send every-visit mail on opening",
+                tip = "For this character only. When on, items marked every visit go as soon as a mailbox opens, and Send shows what went. Off, Send All sends them.",
+            },
+            {
                 check = "shareProfessions",
                 account = true,
                 label = "Share professions with Battle.net friends",

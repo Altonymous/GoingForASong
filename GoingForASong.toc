@@ -100,7 +100,11 @@ GuildBar.lua
 GuildOpen.lua
 Mail.lua
 MailPick.lua
+Send/Plan.lua
 MailSend.lua
+Send/Sheet.lua
+Send/Letter.lua
+Send/Recipient.lua
 Inbox/Groups.lua
 Inbox.lua
 Inbox/Panel.lua
