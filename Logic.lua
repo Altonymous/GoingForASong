@@ -10,7 +10,6 @@ function Logic.accountDefaults()
     return { chars = {}, profiles = {}, protect = {}, rulesets = {}, friendProfessions = {} }
 end
 
--- shared by the characters of one ruleset and faction, such as PvE and Horde: they share an auction house and mail
 function Logic.ruleDefaults()
     return { auctionSeen = {}, known = {} }
 end
@@ -24,8 +23,6 @@ function Logic.fillRule(r)
     return r
 end
 
--- Rulesets were once filed under this addon's own words; the mail library's words are the ones now, so the keys
--- match what Going Rate and the mail library call each market.
 local OLD_RULESET_WORD = { ["RP PvP"] = "RPPvP", ["RP PvE"] = "RP", Hardcore = "HC" }
 function Logic.renameRulesets(rulesets)
     local keys = {}
@@ -54,7 +51,6 @@ function Logic.renameRulesets(rulesets)
     end
 end
 
--- Friends' shared professions were keyed with the spaces of a two-word name left in; the mail library's form has none.
 function Logic.rekeyFriends(friends)
     local out = {}
     for name, v in pairs(friends) do
@@ -67,7 +63,6 @@ function Logic.rekeyFriends(friends)
     return out
 end
 
--- Mail and auction lines from before they named their character cannot be shown per character, so they go.
 function Logic.profileDefaults()
     return {
         auto = {},
@@ -131,7 +126,6 @@ function Logic.profileDefaults()
     }
 end
 
--- Settings of the Advisor window, which the bag window replaced.
 local ADVISOR_OPTS = {
     "openOn",
     "groupBy",
@@ -203,7 +197,6 @@ function Logic.fillProfile(p)
         o2[k] = nil
     end
     p.collapsed, p.lastTab = nil, nil
-    -- the Disenchant action was removed; its queued items would otherwise wait for nothing
     for id, q in pairs(p.queue or {}) do
         if tostring(q):match("^disenchant") then
             p.queue[id] = nil
@@ -212,7 +205,6 @@ function Logic.fillProfile(p)
     for _, amt in pairs(p.queueAmt or {}) do
         amt.disenchant = nil
     end
-    -- bank and guild bank copies were kept here before Syndicator became the one source
     if p.bank then
         p.bank.saved = nil
     end
@@ -226,7 +218,6 @@ function Logic.fillProfile(p)
     return p
 end
 
--- everything in one table, as the tests use it
 function Logic.fillDefaults(db)
     Logic.fillRule(Logic.fillProfile(Logic.fillAccount(db)))
     if db.ignore == nil then
@@ -293,7 +284,6 @@ function Logic.plainMoney(n)
     return c .. "c"
 end
 
--- every loss reads the same, in the item list and History alike
 function Logic.loss(n)
     return "|cffe06060-" .. Logic.plainMoney(math.abs(n)) .. "|r"
 end
@@ -328,16 +318,11 @@ function Logic.agoColor(seconds)
     return 1, 0.45, 0.45
 end
 
--- Protection is one record per item for the whole account: { mode = "all" | "only", characters = set of character
--- keys, untilAt = time, untilLevel = level, levelOf = key }. For "all" the set holds the characters it was lifted on,
--- so characters made later are covered; for "only" it holds the characters it covers. A level limit counts on the
--- character that set it.
 local function myKey(db)
     return db.charKey or ("?" .. tostring(db.charName or ""))
 end
 Logic.myKey = myKey
 
--- a character known only by its profile name until it logs in is keyed "?Name"
 function Logic.keyOfProfile(db, name)
     if name == db.charName then
         return myKey(db)
@@ -378,7 +363,6 @@ local function covers(rec, key)
 end
 Logic.covers = covers
 
--- what this character sees for an item: true for good, { untilT } or { untilLevel } for a limit, nil when free
 function Logic.protectValue(db, id)
     local rec = Logic.protection(db, id)
     if not covers(rec, myKey(db)) then
@@ -393,7 +377,6 @@ function Logic.protectValue(db, id)
     return true
 end
 
--- db.ignore as the rest of the addon reads it: this character's protection, one item at a time
 function Logic.protectView(db)
     return setmetatable({}, {
         __index = function(_, id)
@@ -452,8 +435,6 @@ function Logic.ignoreList(db)
     return ids
 end
 
--- rule: nil protects for good, { days = n } until then, { levels = n } until this character gains n levels.
--- On protects this character; off lifts it on this character only.
 function Logic.setIgnored(db, itemID, on, rule, now, level)
     local me, rec = myKey(db), Logic.protection(db, itemID)
     if not on then
@@ -486,7 +467,6 @@ function Logic.setIgnored(db, itemID, on, rule, now, level)
     Logic.unqueueRisky(db, itemID)
 end
 
--- how long an ignored item stays hidden, in words; nil when it is hidden for good
 function Logic.ignoreLeft(v, now)
     if type(v) ~= "table" then
         return nil
@@ -517,7 +497,6 @@ function Logic.expireIgnores(db, now, level)
     end
 end
 
--- most: past that many names, a count stands in for them, as a tooltip line has no room for a long list
 function Logic.ignoreScope(db, id, me, most)
     local rec, mine = Logic.protection(db, id), myKey(db)
     if not rec then
@@ -562,7 +541,6 @@ local function keysOf(db, names)
     return keys
 end
 
--- scope: "me", "all", "none" (unprotected on every character), or a set of character names; a running limit stays
 function Logic.setIgnoreScope(db, id, scope, me)
     local old = Logic.protection(db, id)
     if scope == "none" or (type(scope) == "table" and next(scope) == nil) then
@@ -578,7 +556,6 @@ function Logic.setIgnoreScope(db, id, scope, me)
     end
     records(db)[id] = rec
     Logic.settleProfiles(db, id)
-    -- settling reaches this character through its own profile, when it has one yet
     if not (db.profiles and db.profiles[db.charName]) then
         if covers(rec, myKey(db)) then
             Logic.unqueueRisky(db, id)
@@ -588,8 +565,6 @@ function Logic.setIgnoreScope(db, id, scope, me)
     end
 end
 
--- The Protect box's whole-item protection: where is "here", "all" or a set of character names; rule "keep" leaves
--- a running limit as it is, nil protects until unprotected, { days } or { levels } sets a limit.
 function Logic.protectWhole(db, id, where, rule, now, level)
     if type(where) == "table" and next(where) == nil then
         return
@@ -601,7 +576,6 @@ function Logic.protectWhole(db, id, where, rule, now, level)
     end
 end
 
--- Where the Protect box should open for an item: "all", a set of names when it covers others, else "here".
 function Logic.protectedWhere(db, id)
     local rec = Logic.protection(db, id)
     if not rec then
@@ -620,8 +594,6 @@ function Logic.protectedWhere(db, id)
     return others and set or "here"
 end
 
--- One record per item from the old per-character lists, the all-characters list and its exceptions. keyFor turns a
--- profile name into a character key; a name it cannot place is kept as "?Name" until that character logs in.
 function Logic.migrateProtect(acct, keyFor)
     acct.protect = acct.protect or {}
     local function key(name)
@@ -672,7 +644,6 @@ function Logic.migrateProtect(acct, keyFor)
     acct.ignoreAll, acct.ignoreExcept = nil, nil
 end
 
--- A character placed as "?Name" by the migration takes its real key the first time it logs in.
 function Logic.claimKey(acct, name, key)
     local old = "?" .. name
     for _, rec in pairs(acct.protect or {}) do
@@ -689,8 +660,6 @@ function Logic.claimKey(acct, name, key)
     end
 end
 
--- Trade goods and recipes by the professions that use them, as skill line IDs. Metal and herbs serve more than one,
--- so a guess needs exactly one character with any of them. Elemental serves nearly all and is left out.
 local SKILL = {
     alchemy = 171,
     blacksmithing = 164,
@@ -722,7 +691,6 @@ Logic.SKILL_NAME = {
     [393] = "Skinning",
 }
 
--- Professions shared between Battle.net friends: "P1:" and the skill line IDs, comma separated
 function Logic.encodeProfessions(profs)
     local ids = {}
     for id in pairs(profs or {}) do
@@ -791,8 +759,6 @@ function Logic.professionsFor(classID, subclassID)
     return {}
 end
 
--- The one other character of yours with a profession that uses the item, or nil when none or several have one.
--- canMail(name) leaves out characters on another ruleset or faction.
 function Logic.professionGuess(db, classID, subclassID, me, canMail)
     local wanted = Logic.professionsFor(classID, subclassID)
     if #wanted == 0 then
@@ -816,12 +782,10 @@ function Logic.professionGuess(db, classID, subclassID, me, canMail)
     return found
 end
 
--- Green to epic weapons and armour can be disenchanted
 function Logic.disenchantable(classID, quality)
     return (classID == 2 or classID == 4) and (quality or 0) >= 2 and (quality or 0) <= 4
 end
 
--- The account's Disenchanter: the one set in Settings, else the one other character of yours who is an Enchanter
 function Logic.disenchanter(db, set, me, canMail)
     if set and set ~= "" and not Logic.sameName(set, me) then
         return set, false
@@ -843,8 +807,6 @@ function Logic.disenchanter(db, set, me, canMail)
     return found, found ~= nil
 end
 
--- What disenchanting an item is worth on average, from the generated table and a price for each material.
--- nil when no bracket covers it or a material has no price.
 function Logic.disenchantValue(data, classID, quality, itemLevel, priceOf)
     for _, b in ipairs(data or {}) do
         if b.class == classID and b.quality == quality and itemLevel >= b.minLevel and itemLevel <= b.maxLevel then
@@ -893,18 +855,14 @@ function Logic.netAH(ahUnit, opts)
     return ahUnit * (opts.cutOn and (1 - Logic.AH_CUT) or 1)
 end
 
--- the 8-hour deposit, per item; lost when a listing does not sell
 function Logic.depositEa(vendorUnit)
     return vendorUnit * Logic.DEPOSIT_RATE
 end
 
--- The one auction price everything reads: what posting it now would list at, once the live auction house has been
--- checked for it (or a price typed or picked), else the last price seen.
 function Logic.unitPrice(e)
     return e.liveUnit or e.ahUnit
 end
 
--- a repair is paid before posting, so it comes off what the auction house pays; the vendor buys it as it is
 function Logic.profitEa(e, opts)
     local unit = Logic.unitPrice(e)
     if not unit then
@@ -917,7 +875,6 @@ function Logic.profitEa(e, opts)
     return p
 end
 
--- share of listings that must sell for the AH to beat the vendor
 function Logic.needPct(e, opts)
     local unit = Logic.unitPrice(e)
     if not unit then
@@ -934,7 +891,6 @@ function Logic.needPct(e, opts)
     return math.floor(100 * d / (p + d) + 0.5)
 end
 
--- "vendor", "auction", "scan" (it can be listed but there is no usable price) or "" (it cannot be sold on the AH).
 Logic.STALE_UNITS = { minutes = 60, hours = 3600, days = 86400, weeks = 604800 }
 
 function Logic.staleSeconds(o)
@@ -943,7 +899,6 @@ end
 
 local totalsCache = {}
 
--- Per item name: how many listings sold and expired, the gold the sales paid, and the items in each.
 function Logic.listingTotals(log)
     if not log then
         return {}
@@ -969,12 +924,10 @@ function Logic.listingTotals(log)
     return by
 end
 
--- Share of listings that sell, leaning toward 50% until the item has a record.
 local function sellRate(t)
     return (t.sold + 1) / (t.sold + t.expired + 2)
 end
 
--- The share of listings that must sell for the auction house to beat the vendor, 0 to 1; nil when it never does.
 local function breakEven(e, opts)
     local p = Logic.netAH(Logic.unitPrice(e), opts) - e.vendorUnit
     local d = Logic.depositEa(e.vendorUnit)
@@ -984,13 +937,10 @@ local function breakEven(e, opts)
     return d / (p + d)
 end
 
--- What every auction listing did, in the old log's shape; the addon swaps in Going Rate's record
 function Logic.auctionRecord(db)
     return db.auctionLog
 end
 
--- True when the item has failed before and its record says it sells less often than it needs to
--- to beat the vendor at today's prices.
 function Logic.losesOnAuction(e, db)
     if not e.name or not Logic.unitPrice(e) or (e.vendorUnit or 0) <= 0 then
         return false
@@ -1003,7 +953,6 @@ function Logic.losesOnAuction(e, db)
     return need ~= nil and sellRate(t) < need
 end
 
--- Tooltip lines about the item's failed listings; nil when it has never failed.
 function Logic.failLines(e, db)
     local t = e.name and Logic.listingTotals(Logic.auctionRecord(db))[e.name]
     if not t or t.expired == 0 then
@@ -1019,8 +968,6 @@ function Logic.failLines(e, db)
     return lines
 end
 
--- ageSecs: how long ago this item's price was seen (nil when unknown)
--- ignoreRecord: leave out what the item's past listings did
 function Logic.recommend(e, db, ageSecs, ignoreRecord)
     local o = db.opts
     if e.bound then
@@ -1030,7 +977,6 @@ function Logic.recommend(e, db, ageSecs, ignoreRecord)
     if not (unit and unit > 0) then
         return "scan"
     end
-    -- another character's item has no sell price until the client has loaded it
     if e.vendorUnit == nil then
         return "scan"
     end
@@ -1057,8 +1003,6 @@ function Logic.recommend(e, db, ageSecs, ignoreRecord)
     return "auction"
 end
 
--- Stacks to sell so that `keep` items stay: the biggest stacks go first and the last one may be a part of a stack.
--- Returns { { e = stack, take = n }, ... }; an empty list when nothing is above the keep amount.
 function Logic.sellPlan(stacks, keep)
     local total = 0
     for _, s in ipairs(stacks) do
@@ -1100,7 +1044,6 @@ function Logic.autoTargets(entries, db)
     local function info(e)
         return map[e] or {}
     end
-    -- stacks queued by amount for something else, or held back, stay out of the whole-item selling
     local function sellable(e)
         local i = info(e)
         return not e.inSet and e.vendorUnit > 0 and i.act == "vendor" and not i.amount
@@ -1133,7 +1076,6 @@ function Logic.autoTargets(entries, db)
     return out
 end
 
--- most valuable item first; stacks of the same item stay together, biggest stack first
 function Logic.sortByValue(list)
     local best = {}
     for _, e in ipairs(list) do
@@ -1173,7 +1115,6 @@ function Logic.sum(list)
     return total
 end
 
--- Categories that only hold other categories take no items themselves, so they get no header.
 function Logic.leafCategories(categories)
     local isParent = {}
     for _, c in ipairs(categories) do
@@ -1202,7 +1143,6 @@ function Logic.addBought(db, rec)
     db.bought[#db.bought + 1] = rec
 end
 
--- what was bought from a vendor is kept as long as what was sold to one
 function Logic.pruneSold(db, now)
     local o = db.opts
     if o.keepForever then
@@ -1224,8 +1164,6 @@ function Logic.pruneSold(db, now)
     return removed
 end
 
--- newest first: this session, then earlier today, then one group per day.
--- dayKey(t) returns a sortable day string; label(dayKey) its heading. amount(r) is what each record adds to the group total.
 function Logic.dayGroups(list, sessionID, now, dayKey, label, amount)
     local groups, byKey = {}, {}
     local today, yesterday = dayKey(now), dayKey(now - 86400)
@@ -1270,8 +1208,6 @@ function Logic.soldGroups(db, sessionID, now, dayKey, label)
     end)
 end
 
--- one entry per item from records listed newest first: sales and items counted, money added, latest time.
--- Bought back sales are not counted; they are tallied in back.
 function Logic.perItem(records)
     local by, out = {}, {}
     for _, r in ipairs(records) do
@@ -1309,7 +1245,6 @@ function Logic.perItem(records)
     return out
 end
 
--- entries in the new vendor buyback list that the old list did not have (matched by item and quantity)
 function Logic.newBuybacks(old, new)
     local left = {}
     for _, o in ipairs(old or {}) do
@@ -1328,7 +1263,6 @@ function Logic.newBuybacks(old, new)
     return out
 end
 
--- a sale already recorded by this addon in the last few seconds, not yet claimed by a buyback entry
 function Logic.findOwnSale(db, itemID, qty, now)
     for i = #db.sold, 1, -1 do
         local r = db.sold[i]
@@ -1341,9 +1275,6 @@ function Logic.findOwnSale(db, itemID, qty, now)
     end
 end
 
--- the newest matching sale that was not already bought back
--- Where a Ctrl+Shift+clicked link goes: the group first, then whoever a whisper was last swapped with in the
--- last minute, then Trade where it exists, else Say. at: { raid, instance, party, whisper = { name, t }, now, trade }.
 Logic.WHISPER_SECS = 60
 
 function Logic.linkTarget(at)
@@ -1366,14 +1297,11 @@ function Logic.linkTarget(at)
     return "SAY"
 end
 
--- 0 or nothing clears it, so an item keeps none unless asked.
 function Logic.setKeep(db, itemID, n)
     n = tonumber(n)
     db.keep[itemID] = n and n >= 1 and math.floor(n) or nil
 end
 
--- How many of an item are held back by Protect an amount; nil when none are, or when all of it is protected.
--- A one-time pass through protection for one action, said yes to in the confirm box; it ends with that action.
 function Logic.overridden(db, itemID, act)
     local o = db.override
     return act ~= nil and o ~= nil and o[itemID] == act
@@ -1394,7 +1322,6 @@ function Logic.setOverride(db, itemID, act)
     db.override[itemID] = act
 end
 
--- act: the action asking; one passed through protection holds nothing back
 function Logic.partProtect(db, itemID, act)
     if Logic.overridden(db, itemID, act) then
         return nil
@@ -1415,8 +1342,6 @@ function Logic.markBuyback(db, itemID, qty, now)
     end
 end
 
--- One queue entry per item: which action it waits for, once or every visit. Vendor every visit is the
--- Auto-Sell List; auction keeps its older "once" and "always" values, which saved data already holds.
 Logic.QUEUE_ACTIONS = { "auction", "vendor", "mail", "bank" }
 
 function Logic.grayItem(db, e)
@@ -1427,12 +1352,10 @@ function Logic.grayItem(db, e)
         and not db.ignore[e.itemID]
 end
 
--- A gray sells every visit unless it is queued for something else or was taken off by hand.
 function Logic.graySells(db, e)
     return Logic.grayItem(db, e) and not db.auto[e.itemID] and db.queue[e.itemID] == nil and not db.noGray[e.itemID]
 end
 
--- Pass the entry to count a gray that sells on its own as queued for the vendor every visit.
 function Logic.queueOf(db, itemID, e)
     if db.auto[itemID] then
         return "vendor", true
@@ -1459,7 +1382,6 @@ end
 
 local ACT_NAME = { vendor = "Vendor", auction = "Auction", mail = "Mail", bank = "Bank" }
 
--- The Tags column: what rules and queues hold an item, most binding first.
 function Logic.tags(db, e)
     local id, out = e.itemID, {}
     if db.ignore[id] ~= nil then
@@ -1486,8 +1408,6 @@ function Logic.mailAlways(db, itemID)
     return act == "mail" and always == true
 end
 
--- Protecting an item takes it off every queue but the bank's, which cannot lose it. What it was queued for and its
--- Auto-Sell entry are kept aside, not lost, and come back on Unprotect; a one-time pass is simply dropped.
 function Logic.unqueueRisky(db, itemID)
     if db.override then
         db.override[itemID] = nil
@@ -1518,7 +1438,6 @@ function Logic.unqueueRisky(db, itemID)
     db.parked[itemID] = next(saved) and saved or nil
 end
 
--- Puts back what protecting the item kept aside, where nothing newer has taken its place.
 function Logic.unpark(db, itemID)
     local saved = db.parked and db.parked[itemID]
     if not saved then
@@ -1544,7 +1463,6 @@ end
 
 function Logic.setQueue(db, itemID, act, always)
     db.queue[itemID], db.auto[itemID] = nil, nil
-    -- a pass through protection is for the queue it was given for; leaving that queue ends it
     if db.override and db.override[itemID] and db.override[itemID] ~= act then
         db.override[itemID] = nil
     end
@@ -1564,7 +1482,6 @@ function Logic.setQueue(db, itemID, act, always)
     end
 end
 
--- Left-click turns "once" on or off, right-click "every visit".
 function Logic.cycleQueue(db, itemID, act, button, e)
     local cur, always = Logic.queueOf(db, itemID, e)
     local want = button == "RightButton"
@@ -1582,14 +1499,11 @@ function Logic.cycleQueue(db, itemID, act, button, e)
     end
 end
 
--- An item queued for auction that now earns less there than from a vendor (a repair, a fallen price) leaves the
--- auction queue, so its recommendation (Vendor) shows again. Returns the names taken off.
 function Logic.dropLosers(db, entries, opts)
     local out = {}
     for _, e in ipairs(entries) do
         local amt = db.queueAmt and db.queueAmt[e.itemID]
         local queued = Logic.queueOf(db, e.itemID) == "auction" or (amt and amt.auction)
-        -- a price being typed or picked is the gamer's call, not a reason to take the item off
         local p = queued and not e.bound and not e.handPriced and e.vendorUnit and Logic.profitEa(e, opts)
         if p and p < 0 then
             if Logic.queueOf(db, e.itemID) == "auction" then
@@ -1607,19 +1521,15 @@ function Logic.dropLosers(db, entries, opts)
     return out
 end
 
--- the mail library owns name matching, so a surname, a -Ruleset suffix or a no-break space reads the same everywhere
 local function sameName(a, b)
     return SignedSealedDelivered.API.SameName(a, b)
 end
 Logic.sameName = sameName
 
--- Who an item is mailed to, in the order they were picked: { name, amount (nil is all of it), once }. A once pick
--- is a one-off favor and goes after it is sent; a remembered one stays, so the next Mail click does not ask.
 function Logic.mailRecipients(db, itemID)
     return db.mailFor and db.mailFor[itemID] or {}
 end
 
--- guessed: picked from professions, not by the gamer; any pick of theirs replaces it. disenchant: sent to be disenchanted
 function Logic.addMailRecipient(db, itemID, name, amount, remember, guessed, disenchant)
     db.mailFor = db.mailFor or {}
     local list = db.mailFor[itemID] or {}
@@ -1653,8 +1563,6 @@ function Logic.removeMailRecipient(db, itemID, name)
     end
 end
 
--- How free (what can be mailed, above any protected amount) is shared out: the first picked gets theirs in full,
--- the next what is left; an amount of nil takes all that is left. short is what is missing for that person.
 function Logic.mailShares(list, free)
     local out, left = {}, free or 0
     for _, r in ipairs(list) do
@@ -1673,7 +1581,6 @@ function Logic.mailLine(list, free, guessed)
     guessed = guessed or (#list == 1 and list[1].guessed)
     local shares = Logic.mailShares(list, free)
     if #shares == 1 and not shares[1].want then
-        -- "set" is the Disenchanter named in Settings; any other is an Enchanter found by profession
         if list[1].disenchant then
             return "Disenchant: mail to "
                 .. shares[1].name
@@ -1689,8 +1596,6 @@ function Logic.mailLine(list, free, guessed)
     return "Mail to " .. table.concat(parts, ", ") .. (short > 0 and (" |cffff8a1f(" .. short .. " short)|r") or "")
 end
 
--- After n went to name: a once pick is done when it got all it asked for (or everything, with no amount), and a
--- shortfall stays queued for them as a smaller amount.
 function Logic.mailSent(db, itemID, name, n)
     local list = db.mailFor and db.mailFor[itemID]
     for _, r in ipairs(list or {}) do
@@ -1705,11 +1610,6 @@ function Logic.mailSent(db, itemID, name, n)
     end
 end
 
--- What the Mail view and Send panel work from: every item queued for Mail, one group per recipient in the order
--- they first appear, each entry with how many that person gets now and what is short. rows are one per item
--- ({ itemID, count, ... }); freeOf(row) is what can be mailed of it. Items with nobody picked share a group of
--- their own (name nil), as Mail on them still has to ask.
--- postTo: the auction character, when it is not this one; what is queued for Auction is mailed there to be posted
 function Logic.mailGroups(db, rows, freeOf, postTo)
     local groups, byName = {}, {}
     local function group(name, forPost)
@@ -1754,8 +1654,6 @@ function Logic.mailGroups(db, rows, freeOf, postTo)
     return groups
 end
 
--- The Inbox's groups, in the order they show. A game mail's sender is a title with spaces (Customer Support, The
--- Postmaster); a player's name never has one.
 Logic.INBOX_KINDS = {
     { "sold", "Auctions sold" },
     { "expired", "Auctions expired" },
@@ -1778,8 +1676,6 @@ local function attachmentsLeft(mail)
 end
 Logic.attachmentsLeft = attachmentsLeft
 
--- The mail library types each mail; its own-character mail sits under From players, as the Inbox groups by who can
--- answer it.
 function Logic.inboxKind(mail)
     if mail.auction and mail.auction.kind then
         return mail.auction.kind
@@ -1790,7 +1686,6 @@ function Logic.inboxKind(mail)
     return "players"
 end
 
--- The library kinds Open All (filter nil) or Take Matching takes; nil for a filter it cannot take, as COD is paid.
 local AUCTION_KINDS = { sold = true, expired = true, cancelled = true, won = true, outbid = true }
 function Logic.collectKinds(filter)
     if filter == nil then
@@ -1818,7 +1713,6 @@ function Logic.inboxSummary(mails, now)
     return #mails, soon, money
 end
 
--- An item queued once for act leaves the queue; every visit stays.
 function Logic.clearOnce(db, itemID, act)
     local cur, always = Logic.queueOf(db, itemID)
     if cur == act and not always then
@@ -1829,7 +1723,6 @@ function Logic.clearOnce(db, itemID, act)
     end
 end
 
--- Mail and bank entries that are done once leave the queue; every-visit entries stay.
 function Logic.doneOnce(db, itemID, act)
     Logic.clearOnce(db, itemID, act)
     local amt = db.queueAmt and db.queueAmt[itemID]
@@ -1841,16 +1734,12 @@ function Logic.doneOnce(db, itemID, act)
     end
 end
 
--- Part of an item queued by amount: queueAmt[itemID][act] = { n = count, at = { [slot key] = true } }, where
--- "keep" holds stacks back from the whole-item queue. The game keeps no lasting id for a stack and a sort
--- moves them, so the amount is what counts; at only says which stacks to mark first.
 local AMT_ORDER = { "auction", "vendor", "mail", "bank", "keep" }
 
 function Logic.slotKey(e)
     return (e.bag or 0) * 1000 + (e.slot or 0)
 end
 
--- For each stack of one item, in order: { act, always, amount } (amount: queued by amount, not whole).
 function Logic.stackActs(db, itemID, stacks, e)
     local left = {}
     for k, a in pairs(db.queueAmt and db.queueAmt[itemID] or {}) do
@@ -1888,7 +1777,6 @@ function Logic.stackActs(db, itemID, stacks, e)
     return out
 end
 
--- A stack row's button: that stack goes to act, or back out of it when it already goes there.
 function Logic.toggleStack(db, itemID, stacks, i, act, e)
     local cur = Logic.stackActs(db, itemID, stacks, e)[i]
     local st = stacks[i]
@@ -1918,7 +1806,6 @@ function Logic.toggleStack(db, itemID, stacks, i, act, e)
     end
 end
 
--- What one stack queued by amount took from that amount once it is done.
 function Logic.spendAmt(db, e, act)
     local amt = db.queueAmt and db.queueAmt[e.itemID]
     local a = amt and amt[act]
@@ -1935,7 +1822,6 @@ function Logic.spendAmt(db, e, act)
     end
 end
 
--- Every stack's queue, by entry, for a flat list of bag entries.
 function Logic.stackActMap(entries, db)
     local groups, order = {}, {}
     for _, e in ipairs(entries) do
@@ -1968,7 +1854,6 @@ function Logic.queuedFor(entries, db, act)
     return out
 end
 
--- The items the gamer queued for the Auction event. "once" leaves the queue after one mail or post; "always" stays.
 function Logic.auctionItems(entries, db)
     local out, totals = {}, {}
     for _, e in ipairs(entries) do
@@ -1986,8 +1871,6 @@ function Logic.auctionItems(entries, db)
     return out
 end
 
--- Queued auction gear worth repairing: profitEa already takes the repair off, so above zero it still beats the vendor.
--- Spending gold on a repair is only trusted on a recent price; the rest comes back as stale to ask for a scan.
 function Logic.toRepair(entries, db, opts, ageOf)
     local fresh, stale = {}, {}
     local limit = (opts.repairFreshMins or 15) * 60
@@ -2032,7 +1915,6 @@ function Logic.listingPrice(ahUnit, opts)
     return math.max(1, price)
 end
 
--- which is "mail" or "auction": each history has its own keep-time setting
 function Logic.pruneLog(list, now, opts, which)
     if opts[which .. "HistForever"] ~= false then
         return list
@@ -2059,8 +1941,6 @@ function Logic.median(v)
     return math.floor((v[n / 2] + v[n / 2 + 1]) / 2)
 end
 
--- one row per item: posted, sold and expired counts and the low, median and high gold per item.
--- vendorFor(name) is the vendor price per item or nil; mode "gain" subtracts it from what was received.
 function Logic.auctionStats(log, vendorFor, mode)
     local by, order = {}, {}
     for _, r in ipairs(log) do
