@@ -1,6 +1,4 @@
 local _, ns = ...
-local Logic = ns.Logic
-local db = ns.db
 
 local NEVER_AUCTIONED = { [1] = true, [4] = true, [7] = true, [8] = true }
 local BOUND_LINES = {
@@ -74,19 +72,6 @@ function ns.cannotUseLink(link)
     end
     local ok, data = pcall(C_TooltipInfo.GetHyperlink, link)
     return ok and hasRedLine(data) or false
-end
-
-local HEARTHSTONE = 6948
-local QUEST_CLASS = Enum and Enum.ItemClass and Enum.ItemClass.Questitem or 12
-
-local function isQuestItem(bag, slot, itemID)
-    local q = C_Container.GetContainerItemQuestInfo and C_Container.GetContainerItemQuestInfo(bag, slot)
-    if type(q) == "table" and (q.isQuestItem or q.questID) then
-        return true
-    end
-    local instant = C_Item.GetItemInfoInstant or _G.GetItemInfoInstant
-    local classID = instant and select(6, instant(itemID))
-    return classID == QUEST_CLASS
 end
 
 local repairTip
@@ -179,86 +164,4 @@ function ns.readSlot(bag, slot)
     bindFields(e, info, bindType, tip)
     stateFields(e, bag, slot, tip)
     return e
-end
-
-function ns.bagRange()
-    return 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
-end
-
-local function scannedSlot(bag, slot, before)
-    local e = ns.readSlot(bag, slot)
-    if not e or e.itemID == HEARTHSTONE then
-        return nil
-    end
-    if e.vendorUnit == nil then
-        return ns.lastComplete(before, e), true
-    end
-    if e.vendorUnit == 0 and isQuestItem(bag, slot, e.itemID) then
-        return nil
-    end
-    return e
-end
-
-function ns.scan()
-    local C = C_Container
-    Logic.expireIgnores(db(), time(), UnitLevel and UnitLevel("player") or 1)
-    local out, missing, before = {}, false, ns.slotIndex(ns.entries)
-    local first, last = ns.bagRange()
-    for bag = first, last do
-        for slot = 1, C.GetContainerNumSlots(bag) or 0 do
-            local e, partial = scannedSlot(bag, slot, before)
-            if partial then
-                missing = true
-            end
-            out[#out + 1] = e
-        end
-    end
-    Logic.sortByValue(out)
-    ns.entries = out
-    ns.missingInfo = missing
-    ns.stat.scans = ns.stat.scans + 1
-    ns.sellStats = nil
-    return out
-end
-
-local OPEN_GRACE = 1
-ns.openedAt = {}
-local function onScreen(place, flag, ...)
-    if not flag then
-        return false
-    end
-    if GetTime() - (ns.openedAt[place] or -OPEN_GRACE) < OPEN_GRACE then
-        return true
-    end
-    local seen = false
-    for _, name in ipairs({ ... }) do
-        local fr = _G[name]
-        if fr and fr.IsShown then
-            seen = true
-            if fr:IsShown() then
-                return true
-            end
-        end
-    end
-    return not seen
-end
-
-function ns.where()
-    if onScreen("auction", ns.ahOpen, "AuctionHouseFrame", "AuctionFrame") then
-        return "auction"
-    end
-    if SignedSealedDelivered.API.IsMailboxOpen() then
-        return "mail"
-    end
-    if onScreen("vendor", ns.merchantOpen, "MerchantFrame") then
-        return "vendor"
-    end
-    if onScreen("bank", ns.bankOpen, "BankFrame") then
-        return "bank"
-    end
-    return nil
-end
-
-function ns.recommendation(e)
-    return Logic.recommend(e, db(), ns.ahAge(e))
 end

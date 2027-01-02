@@ -2,75 +2,6 @@ local _, ns = ...
 local Logic = ns.Logic
 local db = ns.db
 
-local function recordOutsideSales(old)
-    if not old then
-        return
-    end
-    local now = time()
-    for _, n in ipairs(Logic.newBuybacks(old, ns.buyback)) do
-        if n.itemID then
-            local own = Logic.findOwnSale(db(), n.itemID, n.qty, now)
-            if own then
-                own.claimed = true
-            else
-                local quality = select(3, C_Item.GetItemInfo(n.link or n.itemID))
-                local category = ns.classifyForSold({ link = n.link, itemID = n.itemID })
-                Logic.addSold(db(), {
-                    t = now,
-                    session = ns.session,
-                    itemID = n.itemID,
-                    link = n.link,
-                    name = n.name,
-                    quality = quality or 1,
-                    icon = n.icon,
-                    count = n.qty or 1,
-                    total = n.price or 0,
-                    how = "Other",
-                    claimed = true,
-                    category = category,
-                })
-            end
-        end
-    end
-end
-
-local function hookBuyback()
-    if ns.buybackHooked or not _G.BuybackItem then
-        return
-    end
-    ns.buybackHooked = true
-    hooksecurefunc("BuybackItem", function(index)
-        local rec = ns.buyback and ns.buyback[index]
-        if rec and rec.itemID then
-            Logic.markBuyback(db(), rec.itemID, rec.qty, time())
-        end
-    end)
-end
-
-local function hookBuy()
-    if ns.buyHooked or not (_G.BuyMerchantItem and GetMerchantItemInfo) then
-        return
-    end
-    ns.buyHooked = true
-    hooksecurefunc("BuyMerchantItem", function(index, quantity)
-        local name, _, price, stack = GetMerchantItemInfo(index)
-        local itemID = GetMerchantItemID and GetMerchantItemID(index)
-        if not itemID then
-            return
-        end
-        stack = math.max(1, stack or 1)
-        local count = quantity or stack
-        Logic.addBought(db(), {
-            t = time(),
-            itemID = itemID,
-            link = GetMerchantItemLink and GetMerchantItemLink(index) or nil,
-            name = name,
-            count = count,
-            total = math.floor((price or 0) * count / stack + 0.5),
-        })
-    end)
-end
-
 BINDING_HEADER_GOINGFORASONG = "Going for a Song"
 BINDING_NAME_GOINGFORASONG_BAGS = "Show or hide the bag window"
 BINDING_NAME_GOINGFORASONG_POST = "Post the item posting next"
@@ -151,8 +82,8 @@ function ON.PLAYER_LOGIN()
         ns.buildMinimap()
     end
     ns.releaseOldKey()
-    hookBuyback()
-    hookBuy()
+    ns.hookBuyback()
+    ns.hookBuy()
     Logic.pruneSold(db(), time())
     startCategories()
     if ns.followBags then
@@ -222,7 +153,7 @@ end
 ON.CHAT_MSG_WHISPER_INFORM = ON.CHAT_MSG_WHISPER
 
 function ON.MERCHANT_UPDATE()
-    recordOutsideSales(ns.snapshotBuyback())
+    ns.recordOutsideSales(ns.snapshotBuyback())
     refreshSoon()
 end
 

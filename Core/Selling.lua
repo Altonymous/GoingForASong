@@ -135,50 +135,6 @@ function ns.sellItem(row)
     ns.sellMany(list)
 end
 
-local function depositStacks(stacks, done)
-    local queue = {}
-    for _, st in ipairs(stacks) do
-        queue[#queue + 1] = st
-    end
-    if #queue == 0 then
-        return
-    end
-    local ticker
-    ticker = C_Timer.NewTicker(0.12, function()
-        local st = table.remove(queue, 1)
-        if st and ns.where() == "bank" and ns.stillThere(st) then
-            C_Container.UseContainerItem(st.bag, st.slot)
-        end
-        if #queue == 0 then
-            ticker:Cancel()
-            if done then
-                done()
-            end
-            ns.refresh()
-        end
-    end)
-end
-
-function ns.bankItem(row)
-    depositStacks(row.stacks or { row }, function()
-        if row.stacks then
-            Logic.doneOnce(db(), row.itemID, "bank")
-        else
-            Logic.spendAmt(db(), row, "bank")
-        end
-    end)
-end
-
-function ns.bankQueued()
-    ns.scan()
-    local items = Logic.queuedFor(ns.entries, db(), "bank")
-    depositStacks(items, function()
-        for _, e in ipairs(items) do
-            Logic.doneOnce(db(), e.itemID, "bank")
-        end
-    end)
-end
-
 function ns.sellMany(list)
     if #list == 0 then
         return
@@ -213,62 +169,6 @@ function ns.autoSell()
     ns.sellMany(targets)
 end
 
-local function itemName(e)
-    return e.name or ("item " .. e.itemID)
-end
-
-local function repairNow(list)
-    if not ns.merchantOpen or InCombatLockdown() then
-        return
-    end
-    for _, e in ipairs(list) do
-        local still = C_Container.GetContainerItemID(e.bag, e.slot) == e.itemID
-        if still and GetMoney() >= e.repair then
-            ShowRepairCursor()
-            C_Container.PickupContainerItem(e.bag, e.slot)
-            HideRepairCursor()
-        end
-    end
-    ns.refresh()
-end
-
-StaticPopupDialogs.GOINGFORASONG_REPAIR = {
-    text = "Repair these items queued for auction? Each still makes a profit at auction after its repair.\n\n%s\n\nTotal: %s",
-    button1 = "Repair",
-    button2 = CANCEL,
-    OnAccept = function(self, data)
-        repairNow(data)
-    end,
-    timeout = 0,
-    whileDead = true,
-    hideOnEscape = true,
-}
-
-function ns.offerRepairs()
-    if not (CanMerchantRepair and CanMerchantRepair()) or InCombatLockdown() then
-        return
-    end
-    ns.scan()
-    local fresh = Logic.toRepair(ns.entries, db(), db().opts, ns.ahAge)
-    if #fresh == 0 then
-        return
-    end
-    local lines, total = {}, 0
-    for _, e in ipairs(fresh) do
-        lines[#lines + 1] = itemName(e)
-            .. ": "
-            .. Logic.money(e.repair)
-            .. ", then "
-            .. Logic.money(Logic.profitEa(e, db().opts) * e.count)
-            .. " profit"
-        total = total + e.repair
-    end
-    local dialog = StaticPopup_Show("GOINGFORASONG_REPAIR", table.concat(lines, "\n"), Logic.money(total))
-    if dialog then
-        dialog.data = fresh
-    end
-end
-
 function ns.buyBack(rec)
     if not ns.merchantOpen then
         return
@@ -291,64 +191,156 @@ function ns.buyBack(rec)
     ns.alert("Going for a Song: " .. (sale.name or "that item") .. " is no longer in the merchant's buyback list.")
 end
 
-local lastWhisper
+local HEARTHSTONE = 6948
 
-function ns.noteWhisper(who)
-    lastWhisper = { name = who, t = time() }
+local QUEST_CLASS = Enum and Enum.ItemClass and Enum.ItemClass.Questitem or 12
+
+local function isQuestItem(bag, slot, itemID)
+    local q = C_Container.GetContainerItemQuestInfo and C_Container.GetContainerItemQuestInfo(bag, slot)
+    if type(q) == "table" and (q.isQuestItem or q.questID) then
+        return true
+    end
+    local instant = C_Item.GetItemInfoInstant or _G.GetItemInfoInstant
+    local classID = instant and select(6, instant(itemID))
+    return classID == QUEST_CLASS
 end
-local function tradeChannel()
-    for i = 1, 20 do
-        local id, name = GetChannelName(i)
-        if id and id > 0 and type(name) == "string" and name:find("^Trade") then
-            return id
+
+function ns.bagRange()
+    return 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
+end
+
+local function scannedSlot(bag, slot, before)
+    local e = ns.readSlot(bag, slot)
+    if not e or e.itemID == HEARTHSTONE then
+        return nil
+    end
+    if e.vendorUnit == nil then
+        return ns.lastComplete(before, e), true
+    end
+    if e.vendorUnit == 0 and isQuestItem(bag, slot, e.itemID) then
+        return nil
+    end
+    return e
+end
+
+function ns.scan()
+    local C = C_Container
+    Logic.expireIgnores(db(), time(), UnitLevel and UnitLevel("player") or 1)
+    local out, missing, before = {}, false, ns.slotIndex(ns.entries)
+    local first, last = ns.bagRange()
+    for bag = first, last do
+        for slot = 1, C.GetContainerNumSlots(bag) or 0 do
+            local e, partial = scannedSlot(bag, slot, before)
+            if partial then
+                missing = true
+            end
+            out[#out + 1] = e
         end
     end
+    Logic.sortByValue(out)
+    ns.entries = out
+    ns.missingInfo = missing
+    ns.stat.scans = ns.stat.scans + 1
+    ns.sellStats = nil
+    return out
 end
 
-function ns.sendLink(link)
-    if not link then
+function ns.recommendation(e)
+    return Logic.recommend(e, db(), ns.ahAge(e))
+end
+
+local function slotKey(e)
+    return e.bag .. ":" .. e.slot
+end
+
+function ns.slotIndex(entries)
+    local index = {}
+    for _, e in ipairs(entries or {}) do
+        index[slotKey(e)] = e
+    end
+    return index
+end
+
+function ns.lastComplete(index, e)
+    local old = index[slotKey(e)]
+    if not (old and old.itemID == e.itemID) then
+        return nil
+    end
+    local kept = {}
+    for k, v in pairs(old) do
+        kept[k] = v
+    end
+    kept.count = e.count
+    return kept
+end
+
+local function recordOutsideSales(old)
+    if not old then
         return
     end
-    local home = LE_PARTY_CATEGORY_HOME and IsInGroup(LE_PARTY_CATEGORY_HOME)
-    local instance = LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) and not home
-    local chatType, target = Logic.linkTarget({
-        raid = IsInRaid() and not instance,
-        instance = instance,
-        party = IsInGroup() and not instance,
-        whisper = lastWhisper,
-        now = time(),
-        trade = tradeChannel(),
-    })
-    if not db().opts.linkPreview then
-        return SendChatMessage(link, chatType, nil, target)
-    end
-    local box = ChatEdit_ChooseBoxForSend()
-    ChatEdit_ActivateChat(box)
-    box:SetAttribute("chatType", chatType)
-    if chatType == "WHISPER" then
-        box:SetAttribute("tellTarget", target)
-    end
-    if chatType == "CHANNEL" then
-        box:SetAttribute("channelTarget", target)
-    end
-    ChatEdit_UpdateHeader(box)
-    box:Insert(link)
-end
-
-function ns.stackedRow(e)
-    local row = setmetatable({ count = 0, stacks = {} }, { __index = e })
-    for _, o in ipairs(ns.entries) do
-        if o.itemID == e.itemID then
-            row.count = row.count + o.count
-            row.stacks[#row.stacks + 1] = o
+    local now = time()
+    for _, n in ipairs(Logic.newBuybacks(old, ns.buyback)) do
+        if n.itemID then
+            local own = Logic.findOwnSale(db(), n.itemID, n.qty, now)
+            if own then
+                own.claimed = true
+            else
+                local quality = select(3, C_Item.GetItemInfo(n.link or n.itemID))
+                local category = ns.classifyForSold({ link = n.link, itemID = n.itemID })
+                Logic.addSold(db(), {
+                    t = now,
+                    session = ns.session,
+                    itemID = n.itemID,
+                    link = n.link,
+                    name = n.name,
+                    quality = quality or 1,
+                    icon = n.icon,
+                    count = n.qty or 1,
+                    total = n.price or 0,
+                    how = "Other",
+                    claimed = true,
+                    category = category,
+                })
+            end
         end
     end
-    return row
 end
 
-function ns.refresh()
-    ns.lastRescan = time()
-    ns.scan()
-    Logic.dropLosers(db(), ns.entries or {}, db().opts)
-    ns.updateBags()
+local function hookBuyback()
+    if ns.buybackHooked or not _G.BuybackItem then
+        return
+    end
+    ns.buybackHooked = true
+    hooksecurefunc("BuybackItem", function(index)
+        local rec = ns.buyback and ns.buyback[index]
+        if rec and rec.itemID then
+            Logic.markBuyback(db(), rec.itemID, rec.qty, time())
+        end
+    end)
 end
+
+local function hookBuy()
+    if ns.buyHooked or not (_G.BuyMerchantItem and GetMerchantItemInfo) then
+        return
+    end
+    ns.buyHooked = true
+    hooksecurefunc("BuyMerchantItem", function(index, quantity)
+        local name, _, price, stack = GetMerchantItemInfo(index)
+        local itemID = GetMerchantItemID and GetMerchantItemID(index)
+        if not itemID then
+            return
+        end
+        stack = math.max(1, stack or 1)
+        local count = quantity or stack
+        Logic.addBought(db(), {
+            t = time(),
+            itemID = itemID,
+            link = GetMerchantItemLink and GetMerchantItemLink(index) or nil,
+            name = name,
+            count = count,
+            total = math.floor((price or 0) * count / stack + 0.5),
+        })
+    end)
+end
+
+ns.hookBuyback, ns.hookBuy, ns.recordOutsideSales = hookBuyback, hookBuy, recordOutsideSales

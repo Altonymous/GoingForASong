@@ -297,3 +297,21 @@ function ns.classifyRecord(r)
 end
 
 ns.classifyForSold = ns.classifyRecord
+
+function ns.stackedRow(e)
+    local row = setmetatable({ count = 0, stacks = {} }, { __index = e })
+    for _, o in ipairs(ns.entries) do
+        if o.itemID == e.itemID then
+            row.count = row.count + o.count
+            row.stacks[#row.stacks + 1] = o
+        end
+    end
+    return row
+end
+
+function ns.refresh()
+    ns.lastRescan = time()
+    ns.scan()
+    Logic.dropLosers(db(), ns.entries or {}, db().opts)
+    ns.updateBags()
+end

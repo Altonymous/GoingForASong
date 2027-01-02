@@ -1,8 +1,10 @@
 local _, ns = ...
-local Win = ns.BagWin
+local Win, Api = ns.BagWin, ns.BagApi
 local Skin = ns.Skin
 local S = ns.BagShared
 local COL_FLOOR, COL_MAX, COL_MIN = S.COL_FLOOR, S.COL_MAX, S.COL_MIN
+
+local HISTORY_HEAD = { name = "Item", count = "Count", vendor = "How", ah = "When", profit = "Gold", actions = "" }
 
 local HEAD_H = 26
 
@@ -153,4 +155,88 @@ function Win.columnHead(bags, main)
     bags.nameHead = headButton(bags, "name", "Name")
     layoutHead(bags)
     return head
+end
+
+function Api.columnMenu(bags, anchor)
+    local m = bags.colMenu
+    if not m then
+        m = CreateFrame("Frame", nil, bags.frame)
+        m:SetFrameStrata("DIALOG")
+        m:SetSize(150, #bags.HIDEABLE * 22 + 44)
+        m:EnableMouse(true)
+        local bg = Skin.tex(m, "BACKGROUND", "bg")
+        bg:SetAllPoints()
+        Skin.border(m)
+        m.checks = {}
+        for i, h in ipairs(bags.HIDEABLE) do
+            local c = CreateFrame("CheckButton", nil, m, "UICheckButtonTemplate")
+            c:SetSize(22, 22)
+            c:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 22)
+            Skin.widget("check", c)
+            local l = Skin.fs(m, 12, "text", "LEFT")
+            l:SetPoint("LEFT", c, "RIGHT", 4, 0)
+            l:SetText(h[2])
+            c:SetScript("OnClick", function(self)
+                local s = Win.state(bags)
+                s.hiddenCols = s.hiddenCols or {}
+                s.hiddenCols[h[1]] = not self:GetChecked()
+                if s.sortKey == h[1] and s.hiddenCols[h[1]] then
+                    s.sortKey, s.descending = nil, nil
+                end
+                bags.update()
+            end)
+            m.checks[i] = c
+        end
+        m.reset = Skin.button(m, "Reset Columns", 138, 20, 11)
+        m.reset:SetPoint("BOTTOMLEFT", 6, 8)
+        m.reset:SetScript("OnClick", function()
+            local s = Win.state(bags)
+            s.hiddenCols, s.colWidths = nil, nil
+            m:Hide()
+            bags.update()
+        end)
+        m:SetScript("OnShow", function(self)
+            local s = Win.state(bags)
+            for i, h in ipairs(bags.HIDEABLE) do
+                self.checks[i]:SetChecked(not Win.colHidden(bags, h[1]))
+            end
+        end)
+        m:Hide()
+        bags.colMenu = m
+    end
+    if Win.inHistory(bags) then
+        return
+    end
+    m:ClearAllPoints()
+    m:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+    if m:IsShown() then
+        m:Hide()
+    else
+        m:Show()
+    end
+end
+
+local function headSort(s, hist, key)
+    if hist then
+        return (s.histSort or "ah") == key, s.histSort == nil or s.histDesc
+    end
+    return s.sortKey == key, s.descending
+end
+
+function Win.paintHeader(bags)
+    local s = Win.state(bags)
+    local hist = Win.inHistory(bags)
+    for _, h in ipairs(bags.headButtons) do
+        local on, desc = headSort(s, hist, h.key)
+        local arrow = on and (desc and " v" or " ^") or ""
+        h.label:SetText((hist and HISTORY_HEAD[h.key] or h.text) .. arrow)
+        Skin.font(h.label, 12, on and "text" or "dim")
+        h:SetEnabled(not (hist and h.key == "actions"))
+    end
+    if bags.histTools then
+        bags.histTools.paint()
+    end
+    if bags.layoutHead then
+        bags.layoutHead()
+    end
 end

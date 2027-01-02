@@ -150,3 +150,22 @@ Shared.seat = seat
 Shared.paneFor = paneFor
 Shared.keyOf = keyOf
 Shared.anyShown = anyShown
+
+local function adoptWindows()
+    for _, w in ipairs({ { ns.bank, "bank" }, { ns.guild, "guild" } }) do
+        local win, view = w[1], w[2]
+        if win and win.build and win.hostIn then
+            win.build()
+            Activity.adopt(win.frame, view, nil, win)
+        end
+    end
+end
+
+local function seatAll()
+    for _, h in pairs(hosts) do
+        seat(h)
+    end
+end
+
+Shared.adoptWindows = adoptWindows
+Shared.seatAll = seatAll

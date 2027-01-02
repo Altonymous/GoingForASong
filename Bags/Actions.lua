@@ -343,3 +343,69 @@ end
 function Win.linkToChat(link)
     ns.sendLink(link)
 end
+
+function Win.stackable(e)
+    local most = C_Item.GetItemMaxStackSizeByID and C_Item.GetItemMaxStackSizeByID(e.itemID)
+    return (most or 1) > 1
+end
+
+function Win.pulse(b)
+    if b.glow then
+        return b.glow
+    end
+    local g = b:CreateTexture(nil, "OVERLAY", nil, 3)
+    g:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    g:SetBlendMode("ADD")
+    g:SetVertexColor(1, 0.85, 0.2)
+    g:SetSize(ACT_SIZE * 1.9, ACT_SIZE * 1.9)
+    g:SetPoint("CENTER", b, "CENTER", 0, 0)
+    local anim = b.CreateAnimationGroup and b:CreateAnimationGroup()
+    if anim then
+        anim:SetLooping("BOUNCE")
+        local fade = anim:CreateAnimation("Alpha")
+        if fade then
+            fade:SetTarget(g)
+            fade:SetFromAlpha(0.35)
+            fade:SetToAlpha(1)
+            fade:SetDuration(0.8)
+        end
+    end
+    g.anim = anim or false
+    b.glow = g
+    return g
+end
+
+function Win.paintRec(b, on)
+    if not (on or b.glow) then
+        return
+    end
+    local g = Win.pulse(b)
+    g:SetShown(on and true or false)
+    if g.anim then
+        if on then
+            g.anim:Play()
+        else
+            g.anim:Stop()
+        end
+    end
+end
+
+function Win.paintHeld(box)
+    box.tex:SetDesaturated(box.held or false)
+end
+
+function Win.paintCooldown(bags, r, e)
+    local cd = r.icon and r.icon.cd
+    if not cd then
+        return
+    end
+    local start, dur, on
+    if e and e.bag and e.slot and not bags.isGuild and not bags.offline and C_Container.GetContainerItemCooldown then
+        start, dur, on = C_Container.GetContainerItemCooldown(e.bag, e.slot)
+    end
+    if start and dur and dur > 1.5 and on ~= 0 and on ~= false then
+        cd:SetCooldown(start, dur)
+    else
+        cd:Clear()
+    end
+end
