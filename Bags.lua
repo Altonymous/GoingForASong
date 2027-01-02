@@ -166,15 +166,39 @@ local function colHidden(key)
 end
 bags.colHidden = colHidden
 
-local function colW(col, all)
+-- the narrowest each column's text still fits at; # needs room for "2 stacks" under its count
+local COL_FLOOR = { tags = 60, ilvl = 34, req = 34, count = 60, vendor = 64, ah = 72, profit = 72 }
+-- room Name keeps for the icon, the category indent and about twenty letters before the value columns give way
+local NAME_ROOM = 230
+local squeeze = 1
+local function baseW(col, all)
     if col[1] == "unqueue" then return 0 end
     local s = state()
     if all and col[4] then return 0 end
     if not all and colHidden(col[1]) then return 0 end
-    local saved = resizable(col) and s.colWidths and s.colWidths[col[1]]
-    return saved or col[3]
+    if not resizable(col) then return col[3] end
+    local saved = s.colWidths and s.colWidths[col[1]]
+    return math.max(COL_FLOOR[col[1]] or COL_MIN, saved or col[3])
+end
+local function colW(col, all)
+    local w = baseW(col, all)
+    if w == 0 or squeeze >= 1 or not resizable(col) then return w end
+    return math.max(COL_FLOOR[col[1]] or COL_MIN, math.floor(w * squeeze))
 end
 bags.colW = colW
+
+-- a narrow window shrinks the value columns toward their floors before it cuts item names
+function bags.fitColumns(width, all)
+    squeeze = 1
+    if not width or width <= 0 then return end
+    local values, fixed = 0, 0
+    for _, col in ipairs(COLS) do
+        local w = baseW(col, all)
+        if resizable(col) then values = values + w else fixed = fixed + w end
+    end
+    local room = width - fixed - NAME_ROOM
+    if values > room and values > 0 then squeeze = math.max(0, room / values) end
+end
 
 -- The Activity panel's place lists are drawn with Inventory's own rows; while one draws, drawTarget is that list.
 local drawTarget
@@ -2019,6 +2043,7 @@ end
 
 local function drawRows(list, rows, data, offset)
     local width, height = list:GetWidth(), list:GetHeight()
+    if drawTarget then squeeze = 1 else bags.fitColumns(width, inHistory()) end
     offset = math.max(0, math.min(offset or 0, math.max(0, #data - 1)))
     local y, used = 0, 0
     for i = 1 + offset, #data do
@@ -3244,6 +3269,7 @@ function bags.build()
     local function layoutHead()
         local x = 0
         local all = inHistory()
+        bags.fitColumns(head:GetWidth(), all)
         for c = #COLS, 1, -1 do
             local b = colHeads[c]
             local w = colW(COLS[c], all)
@@ -3278,11 +3304,11 @@ function bags.build()
         g.line:SetColorTexture(1, 1, 1, 0.5)
         g:SetScript("OnMouseDown", function(self)
             self.from = GetCursorPosition() / (self:GetEffectiveScale() or 1)
-            self.start = colW(col)
+            self.start = baseW(col)
             self:SetScript("OnUpdate", function(me)
                 local at = GetCursorPosition() / (me:GetEffectiveScale() or 1)
-                local w = math.floor(math.max(COL_MIN, math.min(COL_MAX, me.start + me.from - at)) + 0.5)
-                if w == colW(col) then return end
+                local w = math.floor(math.max(COL_FLOOR[col[1]] or COL_MIN, math.min(COL_MAX, me.start + me.from - at)) + 0.5)
+                if w == baseW(col) then return end
                 local s = state()
                 s.colWidths = s.colWidths or {}
                 s.colWidths[col[1]] = w
