@@ -14,7 +14,7 @@ local HOW = {
     mailTaken = "Taken from",
     auctionWon = "Won at auction",
     auctionOutbid = "Outbid, refunded",
-    codPaid = "Paid COD to",
+    codPaid = "Paid Cash on Delivery to",
     bidPlaced = "Bid placed",
 }
 

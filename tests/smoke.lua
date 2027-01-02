@@ -7788,6 +7788,30 @@ do
             .. "Hover an icon: the header is its name, the description says what pressing it does | header then description"
     )
 end
+do
+    local found = {}
+    local toc = assert(io.open("GoingForASong.toc"))
+    for line in toc:lines() do
+        local file = line:gsub("\r", "")
+        if not file:find("^#") and file:find("%.lua$") then
+            local f = assert(io.open(file))
+            local n = 0
+            for code in f:lines() do
+                n = n + 1
+                for _, pattern in ipairs({ '"([^"]*)"', "'([^']*)'", "%[%[(.-)%]%]" }) do
+                    for text in code:gmatch(pattern) do
+                        if text:find("%f[%w]COD%f[%W]") then
+                            found[#found + 1] = file .. ":" .. n
+                        end
+                    end
+                end
+            end
+            f:close()
+        end
+    end
+    toc:close()
+    check(#found == 0, "no shipped string says COD; it is Cash on Delivery: " .. table.concat(found, ", "))
+end
 if os.getenv("GFAS_LIST_SCREENS") then
     print("screens checked: " .. table.concat(SCREEN_RAN, "; "))
 end
