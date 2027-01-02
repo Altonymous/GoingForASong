@@ -107,6 +107,9 @@ Send/Recipient.lua
 Inbox/Groups.lua
 Inbox.lua
 Inbox/Panel.lua
+History/Days.lua
+History/Board.lua
+History/Places.lua
 MailLog/Book.lua
 MailLog/Page.lua
 Vendor/Stock.lua

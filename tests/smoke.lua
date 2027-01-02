@@ -2141,7 +2141,7 @@ do
     end
     last.onClick(last)
     ns.updateBags()
-    check(not H.folded({ key = last.key }, now) and ns.db().mailHistFolded[last.key] == false, "a day's fold is kept")
+    check(not H.folded({ key = last.key }, now) and ns.db().histFolded.mail[last.key] == false, "a day's fold is kept")
     H.kindPick.items[2]:GetScript("OnClick")(H.kindPick.items[2])
     ns.updateBags()
     check(#H.list.data == 2 and H.list.data[2].cells.vendor == "Sold", "the kind pick list shows only that kind")
@@ -2154,7 +2154,7 @@ do
     ns.updateBags()
     check(H.top.sums[4]:GetText() == "Sent to players  12 items", "the period sets what the totals cover")
     H.periodPick.items[2]:GetScript("OnClick")(H.periodPick.items[2])
-    ns.db().mailHistFolded = nil
+    ns.db().histFolded = nil
     API.GetReceived, ssd.sent, ssd.received, ssd.own = receivedWas, sentWas, nil, {}
     s.sections.mail = "Inbox"
     A.sync()
@@ -6216,9 +6216,7 @@ do
     A.state().sections.auction = "History"
     A.toggle()
     check(
-        A.bodyTitle.text == "Auction House: History"
-            and A.secRow:IsShown()
-            and A.LISTS["auction:History"].t.source ~= nil,
+        A.bodyTitle.text == "Auction House: History" and A.secRow:IsShown() and ns.auctionHistory.list.source ~= nil,
         "History opens from the clock icon, as a section of its place"
     )
     do
@@ -6243,24 +6241,21 @@ do
         A.state().sections.auction = "History"
         A.paintTabs()
         B.update()
-        local hows = {}
-        for _, r in ipairs(A.LISTS["auction:History"].t.data or {}) do
-            if r.kind == "log" then
-                hows[#hows + 1] = r.how
-            end
-        end
-        check(#hows == 1 and hows[1] == "Posted", "Auction: History lists the auction house's events only")
+        check(
+            ns.auctionHistory.empty:IsShown(),
+            "Auction: History shows no row for a posting until it sells, expires or is cancelled"
+        )
         A.state().view, A.state().sections.vendor = "vendor", "History"
         A.paintTabs()
         B.update()
-        hows = {}
-        for _, r in ipairs(A.LISTS["vendor:History"].t.data or {}) do
-            if r.kind == "log" then
-                hows[#hows + 1] = r.how
-            end
-        end
+        local vrows = ns.vendorHistory.list.data or {}
         check(
-            #hows == 2 and hows[1] == "Bought back" and hows[2] == "Sold to vendor",
+            #vrows == 3
+                and vrows[1].group
+                and vrows[2].name:find("Broken Fang bought back", 1, true)
+                and vrows[2].cells.profit == ns.Icons.cost(85)
+                and vrows[3].cells.profit == ns.Icons.gain(85)
+                and vrows[3].cells.count == "x5",
             "Vendor: History has the sale and its buyback as two lines"
         )
         local function heads(t, resizedWhileDrawing)
@@ -6291,13 +6286,18 @@ do
                 t.area .. ": a list laid out while it first draws gets its own columns, as on later draws"
             )
         end
-        local countHead = A.LISTS["vendor:History"].t.heads[4]
+        local countHead
+        for _, h in pairs(ns.vendorHistory.list.heads or {}) do
+            if rawget(h, "text") == "Count" then
+                countHead = h
+            end
+        end
         check(
-            rawget(countHead, "text") == "Count" and rawget(countHead, "w") >= 56,
+            countHead and rawget(countHead, "text") == "Count" and rawget(countHead, "w") >= 56,
             "History's Count header has room for its word"
         )
         local function runeRow()
-            for _, r in ipairs(A.LISTS["vendor:History"].t.data or {}) do
+            for _, r in ipairs(ns.vendorHistory.list.data or {}) do
                 if r.itemID == 5 then
                     return r
                 end
@@ -6337,6 +6337,137 @@ do
         A.state().view = "auction"
         d.sold, GoingRate.API.GetPosts, d.bought = soldWas, postsWas, boughtWas
         if not invShown2 then
+            f:Hide()
+        end
+    end
+    do
+        local H, GR = ns.auctionHistory, GoingRate.API
+        local postsWas, buysWas = GR.GetPosts, GR.GetPurchases
+        local posts, buys = {}, {}
+        GR.GetPosts = function()
+            return posts
+        end
+        GR.GetPurchases = function()
+            return buys
+        end
+        local shownWas = f:IsShown()
+        f:Show()
+        A.state().view, A.state().sections.auction = "auction", "History"
+        A.paintTabs()
+        ns.updateBags()
+        local D1 = "screen: History: The very first time: nothing recorded yet | "
+        check(H.empty:IsShown() and H.empty.head:GetText() == "No history yet", D1 .. "says there is no history yet")
+        check(H.empty.line:GetText() == "What you buy and sell here shows on this screen.", D1 .. "and what will show")
+        do
+            local _, seen = screenRules(D1 .. "rules")
+            check(seen.screen.tab == "History" and seen.screen.state == "empty", D1 .. "readout says History, empty")
+        end
+        local now = time()
+        posts[1] = {
+            auctionId = 11,
+            itemId = 7,
+            itemName = "Iron Ore",
+            quantity = 40,
+            deposit = 20,
+            postedAt = now - 3600,
+            outcome = "sold",
+            endedAt = now - 60,
+            amountReceived = 3800,
+        }
+        posts[2] = {
+            auctionId = 12,
+            itemId = 1,
+            itemName = "Sage's Sash",
+            quantity = 1,
+            deposit = 50,
+            postedAt = now - 7200,
+            outcome = "expired",
+            endedAt = now - 120,
+        }
+        posts[3] = {
+            auctionId = 13,
+            itemId = 7,
+            itemName = "Copper Bar",
+            quantity = 5,
+            deposit = 30,
+            postedAt = now - 2 * 86400 - 100,
+            outcome = "cancelled",
+            endedAt = now - 2 * 86400,
+        }
+        buys[1] = {
+            purchaseId = 1,
+            itemId = 5,
+            itemName = "Light Leather",
+            quantity = 20,
+            totalPaid = 600,
+            purchasedAt = now - 300,
+        }
+        ns.updateBags()
+        local D2 = "screen: History: Click the clock icon at the auction house: days are folded except today | "
+        local data = H.list.data or {}
+        check(
+            data[1] and data[1].group and data[1].name == "- Today" and not data[1].folded,
+            D2 .. "today is open, first"
+        )
+        check(data[5] and data[5].group and data[5].folded and #data == 5, D2 .. "older days are folded")
+        check(data[1].cells.profit == ns.Icons.gain(3800 - 50 - 600), D2 .. "each day shows its net")
+        check(
+            data[2].name:find("Iron Ore", 1, true)
+                and data[2].name:find("Arrow-Up", 1, true)
+                and data[2].cells.count == "x40"
+                and data[2].cells.profit == ns.Icons.gain(3800),
+            D2 .. "a sale has the out arrow, its count and a green gain"
+        )
+        check(
+            data[3].name:find("Sage's Sash did not sell", 1, true) and data[3].cells.profit == ns.Icons.cost(50),
+            D2 .. "an auction that did not sell costs its deposit"
+        )
+        check(
+            data[4].name:find("Arrow-Down", 1, true) and data[4].cells.profit == ns.Icons.cost(600),
+            D2 .. "a purchase has the in arrow and a red cost"
+        )
+        check(H.top.sums[1]:GetText() == "Sold  " .. ns.Icons.gain(3800), D2 .. "Sold total")
+        check(H.top.sums[2]:GetText() == "Bought  " .. ns.Icons.cost(600), D2 .. "Bought total")
+        check(
+            H.top.sums[3]:GetText() == "Deposits not returned  " .. ns.Icons.cost(80),
+            D2 .. "Deposits not returned counts expired and cancelled auctions"
+        )
+        do
+            local rows, seen = screenRules(D2 .. "rules")
+            local picks = {}
+            for _, e in ipairs(rows) do
+                if e.kind == "pick" then
+                    picks[e.action or ""] = true
+                end
+            end
+            check(
+                seen.screen.state == "days" and picks.kind and picks.period,
+                D2 .. "readout has the kind and period pick lists"
+            )
+        end
+        check(
+            H.kindPick.items[5] and H.kindPick.items[5].text and true,
+            "the kind list has All Activity and four kinds"
+        )
+        H.kindPick.items[3]:GetScript("OnClick")(H.kindPick.items[3])
+        ns.updateBags()
+        check(
+            #H.list.data == 2 and H.list.data[2].name:find("did not sell", 1, true),
+            "the kind pick list shows only that kind"
+        )
+        H.kindPick.items[1]:GetScript("OnClick")(H.kindPick.items[1])
+        H.filter:SetText("iron")
+        ns.updateBags()
+        check(#H.list.data == 2 and H.list.data[2].name:find("Iron Ore", 1, true), "the filter finds an item")
+        H.filter:SetText("")
+        local vendorSums = ns.vendorHistory.cfg.sumLines({}, 0)
+        check(
+            vendorSums[1] == "Sold  0" and vendorSums[3] == "Repairs  not recorded yet",
+            "Vendor totals are Sold, Bought and Repairs, which is not recorded yet"
+        )
+        ns.db().histFolded = nil
+        GR.GetPosts, GR.GetPurchases = postsWas, buysWas
+        if not shownWas then
             f:Hide()
         end
     end

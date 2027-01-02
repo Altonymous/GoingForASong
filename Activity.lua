@@ -35,15 +35,6 @@ local LISTS = {}
 
 local PLACE = { bank = "bank", vendor = "vendor", auction = "auction", mail = "mail" }
 
-for view, place in pairs({ vendor = "vendor", auction = "auction" }) do
-    LISTS[view .. ":History"] = {
-        area = "gfas:history:" .. place,
-        cols = { count = true, vendor = true, ah = true, profit = true },
-        history = place,
-        labels = { count = "Count", vendor = "How", ah = "When", profit = "Gold" },
-        widths = { count = 64, vendor = 200, ah = 110 },
-    }
-end
 Activity.LISTS = LISTS
 local ARRIVE =
     { vendor = { "vendor", "Buy" }, auction = { "auction", "Buy" }, mail = { "mail", "Inbox" }, bank = { "bank" } }

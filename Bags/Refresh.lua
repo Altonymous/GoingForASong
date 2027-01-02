@@ -190,6 +190,8 @@ local function drawAll(bags, allEntries)
     end
     if ns.mailPage then
         ns.mailPage.paint()
+        ns.auctionHistory.paint()
+        ns.vendorHistory.paint()
     end
     if ns.vendorShop then
         ns.vendorShop.paint()

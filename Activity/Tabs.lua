@@ -47,6 +47,8 @@ local PANELS = {
     ["mail:Inbox"] = true,
     ["mail:Send"] = true,
     ["mail:History"] = true,
+    ["auction:History"] = true,
+    ["vendor:History"] = true,
     ["vendor:Buy"] = true,
     ["vendor:Buyback"] = true,
 }

@@ -5,7 +5,6 @@ local G = ns.InboxLogic
 local B = {}
 ns.MailBook = B
 
-B.DAY = 86400
 B.KINDS = {
     { "all", "All Mail" },
     { "sold", "Sold" },
@@ -14,7 +13,6 @@ B.KINDS = {
     { "moved", "Moved" },
     { "sent", "Sent" },
 }
-B.PERIODS = { { 1, "Today" }, { 7, "7 Days" }, { 30, "30 Days" }, { 0, "All Time" } }
 
 local SSD = SignedSealedDelivered.API
 
@@ -165,15 +163,6 @@ function B.net(e)
     return B.earned(e) - B.spent(e)
 end
 
-function B.since(days, now)
-    if days == 0 then
-        return 0
-    end
-    local t = date("*t", now)
-    t.hour, t.min, t.sec = 0, 0, 0
-    return time(t) - (days - 1) * B.DAY
-end
-
 function B.totals(entries, from)
     local t = { earned = 0, spent = 0, movedGold = 0, movedItems = 0, sentItems = 0 }
     for _, e in ipairs(entries) do
@@ -192,45 +181,6 @@ function B.totals(entries, from)
     return t
 end
 
-function B.keep(e, kind, query, from)
-    if e.at < from or (kind ~= "all" and e.kind ~= kind) then
-        return false
-    end
-    if query == "" then
-        return true
-    end
-    local q = query:lower()
-    return e.what:lower():find(q, 1, true) ~= nil or e.who:lower():find(q, 1, true) ~= nil
-end
-
-function B.dayKey(at)
-    return date("%Y-%m-%d", at)
-end
-
-function B.dayName(at, now)
-    local key = B.dayKey(at)
-    if key == B.dayKey(now) then
-        return "Today"
-    elseif key == B.dayKey(now - B.DAY) then
-        return "Yesterday"
-    end
-    return date("%b %d", at)
-end
-
-function B.days(entries, now)
-    local out, byKey = {}, {}
-    for _, e in ipairs(entries) do
-        local key = B.dayKey(e.at)
-        local d = byKey[key]
-        if not d then
-            d = { key = key, name = B.dayName(e.at, now), entries = {}, net = 0, moved = 0, onlyMoved = true }
-            byKey[key] = d
-            out[#out + 1] = d
-        end
-        d.entries[#d.entries + 1] = e
-        d.net = d.net + B.net(e)
-        d.moved = d.moved + (e.own and e.gold or 0)
-        d.onlyMoved = d.onlyMoved and e.own
-    end
-    return out
+function B.matches(e, q)
+    return q == "" or e.what:lower():find(q, 1, true) ~= nil or e.who:lower():find(q, 1, true) ~= nil
 end
