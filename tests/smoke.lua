@@ -3440,8 +3440,27 @@ do
         A.state().open, A.state().view, A.state().sections.vendor = true, "vendor", "Auto-Sell"
         A.sync()
         B.update()
-        check(auto.frame:IsVisible() and auto.data ~= nil and not A.LISTS["vendor:Sell"].t.frame:IsShown(),
-            "away, the Auto-Sell list still shows, and Vendor: Sell waits for a vendor")
+        check(auto.frame:IsVisible() and auto.data ~= nil and not A.banner:IsShown(),
+            "away, the Auto-Sell list still shows, with no Away banner since it changes anywhere")
+        local vs = A.LISTS["vendor:Sell"]
+        local d = ns.db()
+        local e1 = ns.entries and ns.entries[1]
+        d.queue[e1.itemID] = "vendor"
+        A.state().sections.vendor = "Sell"
+        A.paintTabs()
+        B.update()
+        local queued
+        for _, rec in ipairs(vs.t.data or {}) do if rec.kind == "item" and rec.e.itemID == e1.itemID then queued = true end end
+        check(vs.t.away and queued and vs.t.cols.unqueue and not vs.t.cols.actions and A.banner:IsShown()
+            and A.banner.text.text:find("^Queued to sell") and A.awayEdge:IsShown() and vs.queue:IsShown()
+            and vs.queue.action.alpha == 0.45 and not A.gameButton:IsShown(),
+            "away, Vendor: Sell is its queue: an Away banner and blue frame, Remove from queue, and Sell queued greyed")
+        local sec
+        for _, b in ipairs(A.secTabs) do if b.name == "Buyback" then sec = b end end
+        check(sec and sec.alpha == 0.45, "the Buyback tab is greyed away, as it only works at a vendor")
+        B.unqueue({ e = e1 }, "gfas:vendor")
+        check(d.queue[e1.itemID] == nil, "Remove from queue takes it off")
+
         A.state().open = false
         A.sync()
         ns.where = whereWas
@@ -3498,7 +3517,7 @@ do
         check(bb and bb:IsShown() and bb.parent.parent == A.body and not bb.parent:IsShown(), "today's Buyback panel waits in the Buyback tab")
         local first
         for _, r in ipairs(sell.rows) do if r:IsShown() and r.rec and r.rec.kind == "item" then first = first or r end end
-        check(first and first.acts[1]:IsShown() and sell.heads and sell.heads[#sell.heads].text == "Actions",
+        check(first and first.acts[1]:IsShown() and sell.heads and sell.heads[#sell.heads - 1].text == "Actions",
             "its rows keep the Actions buttons, under the same column titles")
         s2.sections.vendor = "Buyback"
         A.paintTabs()

@@ -134,6 +134,8 @@ local COLS = { { "tags", "Tags", 110, true }, { "ilvl", "iLvl", 44, true }, { "r
 local HIDDEN_AT_FIRST = { req = true }
 -- nothing can be done to an item while it is in the bank, so the bank has no Actions column
 if hasActs then COLS[#COLS + 1] = { "actions", "Actions", ACT_W } end
+-- only the Activity panel's away lists show it, beside each queued item
+if hasActs then COLS[#COLS + 1] = { "unqueue", "", 150, true } end
 
 local function db() return ns.db() end
 -- the new design's Inventory, behind the same switch as the Activity panel
@@ -170,6 +172,7 @@ end
 bags.colHidden = colHidden
 
 local function colW(col, all)
+    if col[1] == "unqueue" then return 0 end
     local s = state()
     if all and col[4] then return 0 end
     if not all and colHidden(col[1]) then return 0 end
@@ -1169,6 +1172,17 @@ local function fillRow(r, rec, width)
                 if shown and bags.offline then restAction(b)
                 elseif shown then paintAction(b, rec.e, ctx) end
             end
+        elseif col[1] == "unqueue" then
+            cl.main:SetText("")
+            cl.sub:SetText("")
+            if isItem and not hidden and not rec.stack then
+                local b = extraButton(r, "unqueueBtn", colShown(col) - 8, function(it) bags.unqueue(it, r.target and r.target.area) end)
+                -- queue controls work away, in their own blue, where everything else waits for the place
+                b.text:SetText("|cff8cbcffRemove from queue|r")
+                b:ClearAllPoints()
+                b:SetPoint("LEFT", r, "LEFT", x + 4, 0)
+                b:Show()
+            end
         elseif isItem then
             local main, sub = cell(rec.e, col[1])
             cl.main:SetText(main)
@@ -1984,6 +1998,16 @@ function bags.drawInto(t)
     if t.empty then t.empty:SetShown(#(t.data or {}) == 0) end
 end
 
+function bags.unqueue(rec, area)
+    local e = rec and rec.e
+    if not e then return end
+    local d = db()
+    d.queueAmt[e.itemID] = nil
+    if area == "gfas:vendor" and d.auto[e.itemID] then Logic.setAuto(d, e.itemID, false) end
+    Logic.setQueue(d, e.itemID, nil)
+    bags.update()
+end
+
 function bags.addTarget(t)
     bags.targets = bags.targets or {}
     bags.targets[#bags.targets + 1] = t
@@ -2344,8 +2368,34 @@ local function mailData(pool, selected, matches)
 end
 
 -- what an Activity panel list shows: the place's view, whole, whatever Inventory is filtered to
+-- away, each place's list is what is queued for it there
+local function awayData(area, allEntries)
+    local d = db()
+    local defs
+    if area == "gfas:vendor" then
+        defs = { { key = "gfas:sec:vqueued", name = "Queued for Vendor and Auto-Sell",
+            has = function(e) return Logic.queueOf(d, e.itemID, e) == "vendor" end } }
+    elseif area == "gfas:auction" then
+        defs = {}
+        for i, def in ipairs(auctionDefs()) do
+            defs[i] = { key = def.key, name = def.name, has = def.has }
+        end
+        local pool = {}
+        for _, e in ipairs(allEntries) do if not e.bound then pool[#pool + 1] = e end end
+        allEntries = pool
+    elseif area == "gfas:mail" then
+        bags.mailGroups = Logic.mailGroups(d, bags.mailRows(), bags.mailFree, ns.postCharacter())
+        defs = mailDefs(bags.mailGroups)
+        defs[#defs] = nil
+    else
+        return {}
+    end
+    return BagLogic.sections(allEntries, bags.tree, nil, nil, sectionOpts(), defs)
+end
+
 local function targetData(t, allEntries)
     local area = t.area
+    if t.away then return awayData(area, allEntries) end
     if area == "gfas:inbox" then return ns.inboxRows("") end
     if not BagLogic.find(bags.tree, area) then return {} end
     local pool = BagLogic.inArea(allEntries, bags.tree, area)

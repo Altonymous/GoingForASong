@@ -7,7 +7,7 @@ local Activity = {}
 ns.activity = Activity
 
 local W, H, MIN_W, MIN_H, MAX_W, MAX_H = 800, 600, 720, 400, 1400, 1200
-local TOP_H, SEC_H, BTN = 44, 30, 36
+local TOP_H, SEC_H, BTN, BAN_H, QUEUE_W = 44, 30, 36, 30, 236
 local ICON = "Interface\\AddOns\\GoingForASong\\Media\\icon.png"
 Activity.GUTTER = BTN + 8
 
@@ -37,14 +37,40 @@ local WAITING = {
     ["mail:Send"] = "Shows here at a mailbox, with Mail picked in Inventory's sidebar.",
 }
 
--- each place's list, drawn with Inventory's rows; right is the room its side panel takes
+-- each place's list, drawn with Inventory's rows; right is the room its side panel takes. Away, a list with an away
+-- entry is that place's queue, with Remove from queue, beside a Queue panel whose action waits for the place.
 local LISTS = {
-    ["vendor:Sell"] = { area = "gfas:vendor", at = "vendor", cols = { count = true, vendor = true, profit = true, actions = true } },
+    ["vendor:Sell"] = { area = "gfas:vendor", at = "vendor", cols = { count = true, vendor = true, profit = true, actions = true },
+        away = { cols = { count = true, vendor = true, unqueue = true }, action = "Sell queued",
+            note = "Queue from Inventory or remove here. Repair works at a vendor. Auto-Sell can be changed anywhere." } },
     ["vendor:Auto-Sell"] = { area = "gfas:autosell", cols = { count = true, vendor = true } },
-    ["auction:Sell"] = { area = "gfas:auction", at = "auction", cols = { count = true, ah = true, profit = true }, right = 316 },
+    ["auction:Sell"] = { area = "gfas:auction", at = "auction", cols = { count = true, ah = true, profit = true }, right = 316,
+        away = { cols = { count = true, ah = true, unqueue = true }, action = "Post",
+            note = "Queue from Inventory or remove here. Prices are as last seen and are checked again at the auction house." } },
     ["mail:Inbox"] = { area = "gfas:inbox", at = "mail", cols = {}, right = 296 },
-    ["mail:Send"] = { area = "gfas:mail", at = "mail", cols = { count = true, vendor = true }, right = 296 },
+    ["mail:Send"] = { area = "gfas:mail", at = "mail", cols = { count = true, vendor = true }, right = 296,
+        away = { cols = { count = true, unqueue = true }, action = "Send",
+            note = "Queue from Inventory or remove here. Postage and money show at a mailbox." } },
 }
+-- every away view says what it is, the same at every place
+local AWAY_BANNER = {
+    ["auction:Sell"] = "Queued to post: happens when you visit an auctioneer.",
+    ["auction:Buy"] = "Prices to look up: buying happens at an auctioneer.",
+    ["auction:Auctions"] = "Your auctions as last read: cancelling happens at an auctioneer.",
+    ["mail:Send"] = "Queued to mail: happens when you visit a mailbox.",
+    ["mail:Inbox"] = "Your mail as last seen: collecting happens at a mailbox.",
+    ["vendor:Sell"] = "Queued to sell: happens when you visit a vendor.",
+    ["vendor:Buyback"] = "Buying back happens at a vendor, for what you sold on that visit.",
+    bank = "Queued for the bank: moves when you open the bank.",
+    guild = "Your guild bank as last seen: taking happens at a guild vault.",
+}
+local PLACE = { bank = "bank", vendor = "vendor", auction = "auction", mail = "mail" }
+local WHERE_LABEL = { vendor = "At a vendor", auction = "At the auction house", mail = "At a mailbox", bank = "At a banker", guild = "At a guild vault" }
+local AT_ONLY = { ["vendor:Buyback"] = true }
+local function awayFrom(view)
+    if view == "guild" then return not ns.guildOpen end
+    return ns.where() ~= PLACE[view]
+end
 Activity.LISTS = LISTS
 -- arriving at a place opens the panel on that place's view
 local ARRIVE = { vendor = { "vendor", "Sell" }, auction = { "auction", "Sell" }, mail = { "mail", "Inbox" }, bank = { "bank" } }
@@ -330,6 +356,37 @@ local function openAway(key)
     end
 end
 
+-- The Queue panel beside an away list: the place's action, drawn greyed with where it works, never hidden.
+function Activity.queuePanel(pane, spec, where)
+    local p = CreateFrame("Frame", nil, pane)
+    p:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -8, -8)
+    p:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -8, 8)
+    p:SetWidth(QUEUE_W - 16)
+    p.bg = Skin.tex(p, "BACKGROUND", "bg")
+    p.bg:SetAllPoints()
+    Skin.border(p)
+    p.title = Skin.fs(p, 14, "text", "LEFT")
+    p.title:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -10)
+    p.title:SetText("Queue")
+    local b = Skin.button(p, spec.action, QUEUE_W - 36, 30, 13)
+    b:SetPoint("TOPLEFT", p.title, "BOTTOMLEFT", 0, -10)
+    b:SetAlpha(0.45)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
+        GameTooltip:AddLine(spec.action, 1, 1, 1)
+        GameTooltip:AddLine(where .. ".", 0.8, 0.8, 0.8)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    p.action = b
+    p.note = Skin.fs(p, 12, "dim", "LEFT")
+    p.note:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -10)
+    p.note:SetPoint("RIGHT", p, "RIGHT", -10, 0)
+    p.note:SetText(spec.note)
+    p:Hide()
+    return p
+end
+
 function Activity.paintTabs()
     local s = Activity.state()
     local view = byKey[s.view]
@@ -338,6 +395,7 @@ function Activity.paintTabs()
     local pick = secs and (s.sections[view.key] or secs[1])
     for i, b in ipairs(Activity.secTabs) do
         local name = secs and secs[i]
+        b.name = name or false
         b:SetShown(name ~= nil)
         if name then
             b.text:SetText(name)
@@ -347,9 +405,26 @@ function Activity.paintTabs()
         end
     end
     local f = Activity.frame
+    local viewAway = awayFrom(view.key)
+    for _, b in ipairs(Activity.secTabs) do
+        b:SetAlpha(viewAway and b.name and AT_ONLY[view.key .. ":" .. b.name] and 0.45 or 1)
+    end
+    local banner = viewAway and (AWAY_BANNER[keyOf(view.key, pick)] or (not pick and AWAY_BANNER[view.key]))
+    local top = TOP_H + (secs and SEC_H or 0)
+    Activity.banner:ClearAllPoints()
+    Activity.banner:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -(top + 1))
+    Activity.banner:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -(top + 1))
+    Activity.banner:SetShown(banner and true or false)
+    Activity.awayEdge:SetShown(banner and true or false)
+    Activity.gameButton:SetShown(not viewAway)
+    if banner then
+        Activity.banner.text:SetText(banner)
+        Activity.banner.when:SetText(ns.visitText and ns.visitText(nil, view.key) or "")
+        top = top + BAN_H
+    end
     Activity.secRow:SetShown(secs ~= nil)
     Activity.body:ClearAllPoints()
-    Activity.body:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -(TOP_H + (secs and SEC_H or 0) + 1))
+    Activity.body:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -(top + 1))
     Activity.body:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
     Activity.bodyTitle:SetText(view.name .. (pick and (": " .. pick) or ""))
     local key = keyOf(view.key, pick)
@@ -361,7 +436,12 @@ function Activity.paintTabs()
     local here = ns.where()
     for k, l in pairs(LISTS) do
         if l.t then
-            l.t.frame:SetShown(not l.at or here == l.at)
+            local away = l.at and here ~= l.at and l.away or nil
+            l.t.away = away and true or nil
+            l.t.cols = away and away.cols or l.cols
+            ns.PlaceList.setRight(l.t, away and QUEUE_W or l.right)
+            l.t.frame:SetShown(not l.at or here == l.at or away ~= nil)
+            if l.queue then l.queue:SetShown(away ~= nil) end
             if k == key and l.t.frame:IsShown() then filled = true end
         end
     end
@@ -451,6 +531,7 @@ function Activity.build()
             Activity.paintTabs()
         end)
         b:SetHeight(24)
+        b.name = false
         if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("LEFT", sec, "LEFT", 8, 0) end
         prev = b
         Activity.secTabs[i] = b
@@ -465,8 +546,30 @@ function Activity.build()
     Activity.bodyNote:SetPoint("RIGHT", body, "RIGHT", -12, 0)
     for key, l in pairs(LISTS) do
         local view, section = key:match("^(.-):(.+)$")
-        l.t = ns.PlaceList.new(paneFor(keyOf(view, section)), l.area, l.cols, l.right)
+        local pane = paneFor(keyOf(view, section))
+        l.t = ns.PlaceList.new(pane, l.area, l.cols, l.right)
+        if l.away then l.queue = Activity.queuePanel(pane, l.away, WHERE_LABEL[view]) end
     end
+
+    local ban = CreateFrame("Frame", nil, f)
+    ban:SetHeight(BAN_H)
+    ban.bg = Skin.tex(ban, "BACKGROUND", "awayBg")
+    ban.bg:SetAllPoints()
+    ban.tag = Skin.fs(ban, 12, "away", "LEFT")
+    ban.tag:SetPoint("LEFT", ban, "LEFT", 10, 0)
+    ban.tag:SetText("Away")
+    ban.text = Skin.fs(ban, 13, "text", "LEFT")
+    ban.text:SetPoint("LEFT", ban.tag, "RIGHT", 10, 0)
+    ban.when = Skin.fs(ban, 12, "dim", "RIGHT")
+    ban.when:SetPoint("RIGHT", ban, "RIGHT", -10, 0)
+    ban:Hide()
+    Activity.banner = ban
+    local edge = CreateFrame("Frame", nil, f)
+    edge:SetAllPoints(f)
+    edge:SetFrameLevel((f:GetFrameLevel() or 1) + 15)
+    Skin.border(edge, "away")
+    edge:Hide()
+    Activity.awayEdge = edge
 
     local sizer = CreateFrame("Button", nil, f)
     sizer:SetSize(16, 16)
@@ -575,6 +678,7 @@ function Activity.onUpdate()
     Activity.lastPlace = here
     local s = Activity.state()
     local go = here and ARRIVE[here]
+    if here and ns.noteVisit and here ~= "bank" then ns.noteVisit(here) end
     if go then
         s.view = go[1]
         if go[2] then s.sections[go[1]] = go[2] end

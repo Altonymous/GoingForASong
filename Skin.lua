@@ -8,6 +8,7 @@ local BLIZZARD = {
     rowA = { 0.11, 0.09, 0.07, 1 }, rowB = { 0.09, 0.075, 0.055, 1 }, hover = { 0.2, 0.16, 0.1, 1 },
     header = { 0.16, 0.12, 0.07, 1 }, setrow = { 0.07, 0.2, 0.1, 1 },
     tabOn = { 0.2, 0.15, 0.08, 1 }, tabOff = { 0.1, 0.08, 0.06, 1 }, field = { 0.04, 0.03, 0.02, 1 },
+    away = { 0.35, 0.6, 0.95, 1 }, awayBg = { 0.06, 0.1, 0.16, 1 },
     font = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", fontFlag = "",
 }
 

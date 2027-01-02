@@ -44,3 +44,11 @@ function PlaceList.new(pane, area, cols, right)
     ns.bags.addTarget(t)
     return t
 end
+
+function PlaceList.setRight(t, right)
+    if t.right == right then return end
+    t.right = right
+    t.frame:ClearAllPoints()
+    t.frame:SetPoint("TOPLEFT", t.frame:GetParent(), "TOPLEFT", 0, 0)
+    t.frame:SetPoint("BOTTOMRIGHT", t.frame:GetParent(), "BOTTOMRIGHT", -(right or 0), 0)
+end
