@@ -5451,18 +5451,26 @@ do
     GetMerchantItemID = function(i)
         return i == 1 and 103 or 105
     end
-    GetMerchantItemInfo = function(i)
+    local readWas = C_MerchantFrame.GetItemInfo
+    C_MerchantFrame.GetItemInfo = function(i)
         if i == 1 then
-            return "Salt", nil, 50, 5
+            return { name = "Salt", price = 50, stackCount = 5 }
         end
-        return "Token", nil, 0, 1, nil, nil, nil, true
+        return { name = "Token", price = 0, stackCount = 1, hasExtendedCost = true }
     end
     C.recordMerchant(store, now)
     check(
         store[103] and store[103].unitPrice == 10 and not store[105],
         "a vendor's prices are kept per unit when its window opens; items bought with tokens are not"
     )
-    GetMerchantNumItems, GetMerchantItemID, GetMerchantItemInfo = nil, nil, nil
+    C_MerchantFrame.GetItemInfo = function()
+        return { name = "Salt" }
+    end
+    local bare = {}
+    C.recordMerchant(bare, now)
+    check(next(bare) == nil, "a vendor item with no readable price is not kept")
+    C_MerchantFrame.GetItemInfo = readWas
+    GetMerchantNumItems, GetMerchantItemID = nil, nil
     local form = CreateFrame("Frame")
     form.Reagents = CreateFrame("Frame")
     form.reagentSlots = {

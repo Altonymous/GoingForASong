@@ -12,14 +12,15 @@ local function usable(v)
 end
 
 function Crafting.recordMerchant(store, now)
-    if not (GetMerchantNumItems and GetMerchantItemInfo and GetMerchantItemID) then
+    if not (GetMerchantNumItems and GetMerchantItemID and ns.merchantItem) then
         return
     end
     for i = 1, GetMerchantNumItems() do
         local itemID = GetMerchantItemID(i)
-        local _, _, price, stack, _, _, _, extendedCost = GetMerchantItemInfo(i)
-        if usable(itemID) and usable(price) and type(price) == "number" and price > 0 and not extendedCost then
-            store[itemID] = { unitPrice = price / math.max(1, stack or 1), seenAt = now }
+        local info = ns.merchantItem(i) or {}
+        local price = info.price
+        if usable(itemID) and usable(price) and type(price) == "number" and price > 0 and not info.hasExtendedCost then
+            store[itemID] = { unitPrice = price / math.max(1, tonumber(info.stackCount) or 1), seenAt = now }
         end
     end
 end
