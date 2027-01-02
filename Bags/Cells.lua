@@ -143,7 +143,7 @@ function Win.fillLog(bags, r, rec, width)
     r.name:ClearAllPoints()
     r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
     r.name:SetPoint("RIGHT", r, "LEFT", x - 6, 0)
-    r.name:SetText(Win.qualityHex(rec.quality) .. (rec.name or "?") .. "|r")
+    r.name:SetText(Win.qualityHex(rec.quality) .. (rec.name or "?") .. "|r" .. (rec.tag or ""))
 end
 
 local function isNextPost(bags, rec)

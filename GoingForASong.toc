@@ -81,6 +81,11 @@ Activity/Arrival.lua
 Dump.lua
 PlaceList.lua
 Buy.lua
+Buy/Saved.lua
+Buy/Filters.lua
+Buy/Column.lua
+Buy/Start.lua
+Buy/Screen.lua
 Auctions.lua
 History.lua
 TopBar.lua

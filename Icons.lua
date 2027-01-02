@@ -35,6 +35,7 @@ Icons.LIST = {
         "Buy",
         "Buys the amount shown from the cheapest listings. Asks once before paying.",
     },
+    bid = { I .. "INV_Misc_Coin_02", "Bid", "Places the bid above. If you win, the item arrives by mail." },
     checkUndercuts = {
         I .. "INV_Misc_Spyglass_03",
         "Check Undercuts",

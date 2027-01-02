@@ -888,6 +888,55 @@ local globalsBeforeLoad = {}
 for k in pairs(_G) do
     globalsBeforeLoad[k] = true
 end
+local function titleCase(t)
+    for word in t:gmatch("%S+") do
+        if not word:match("^[%u%d]") then
+            return false
+        end
+    end
+    return true
+end
+local function screenRules(name)
+    local rows = ns.Dump.rows() or {}
+    local mains, seen = 0, {}
+    for i = 2, #rows do
+        local kind, key, text, _, flags = rows[i]:match("^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$")
+        if kind == "icon" then
+            local def = ns.Icons.LIST[key]
+            check(
+                def and text == def[2] and flags:find("tip=" .. def[3], 1, true),
+                name .. " | " .. key .. " tooltip matches the icon list"
+            )
+            check(titleCase(text), name .. " | " .. key .. " tooltip header is in Title Case")
+            seen[key] = true
+        elseif kind == "button" and key ~= "post" then
+            check(
+                text == "" or text:match("^[%d%s]*$") or key == "tab" or key == "pick" or key == "entry",
+                name .. ": button has no word on it: " .. text
+            )
+        end
+        if flags and flags:find("main", 1, true) then
+            mains = mains + 1
+        end
+        local lower = (text or ""):lower()
+        check(
+            not (text or ""):find("COD")
+                and not (text or ""):find("Cash On Delivery")
+                and not lower:find("^cash on delivery"),
+            name .. ": Cash on Delivery is spelled in full: " .. tostring(text)
+        )
+        check(
+            not lower:find("donat")
+                and not lower:find("patreon")
+                and not lower:find("paypal")
+                and not lower:find("buy me a"),
+            name .. ": no donation or support link: " .. tostring(text)
+        )
+    end
+    check(mains <= 1, name .. ": at most one main button, saw " .. mains)
+    return rows, seen
+end
+
 local tocFiles = {}
 for line in io.lines("GoingForASong.toc") do
     local f = line:match("^([%w_/]+%.lua)%s*$")
@@ -5840,31 +5889,22 @@ do
     f:Show()
     A.state().sections.auction = "Buy"
     A.paintTabs()
+    ns.buy.showStart()
     check(
-        not A.bodyTitle:IsShown()
-            and ns.buy.panel
-            and ns.buy.panel.buyBtn.alpha == 0.45
-            and ns.buy.list.frame:IsVisible(),
-        "Auction: Buy has its search, results and buy panel, with Buy greyed away from the auction house"
+        not A.bodyTitle:IsShown() and ns.buy.panel and ns.buy.start:IsVisible() and not ns.buy.list.frame:IsVisible(),
+        "Auction: Buy opens on its start screen, not an empty results list"
     )
     do
-        local names = {}
-        for _, b in ipairs(ns.buy.cats) do
-            names[#names + 1] = b.text:GetText()
-        end
+        local found = ns.buy.matchTypes("leath")
         check(
-            table.concat(names, ",")
-                == "Weapons,Armor,Containers,Consumables,Trade Goods,Ammo,Recipes,Quest Items,Miscellaneous",
-            "Buy lists the categories this client's auction house offers"
+            found[1] == "Armor, Leather" and ns.buy.typeOf("Armor, Leather")[3] == 2,
+            "Type is one flat list you can type into"
         )
-        local coins = ns.buy.panel.coins
         check(
-            coins[1].coin
-                and coins[1].coin.texture == "Interface\\MoneyFrame\\UI-GoldIcon"
-                and coins[3].coin.texture == "Interface\\MoneyFrame\\UI-CopperIcon",
-            "the bid boxes show gold, silver and copper coins"
+            ns.buy.priceCoins[1].coin.texture == "Interface\\MoneyFrame\\UI-GoldIcon"
+                and ns.buy.priceCoins[3].coin.texture == "Interface\\MoneyFrame\\UI-CopperIcon",
+            "the price filter shows gold, silver and copper coins"
         )
-        check(ns.buy.list.emptyText():find("^Type a name and press Enter"), "an empty Buy list says how to search")
     end
     do
         local ls = {
@@ -5980,73 +6020,243 @@ do
             }, { matchCount = 3, unnamedCount = 2 })
             return true
         end
-        ns.buy.box:SetText("")
-        ns.buy.search(nil)
+        local BY = ns.buy
+        local F = "screen: Auction House: Buy, "
+        SaibaSelloutDB.buyRecent, SaibaSelloutDB.buyLists = {}, {}
+        BY.box:SetText("")
+        BY.showStart()
+        local D1 = F .. "The very first time: no recent searches and no lists yet | "
         check(
-            asked == nil and ns.buy.status:GetText() == "Type a name or pick a category.",
-            "away, an empty search asks for words or a category"
+            BY.start:IsVisible()
+                and BY.start.title:GetText() == "Search the auction house"
+                and BY.start.firstRecent:IsShown()
+                and BY.start.firstRecent:GetText() == "Type a name and press Enter. Your searches will show here to run again."
+                and BY.start.firstLists:IsShown()
+                and BY.start.firstLists:GetText() == "No lists yet. Save a search to keep it.",
+            D1 .. "headline, first-time line and no-lists line"
         )
-        ns.buy.box:SetText("lin")
-        ns.buy.search(nil)
-        local st = ns.buy.status:GetText()
+        check(not BY.filters:IsShown() and not BY.listsBtn:IsShown(), D1 .. "no filters and no Lists icon yet")
+        do
+            local seenRows, seenIcons = screenRules(D1 .. "rules")
+            check(#seenRows > 10 and (seenIcons.buy or seenIcons.newList), D1 .. "the screen dump reads the Buy screen")
+        end
+        BY.search()
+        check(
+            asked == nil and BY.status:GetText() == "Type a name or pick a type." and BY.start:IsShown(),
+            "away, an empty search stays on the start screen and asks for words or a type"
+        )
+        BY.box:SetText("lin")
+        BY.search()
+        local st = BY.status:GetText()
+        local D3 = F
+            .. "Type a search and press Enter: filters stay visible, results fill the height, click a row to buy on the right | "
         check(
             asked
                 and asked.text == "lin"
-                and #ns.buy.results == 1
-                and ns.buy.results[1].cells.ah[2] == "seen 2h 0m ago"
+                and #BY.results == 1
+                and BY.results[1].cells.ah[2] == "seen 2h 0m ago"
                 and st:find("Prices from the last scan, 2h 0m ago. 1 of 3 shown", 1, true)
                 and st:find("no name yet", 1, true),
             "away, Buy reads Going Rate's stored prices, with their age, a count and the unnamed note"
         )
-        ns.buy.results[1].onClick(ns.buy.results[1])
         check(
-            ns.buy.panel.info:GetText():find("2h 0m ago", 1, true) and ns.buy.panel.buyBtn.alpha == 0.45,
-            "and a pick shows that price, Buy still greyed"
+            BY.filters:IsShown() and BY.listsBtn:IsShown() and BY.saveBtn:IsShown() and not BY.start:IsShown(),
+            D3 .. "filters, Lists and Save To List show after a search"
         )
-        api.FindStored = nil
+        check(
+            BY.results[1].icon ~= nil and BY.results[1].cells.ah[1] == ns.Icons.coins(50),
+            D3 .. "item icon and coin price on each row"
+        )
+        B.update()
+        check(BY.list.frame:IsVisible() and BY.list.labels.ah == "Price each", D3 .. "full-height results list")
+        BY.results[1].onClick(BY.results[1])
+        check(
+            BY.panel.head:GetText():find("2h 0m ago", 1, true)
+                and BY.panel.buyBtn.alpha == 0.45
+                and BY.panel.buyBtn.main
+                and BY.panel.buyBtn.why == "At the auction house.",
+            D3 .. "a pick shows that price, the Buy icon is the main button, greyed away"
+        )
+        do
+            local seenRows, seenIcons = screenRules(D3 .. "rules")
+            check(#seenRows > 10 and (seenIcons.buy or seenIcons.newList), D3 .. "the screen dump reads the Buy screen")
+        end
+        check(BY.recent()[1].text == "lin", "a search is remembered in Recent searches")
+        BY.box:SetText("")
+        BY.box:GetScript("OnTextChanged")(BY.box, true)
+        local D2 = F .. "Arrive at the auction house: Buy opens on its start screen | "
+        check(BY.start:IsShown() and not BY.filters:IsShown(), "clearing the search box goes back to the start screen")
+        check(
+            BY.start.recentHead:IsShown()
+                and BY.start.chips[1]:IsShown()
+                and BY.start.chips[1].text:GetText() == "lin"
+                and not BY.start.firstRecent:IsShown(),
+            D2 .. "recent searches are listed to run again"
+        )
+        for i = 1, 40 do
+            BY.remember({ text = "s" .. i })
+        end
+        check(#BY.recent() == 30, D2 .. "recent searches keep the last 30")
+        SaibaSelloutDB.buyRecent = { { text = "lin" } }
+        BY.start.newList:GetScript("OnClick")()
+        local D5 = F .. "Open a saved list, or click New List and name it in place | "
+        check(
+            BY.start.naming:IsShown() and BY.start.naming.hint:GetText() == "Enter to save",
+            D5 .. "New List names in place"
+        )
+        BY.start.naming:SetText("Cooking")
+        BY.start.naming:GetScript("OnEnterPressed")(BY.start.naming)
+        local cooking = BY.lists()[1]
+        check(cooking and cooking.name == "Cooking" and not BY.start.naming:IsShown(), D5 .. "Enter saves the list")
+        BY.apply({ text = "Giant Egg", exact = true })
+        check(BY.addToList(cooking, BY.current()), "Save To List adds the search with its filters")
+        BY.apply({ text = "Zesty Clam Meat", exact = true, maxPrice = 120 })
+        BY.addToList(cooking, BY.current())
+        BY.apply({ text = "cheese", typeKey = "Consumables, Food" })
+        BY.addToList(cooking, BY.current())
+        check(not BY.addToList(cooking, BY.current()), "the same search is not saved twice")
+        BY.box:SetText("")
+        BY.showStart()
+        BY.openList = cooking
+        BY.paintStart()
+        check(
+            BY.start.rows[1].text:GetText() == "Cooking"
+                and BY.start.rows[1].sub:GetText() == "3 searches"
+                and BY.start.rows[2].sub:GetText() == "exact"
+                and BY.start.rows[3].sub:GetText() == "exact, up to " .. ns.Icons.coins(120)
+                and BY.start.rows[4].sub:GetText() == "Consumables, Food"
+                and BY.start.searchAll:IsShown(),
+            D5 .. "an open list shows each search and what narrows it, with Search All"
+        )
+        do
+            local seenRows, seenIcons = screenRules(D5 .. "rules")
+            check(#seenRows > 10 and (seenIcons.buy or seenIcons.newList), D5 .. "the screen dump reads the Buy screen")
+        end
         local whereWas, searchWas, listWas = ns.where, api.Search, api.GetListings
         ns.where = function()
             return "auction"
         end
         asked = nil
+        local queries = {}
         api.Search = function(q, fn)
             asked = q
-            fn({ { item = 7, itemId = 7, itemName = "Linen Cloth", quantity = 35, lowestUnitPrice = 48 } }, true)
+            queries[#queries + 1] = q
+            fn({
+                { item = 7, itemId = 7, itemName = "Linen Cloth", quantity = 35, lowestUnitPrice = 48, itemLevel = 5 },
+                { item = 8, itemId = 8, itemName = "Dear Cloth", quantity = 1, lowestUnitPrice = 500, itemLevel = 5 },
+            }, true)
             return true
         end
         api.GetListings = function(_, fn)
             fn(ls, "ready")
             return true
         end
-        ns.buy.box:SetText("linen")
-        ns.buy.search(7)
-        local res = ns.buy.results
+        A.onUpdate()
+        check(
+            BY.mode == "start",
+            F .. "Arrive at the auction house: Buy opens on its start screen | arriving opens the start screen"
+        )
+        BY.apply({ text = "linen", typeKey = "Trade Goods", maxPrice = 100 })
+        BY.search()
+        local res = BY.results
         check(
             asked
                 and asked.text == "linen"
                 and asked.categories[1].classId == 7
                 and #res == 1
                 and res[1].cells.count == "35",
-            "at the auction house, Search asks Going Rate with the words and category, and lists what comes back"
+            "at the auction house, Search asks Going Rate with the words and type, and the price limit trims the rows"
         )
         res[1].onClick(res[1])
-        ns.buy.panel.qty:SetValue(20)
+        BY.panel.qty:SetValue(20)
         check(
-            ns.buy.order
-                and ns.buy.order.kind == "commodity"
-                and ns.buy.order.quantity == 20
-                and ns.buy.order.top == 52
-                and ns.buy.panel.buyBtn.alpha == 1,
+            BY.order
+                and BY.order.kind == "commodity"
+                and BY.order.quantity == 20
+                and BY.order.top == 52
+                and BY.panel.buyBtn.alpha == 1,
             "picking one reads its listings, and Buy is ready for 20 at up to 52c each"
         )
-        ns.buy.setBid(12345)
         check(
-            ns.buy.bidAmount() == 12345
-                and ns.buy.panel.coins[1].eb.text == "1"
-                and ns.buy.panel.coins[2].eb.text == "23"
-                and ns.buy.panel.coins[3].eb.text == "45",
+            BY.panel.tiers[1].takes:GetText() == "5 of 5"
+                and BY.panel.tiers[2].takes:GetText() == "15 of 20"
+                and BY.panel.tiers[1].price:GetText() == ns.Icons.coins(48)
+                and BY.panel.total:GetText() == "Total " .. ns.Icons.coins(5 * 48 + 15 * 52),
+            D3 .. "the Buy column shows the price tiers it takes from and the total"
+        )
+        BY.picked.requiredLevel = 99
+        BY.paintPanel()
+        check(
+            BY.panel.req:GetText():find("Requires level 99 (you are", 1, true),
+            D3 .. "the Buy column says the level needed"
+        )
+        check(
+            BY.panel.buyBtn.tipTitle == "Buy" and not BY.panel.bidBtn:IsShown(),
+            D3 .. "Buy is an icon; no Bid for a commodity"
+        )
+        local popped
+        local popWas = StaticPopup_Show
+        StaticPopup_Show = function(which, text)
+            popped = which .. ":" .. tostring(text)
+        end
+        StaticPopupDialogs = StaticPopupDialogs or {}
+        BY.askBuy()
+        check(
+            popped and popped:find("GOINGFORASONG_BUY:Buy 20 Linen Cloth for", 1, true),
+            "Buy asks once before paying"
+        )
+        StaticPopup_Show = popWas
+        BY.setBid(12345)
+        check(
+            BY.bidAmount() == 12345
+                and BY.panel.coins[1].eb.text == "1"
+                and BY.panel.coins[2].eb.text == "23"
+                and BY.panel.coins[3].eb.text == "45",
             "a bid is three coin steppers: gold, silver and copper"
         )
+        local D4 = F .. "Right-click an item in Inventory while on Buy: it is searched by exact name | "
+        BY.searchItem({ name = "Silk Cloth" })
+        check(
+            asked.text == "Silk Cloth"
+                and asked.exactMatch == true
+                and BY.exactTick:GetChecked()
+                and not asked.categories,
+            D4 .. "Exact Name is ticked by itself and the filters are cleared"
+        )
+        queries = {}
+        api.Search = function(q, fn)
+            queries[#queries + 1] = q
+            if #queries == 2 then
+                BY.stop()
+            end
+            fn({ { item = 7, itemId = 7, itemName = q.text, quantity = 3, lowestUnitPrice = 10 } }, true)
+            return true
+        end
+        local D6 = F .. "Click Search All on a list: results come grouped by search | "
+        BY.searchAll(cooking)
+        check(
+            #queries == 2 and BY.results[1].group and BY.results[1].name == "Giant Egg" and BY.results[3].group,
+            D6 .. "Stop keeps the results so far, grouped under each search"
+        )
+        check(BY.listTitle:GetText() == "Cooking" and not BY.saveBtn:IsShown(), D6 .. "the list name heads the results")
+        queries = {}
+        api.Search = function(q, fn)
+            queries[#queries + 1] = q
+            if #queries == 2 then
+                check(
+                    BY.stopBtn:IsShown() and BY.status:GetText() == "Searching 2 of 3.",
+                    D6 .. "Stop shows while searches run, with how far along"
+                )
+            end
+            fn({ { item = 7, itemId = 7, itemName = q.text, quantity = 3, lowestUnitPrice = 10 } }, true)
+            return true
+        end
+        BY.searchAll(cooking)
+        check(#queries == 3 and #BY.results == 6 and not BY.stopBtn:IsShown(), D6 .. "every search in the list runs")
+        do
+            local seenRows, seenIcons = screenRules(D6 .. "rules")
+            check(#seenRows > 10 and (seenIcons.buy or seenIcons.newList), D6 .. "the screen dump reads the Buy screen")
+        end
         ns.where, api.Search, api.GetListings = whereWas, searchWas, listWas
         A.state().sections.auction = "Buy"
     end
@@ -6635,55 +6845,6 @@ do
     compareSnapshot("tests/windows_snapshot.txt", byFile.inventory)
     compareSnapshot("tests/activity_snapshot.txt", byFile.activity)
     compareSnapshot("tests/settings_snapshot.txt", byFile.settings)
-end
-
-local function titleCase(t)
-    for word in t:gmatch("%S+") do
-        if not word:match("^[%u%d]") then
-            return false
-        end
-    end
-    return true
-end
-local function screenRules(name)
-    local rows = ns.Dump.rows() or {}
-    local mains, seen = 0, {}
-    for i = 2, #rows do
-        local kind, key, text, _, flags = rows[i]:match("^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$")
-        if kind == "icon" then
-            local def = ns.Icons.LIST[key]
-            check(
-                def and text == def[2] and flags:find("tip=" .. def[3], 1, true),
-                name .. " | " .. key .. " tooltip matches the icon list"
-            )
-            check(titleCase(text), name .. " | " .. key .. " tooltip header is in Title Case")
-            seen[key] = true
-        elseif kind == "button" and key ~= "post" then
-            check(
-                text == "" or text:match("^[%d%s]*$") or key == "tab" or key == "pick",
-                name .. ": button has no word on it: " .. text
-            )
-        end
-        if flags and flags:find("main", 1, true) then
-            mains = mains + 1
-        end
-        local lower = (text or ""):lower()
-        check(
-            not (text or ""):find("COD")
-                and not (text or ""):find("Cash On Delivery")
-                and not lower:find("^cash on delivery"),
-            name .. ": Cash on Delivery is spelled in full: " .. tostring(text)
-        )
-        check(
-            not lower:find("donat")
-                and not lower:find("patreon")
-                and not lower:find("paypal")
-                and not lower:find("buy me a"),
-            name .. ": no donation or support link: " .. tostring(text)
-        )
-    end
-    check(mains <= 1, name .. ": at most one main button, saw " .. mains)
-    return rows, seen
 end
 
 do

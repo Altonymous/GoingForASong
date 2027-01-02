@@ -42,6 +42,10 @@ local function arrive(was, here)
     end
     if here == "auction" then
         ns.bags.showAuctionView()
+        if ns.buy.top then
+            ns.buy.box:SetText("")
+            ns.buy.showStart()
+        end
     end
     if here and ns.noteVisit and here ~= "bank" then
         ns.noteVisit(here)
