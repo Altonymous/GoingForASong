@@ -22,7 +22,7 @@ local WAITING = {
     guild = "Your guild bank opens here, at the guild vault or as last seen.",
     ["vendor:Sell"] = "Shows here at a vendor: Repair, Recommended for Vendor and Other Sellable Items.",
     ["vendor:Buyback"] = "Shows here at a vendor: what you sold this visit, to buy back.",
-    ["auction:Sell"] = "Shows here at the auction house, for the item picked in Inventory.",
+    ["auction:Sell"] = "Pick an item in Inventory's Auction view to post it here.",
     ["mail:Inbox"] = "Shows here at a mailbox, with Inbox picked in Inventory's sidebar.",
     ["mail:Send"] = "Shows here at a mailbox, with Mail picked in Inventory's sidebar.",
 }
@@ -34,9 +34,6 @@ local LISTS = {
         away = { cols = { count = true, vendor = true, unqueue = true }, action = "Sell queued",
             note = "Queue from Inventory or remove here. Repair works at a vendor. Auto-Sell can be changed anywhere." } },
     ["vendor:Auto-Sell"] = { area = "gfas:autosell", cols = { count = true, vendor = true } },
-    ["auction:Sell"] = { area = "gfas:auction", at = "auction", cols = { count = true, ah = true, profit = true }, right = 316,
-        away = { cols = { count = true, ah = true, unqueue = true }, action = "Post",
-            note = "Queue from Inventory or remove here. Prices are as last seen and are checked again at the auction house." } },
     ["mail:Inbox"] = { area = "gfas:inbox", at = "mail", cols = { count = true, vendor = true, ah = true, profit = true }, right = 296,
         labels = { count = "Count", vendor = "How", ah = "Seen", profit = "Gold" }, widths = { count = 44, vendor = 110, ah = 92, profit = 84 },
         away = { cols = {}, title = "Inbox", action = "Open All", action2 = "Take Matching",
@@ -424,7 +421,8 @@ function Activity.paintTabs()
     Activity.body:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
     Activity.bodyTitle:SetText(view.name .. (pick and (": " .. pick) or ""))
     local key = keyOf(view.key, pick)
-    Activity.bodyNote:SetText(WAITING[key] or "")
+    Activity.bodyNote:SetText(key == "auction:Sell" and viewAway
+        and "Queue items in Inventory's Auction view; they are posted here when you visit an auctioneer." or WAITING[key] or "")
     Activity.painting = true
     if f:IsShown() then openAway(key) end
     local filled = false
@@ -448,6 +446,11 @@ function Activity.paintTabs()
     Activity.painting = nil
     Activity.bodyTitle:SetShown(not filled)
     Activity.bodyNote:SetShown(not filled)
+    local B = ns.bags
+    local picking = key == "auction:Sell" and not filled and B and B.frame
+        and not (B.frame:IsShown() and B.state().area == "gfas:auction")
+    Activity.pickButton:SetShown(picking and true or false)
+    if picking then Activity.pickButton.text:SetText(B.frame:IsShown() and "Show Inventory's Auction view" or "Open Inventory: Auction view") end
 end
 
 local function tab(parent, label, onClick)
@@ -542,6 +545,17 @@ function Activity.build()
     Activity.bodyNote = Skin.fs(body, 13, "dim", "LEFT")
     Activity.bodyNote:SetPoint("TOPLEFT", Activity.bodyTitle, "BOTTOMLEFT", 0, -6)
     Activity.bodyNote:SetPoint("RIGHT", body, "RIGHT", -12, 0)
+    -- Sell has no list of its own: Inventory's Auction view is where an item is picked
+    local open = Skin.button(body, "Open Inventory: Auction view", 220, 26, 12)
+    open:SetPoint("TOPLEFT", Activity.bodyNote, "BOTTOMLEFT", 0, -10)
+    open:SetScript("OnClick", function()
+        local B = ns.bags
+        B.setShown(true)
+        if B.state().area ~= "gfas:auction" then B.state().area = "gfas:auction"; B.offset = 0 end
+        B.update()
+    end)
+    open:Hide()
+    Activity.pickButton = open
     for key, l in pairs(LISTS) do
         local view, section = key:match("^(.-):(.+)$")
         local pane = paneFor(keyOf(view, section))
@@ -697,9 +711,12 @@ function Activity.onUpdate()
     if not Activity.frame then return end
     local here = ns.where()
     if here == Activity.lastPlace then return end
+    local was = Activity.lastPlace
     Activity.lastPlace = here
     local s = Activity.state()
     local go = here and ARRIVE[here]
+    if was == "auction" then ns.bags.leaveAuctionView() end
+    if here == "auction" then ns.bags.showAuctionView() end
     if here and ns.noteVisit and here ~= "bank" then ns.noteVisit(here) end
     if go then
         s.view = go[1]

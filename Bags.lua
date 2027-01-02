@@ -139,7 +139,7 @@ if hasActs then COLS[#COLS + 1] = { "unqueue", "", 150, true } end
 
 local function db() return ns.db() end
 local sideArea
-local VIEW_LIST = { [false] = true, ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:cheapest"] = true }
+local VIEW_LIST = { [false] = true, ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:cheapest"] = true, ["gfas:auction"] = true }
 
 local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:cheapest"] = true, ["gfas:autosell"] = true, ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:history"] = true, ["gfas:mail"] = true, ["gfas:inbox"] = true,
     ["gfas:guildlog"] = true, ["gfas:moneylog"] = true, ["gfas:guildinfo"] = true }
@@ -1799,7 +1799,8 @@ function bags.drawSide()
     if bags.foldAll and not (picker and bags.foldAll.row and bags.foldAll.row:IsShown() and bags.foldAll.row.isHeading) then bags.foldAll:Hide() end
 end
 
-local VIEW_CHOICES = { { "all", "All Items" }, { "gfas:recent", "Recent Items" }, { "gfas:protected", "Protected" }, { "gfas:cheapest", "Cheapest" } }
+local VIEW_CHOICES = { { "all", "All Items" }, { "gfas:recent", "Recent Items" }, { "gfas:protected", "Protected" }, { "gfas:cheapest", "Cheapest" },
+    { "gfas:auction", "Auction" } }
 function bags.paintViewPick(on)
     if not on then
         if bags.viewPick then bags.viewPick:Hide() end
@@ -2432,14 +2433,6 @@ local function awayData(area, allEntries)
     if area == "gfas:vendor" then
         defs = { { key = "gfas:sec:vqueued", name = "Queued for Vendor and Auto-Sell",
             has = function(e) return Logic.queueOf(d, e.itemID, e) == "vendor" end } }
-    elseif area == "gfas:auction" then
-        defs = {}
-        for i, def in ipairs(auctionDefs()) do
-            defs[i] = { key = def.key, name = def.name, has = def.has }
-        end
-        local pool = {}
-        for _, e in ipairs(allEntries) do if not e.bound then pool[#pool + 1] = e end end
-        allEntries = pool
     elseif area == "gfas:mail" then
         bags.mailGroups = Logic.mailGroups(d, bags.mailRows(), bags.mailFree, ns.postCharacter())
         defs = mailDefs(bags.mailGroups)
@@ -2458,7 +2451,6 @@ local function targetData(t, allEntries)
     if t.away then return awayData(area, allEntries) end
     if not BagLogic.find(bags.tree, area) then return {} end
     local pool = BagLogic.inArea(allEntries, bags.tree, area)
-    if area == "gfas:auction" then return (BagLogic.sections(pool, bags.tree, nil, nil, sectionOpts(), auctionDefs())) end
     if area == "gfas:vendor" then return vendorData(pool) end
     if area == "gfas:mail" then return mailData(pool) end
     local data = BagLogic.rows(pool, bags.tree, nil, nil, sectionOpts())
@@ -2487,6 +2479,25 @@ function bags.mailFree(row)
 end
 
 function bags.auctionClosed() bags.skipped, bags.posted, bags.chosenNext, bags.done = {}, 0, nil, {} end
+
+-- The auction house shows Inventory's Auction view for the visit, and leaving gives back the view from before,
+-- unless another view was picked during the visit. Called at the start of a redraw, which then draws the view.
+function bags.showAuctionView()
+    local s = state()
+    if s.area == "gfas:auction" then return end
+    bags.areaBefore = s.area or false
+    s.area = "gfas:auction"
+    bags.offset = 0
+end
+
+function bags.leaveAuctionView()
+    local before = bags.areaBefore
+    bags.areaBefore = nil
+    local s = state()
+    if before == nil or s.area ~= "gfas:auction" then return end
+    s.area = before or nil
+    bags.offset = 0
+end
 
 function bags.ruleClick(rec, row)
     local d = db()
@@ -2894,6 +2905,10 @@ function bags.update()
             if query == "" or Logic.matches(query, rec.name or "", rec.how or "") then bags.data[#bags.data + 1] = rec end
         end
         BagLogic.sortHistory(bags.data, s.histSort, s.histDesc)
+    elseif s.area == "gfas:auction" and hasActs then
+        -- the list Post works through: Queued, then Recommended and Other Auctionable Items
+        bags.data = BagLogic.sections(entries, bags.tree, s.selected, matches,
+            { hideEmpty = true, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending }, auctionDefs())
     else
         bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
             { hideEmpty = (act or s.area) and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending })

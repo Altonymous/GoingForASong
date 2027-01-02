@@ -1547,9 +1547,11 @@ do
     gr.notify()
     fire("AUCTION_HOUSE_SHOW")
     ns.updateBags()
-    check(d.bags.area == "gfas:protected" and ns.activity.state().view == "auction" and ns.activity.state().sections.auction == "Sell",
-        "the auction house opens Activity on Auction: Sell, leaving Inventory's view alone")
-    local sell = placeList("auction:Sell")
+    check(d.bags.area == "gfas:auction" and ns.activity.state().view == "auction" and ns.activity.state().sections.auction == "Sell",
+        "the auction house opens Activity on Auction: Sell and Inventory on its Auction view")
+    check(ns.activity.LISTS["auction:Sell"] == nil, "Sell has no list of its own; Inventory's Auction view is the list")
+    -- Inventory's own list is the Sell list now
+    local sell = setmetatable({}, { __index = function(_, k) return k == "data" and B.data or k == "rows" and B.rows or nil end })
     local bound = false
     for _, rec in ipairs(sell.data) do if rec.kind == "item" and rec.e.bound then bound = true end end
     check(not bound, "Auction leaves out bound items")
@@ -3684,6 +3686,47 @@ do
     f.GetLeft, f.GetTop = nil, nil
     UIParent.w, UIParent.h = screenWas[1], screenWas[2]
     ns.db().activity = nil
+end
+
+do
+    local B, A, f = ns.bags, ns.activity, ns.bags.frame
+    local whereWas, shownWas = ns.where, f:IsShown()
+    local here
+    ns.where = function() return here end
+    f:Show()
+    B.update()
+    local st = B.state()
+    st.area = "gfas:recent"
+    here = "auction"
+    B.update()
+    check(st.area == "gfas:auction", "at the auction house Inventory shows its Auction view")
+    local names = {}
+    for _, it in ipairs(B.viewPick.items or {}) do names[#names + 1] = it.text and it.text.text or "" end
+    check(table.concat(names, ","):find("Auction", 1, true), "the View list offers Auction")
+    here = nil
+    B.update()
+    check(st.area == "gfas:recent", "leaving puts back the view from before")
+    here = "auction"
+    B.update()
+    st.area = "gfas:protected"
+    here = nil
+    B.update()
+    check(st.area == "gfas:protected", "a view picked during the visit is left alone")
+    here = "auction"
+    B.update()
+    local s = A.state()
+    s.open, s.view, s.sections.auction = true, "auction", "Sell"
+    st.area = "gfas:recent"
+    A.sync()
+    A.paintTabs()
+    check(A.pickButton:IsShown() and A.pickButton.text:GetText() == "Show Inventory's Auction view", "Sell with nothing picked offers Inventory's Auction view")
+    A.pickButton:GetScript("OnClick")(A.pickButton)
+    check(st.area == "gfas:auction", "and its button shows it")
+    here = nil
+    B.update()
+    ns.where = whereWas
+    st.area = nil
+    if not shownWas then f:Hide() end
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))
