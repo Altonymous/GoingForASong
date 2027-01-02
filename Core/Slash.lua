@@ -129,6 +129,8 @@ local API_NAMES = {
     "PutInBackpack",
     "C_MerchantFrame.GetItemInfo",
     "GetMerchantItemInfo",
+    "C_Container.ShowContainerSellCursor",
+    "ShowContainerSellCursor",
 }
 
 local function apiExists(path)

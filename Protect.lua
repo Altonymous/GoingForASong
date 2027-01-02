@@ -59,6 +59,13 @@ local function mailProtected(r, g)
     end)
 end
 
+local function showSellCursor(e)
+    local sellCursor = C_Container.ShowContainerSellCursor or _G.ShowContainerSellCursor
+    if e and e.bag and e.slot and sellCursor then
+        sellCursor(e.bag, e.slot)
+    end
+end
+
 local function guardFor(r)
     if r.guard then
         return r.guard
@@ -101,10 +108,7 @@ local function guardFor(r)
     end)
     g:SetScript("OnEnter", function()
         r:GetScript("OnEnter")(r)
-        local e = sellsSome() and r.rec.e
-        if e and e.bag and e.slot and ShowContainerSellCursor then
-            ShowContainerSellCursor(e.bag, e.slot)
-        end
+        showSellCursor(sellsSome() and r.rec.e)
     end)
     g:SetScript("OnLeave", function()
         GameTooltip:Hide()
