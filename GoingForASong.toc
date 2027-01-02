@@ -88,6 +88,8 @@ Takeover.lua
 Bank.lua
 Chars.lua
 Guild.lua
+GuildBar.lua
+GuildOpen.lua
 Mail.lua
 MailPick.lua
 MailSend.lua
