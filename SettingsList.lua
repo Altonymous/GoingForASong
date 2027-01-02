@@ -17,6 +17,11 @@ local SECTIONS = {
                 tip = "Each visit, Refill On Opening buys only when the whole refill costs this much or less. Over it, nothing is bought.",
             },
             { label = "Repair prices last, minutes", num = "repairFreshMins", min = 1, max = 120 },
+            {
+                check = "hideGameVendor",
+                label = "Hide the game's merchant window",
+                tip = "While the Activity window is open at a vendor, the game's own merchant window is hidden. Show The Game's Window brings it back for the visit.",
+            },
         },
     },
     {

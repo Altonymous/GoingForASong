@@ -87,6 +87,7 @@ local function optionDefaults()
         hideGameMail = true,
         mailAutoSend = false,
         hideGameAuction = true,
+        hideGameVendor = true,
         postRule = "undercut",
         postUndercutNum = 1,
         postUndercutUnit = "copper",

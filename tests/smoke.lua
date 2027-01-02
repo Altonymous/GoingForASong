@@ -2807,11 +2807,19 @@ do
     MerchantFrame:Show()
     A.state().open = true
     A.sync()
+    check(
+        rawget(MerchantFrame, "alpha") == 0 and MerchantFrame:IsShown(),
+        "at a vendor with the Activity window open, the game's merchant window is hidden but stays open for selling"
+    )
     A.showGame()
     check(
-        A.gameVisit == "vendor" and not A.frame:IsShown(),
-        "Show The Game's Window at a vendor leaves the game's window and hides the panel"
+        A.gameVisit == "vendor" and not A.frame:IsShown() and rawget(MerchantFrame, "alpha") == 1,
+        "Show The Game's Window at a vendor brings the game's window back and hides the panel"
     )
+    A.gameVisit = nil
+    A.state().open = false
+    A.sync()
+    check(rawget(MerchantFrame, "alpha") == 1, "with the Activity window closed, the game's merchant window shows")
     ns.merchantOpen = false
     MerchantFrame:Hide()
     A.gameVisit, A.state().open = nil, openWas

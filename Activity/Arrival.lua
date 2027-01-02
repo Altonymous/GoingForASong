@@ -34,6 +34,7 @@ function Activity.sync()
     else
         Activity.frame:Hide()
     end
+    Activity.applyGame("vendor")
 end
 
 local function arrive(was, here)

@@ -12,9 +12,9 @@ GoingForASongSettingsPanel | 1 | Button |  | nilx24 | table | nil | TOPLEFT,Fram
 GoingForASongSettingsPanel | 1 | Button |  | nilx24 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-124;RIGHT,Frame:nil,RIGHT,-12,0 | OnClick
 GoingForASongSettingsPanel | 1 | Button |  | nilx24 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-148;RIGHT,Frame:nil,RIGHT,-12,0 | OnClick
 GoingForASongSettingsPanel | 1 | Button |  | nilx24 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-42;RIGHT,Frame:nil,RIGHT,-12,0 | OnClick
-GoingForASongSettingsPanel | 1 | Frame |  | nilx108 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongSettingsPanel | 1 | Frame |  | nilx118 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongSettingsPanel | 1 | Frame |  | nilx118 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-124;RIGHT,Frame:nil,RIGHT,-12,0 | 
+GoingForASongSettingsPanel | 1 | Frame |  | nilx134 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongSettingsPanel | 1 | Frame |  | nilx134 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongSettingsPanel | 1 | Frame |  | nilx134 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongSettingsPanel | 1 | Frame |  | nilx144 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | 
@@ -40,6 +40,7 @@ GoingForASongSettingsPanel | 2 | Button |  | 28x28 | table | nil | TOPLEFT,6,-89
 GoingForASongSettingsPanel | 2 | Button |  | 96x22 | table | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-27 | OnClick,OnEnter,OnHide,OnLeave
 GoingForASongSettingsPanel | 2 | Button |  | 96x22 | table | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-27 | OnClick,OnEnter,OnHide,OnLeave
 GoingForASongSettingsPanel | 2 | Button |  | 96x22 | table | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-63 | OnClick,OnEnter,OnHide,OnLeave
+GoingForASongSettingsPanel | 2 | CheckButton | UICheckButtonTemplate | 24x24 | nil | nil | TOPLEFT,4,-104,nil,nil | OnClick,OnEnter,OnLeave
 GoingForASongSettingsPanel | 2 | CheckButton | UICheckButtonTemplate | 24x24 | nil | nil | TOPLEFT,4,-104,nil,nil | OnClick,OnEnter,OnLeave
 GoingForASongSettingsPanel | 2 | CheckButton | UICheckButtonTemplate | 24x24 | nil | nil | TOPLEFT,4,-114,nil,nil | OnClick,OnEnter,OnLeave
 GoingForASongSettingsPanel | 2 | CheckButton | UICheckButtonTemplate | 24x24 | nil | nil | TOPLEFT,4,-114,nil,nil | OnClick,OnEnter,OnLeave
@@ -100,6 +101,7 @@ GoingForASongSettingsPanel | 2 | region |  | nilxnil | Disenchanter | nil | TOPL
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Hide empty categories | nil | TOPLEFT,30,-58,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Hide the game's auction window | nil | TOPLEFT,30,-120,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Hide the game's mail window | nil | TOPLEFT,30,-32,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
+GoingForASongSettingsPanel | 2 | region |  | nilxnil | Hide the game's merchant window | nil | TOPLEFT,30,-110,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Keep auction history forever | nil | TOPLEFT,30,-6,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Keep the category filter between views | nil | TOPLEFT,30,-84,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Keep vendor history forever | nil | TOPLEFT,30,-6,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
