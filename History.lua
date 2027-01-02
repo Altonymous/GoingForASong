@@ -8,7 +8,7 @@ local function mine(fullName)
     return SSD.SameName(name, SSD.FullName("player")) or SSD.SameName(name, ns.me)
 end
 
-function ns.historyEvents()
+function ns.myMail()
     local filter = ns.mailFilter()
     local sent, received = {}, {}
     for _, m in ipairs(SSD.GetSent(filter) or {}) do
@@ -21,6 +21,11 @@ function ns.historyEvents()
             received[#received + 1] = m
         end
     end
+    return sent, received
+end
+
+function ns.historyEvents()
+    local sent, received = ns.myMail()
     local GR = GoingRate.API
     local options = { seenBy = "me" }
     return BagLogic.historyEvents({

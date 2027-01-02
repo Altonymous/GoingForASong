@@ -108,6 +108,8 @@ Send/Recipient.lua
 Inbox/Groups.lua
 Inbox.lua
 Inbox/Panel.lua
+MailLog/Book.lua
+MailLog/Page.lua
 SettingsList.lua
 Settings.lua
 Auction.lua

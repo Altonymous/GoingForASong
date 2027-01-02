@@ -8,7 +8,7 @@ _G.GoingForASongFrames = Readout.frames
 Readout.DESIGN = "1798879138-6a8b"
 Readout.PLACES = {
     { "AuctionHouse", "built" },
-    { "Mailbox", "notBuilt" },
+    { "Mailbox", "built" },
     { "Vendor", "notBuilt" },
     { "Bank", "notBuilt" },
     { "GuildBank", "notBuilt" },

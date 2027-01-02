@@ -2046,6 +2046,132 @@ do
     C_Container.GetContainerNumFreeSlots = realFree
     ssd.inbox = nil
 end
+do
+    local H, A = ns.mailPage, ns.activity
+    local API = SignedSealedDelivered.API
+    local receivedWas, sentWas = API.GetReceived, ssd.sent
+    API.GetReceived = function()
+        return ssd.received or {}
+    end
+    local F = "screen: Mailbox: History, "
+    local D1 = F .. "The very first time: nothing collected or sent yet | "
+    ssd.sent, ssd.received = {}, {}
+    local s = A.state()
+    s.view, s.open, s.sections.mail = "mail", true, "History"
+    A.sync()
+    ns.updateBags()
+    check(H.empty:IsShown() and H.empty.head:GetText() == "No mail history yet", D1 .. "says there is no history yet")
+    check(H.empty.line:GetText() == "Mail you collect or send shows here.", D1 .. "and what will show")
+    do
+        local _, seen = screenRules(D1 .. "rules")
+        check(seen.screen.tab == "History" and seen.screen.state == "empty", D1 .. "readout says History, empty")
+    end
+    local now = time()
+    local me = "Tester-PvE"
+    ssd.own = { "Bankalt" }
+    ssd.sent = {
+        {
+            state = "sent",
+            senderCharacterFullName = me,
+            recipientName = "Bankalt",
+            sentAt = now - 60,
+            postageCopper = 30,
+            moneyCopper = 2500000,
+            attachments = { { itemId = 1, itemLink = "|Hitem:1|h[Linen Cloth]|h", quantity = 40 } },
+        },
+        {
+            state = "sent",
+            senderCharacterFullName = me,
+            recipientName = "Velra",
+            sentAt = now - 120,
+            postageCopper = 30,
+            codCopper = 50000,
+            attachments = { { itemId = 5, itemLink = "|Hitem:5|h[Smoldering Rune]|h", quantity = 12 } },
+        },
+        {
+            state = "sent",
+            senderCharacterFullName = me,
+            recipientName = "Mira",
+            sentAt = now - 2 * 86400,
+            postageCopper = 30,
+            attachments = { { itemId = 1, itemLink = "|Hitem:1|h[Linen Cloth]|h", quantity = 5 } },
+        },
+    }
+    ssd.received = {
+        {
+            receivedMailId = 1,
+            receiverCharacterFullName = me,
+            senderName = "Auction House",
+            kind = "auction",
+            auction = { kind = "sold", itemName = "Thick Leather", quantity = 20 },
+            moneyCopper = 388120,
+            moneyTakenAt = now - 180,
+            attachments = {},
+        },
+    }
+    ns.updateBags()
+    local D2 = F .. "Click the clock icon at a mailbox: days are folded except today | "
+    local data = H.list.data or {}
+    check(data[1] and data[1].group and data[1].name == "- Today" and not data[1].folded, D2 .. "today is open, first")
+    local last = data[#data]
+    check(last.group and last.folded, D2 .. "older days are folded")
+    check(
+        data[2].name:find("Linen Cloth x40", 1, true) and data[2].cells.vendor:find("(yours)", 1, true),
+        D2 .. "a row says who and what, newest first"
+    )
+    check(
+        data[2].cells.profit == ns.Icons.coins(2500000) .. "  " .. ns.Icons.cost(30),
+        D2 .. "gold between your own characters is plain, postage is a cost"
+    )
+    check(data[2].name:find("Ability_Rogue_Sprint", 1, true), D2 .. "with the transfer icon")
+    check(
+        data[3].name:find("Cash on Delivery", 1, true) and data[3].name:find("not paid yet", 1, true),
+        D2 .. "Cash on Delivery you sent says not paid yet"
+    )
+    check(
+        data[4].cells.vendor == "Sold" and data[4].cells.profit == ns.Icons.gain(388120),
+        D2 .. "a sale is a green gain"
+    )
+    check(H.top.sums[1]:GetText() == "Earned  " .. ns.Icons.gain(388120), D2 .. "Earned is gold from sales")
+    check(H.top.sums[2]:GetText() == "Spent  " .. ns.Icons.cost(90), D2 .. "Spent is postage in the period")
+    check(
+        H.top.sums[3]:GetText() == "Moved between yours  " .. ns.Icons.coins(2500000) .. ", 40 items",
+        D2 .. "Moved between yours is never counted as earned or spent"
+    )
+    check(H.top.sums[4]:GetText() == "Sent to players  17 items", D2 .. "Sent to players counts items")
+    do
+        local rows, seen = screenRules(D2 .. "rules")
+        local picks = {}
+        for _, e in ipairs(rows) do
+            if e.kind == "pick" then
+                picks[e.action or ""] = true
+            end
+        end
+        check(
+            seen.screen.state == "days" and picks.kind and picks.period,
+            D2 .. "readout has the kind and period pick lists"
+        )
+    end
+    last.onClick(last)
+    ns.updateBags()
+    check(not H.folded({ key = last.key }, now) and ns.db().mailHistFolded[last.key] == false, "a day's fold is kept")
+    H.kindPick.items[2]:GetScript("OnClick")(H.kindPick.items[2])
+    ns.updateBags()
+    check(#H.list.data == 2 and H.list.data[2].cells.vendor == "Sold", "the kind pick list shows only that kind")
+    H.kindPick.items[1]:GetScript("OnClick")(H.kindPick.items[1])
+    H.filter:SetText("mira")
+    ns.updateBags()
+    check(#H.list.data == 2 and H.list.data[2].cells.vendor == "Mira", "the filter finds a person")
+    H.filter:SetText("")
+    H.periodPick.items[1]:GetScript("OnClick")(H.periodPick.items[1])
+    ns.updateBags()
+    check(H.top.sums[4]:GetText() == "Sent to players  12 items", "the period sets what the totals cover")
+    H.periodPick.items[2]:GetScript("OnClick")(H.periodPick.items[2])
+    ns.db().mailHistFolded = nil
+    API.GetReceived, ssd.sent, ssd.received, ssd.own = receivedWas, sentWas, nil, {}
+    s.sections.mail = "Inbox"
+    A.sync()
+end
 if not bagsWereShown then
     ns.setBagsShown(false)
 end
@@ -7118,7 +7244,7 @@ do
             "readout reads signed copper from money text"
         )
         check(
-            R.placesLine():find("^places: AuctionHouse=built; Mailbox=notBuilt", 1)
+            R.placesLine():find("^places: AuctionHouse=built; Mailbox=built; Vendor=notBuilt", 1)
                 and R.placesLine():find("Frame=built", 1, true),
             "the places line says which places are built"
         )

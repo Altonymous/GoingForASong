@@ -47,7 +47,7 @@ local LISTS = {
 
 local PLACE = { bank = "bank", vendor = "vendor", auction = "auction", mail = "mail" }
 
-for view, place in pairs({ vendor = "vendor", auction = "auction", mail = "mail" }) do
+for view, place in pairs({ vendor = "vendor", auction = "auction" }) do
     LISTS[view .. ":History"] = {
         area = "gfas:history:" .. place,
         cols = { count = true, vendor = true, ah = true, profit = true },

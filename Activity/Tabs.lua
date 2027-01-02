@@ -42,7 +42,13 @@ local HEADLINE = {
     },
 }
 
-local PANELS = { ["auction:Buy"] = true, ["auction:Auctions"] = true, ["mail:Inbox"] = true, ["mail:Send"] = true }
+local PANELS = {
+    ["auction:Buy"] = true,
+    ["auction:Auctions"] = true,
+    ["mail:Inbox"] = true,
+    ["mail:Send"] = true,
+    ["mail:History"] = true,
+}
 local AT_ONLY = { ["vendor:Buyback"] = true }
 local function awayFrom(view)
     if view == "guild" then

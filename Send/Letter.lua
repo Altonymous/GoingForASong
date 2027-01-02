@@ -68,6 +68,7 @@ local function goldRow(ed, y)
     ed.pick = Skin.dropdown(ed, 150, MODES, onMode)
     ed.ownPick = Skin.dropdown(ed, 150, OWN_MODES, onMode)
     for _, pick in ipairs({ ed.pick, ed.ownPick }) do
+        pick.dumpName = "goldOrCashOnDelivery"
         pick:SetPoint("TOPLEFT", ed, "TOPLEFT", 26 + LABEL_W, y)
     end
     ed.gold = Skin.editBox(ed, 80, 6, 22)

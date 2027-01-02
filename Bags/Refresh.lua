@@ -189,6 +189,9 @@ local function drawAll(bags, allEntries)
     if ns.paintInboxPanel then
         ns.paintInboxPanel()
     end
+    if ns.mailPage then
+        ns.mailPage.paint()
+    end
 end
 
 local function beforeRead(bags)
