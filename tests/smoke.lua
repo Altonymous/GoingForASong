@@ -3030,21 +3030,16 @@ do
     altDown = false
     check(ns.Logic.queueOf(d, e.itemID) == act, "Alt+click queues the recommended action")
     d.queue[e.itemID], d.queueAmt[e.itemID] = qWas, amtWas
-    local realRec = ns.recommendation
-    ns.recommendation = function(x) if x.itemID == 1 then return "scan" end return realRec(x) end
-    d.bags.area = "gfas:scan"
-    ns.updateBags()
-    local items, allScan = 0, true
-    for _, rec in ipairs(B.data) do
-        if rec.kind == "item" and not rec.stack then
-            items = items + 1
-            if ns.recommendation(rec.e) ~= "scan" then allScan = false end
-        end
-    end
-    local want = 0
-    for _, x in ipairs(ns.entries) do if not x.bound and ns.recommendation(x) == "scan" then want = want + 1 end end
-    check(want > 0 and items > 0 and allScan, "Needs a Scan lists the items whose price needs a scan, and only those")
-    ns.recommendation = realRec
+    local ageWas = ns.ahAge
+    d.opts.staleOn = true
+    ns.ahAge = function() return 30 * 86400 end
+    local _, oldSub = B.itemCell({ itemID = 990, count = 1, ahUnit = 100 }, "ah")
+    local _, noneSub = B.itemCell({ itemID = 991, count = 1 }, "ah")
+    ns.ahAge = function() return 60 end
+    local _, freshSub = B.itemCell({ itemID = 990, count = 1, ahUnit = 100 }, "ah")
+    ns.ahAge = ageWas
+    check(oldSub:find("no recent price", 1, true) and noneSub:find("no recent price", 1, true) and not freshSub:find("no recent price", 1, true),
+        "an item with no price, or one too old to trust, says no recent price in its Auction column")
     d.bags.area = nil
     ns.setBagsShown(false)
 end

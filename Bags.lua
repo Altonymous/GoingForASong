@@ -141,7 +141,7 @@ local function db() return ns.db() end
 local sideArea
 local VIEW_LIST = { [false] = true, ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:cheapest"] = true }
 
-local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:cheapest"] = true, ["gfas:autosell"] = true, ["gfas:scan"] = true, ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:history"] = true, ["gfas:mail"] = true, ["gfas:inbox"] = true,
+local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:cheapest"] = true, ["gfas:autosell"] = true, ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:history"] = true, ["gfas:mail"] = true, ["gfas:inbox"] = true,
     ["gfas:guildlog"] = true, ["gfas:moneylog"] = true, ["gfas:guildinfo"] = true }
 
 local function state()
@@ -255,9 +255,12 @@ local function cell(e, key)
         return Logic.money(e.vendorUnit * count), repair or (count > 1 and e.vendorUnit >= 1 and (Logic.money(e.vendorUnit) .. " ea")) or ""
     end
     if key == "ah" then
-        local unit = Logic.unitPrice(e)
-        if not unit or e.bound then return "|cff8898a8-|r", "" end
-        return Logic.money(unit * count), count > 1 and unit >= 1 and (Logic.money(unit) .. " ea") or ""
+        if e.bound then return "|cff8898a8-|r", "" end
+        local unit, o = Logic.unitPrice(e), db().opts
+        local age = not e.liveUnit and ns.ahAge and ns.ahAge(e)
+        local old = (not unit or (o.staleOn and age and age > Logic.staleSeconds(o))) and "|cff8898a8no recent price|r"
+        if not unit then return "|cff8898a8-|r", old end
+        return Logic.money(unit * count), old or count > 1 and unit >= 1 and (Logic.money(unit) .. " ea") or ""
     end
     if key == "profit" then
         local p = (not e.bound and e.vendorUnit) and Logic.profitEa(e, db().opts)
@@ -2290,13 +2293,6 @@ local function pinnedViews(entries)
     for _, e in ipairs(entries) do
         if d.auto[e.itemID] then autoSold[e.itemID] = true end
     end
-    -- a price missing or too old to trust: what to look up at the auction house
-    local needScan = {}
-    if hasActs then
-        for _, e in ipairs(entries) do
-            if not e.bound and d.ignore[e.itemID] == nil and ns.recommendation(e) == "scan" then needScan[e.itemID] = true end
-        end
-    end
     if isBank then return { protectedView } end
     if isGuild then return ns.guildViews and ns.guildViews() or {} end
     local views = {
@@ -2307,7 +2303,6 @@ local function pinnedViews(entries)
     views[#views + 1] = { key = "gfas:cheapest", name = "Cheapest", icon = "Interface\\Icons\\INV_Misc_Coin_02", items = {}, noCount = true }
     for _, v in ipairs({
         { key = "gfas:autosell", name = "Auto-Sell", icon = 133784, items = autoSold },
-        { key = "gfas:scan", name = "Needs a Scan", icon = "Interface\\Icons\\INV_Misc_Spyglass_03", items = needScan },
         { key = "gfas:history", name = "History", icon = "Interface\\Icons\\INV_Scroll_03", items = {}, noCount = true },
     }) do views[#views + 1] = v end
     -- both stay in the sidebar away from the auction house and the vendor, so the recommendations can be read anywhere;
