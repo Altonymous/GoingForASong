@@ -3,6 +3,7 @@ local Win, Api = ns.BagWin, ns.BagApi
 local Logic, BagLogic, Skin = ns.Logic, ns.BagLogic, ns.Skin
 local S = ns.BagShared
 local BB_PAD, BB_ROW = S.BB_PAD, S.BB_ROW
+local qualityHex = Win.qualityHex
 
 local MR_HEAD, MR_FOOT = 34, 34
 
@@ -231,11 +232,6 @@ function Win.cheapestOn(bags)
         and not bags.viewing
         and bags.frame
         and bags.frame:IsShown()
-end
-
-local function qualityHex(quality)
-    local q = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality or 1]
-    return q and q.hex or "|cffffffff"
 end
 
 local function paintIgnoredRow(r, it)
