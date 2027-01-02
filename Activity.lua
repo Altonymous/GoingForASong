@@ -8,7 +8,6 @@ ns.activity = Activity
 local W, H, MIN_W, MIN_H, MAX_W, MAX_H = 800, 600, 720, 400, 1400, 1200
 local TOP_H, SEC_H, BTN, BAN_H, QUEUE_W = 44, 30, 36, 30, 236
 local ICON = "Interface\\AddOns\\GoingForASong\\Media\\icon.png"
-Activity.GUTTER = BTN + 8
 
 Activity.VIEWS = {
     { key = "bank", name = "Bank" },
@@ -147,6 +146,7 @@ local function separate()
     s.docked = false
     if r then s.pos = { left = r.left, top = r.top } end
     moveTo(f, s.pos or { left = 40, top = 600 })
+    Activity.placeButton()
 end
 
 -- While a separated panel moves: the side it would join, drawn as an outline where it would sit.
@@ -191,6 +191,7 @@ local function finish()
     end
     Activity.moving = nil
     Activity.apply()
+    Activity.placeButton()
 end
 
 -- Activity's title: a left-drag moves both while docked, a right-drag pulls the panel away.
@@ -617,13 +618,30 @@ function Activity.build()
     Activity.paintTabs()
 end
 
--- The Activity button, just inside Inventory's right edge in a gutter the list leaves free.
+-- The Activity button, a tab on the outside of Inventory's right edge; it moves inside only when the screen ends there.
+function Activity.placeButton()
+    local b, host = Activity.button, inv()
+    if not (b and host) then return end
+    local s = Activity.state()
+    -- docked on the right, the open panel covers the tab's place, so the tab rides on the panel's outer edge
+    if s.open and s.docked and (s.side or "right") == "right" and Activity.frame then host = Activity.frame end
+    b:ClearAllPoints()
+    local right, screen = host:GetRight(), UIParent:GetRight()
+    local ratio = (host:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+    local fits = not (right and screen) or right * ratio + (BTN + 2) * ratio <= screen + 1
+    if fits then
+        b:SetPoint("TOPLEFT", host, "TOPRIGHT", 1, -(TOP_H + 4))
+    else
+        b:SetPoint("TOPRIGHT", host, "TOPRIGHT", -4, -(TOP_H + 4))
+    end
+    b:Show()
+end
+
 function Activity.buildButton()
     local host = inv()
     if Activity.button or not host then return end
     local b = CreateFrame("Button", "GoingForASongActivityButton", host)
     b:SetSize(BTN, BTN)
-    b:SetPoint("TOPRIGHT", host, "TOPRIGHT", -4, -(TOP_H + 4))
     b:SetFrameLevel((host:GetFrameLevel() or 1) + 10)
     b.bg = Skin.tex(b, "BACKGROUND", "header")
     b.bg:SetAllPoints()
@@ -651,7 +669,7 @@ function Activity.sync()
     local on = inv() ~= nil
     if on and not Activity.applied and ns.bags and ns.bags.applyLayout then
         Activity.applied = true
-        ns.bags.applyLayout(Activity.GUTTER)
+        ns.bags.applyLayout()
     end
     if not on then
         if Activity.button then Activity.button:Hide() end
@@ -663,7 +681,7 @@ function Activity.sync()
     adoptWindows()
     seatAll()
     local s = Activity.state()
-    Activity.button:Show()
+    Activity.placeButton()
     Activity.button.active:SetShown(s.open and true or false)
     if s.open then
         Activity.apply()

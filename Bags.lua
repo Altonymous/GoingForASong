@@ -3224,12 +3224,6 @@ function bags.build()
     bags.main = main
     main:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0)
     main:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, FOOT_H + 1)
-    -- a strip down the right edge kept free for the Activity button
-    function bags.setGutter(w)
-        if (bags.gutter or 0) == w then return end
-        bags.gutter = w
-        main:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1 - w, FOOT_H + 1)
-    end
     -- Queued for Auction stays under the column headers while the list scrolls under it
     local head = CreateFrame("Frame", nil, main)
     head:SetPoint("TOPLEFT")
@@ -3610,7 +3604,7 @@ end
 local SMALL_W = 1860
 -- Inventory beside the Activity panel. The first time on a screen too narrow for both panels at full size,
 -- Inventory opens compact: 600 x 560, the sidebar as a rail, only Item, Vendor, Auction and Actions.
-function bags.applyLayout(gutter)
+function bags.applyLayout()
     local f = bags.frame
     if not (hasActs and f) then return end
     local s = state()
@@ -3630,7 +3624,6 @@ function bags.applyLayout(gutter)
         bags.lockBtn:ClearAllPoints()
         bags.lockBtn:SetPoint("RIGHT", bags.historyBtn, "LEFT", -8, 0)
     end
-    bags.setGutter(gutter)
     bags.update()
 end
 

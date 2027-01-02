@@ -3414,9 +3414,14 @@ do
         ns.where = whereWas
         if not shownWas then f:Hide() end
     end
-    check(A.button and A.button:IsShown() and B.gutter == A.GUTTER, "the Activity button shows on Inventory's right edge in its own strip")
+    local bp = A.button and (rawget(A.button, "anchors") or {})[1]
+    check(A.button and A.button:IsShown() and bp and bp.point == "TOPLEFT" and bp.relPoint == "TOPRIGHT" and B.gutter == nil,
+        "the Activity button is a tab outside Inventory's right edge, and the list runs to the edge")
     A.toggle()
     local s = A.state()
+    local bp2 = (rawget(A.button, "anchors") or {})[1]
+    check(s.open and s.docked and (s.side or "right") == "right" and A.button:IsShown() and bp2 and bp2.rel == A.frame,
+        "docked on the right, the tab rides on the open panel's outer edge")
     local anchor = A.frame.anchors and A.frame.anchors[1]
     check(A.frame:IsShown() and s.docked and s.side == "right" and anchor and anchor.point == "TOPLEFT" and anchor.rel == f and anchor.relPoint == "TOPRIGHT"
         and A.frame.anchors[2] and A.frame.anchors[2].point == "BOTTOMLEFT" and A.frame.anchors[2].relPoint == "BOTTOMRIGHT",
