@@ -190,17 +190,19 @@ function Icons.texture(b, key, size)
     return t
 end
 
-local function plainClose(parent)
+local CLOSE_LOOK = { close = true, hideAwayBanner = true }
+
+local function plainClose(parent, key)
     local b = Skin.closeButton(parent)
-    local def = Icons.LIST.close
-    b.iconKey, b.tipTitle, b.tipText = "close", def[2], def[3]
+    local def = Icons.LIST[key]
+    b.iconKey, b.tipTitle, b.tipText = key, def[2], def[3]
     b.main, b.count, b.why = false, false, false
     return b
 end
 
 function Icons.button(parent, key, opts)
-    if key == "close" then
-        return plainClose(parent)
+    if CLOSE_LOOK[key] then
+        return plainClose(parent, key)
     end
     opts = opts or {}
     local size = opts.size or Icons.SIZE

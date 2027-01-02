@@ -131,7 +131,6 @@ local function buildBanner(f)
     ban.text = Skin.fs(ban, 13, "text", "LEFT")
     ban.text:SetPoint("LEFT", ban.tag, "RIGHT", 10, 0)
     ban.close = Icons.button(ban, "hideAwayBanner")
-    ban.close:SetSize(BAN_H - 6, BAN_H - 6)
     ban.close:SetPoint("RIGHT", ban, "RIGHT", -4, 0)
     ban.close:SetScript("OnClick", function()
         ns.db().awayBannerHide = true

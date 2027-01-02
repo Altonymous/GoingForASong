@@ -8579,6 +8579,14 @@ do
             "header: " .. v.key .. " | Close is the same size as Inventory's Close"
         )
     end
+    local bc = A.banner.close
+    check(
+        rawget(bc, "label") ~= nil
+            and rawget(bc, "w") == H.CLOSE
+            and bc.tipTitle == "Hide Away Banner"
+            and bc.tipText:find("Away tag", 1, true),
+        "header: the Away banner's close is the shared plain cross, with its own tooltip"
+    )
     s.open, s.view, s.sections.auction = keep[1], keep[2], keep[3]
     A.sync()
 end
