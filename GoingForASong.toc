@@ -21,6 +21,7 @@
 
 Logic.lua
 BagLogic.lua
+Slots.lua
 Core.lua
 Skin.lua
 Bags.lua

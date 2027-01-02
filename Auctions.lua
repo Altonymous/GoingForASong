@@ -75,7 +75,7 @@ function Auctions.cancel(a)
 end
 
 function Auctions.check()
-    if not atAH() then return end
+    if not atAH() or GR().GetScanState() then return end
     local items, seen = {}, {}
     for _, a in ipairs(GR().GetMyAuctions() or {}) do
         if a.itemId and not seen[a.itemId] then seen[a.itemId] = true; items[#items + 1] = a.itemId end

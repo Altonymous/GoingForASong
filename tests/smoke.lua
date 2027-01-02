@@ -426,14 +426,16 @@ Enum.BagIndex, Enum.BankType = { CharacterBankTab_1 = 6, Characterbanktab = -5 }
 C_Bank = { FetchMaxNumBankTabs = function() return 4 end, FetchPurchasedBankTabData = function() return { {}, {} } end,
     CanPurchaseBankTab = function() return false end }
 -- the game runs Lua 5.1, which has no goto; luajit here would load it and hide the failure
+local tocFiles = {}
 for line in io.lines("GoingForASong.toc") do
     local f = line:match("^([%w_/]+%.lua)%s*$")
     if f then
+        tocFiles[#tocFiles + 1] = f
         local src = io.open(f):read("*a")
         check(not src:find("%f[%w]goto%f[%W]") and not src:find("::[%a_][%w_]*::"), f .. " has no goto, which the game cannot load")
     end
 end
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "Dock.lua", "Activity.lua", "PlaceList.lua", "Buy.lua", "Auctions.lua", "History.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua", "Crafting.lua" }) do
+for _, f in ipairs(tocFiles) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -3798,7 +3800,11 @@ do
     A.paintTabs()
     local scan = A.scanButton
     check(scan:IsShown() and scan.text:GetText() == "Full scan", "at the auction house the Auction tab row has Full scan")
+    local hidden, hideWas = 0, GameTooltip.Hide
+    GameTooltip.Hide = function() hidden = hidden + 1 end
     scan:GetScript("OnClick")(scan)
+    GameTooltip.Hide = hideWas
+    check(hidden == 1, "starting a full scan takes its tooltip down")
     check(started[1] == "full" and scan.text:GetText() == "Full scan 0%" and rawget(scan, "enabled") == false,
         "Full scan starts Going Rate's full scan and shows its progress")
     state.doneCount = 100
@@ -3818,6 +3824,56 @@ do
     api.StartScan, api.GetScanState, api.GetLastScan = nil, nil, nil
     A.state().open = openWas
     A.sync()
+end
+
+do
+    fire("AUCTION_HOUSE_SHOW")
+    ns.scan()
+    local before = #ns.entries
+    local infoWas = C_Item.GetItemInfo
+    C_Item.GetItemInfo = function(x)
+        if tonumber(tostring(x):match("%d+")) == 1 then return nil end
+        return infoWas(x)
+    end
+    ns.scan()
+    C_Item.GetItemInfo = infoWas
+    local robe
+    for _, e in ipairs(ns.entries) do if e.itemID == 1 then robe = e end end
+    check(#ns.entries == before and robe and robe.vendorUnit == 13,
+        "an item whose info is loading again keeps its last entry, so the list does not go partial")
+
+    local e = ns.readSlot(0, 1)
+    gr.looks["1"] = { itemID = 1, state = "ready", attempt = 1, observedAt = time(),
+        tiers = { { unitPrice = 90, quantity = 1, isMine = false } } }
+    grNotify()
+    local unit, rec = ns.readSlot(0, 1).liveUnit, ns.recommendation(ns.readSlot(0, 1))
+    check(unit ~= nil, "a checked item is grouped by its price")
+    for _, state in ipairs({ "checking", "waiting", "failed", "checking" }) do
+        gr.looks["1"] = { itemID = 1, state = state, attempt = 1 }
+        grNotify()
+        local again = ns.readSlot(0, 1)
+        check(again.liveUnit == unit and ns.recommendation(again) == rec,
+            "while its check is " .. state .. " an item keeps its last price and its group")
+    end
+
+    local api, scanState, refreshes = GoingRate.API, { kind = "full", doneCount = 0, totalCount = 10 }, 0
+    local changedWas = ns.priceChanged
+    ns.priceChanged = function() refreshes = refreshes + 1 end
+    api.GetScanState = function() return scanState end
+    local checksBefore = #(gr.checks or {})
+    ns.checkPrice(e, true)
+    check(#(gr.checks or {}) == checksBefore, "no price check is forced while a full scan runs")
+    grNotify()
+    grNotify()
+    check(refreshes == 0, "price answers during a full scan do not redraw Inventory")
+    scanState = nil
+    ns.priceTick()
+    check(refreshes == 1, "one redraw follows once the scan ends")
+    ns.priceTick()
+    check(refreshes == 1, "and only one")
+    ns.priceChanged, api.GetScanState = changedWas, nil
+    gr.looks["1"] = nil
+    fire("AUCTION_HOUSE_CLOSED")
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))

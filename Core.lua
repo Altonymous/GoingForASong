@@ -356,7 +356,7 @@ function ns.readSlot(bag, slot)
     if (classID == 2 or classID == 4) and not e.bound then e.damaged, e.repair = repairOf(bag, slot, tip) end
     e.category, e.categoryName = ns.categoryOf(e.link or e.itemID, bag, slot)
     if ns.where() == "auction" and ns.listingFor and not e.bound then
-        e.liveUnit = ns.listingFor(e)
+        e.liveUnit = ns.groupPrice(e)
         e.handPriced = ns.handPriced(e) or nil
     end
     return e
@@ -369,14 +369,14 @@ end
 function ns.scan()
     local C = C_Container
     Logic.expireIgnores(db(), time(), UnitLevel and UnitLevel("player") or 1)
-    local out, missing = {}, false
+    local out, missing, before = {}, false, ns.slotIndex(ns.entries)
     local first, last = ns.bagRange()
     for bag = first, last do
         for slot = 1, C.GetContainerNumSlots(bag) or 0 do
             local e = ns.readSlot(bag, slot)
             if not e or e.itemID == HEARTHSTONE then
             elseif e.vendorUnit == nil then
-                missing = true
+                missing, out[#out + 1] = true, ns.lastComplete(before, e)
             elseif e.vendorUnit == 0 and isQuestItem(bag, slot, e.itemID) then
             else
                 out[#out + 1] = e

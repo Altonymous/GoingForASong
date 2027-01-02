@@ -623,7 +623,7 @@ function Activity.build()
         local ok, why = GR.StartScan("full")
         self.why = not ok and why or nil
         Activity.paintScan()
-        if self:IsMouseOver() then self:GetScript("OnEnter")(self) end
+        if self.why and self:IsMouseOver() then self:GetScript("OnEnter")(self) else GameTooltip:Hide() end
     end)
     scan:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")

@@ -14,9 +14,20 @@ function ns.onPosted(fn) if posting then posting.onDone = fn end end
 
 local readyEvents = CreateFrame("Frame")
 pcall(readyEvents.RegisterEvent, readyEvents, "AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
-readyEvents:SetScript("OnEvent", function() if ns.priceChanged then ns.priceChanged() end end)
 
 local GR = GoingRate.API
+
+local function scanning() return GR.GetScanState and GR.GetScanState() ~= nil end
+
+local heldDuringScan = false
+local function changed()
+    if scanning() then
+        heldDuringScan = true
+        return
+    end
+    if ns.priceChanged then ns.priceChanged() end
+end
+readyEvents:SetScript("OnEvent", changed)
 
 local function locOf(e) return ItemLocation:CreateFromBagAndSlot(e.bag, e.slot) end
 
@@ -138,8 +149,6 @@ end
 
 local function look(e) return ns.listings(grItem(e)) end
 
-local function changed() if ns.priceChanged then ns.priceChanged() end end
-
 -- The item posting next is redrawn at once; a scan's many answers wait until it has been quiet for a moment,
 -- as every redraw reads the bags again.
 local quiet = 0
@@ -153,6 +162,28 @@ GR.AddListener(function(_, itemId)
     local mine = quiet
     C_Timer.After(2, function() if mine == quiet then changed() end end)
 end)
+
+local known = {}
+
+local function knownPrice(e)
+    local item = grItem(e)
+    local l, k = look(e), known[item]
+    local answered = l.state == "ready" or l.state == "none"
+    if answered and (not k or (l.at or 0) >= k.at) then
+        k = { unit = l.state == "ready" and l.lowest or nil, at = l.at or time() }
+        known[item] = k
+    end
+    return k
+end
+
+function ns.groupPrice(e)
+    local own = sale[keyOf(e)]
+    if own and own.price then return own.price end
+    local k = knownPrice(e)
+    if not k then return nil end
+    if not k.unit then return Logic.listingPrice(ns.historyPrice(e), db().opts) end
+    return Logic.listingPrice(picked[keyOf(e)] or k.unit, db().opts)
+end
 
 function ns.priceAttempt(e) return look(e).attempt end
 
@@ -190,14 +221,14 @@ local RECHECK_SECS = 15
 local closed = CreateFrame("Frame")
 closed:RegisterEvent("AUCTION_HOUSE_CLOSED")
 closed:SetScript("OnEvent", function()
-    picked, sale = {}, {}
+    picked, sale, known = {}, {}, {}
     Logic.dropOverrides(db(), "auction")
     ns.watchedKey, ns.watchedE = nil, nil
 end)
 
 -- Prices are read from the live auction house. A forced check is one the gamer is waiting on, so it goes first.
 function ns.checkPrice(e, force)
-    if not (atAH() and modern()) then return end
+    if not (atAH() and modern()) or scanning() then return end
     local raw = look(e).state
     -- a search already out will answer; one still queued is only moved to the front
     if raw == "checking" then return end
@@ -228,6 +259,10 @@ end
 
 -- While it waits to be posted, an answer older than RECHECK_SECS is asked again so the price is never stale.
 function ns.priceTick()
+    if heldDuringScan and not scanning() then
+        heldDuringScan = false
+        changed()
+    end
     local e = ns.watchedE
     if not (e and atAH()) then return end
     local age = ns.priceAge(e)
