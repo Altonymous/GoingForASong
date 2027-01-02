@@ -46,30 +46,6 @@ local function areaClick(bags, row, e, button)
     return false
 end
 
-local function loadToPost(bags, e)
-    local d = Win.db()
-    if Logic.queueOf(d, e.itemID) ~= "auction" then
-        Logic.setQueue(d, e.itemID, "auction")
-    end
-    bags.chosenNext = BagLogic.stackKey(e)
-    if bags.skipped then
-        bags.skipped[bags.chosenNext] = nil
-    end
-    if ns.activity then
-        ns.activity.show("auction", "Sell")
-    end
-    bags.update()
-end
-
-local function searchesOnClick()
-    local mode = Win.db().opts.ahClick or "follow"
-    if mode ~= "follow" then
-        return mode == "search"
-    end
-    local s = ns.activity and ns.activity.state()
-    return (s and s.sections.auction or "Buy") == "Buy"
-end
-
 local function pickClick(bags, e, button)
     if button == "LeftButton" then
         if not InCombatLockdown() then
@@ -80,12 +56,11 @@ local function pickClick(bags, e, button)
     if button ~= "RightButton" then
         return false
     end
-    if searchesOnClick() and ns.buy then
-        ns.activity.show("auction", "Buy")
-        ns.buy.searchItem(e)
-        return true
+    bags.chosenNext = BagLogic.stackKey(e)
+    if bags.skipped then
+        bags.skipped[bags.chosenNext] = nil
     end
-    loadToPost(bags, e)
+    bags.update()
     return true
 end
 
@@ -229,10 +204,6 @@ local function visitAction(e, act)
     end
     if act == "bank" and where == "bank" then
         ns.bankItem(e)
-        return true
-    end
-    if act == "auction" and where == "auction" then
-        loadToPost(ns.bags, e)
         return true
     end
     return false

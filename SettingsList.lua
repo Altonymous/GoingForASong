@@ -70,17 +70,6 @@ local SECTIONS = {
                 tip = "The auction house is used from the Activity panel's Auction tab. Turn off to see the game's own window too.",
             },
             {
-                label = "Clicking an item in Inventory",
-                tip = "Right-clicking an item in Inventory at the auction house searches it on Buy or loads it on Sell.",
-                choice = {
-                    key = "ahClick",
-                    wide = true,
-                    { "follow", "Follows the tab" },
-                    { "search", "Always searches" },
-                    { "sell", "Always sells" },
-                },
-            },
-            {
                 label = "Price",
                 choice = { key = "postRule", wide = true, { "lowest", "Lowest found" }, { "undercut", "Undercut" } },
             },

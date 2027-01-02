@@ -19,7 +19,7 @@ local WAITING = {
     guild = "Your guild bank opens here, at the guild vault or as last seen.",
     ["vendor:Sell"] = "Shows here at a vendor: Repair, Recommended for Vendor and Other Sellable Items.",
     ["vendor:Buyback"] = "Shows here at a vendor: what you sold this visit, to buy back.",
-    ["auction:Sell"] = "Nothing queued for auction.\nClick an item in Inventory, or its auction button, to load it here.",
+    ["auction:Sell"] = "Pick an item in Inventory's Auction view to post it here.",
     ["mail:Inbox"] = "Shows here at a mailbox, with Inbox picked in Inventory's sidebar.",
     ["mail:Send"] = "Shows here at a mailbox, with Mail picked in Inventory's sidebar.",
 }

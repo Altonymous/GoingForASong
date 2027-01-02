@@ -88,7 +88,6 @@ local function optionDefaults()
         postUndercutNum = 1,
         postUndercutUnit = "copper",
         postHours = 8,
-        ahClick = "follow",
         mailHistForever = true,
         mailHistNum = 90,
         mailHistUnit = "days",

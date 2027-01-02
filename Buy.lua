@@ -135,7 +135,7 @@ function Buy.search(categoryId)
     Buy.category, Buy.searched = categoryId, true
     Buy.results, Buy.picked = {}, nil
     Buy.paintPanel()
-    local query = { text = text, exactMatch = Buy.exact or nil }
+    local query = { text = text }
     if categoryId then
         query.categories = { { classId = categoryId } }
     end
@@ -156,16 +156,6 @@ function Buy.search(categoryId)
         Buy.status:SetText(why or "The auction house is busy.")
     end
     ns.bags.update()
-end
-
-function Buy.searchItem(e)
-    local name = e.name or (e.link and e.link:match("%[(.-)%]"))
-    if not (name and Buy.box) then
-        return
-    end
-    Buy.box:SetText(name)
-    Buy.exact = true
-    Buy.search(nil)
 end
 
 function Buy.pick(rec)
@@ -360,7 +350,6 @@ local function buildSearchBox(side)
     Skin.border(box)
     box:SetScript("OnEnterPressed", function(self)
         self:ClearFocus()
-        Buy.exact = nil
         Buy.search(Buy.category)
     end)
     box:SetScript("OnEscapePressed", function(self)
