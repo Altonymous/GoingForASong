@@ -777,7 +777,7 @@ end
 -- History for the new design: one event per item or amount of money moved, read from where each is stored (vendor
 -- sales here, auctions in Going Rate, mail in Signed, Sealed, Delivered), never copied. money is copper, + in, - out.
 -- eventId is source | sourceKey | part, so one stored record can never give the same event twice.
-local HOW = { vendorSold = "Sold to vendor", vendorBoughtBack = "Bought back", auctionPosted = "Posted",
+local HOW = { vendorSold = "Sold to vendor", vendorBoughtBack = "Bought back", vendorBought = "Bought from vendor", auctionPosted = "Posted",
     auctionSold = "Sold at auction", auctionExpired = "Expired", auctionCancelled = "Cancelled", auctionBought = "Bought",
     mailSent = "Mailed to", mailTaken = "Taken from", auctionWon = "Won at auction", auctionOutbid = "Outbid, refunded",
     codPaid = "Paid COD to" }
@@ -800,6 +800,11 @@ function BagLogic.historyEvents(src)
             add({ source = "vendorSale", sourceKey = key, part = 2, observedAt = r.back, eventType = "vendorBoughtBack",
                 place = "vendor", itemId = r.itemID, itemLink = r.link, itemName = r.name, quantity = r.count or 1, money = -(r.total or 0) })
         end
+    end
+    for i, r in ipairs(src.bought or {}) do
+        add({ source = "vendorPurchase", sourceKey = tostring(r.t) .. ":" .. tostring(r.itemID) .. ":" .. i, observedAt = r.t,
+            eventType = "vendorBought", place = "vendor", itemId = r.itemID, itemLink = r.link, itemName = r.name,
+            quantity = r.count or 1, money = -(r.total or 0) })
     end
     for _, p in ipairs(src.posts or {}) do
         add({ source = "ownAuction", sourceKey = p.auctionId or p.postedAt, observedAt = p.postedAt, eventType = "auctionPosted",

@@ -63,7 +63,7 @@ end
 -- Mail and auction lines from before they named their character cannot be shown per character, so they go.
 function Logic.profileDefaults()
     return {
-        auto = {}, queue = {}, queueAmt = {}, keep = {}, sold = {}, bags = {}, bank = {}, guild = {}, noGray = {},
+        auto = {}, queue = {}, queueAmt = {}, keep = {}, sold = {}, bought = {}, bags = {}, bank = {}, guild = {}, noGray = {},
         override = {}, parked = {}, mailFor = {}, professions = {},
         opts = {
             grayOn = true, autoOnOpen = true,
@@ -818,15 +818,24 @@ function Logic.addSold(db, rec)
     db.sold[#db.sold + 1] = rec
 end
 
+function Logic.addBought(db, rec)
+    db.bought = db.bought or {}
+    db.bought[#db.bought + 1] = rec
+end
+
+-- what was bought from a vendor is kept as long as what was sold to one
 function Logic.pruneSold(db, now)
     local o = db.opts
     if o.keepForever then return 0 end
     local limit = (o.keepNum or 30) * (UNIT_SECONDS[o.keepUnit] or 86400)
-    local kept, removed = {}, 0
-    for _, r in ipairs(db.sold) do
-        if now - r.t <= limit then kept[#kept + 1] = r else removed = removed + 1 end
+    local removed = 0
+    for _, key in ipairs({ "sold", "bought" }) do
+        local kept = {}
+        for _, r in ipairs(db[key] or {}) do
+            if now - r.t <= limit then kept[#kept + 1] = r else removed = removed + 1 end
+        end
+        db[key] = kept
     end
-    db.sold = kept
     return removed
 end
 

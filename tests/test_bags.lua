@@ -482,6 +482,9 @@ do
     for _, e in ipairs(ev) do got[#got + 1] = e.eventType .. ":" .. e.money .. ":" .. e.observedAt end
     eq(table.concat(got, ","), "mailTaken:0:430,mailTaken:0:420,codPaid:-10000:420,auctionOutbid:650:410,auctionWon:-700:400",
         "a won auction pays its bid, an outbid refund comes back, and a COD is paid once, when its first item is taken")
+    local bought = B.historyEvents({ me = "Me-PvP", bought = { { t = 500, itemID = 77, name = "Salt", count = 10, total = 100 } } })[1]
+    eq(bought.eventType .. ":" .. bought.quantity .. ":" .. bought.money .. ":" .. bought.place, "vendorBought:10:-100:vendor",
+        "a vendor purchase is an event, its cost going out")
 end
 if fails == 0 then print("ok") else
 print(fails .. " failures") os.exit(1) end

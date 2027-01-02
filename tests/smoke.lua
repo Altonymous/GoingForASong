@@ -226,6 +226,8 @@ ClickSendMailItemButton = function(i) attached[i] = C_Container_pick end
 C_FriendList = { GetNumFriends = function() return 1 end, GetFriendInfoByIndex = function() return { name = "Goma", connected = true } end }
 MailFrame = Frame.new()
 function BuybackItem() end
+function BuyMerchantItem() end
+GetMerchantItemInfo = function() end
 GetRealmName = function() return "PvE" end
 UnitFactionGroup = function() return "Horde" end
 GetNumBuybackItems = function() return #buybackList end
@@ -1197,6 +1199,15 @@ buybackList = { { id = sale.itemID, qty = sale.count } }
 fire("MERCHANT_UPDATE")
 __hook_BuybackItem(1)
 check(sale.back ~= nil, "buyback marks the sale")
+do
+    local infoWas, idWas = GetMerchantItemInfo, GetMerchantItemID
+    GetMerchantItemInfo = function() return "Salt", nil, 50, 5 end
+    GetMerchantItemID = function() return 77 end
+    __hook_BuyMerchantItem(1, 10)
+    local b = ns.db().bought[#ns.db().bought]
+    check(b and b.itemID == 77 and b.count == 10 and b.total == 100, "a vendor purchase is logged with what it cost for that many")
+    GetMerchantItemInfo, GetMerchantItemID = infoWas, idWas
+end
 
 fire("MERCHANT_SHOW")
 
@@ -3408,7 +3419,8 @@ do
         "each view has its section tabs, History among them")
     do
         local d = ns.db()
-        local soldWas, postsWas = d.sold, GoingRate.API.GetPosts
+        local soldWas, postsWas, boughtWas = d.sold, GoingRate.API.GetPosts, d.bought
+        d.bought = {}
         d.sold = { { t = time() - 60, itemID = 5, name = "Broken Fang", count = 5, total = 85, back = time() - 30 } }
         GoingRate.API.GetPosts = function() return { { auctionId = 1, itemId = 7, itemName = "Copper Bar", quantity = 18, deposit = 60, postedAt = time() - 90 } } end
         local invShown2 = f:IsShown()
@@ -3432,7 +3444,7 @@ do
         check(seen.vendor and seen.auction and seen.mail and not seen.none, "and Inventory's History shows every place's events together")
         B.state().area = nil
         A.state().view = "auction"
-        d.sold, GoingRate.API.GetPosts = soldWas, postsWas
+        d.sold, GoingRate.API.GetPosts, d.bought = soldWas, postsWas, boughtWas
         if not invShown2 then f:Hide() end
     end
     local invShown = f:IsShown()

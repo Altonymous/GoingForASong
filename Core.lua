@@ -9,7 +9,7 @@ ns.session = tostring(time()) .. "-" .. tostring(math.random(1000, 9999))
 ns.stat = { scans = 0, sold = 0 }
 
 -- Settings, the ignore, auto-sell and warning lists belong to the character. History and prices are shared.
-local PROFILE_KEYS = { opts = true, auto = true, queue = true, queueAmt = true, keep = true, sold = true, bags = true, bank = true, guild = true, noGray = true, override = true, parked = true, mailFor = true, professions = true, makeRoomIgnore = true, activity = true }
+local PROFILE_KEYS = { opts = true, auto = true, queue = true, queueAmt = true, keep = true, sold = true, bought = true, bags = true, bank = true, guild = true, noGray = true, override = true, parked = true, mailFor = true, professions = true, makeRoomIgnore = true, activity = true }
 local RULE_KEYS = { mailLog = true, auctionSeen = true, known = true, lastScan = true }
 
 -- The mail library owns the ruleset words, so every addon files a market the same way.
@@ -472,6 +472,21 @@ local function hookBuyback()
     end)
 end
 
+-- one line per purchase: its money part only, since items bought with a currency cost no gold
+local function hookBuy()
+    if ns.buyHooked or not (_G.BuyMerchantItem and GetMerchantItemInfo) then return end
+    ns.buyHooked = true
+    hooksecurefunc("BuyMerchantItem", function(index, quantity)
+        local name, _, price, stack = GetMerchantItemInfo(index)
+        local itemID = GetMerchantItemID and GetMerchantItemID(index)
+        if not itemID then return end
+        stack = math.max(1, stack or 1)
+        local count = quantity or stack
+        Logic.addBought(db(), { t = time(), itemID = itemID, link = GetMerchantItemLink and GetMerchantItemLink(index) or nil,
+            name = name, count = count, total = math.floor((price or 0) * count / stack + 0.5) })
+    end)
+end
+
 function ns.stillThere(e)
     local info = C_Container.GetContainerItemInfo(e.bag, e.slot)
     return info and info.itemID == e.itemID and not info.isLocked
@@ -791,6 +806,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
         if ns.buildMinimap then ns.buildMinimap() end
         ns.releaseOldKey()
         hookBuyback()
+        hookBuy()
         Logic.pruneSold(db(), time())
         startCategories()
         if ns.followBags then ns.followBags() end

@@ -1947,6 +1947,7 @@ end
 function bags.clearHistory()
     local d = db()
     for i = #d.sold, 1, -1 do d.sold[i] = nil end
+    d.bought = {}
 end
 
 -- Group and Clear sit over the Actions header, which History leaves empty
