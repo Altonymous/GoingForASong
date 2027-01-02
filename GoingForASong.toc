@@ -20,6 +20,12 @@
 ## OptionalDeps: DustToDust, EllesmereUI, EllesmereUIBags, EllesmereUIBlizzardSkin, ElvUI
 
 Logic.lua
+Logic/Price.lua
+Logic/Protection.lua
+Logic/Professions.lua
+Logic/Queue.lua
+Logic/MailRules.lua
+Logic/Stacks.lua
 BagLogic.lua
 Slots.lua
 Core.lua
