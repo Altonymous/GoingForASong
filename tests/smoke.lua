@@ -6353,10 +6353,12 @@ do
         "with the Activity window closed, five place tabs stand just off Inventory's right edge: Auction House, Mailbox, Vendor, Bank, Guild Bank"
     )
     check(
-        A.tabs.buttons[1]:GetWidth() == 48
+        A.tabs.buttons[1]:GetWidth() == ns.BagShared.ITEM_ICON
+            and A.tabs.buttons[1]:GetHeight() == ns.BagShared.ITEM_ICON
+            and A.tabs:GetParent() == f
             and rawget(A.tabs.buttons[1].glyph, "texture")
                 == "Interface\\AddOns\\GoingForASong\\Media\\Places\\auction.png",
-        "each place tab is a 48-pixel painted icon"
+        "each place tab is a painted icon the size of an Inventory item icon, scaled with Inventory"
     )
     do
         local kept, factionWas = A.tabs, _G.UnitFactionGroup

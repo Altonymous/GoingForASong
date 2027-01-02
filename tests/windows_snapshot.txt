@@ -7,8 +7,8 @@ GoingForASongBags | 1 | Frame |  | 184xnil | nil | nil | TOPLEFT,Frame:nil,TOPLE
 GoingForASongBags | 1 | Frame |  | 270x150 | nil | nil | RIGHT,Button:nil,LEFT,-4,0 | 
 GoingForASongBags | 1 | Frame |  | 290x224 | nil | nil | LEFT,Frame:nil,RIGHT,4,0 | 
 GoingForASongBags | 1 | Frame |  | 310x318 | nil | nil | RIGHT,Button:nil,RIGHT,-4,0 | 
-GoingForASongBags | 1 | Frame |  | 48x256 | nil | nil |  | 
-GoingForASongBags | 1 | Frame |  | 48x256 | nil | nil | TOPLEFT,Frame:nil,TOPRIGHT,6,-48 | 
+GoingForASongBags | 1 | Frame |  | 34x186 | nil | nil |  | 
+GoingForASongBags | 1 | Frame |  | 34x186 | nil | nil | TOPLEFT,Frame:nil,TOPRIGHT,6,-48 | 
 GoingForASongBags | 1 | Frame |  | nilx30 | nil | nil | BOTTOMLEFT,1,1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
 GoingForASongBags | 1 | Frame |  | nilx44 | nil | nil | TOPLEFT,1,-1,nil,nil;TOPRIGHT,-1,-1,nil,nil | OnDragStart,OnDragStop,OnHide,OnShow
 GoingForASongBags | 1 | Frame |  | nilxnil | nil | nil |  | 
@@ -54,17 +54,17 @@ GoingForASongBags | 2 | Button |  | 33x24 | table | nil | RIGHT,Button:table,LEF
 GoingForASongBags | 2 | Button |  | 33x24 | table | nil | RIGHT,region:|cffc######c|r,LEFT,-10,0 | OnClick,OnEnter,OnLeave
 GoingForASongBags | 2 | Button |  | 33x24 | table | nil | RIGHT,region:|cffc######c|r,LEFT,-10,0 | OnClick,OnEnter,OnLeave
 GoingForASongBags | 2 | Button |  | 33x24 | table | nil | RIGHT,region:|cffc######c|r,LEFT,-10,0 | OnClick,OnEnter,OnLeave
+GoingForASongBags | 2 | Button |  | 34x34 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-0 | OnClick,OnEnter,OnLeave
+GoingForASongBags | 2 | Button |  | 34x34 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-0 | OnClick,OnEnter,OnLeave
+GoingForASongBags | 2 | Button |  | 34x34 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-114 | OnClick,OnEnter,OnLeave
+GoingForASongBags | 2 | Button |  | 34x34 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-114 | OnClick,OnEnter,OnLeave
+GoingForASongBags | 2 | Button |  | 34x34 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-152 | OnClick,OnEnter,OnLeave
+GoingForASongBags | 2 | Button |  | 34x34 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-152 | OnClick,OnEnter,OnLeave
+GoingForASongBags | 2 | Button |  | 34x34 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-38 | OnClick,OnEnter,OnLeave
+GoingForASongBags | 2 | Button |  | 34x34 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-38 | OnClick,OnEnter,OnLeave
+GoingForASongBags | 2 | Button |  | 34x34 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-76 | OnClick,OnEnter,OnLeave
+GoingForASongBags | 2 | Button |  | 34x34 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-76 | OnClick,OnEnter,OnLeave
 GoingForASongBags | 2 | Button |  | 44x22 | table | nil | LEFT,region:of #,RIGHT,10,0 | OnClick
-GoingForASongBags | 2 | Button |  | 48x48 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-0 | OnClick,OnEnter,OnLeave
-GoingForASongBags | 2 | Button |  | 48x48 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-0 | OnClick,OnEnter,OnLeave
-GoingForASongBags | 2 | Button |  | 48x48 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-104 | OnClick,OnEnter,OnLeave
-GoingForASongBags | 2 | Button |  | 48x48 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-104 | OnClick,OnEnter,OnLeave
-GoingForASongBags | 2 | Button |  | 48x48 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-156 | OnClick,OnEnter,OnLeave
-GoingForASongBags | 2 | Button |  | 48x48 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-156 | OnClick,OnEnter,OnLeave
-GoingForASongBags | 2 | Button |  | 48x48 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-208 | OnClick,OnEnter,OnLeave
-GoingForASongBags | 2 | Button |  | 48x48 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-208 | OnClick,OnEnter,OnLeave
-GoingForASongBags | 2 | Button |  | 48x48 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-52 | OnClick,OnEnter,OnLeave
-GoingForASongBags | 2 | Button |  | 48x48 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-52 | OnClick,OnEnter,OnLeave
 GoingForASongBags | 2 | Button |  | 60x22 | table | nil | BOTTOMRIGHT,-10,10,nil,nil | OnClick
 GoingForASongBags | 2 | Button |  | 76x22 | table | nil | RIGHT,Button:table,LEFT,-6,0 | OnClick
 GoingForASongBags | 2 | Button |  | nilx18 | table | nil | BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,-1,0 | OnClick,OnMouseWheel

@@ -3,7 +3,7 @@ local Win, Api = ns.BagWin, ns.BagApi
 local Logic, BagLogic, Skin = ns.Logic, ns.BagLogic, ns.Skin
 local S = ns.BagShared
 local rowOfButton = S.rowOfButton
-local EUI_ARROW, ITEM_H = S.EUI_ARROW, S.ITEM_H
+local EUI_ARROW, ITEM_ICON = S.EUI_ARROW, S.ITEM_ICON
 
 local SLOT_ART = {
     "NormalTexture",
@@ -188,7 +188,7 @@ function Win.makeRow(bags, i)
     r:RegisterForClicks("AnyUp")
     r:EnableMouseWheel(true)
     rowTextures(r, i)
-    r.icon = Win.iconBox(r, ITEM_H - 10)
+    r.icon = Win.iconBox(r, ITEM_ICON)
     r.name = Skin.fs(r, 14, "text", "LEFT")
     r.name:SetWordWrap(false)
     r.title = Skin.fs(r, 14, "accent", "LEFT")

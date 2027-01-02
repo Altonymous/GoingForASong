@@ -13,7 +13,7 @@ local TABS = {
     { "bank", "openBank" },
     { "guild", "openGuildBank" },
 }
-local TAB, GAP, EDGE_GAP = 48, 4, 6
+local TAB, GAP, EDGE_GAP = ns.BagShared.ITEM_ICON, 4, 6
 local HORDE_GUILD = "Interface\\AddOns\\GoingForASong\\Media\\Places\\guild_h.png"
 
 function Activity.placeTabs()
