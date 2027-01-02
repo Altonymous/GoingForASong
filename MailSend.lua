@@ -1,4 +1,5 @@
 local _, ns = ...
+local COIN = { g = "Interface\\MoneyFrame\\UI-GoldIcon", s = "Interface\\MoneyFrame\\UI-SilverIcon", c = "Interface\\MoneyFrame\\UI-CopperIcon" }
 local Logic, Skin = ns.Logic, ns.Skin
 
 local SSD = SignedSealedDelivered.API
@@ -104,9 +105,10 @@ local function panel()
             end
             ns.paintMailPanel()
         end)
-        local u = Skin.fs(p, 12, "dim", "LEFT")
+        local u = p:CreateTexture(nil, "OVERLAY")
+        u:SetSize(13, 13)
+        u:SetTexture(COIN[coin[1]])
         u:SetPoint("LEFT", up, "RIGHT", 4, 0)
-        u:SetText(coin[1])
         p.coins[i] = eb
         x = x + coin[2] + 16 + 18
     end
