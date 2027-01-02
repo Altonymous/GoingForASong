@@ -1,6 +1,6 @@
 local _, ns = ...
 local Win, Api = ns.BagWin, ns.BagApi
-local Logic, BagLogic, Skin = ns.Logic, ns.BagLogic, ns.Skin
+local Logic, BagLogic = ns.Logic, ns.BagLogic
 local S = ns.BagShared
 local LOG_VIEWS = S.LOG_VIEWS
 
@@ -155,18 +155,6 @@ local function paintTitle(bags)
     restButtons(bags, { bags.sortBtn or false, bags.bagBtn or false, bags.keyBtn or false })
 end
 
-local function paintHistoryButton(bags)
-    if not bags.historyBtn then
-        return
-    end
-    local on = Win.state(bags).area == "gfas:history"
-    bags.historyBtn.on:SetShown(on)
-    bags.historyBtn.lit:SetShown(on)
-    if bags.historyBtn.text then
-        Skin.font(bags.historyBtn.text, 12, on and "accent" or "text")
-    end
-end
-
 local function drawAll(bags, allEntries)
     bags.drawSide()
     Win.paintHeader(bags)
@@ -180,7 +168,6 @@ local function drawAll(bags, allEntries)
         ns.postRefresh()
     end
     bags.paintMakeRoom()
-    paintHistoryButton(bags)
     if ns.paintMailPanel then
         ns.paintMailPanel()
     end

@@ -4286,7 +4286,7 @@ do
     check(items == 2, "listing the bank's items")
     check(K.rows[1] and #K.rows[1].acts == 0, "with no action buttons")
     check(
-        K.titleText:GetText():find("Bank", 1, true) and not K.freeText and slotText(K) == "bank=2 / 4",
+        K.titleText:GetText():find("Bank", 1, true) and not K.freeText and slotText(K) == "bank=2 / 4 used",
         "its slots are in the footer, not the title"
     )
     local cell = K.slotBar.cells[1]
@@ -4436,7 +4436,7 @@ do
     check(rawget(ns.bags.topDivider, "line"), "the top bar divider is a frame, not a texture")
     check(
         not ns.bags.freeText
-            and slotText(ns.bags):find("^bags=%d+")
+            and slotText(ns.bags):find("^bags=%d+ free")
             and ns.bags.slotBar:GetParent() == ns.bags.footFrame,
         "Inventory's free slots are in its footer with a bag icon, not in the title bar"
     )
@@ -4482,7 +4482,7 @@ do
     end
     check(items == 2, "listing what the bank held")
     check(
-        slotText(K) == "bank=2 / 4" and K.visit:GetText() == "Last visit: unknown",
+        slotText(K) == "bank=2 / 4 used" and K.visit:GetText() == "Last visit: unknown",
         "with its slots, and no visit time yet"
     )
     check(K.money:GetText() == "", "the bank footer leaves the gold to the bag window")
@@ -4554,7 +4554,7 @@ do
     end
     check(items == 1 and acts > 0 and slots == 0, "an alt's bags list its items with their buttons greyed")
     check(
-        B.titleText:GetText():find("Altie", 1, true) and slotText(B) == "bags=2",
+        B.titleText:GetText():find("Altie", 1, true) and slotText(B) == "bags=2 free",
         "titled with the alt's name, free slots in the footer"
     )
     check(rawget(B.sortBtn, "alpha") == 0.35, "Sort greys while looking at an alt")
@@ -7294,7 +7294,7 @@ do
             and rowNames["Categories"],
         "its views and the old pinned areas leave the rows; Categories follow"
     )
-    check(B.historyBtn:IsShown(), "the footer has History")
+    check(B.historyBtn == nil, "Inventory's footer has no History button; History is in the Activity window")
     for _, it in ipairs(B.viewPick.items) do
         if it.text.text == "Cheapest" then
             it.scripts.OnClick(it)
@@ -7309,17 +7309,9 @@ do
             and mr.parent == B.frame,
         "Cheapest is a View: the destroy-first list fills the item list"
     )
-    B.historyBtn.scripts.OnClick(B.historyBtn)
-    check(
-        B.state().area == "gfas:history"
-            and B.historyBtn.on:IsShown()
-            and B.historyBtn.lit:IsShown()
-            and not mr:IsShown(),
-        "the footer's History opens History, lit while it shows, and Cheapest gives its list back"
-    )
-    check(B.historyBtn.scripts.OnEnter ~= nil, "History says what it is for")
-    B.historyBtn.scripts.OnClick(B.historyBtn)
-    check(B.state().area ~= "gfas:history" and not B.historyBtn.lit:IsShown(), "a second click goes back to the items")
+    B.state().area = nil
+    B.update()
+    check(not mr:IsShown(), "leaving Cheapest gives the list back")
     if B.foldAll and B.foldAll:IsShown() then
         local dir = B.foldAll.chev.dir
         B.foldAll.scripts.OnClick(B.foldAll)

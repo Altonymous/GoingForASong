@@ -455,19 +455,23 @@ do
     local bank = B.freeCounts({ { free = 0, slots = 28, family = 0 }, { free = 4, slots = 16, family = 8 } })
     eq(
         texts(B.slotEntries(bank, 0, 0, true)),
-        "bank=28 / 28,profession=4",
+        "bank=28 / 28 used,profession=4 free",
         "a full bank with room only in a profession bag"
     )
     eq(
         texts(B.slotEntries(B.freeCounts({ { free = 10, slots = 28, family = 0 } }), 0, 0, true)),
-        "bank=18 / 28",
+        "bank=18 / 28 used",
         "a plain bank shows used of all its slots"
     )
     local bagsC = B.freeCounts({ { free = 2, slots = 16, family = 0 }, { free = 0, slots = 20, reagent = true } })
-    eq(texts(B.slotEntries(bagsC, 0, 0, false)), "bags=2,reagent=0", "bags show free slots, reagent bag apart")
-    eq(texts(B.slotEntries(nil, 7, 80, false)), "bags=7", "a count without bag families is one bag count")
+    eq(
+        texts(B.slotEntries(bagsC, 0, 0, false)),
+        "bags=2 free,reagent=0 free",
+        "bags show free slots, reagent bag apart"
+    )
+    eq(texts(B.slotEntries(nil, 7, 80, false)), "bags=7 free", "a count without bag families is one bag count")
     eq(B.slotEntries(nil, 7, 80, false)[1].body, "Empty slots in all your bags, counted together.", "and says so")
-    eq(texts(B.slotEntries(nil, 8, 72, true)), "bank=64 / 72", "a bank without bag families is one count")
+    eq(texts(B.slotEntries(nil, 8, 72, true)), "bank=64 / 72 used", "a bank without bag families is one count")
     for _, e in ipairs(B.slotEntries(bagsC, 0, 0, false)) do
         eq(
             B.SLOT_ICONS[e.key] ~= nil and e.title ~= "" and e.body ~= "",
@@ -668,7 +672,7 @@ do
         B.freeCounts({ { free = 0, family = 0 }, { free = 0, family = 0 }, { free = 8, family = 0, reagent = true } })
     eq(full.general, 0, "a full backpack with an empty reagent bag has no free slots")
     eq(full.reagent, 8, "the reagent bag's room is counted on its own")
-    eq(B.slotEntries(full, 0, 0, false)[2].text, "8", "the footer keeps the reagent bag apart")
+    eq(B.slotEntries(full, 0, 0, false)[2].text, "8 free", "the footer keeps the reagent bag apart")
     local mixed = B.freeCounts({ { free = 12, family = 0 }, { free = 4, family = 8 } })
     eq(mixed.general, 12, "a profession bag's room is not free space")
     eq(B.slotEntries(mixed, 0, 0, false)[2].key, "profession", "a profession bag shows apart")

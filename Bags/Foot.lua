@@ -320,41 +320,6 @@ local function lockButton(bags, foot)
     return lock
 end
 
-local function historyButton(bags, foot)
-    local hist = Skin.button(foot, "History", 64, 22, 12)
-    hist:SetPoint("RIGHT", foot, "RIGHT", -24, 0)
-    hist.on = Skin.tex(hist, "BORDER", "tabOn")
-    hist.on:SetAllPoints()
-    hist.on:Hide()
-    hist.lit = CreateFrame("Frame", nil, hist)
-    hist.lit:SetAllPoints()
-    Skin.border(hist.lit, "accent")
-    hist.lit:Hide()
-    hist:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
-        GameTooltip:AddLine("History", 1, 1, 1)
-        GameTooltip:AddLine(
-            "Shows what you sold, bought, posted and mailed, at every place, in this list. Click again to go back to your items.",
-            0.8,
-            0.8,
-            0.8,
-            true
-        )
-        GameTooltip:Show()
-    end)
-    hist:SetScript("OnLeave", function()
-        GameTooltip:Hide()
-    end)
-    hist:SetScript("OnClick", function()
-        local s = Win.state(bags)
-        s.area = s.area ~= "gfas:history" and "gfas:history" or nil
-        bags.offset = 0
-        bags.update()
-    end)
-    hist:Hide()
-    return hist
-end
-
 local function footButton(bags, foot, a)
     local b = CreateFrame("Button", nil, foot)
     b:SetHeight(FOOT_H - 6)
@@ -437,7 +402,7 @@ function Win.footBar(bags, f)
     footLine:SetHeight(1)
     local lock = lockButton(bags, foot)
     if bags.hasActs then
-        bags.historyBtn, bags.lockBtn, bags.footFrame = historyButton(bags, foot), lock, foot
+        bags.lockBtn, bags.footFrame = lock, foot
     end
     bags.money = Skin.fs(foot, 13, "text", "RIGHT")
     bags.money:SetPoint("RIGHT", lock, "LEFT", -8, 0)

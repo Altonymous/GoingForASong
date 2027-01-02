@@ -97,7 +97,7 @@ local function kindEntries(out, c, where)
     if c.hasReagent then
         out[#out + 1] = {
             key = "reagent",
-            text = tostring(c.reagent),
+            text = c.reagent .. " free",
             title = "Free Reagent Slots",
             body = "Empty slots in the reagent bags of your " .. where .. ".",
         }
@@ -105,7 +105,7 @@ local function kindEntries(out, c, where)
     if c.hasProfession then
         out[#out + 1] = {
             key = "profession",
-            text = tostring(c.profession),
+            text = c.profession .. " free",
             title = "Free Profession Bag Slots",
             body = "Empty slots in the profession bags of your "
                 .. where
@@ -121,7 +121,7 @@ function BagLogic.slotEntries(c, free, total, isBank)
             return {
                 {
                     key = "bank",
-                    text = (total - free) .. " / " .. total,
+                    text = (total - free) .. " / " .. total .. " used",
                     title = "Bank Slots",
                     body = "Slots used in your bank, of all it has, every bag counted together.",
                 },
@@ -130,7 +130,7 @@ function BagLogic.slotEntries(c, free, total, isBank)
         return kindEntries({
             {
                 key = "bank",
-                text = (c.generalSlots - c.general) .. " / " .. c.generalSlots,
+                text = (c.generalSlots - c.general) .. " / " .. c.generalSlots .. " used",
                 title = "Bank Slots",
                 body = "Slots used in your bank, of all it has, not counting reagent or profession bags.",
             },
@@ -140,7 +140,7 @@ function BagLogic.slotEntries(c, free, total, isBank)
         return {
             {
                 key = "bags",
-                text = tostring(free),
+                text = free .. " free",
                 title = "Free Bag Slots",
                 body = "Empty slots in all your bags, counted together.",
             },
@@ -149,7 +149,7 @@ function BagLogic.slotEntries(c, free, total, isBank)
     return kindEntries({
         {
             key = "bags",
-            text = tostring(c.general),
+            text = c.general .. " free",
             title = "Free Bag Slots",
             body = "Empty slots in your bags, not counting reagent or profession bags.",
         },

@@ -74,11 +74,6 @@ function Api.applyLayout(bags)
             bags.compactOpen = true
         end
     end
-    if bags.historyBtn then
-        bags.historyBtn:Show()
-        bags.lockBtn:ClearAllPoints()
-        bags.lockBtn:SetPoint("RIGHT", bags.historyBtn, "LEFT", -8, 0)
-    end
     bags.update()
 end
 

@@ -1,7 +1,7 @@
 local _, ns = ...
 local Win, BagLogic, Skin = ns.BagWin, ns.BagLogic, ns.Skin
 
-local ICON = 16
+local ICON = 18
 
 local function slotTip(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
