@@ -6,12 +6,12 @@ ns.InboxLogic = G
 
 G.GROUPS = {
     { "sold", "Sold" },
-    { "unsold", "Did not sell" },
-    { "bought", "Bought and outbid" },
-    { "own", "From your characters" },
-    { "player", "From players" },
+    { "unsold", "Did Not Sell" },
+    { "bought", "Bought And Outbid" },
+    { "own", "From Your Characters" },
+    { "player", "From Players" },
     { "cod", "Cash on Delivery" },
-    { "game", "From the game" },
+    { "game", "From The Game" },
 }
 G.EXPIRING = 86400
 

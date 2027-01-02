@@ -86,7 +86,7 @@ local function profitLine(s, money, loss)
     local cap = s.unpriced > 0 and p >= 0 and (GREY .. "at most|r ") or ""
     local text = p < 0 and (loss and loss(p) or ("-" .. money(-p))) or (cap .. money(p))
     local colour = p < 0 and "bad" or (s.unpriced == 0 and "good" or nil)
-    return { "Profit, after the cut", text, colour }
+    return { "Profit, after the auction house cut", text, colour }
 end
 
 function Crafting.lines(s, money, loss)

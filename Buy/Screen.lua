@@ -8,18 +8,17 @@ function Buy.setExact(on)
 end
 
 local function buildBox(top)
-    local box = Skin.textBox(top, 240, 60, 24)
+    local box = Skin.searchBox(top, 240, "Search by item name")
     box:SetPoint("LEFT", Buy.listsBtn, "RIGHT", 6, 0)
     box.dumpName = "search"
-    box:SetScript("OnEnterPressed", function(self)
-        self:ClearFocus()
+    function box.onEnter()
         Buy.search()
-    end)
-    box:SetScript("OnTextChanged", function(self, byUser)
+    end
+    function box.onChange(self, byUser)
         if byUser and (self:GetText() or "") == "" then
             Buy.showStart()
         end
-    end)
+    end
     Buy.box = box
     local c = CreateFrame("CheckButton", nil, top, "UICheckButtonTemplate")
     c:SetSize(22, 22)
@@ -29,7 +28,7 @@ local function buildBox(top)
     local l = Skin.fs(top, 12, "text", "LEFT")
     l:SetPoint("LEFT", c, "RIGHT", 2, 0)
     l:SetText("Exact Name")
-    Buy.exactTick = c
+    Buy.exactTick, Buy.exactLabel = c, l
 end
 
 local function saveMenu(top)
@@ -104,6 +103,12 @@ end
 function Buy.paintTop()
     local results = Buy.mode == "results"
     Buy.listsBtn:SetShown(results)
+    Buy.box:ClearAllPoints()
+    if results then
+        Buy.box:SetPoint("LEFT", Buy.listsBtn, "RIGHT", 6, 0)
+    else
+        Buy.box:SetPoint("LEFT", Buy.top, "LEFT", 0, 0)
+    end
     Buy.stopBtn:SetShown(Buy.running and true or false)
     Buy.saveBtn:SetShown(results and not Buy.groupTitle)
     if not results then
@@ -136,10 +141,12 @@ end
 
 local function emptyText()
     if Buy.status and Buy.status:GetText() == "Searching..." then
-        return "Searching..."
+        return "Searching", "Asking for prices now."
     end
-    return Buy.atAH() and "Nothing listed for that now."
-        or "Nothing for that in the last scan. A full scan adds what it has not seen yet."
+    if Buy.atAH() then
+        return "Nothing listed for that now", "Try a shorter name, or clear Exact Name."
+    end
+    return "Nothing in the last scan", "A full scan adds what it has not seen yet."
 end
 
 local function buildBody(pane, filters)
@@ -155,7 +162,7 @@ local function buildBody(pane, filters)
     holder:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -34)
     holder:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", 0, 8)
     Buy.list = ns.PlaceList.new(holder, "gfas:buy", { count = true, ah = true }, Buy.COLUMN_W, 8)
-    Buy.list.labels = { count = "Available", ah = "Price each" }
+    Buy.list.labels = { count = "Count", ah = "Price Each" }
     Buy.list.widths = { count = 76 }
     Buy.list.emptyText = emptyText
     Buy.list.source = function()
@@ -173,6 +180,10 @@ function Buy.build(pane)
     local filters = Buy.buildFilters(pane, top)
     buildBody(pane, filters)
     Buy.buildStart(pane, top)
+    pane.need = function()
+        local _, _, _, inset = top:GetPoint(1)
+        return math.max(Buy.list.need(), ns.ActivityShared.span(Buy.exactLabel, top) + 2 * inset)
+    end
     Buy.showStart()
     Buy.paintPanel()
 end

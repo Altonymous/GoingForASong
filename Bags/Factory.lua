@@ -48,6 +48,11 @@ function Api.hostIn(bags, pane)
     f:SetScale(1)
     f:ClearAllPoints()
     f:SetAllPoints(pane)
+    if bags.side then
+        bags.side:ClearAllPoints()
+        bags.side:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+        bags.side:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, ns.BagShared.FOOT_H + 1)
+    end
 end
 
 function Api.applyLayout(bags)
@@ -68,11 +73,6 @@ function Api.applyLayout(bags)
             Win.place(bags, f)
             bags.compactOpen = true
         end
-    end
-    if bags.historyBtn then
-        bags.historyBtn:Show()
-        bags.lockBtn:ClearAllPoints()
-        bags.lockBtn:SetPoint("RIGHT", bags.historyBtn, "LEFT", -8, 0)
     end
     bags.update()
 end

@@ -1,10 +1,9 @@
 local _, ns = ...
+local Icons = ns.Icons
 local Skin, Dock = ns.Skin, ns.Dock
 local Activity = ns.activity
 local Shared = ns.ActivityShared
-local W, H, MIN_W, MIN_H, MAX_W, MAX_H, TOP_H, BAN_H, LISTS, inv, locked, rect, separate, startPreview, finish, paneFor, keyOf =
-    Shared.W,
-    Shared.H,
+local MIN_W, MIN_H, MAX_W, MAX_H, TOP_H, BAN_H, LISTS, inv, locked, rect, separate, startPreview, finish, paneFor, keyOf =
     Shared.MIN_W,
     Shared.MIN_H,
     Shared.MAX_W,
@@ -26,7 +25,7 @@ local WHERE_LABEL = {
     auction = "At the auction house",
     mail = "At a mailbox",
     bank = "At a banker",
-    guild = "At a guild vault",
+    guild = "At a guild bank",
 }
 
 local function titleDragStart(_, button)
@@ -82,9 +81,12 @@ local function buildBody(f)
     Activity.body = body
     Activity.bodyTitle = Skin.fs(body, 16, "text", "LEFT")
     Activity.bodyTitle:SetPoint("TOPLEFT", body, "TOPLEFT", 12, -12)
+    Activity.bodyTitle:SetPoint("RIGHT", body, "RIGHT", -12, 0)
+    Activity.bodyTitle:SetWordWrap(false)
     Activity.bodyNote = Skin.fs(body, 13, "dim", "LEFT")
     Activity.bodyNote:SetPoint("TOPLEFT", Activity.bodyTitle, "BOTTOMLEFT", 0, -6)
     Activity.bodyNote:SetPoint("RIGHT", body, "RIGHT", -12, 0)
+    Activity.bodyNote:SetWordWrap(true)
 end
 
 local function buildLists()
@@ -93,6 +95,7 @@ local function buildLists()
         local pane = paneFor(keyOf(view, section))
         l.t = ns.PlaceList.new(pane, l.area, l.cols, l.right)
         l.t.labels, l.t.widths = l.labels, l.widths
+        pane.need = l.t.need
         if l.history then
             l.t.source = function()
                 return ns.bags.eventHistory(l.history, "")
@@ -127,8 +130,17 @@ local function buildBanner(f)
     ban.tag:SetText("Away")
     ban.text = Skin.fs(ban, 13, "text", "LEFT")
     ban.text:SetPoint("LEFT", ban.tag, "RIGHT", 10, 0)
+    ban.close = Icons.button(ban, "hideAwayBanner")
+    ban.close:SetPoint("RIGHT", ban, "RIGHT", -4, 0)
+    ban.close:SetScript("OnClick", function()
+        ns.db().awayBannerHide = true
+        Activity.paintTabs()
+    end)
     ban.when = Skin.fs(ban, 12, "dim", "RIGHT")
-    ban.when:SetPoint("RIGHT", ban, "RIGHT", -10, 0)
+    ban.when:SetPoint("RIGHT", ban.close, "LEFT", -8, 0)
+    ban.when:SetWordWrap(false)
+    ban.text:SetPoint("RIGHT", ban.when, "LEFT", -8, 0)
+    ban.text:SetWordWrap(false)
     ban:Hide()
     Activity.banner = ban
     local edge = CreateFrame("Frame", nil, f)
@@ -151,10 +163,13 @@ local function saveSize(f)
             ns.bags.resizeTo(w, host:GetHeight())
         end
     end
-    local old = s.size or {}
-    s.size = {
-        w = (s.docked and not Dock.beside(s.side)) and (old.w or W) or w,
-        h = (s.docked and Dock.beside(s.side)) and (old.h or H) or h,
+    local key = Activity.sizeKey(s)
+    local minW, minH = Activity.minSize()
+    s.sizes = s.sizes or {}
+    local old = s.sizes[key] or {}
+    s.sizes[key] = {
+        w = (s.docked and not Dock.beside(s.side)) and old.w or math.max(minW, math.floor(w + 0.5)),
+        h = (s.docked and Dock.beside(s.side)) and old.h or math.max(minH, math.floor(h + 0.5)),
     }
     if not s.docked then
         local r = rect(f)
@@ -176,7 +191,10 @@ local function buildSizer(f)
         saveSize(f)
     end)
     sizer:SetScript("OnDoubleClick", function()
-        Activity.state().size = nil
+        local s = Activity.state()
+        if s.sizes then
+            s.sizes[Activity.sizeKey(s)] = nil
+        end
         Activity.apply()
     end)
 end
@@ -201,7 +219,13 @@ function Activity.build()
     Activity.frame = f
     f:SetFrameLevel((host:GetFrameLevel() or 1) + 5)
     Skin.window(f, MIN_W, MIN_H, MAX_W, MAX_H)
+    f:SetClipsChildren(true)
     f:Hide()
+    for _, script in ipairs({ "OnShow", "OnHide" }) do
+        f:SetScript(script, function()
+            Activity.applyGame("vendor")
+        end)
+    end
     buildTitle(f)
     buildBody(f)
     buildLists()

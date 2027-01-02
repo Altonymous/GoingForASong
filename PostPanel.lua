@@ -2,7 +2,7 @@ local _, ns = ...
 local Skin = ns.Skin
 
 local W, PAD, GAP, TIER_H, BOX_H, HEAD_H, FOOT_H = 300, 14, 14, 18, 28, 24, 24
-local BAIT_ICON = "Interface\\AddOns\\GoingForASong\\media\\Bait.png"
+local BAIT_ICON = "Interface\\AddOns\\GoingForASong\\Media\\Bait.png"
 local DURATIONS = { 2, 8, 24 }
 local COIN = {
     g = "Interface\\MoneyFrame\\UI-GoldIcon",
@@ -134,7 +134,7 @@ local function priceBox(p, priceL, part, x)
 end
 
 local function buildPrice(p, qtyL, inner)
-    local priceL = label(p, "Price each", 12)
+    local priceL = label(p, "Price Each", 12)
     priceL:SetPoint("TOPLEFT", qtyL, "BOTTOMLEFT", 0, -(4 + BOX_H + GAP))
     local share = (inner - 12) / 3.3
     local x = 0

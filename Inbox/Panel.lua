@@ -28,16 +28,10 @@ local function buildTop(pane)
 end
 
 local function buildFilter(pane, top)
-    local box = Skin.textBox(pane, 260, 60, 22)
+    local box = Skin.searchBox(pane, 260, "Filter by item or category")
     box:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 10, -2)
     box.dumpName = "filter"
-    box.hint = Skin.fs(box, 12, "dim", "LEFT")
-    box.hint:SetPoint("LEFT", box, "LEFT", 8, 0)
-    box.hint:SetText("Filter by item or category")
-    box:SetScript("OnTextChanged", function(self)
-        self.hint:SetShown((self:GetText() or "") == "")
-        ns.refresh()
-    end)
+    box.onChange = ns.refresh
     Inbox.filter = box
     return box
 end
@@ -48,11 +42,12 @@ local function buildList(pane, box)
     holder:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", 0, 0)
     local list = ns.PlaceList.new(holder, "gfas:inbox", { vendor = true, profit = true, unqueue = true })
     list.labels = { vendor = "Why", profit = "Amount", unqueue = "" }
-    list.widths = { vendor = 160, profit = 90, unqueue = 96 }
+    list.widths = { vendor = 160, profit = 150, unqueue = 96 }
     list.source = function()
         return Inbox.rows(Inbox.filter:GetText() or "")
     end
     Inbox.list, Inbox.holder = list, holder
+    pane.need = list.need
 end
 
 local function showLink()
@@ -66,11 +61,11 @@ end
 local function buildEmpty(pane)
     local e = CreateFrame("Frame", nil, pane)
     e:SetAllPoints(pane)
-    e.head = fs(e, 16, "accent", e, -10)
+    e.head = fs(e, 16, "accent", e, -10, "shorten")
     e.head.headline = true
     e.head:SetText("Inbox is empty")
-    e.took = fs(e, 12, "text", e.head, -6)
-    e.line = fs(e, 12, "dim", e.took, -6)
+    e.took = fs(e, 12, "text", e.head, -6, "wrap")
+    e.line = fs(e, 12, "dim", e.took, -6, "wrap")
     e.author = fs(e, 12, "dim", e.line, -16)
     e.author:SetText(AUTHOR)
     e.copyLink = Icons.button(e, "copyLink")
@@ -112,7 +107,11 @@ local function sums(top, t)
         lines[#lines + 1] = "Returned to you  " .. Icons.coins(t.returned) .. ", " .. t.returnedItems .. " items"
     end
     if t.moved > 0 or t.movedItems > 0 then
-        lines[#lines + 1] = "Moved from your characters  " .. Icons.coins(t.moved) .. ", " .. t.movedItems .. " items"
+        lines[#lines + 1] = "Moved between your characters  "
+            .. Icons.coins(t.moved)
+            .. ", "
+            .. t.movedItems
+            .. " items"
     end
     for i, l in ipairs(top.sums) do
         l:SetText(lines[i] or "")

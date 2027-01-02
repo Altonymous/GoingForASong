@@ -4,6 +4,8 @@ local Skin = ns.Skin
 
 local MIN_W, MIN_H, MAX_W, MAX_H = 640, 360, 1800, 1200
 local TOP_H, FOOT_H = ns.BagShared.TOP_H, ns.BagShared.FOOT_H
+local EMPTY_HEAD, EMPTY_LINE = "Nothing to show", "Nothing in this view matches. Pick All Items or clear the search."
+local EMPTY_W = 360
 
 local function dragStart(bags, f, button)
     if Win.state(bags).locked or bags.hosted then
@@ -40,43 +42,22 @@ local function titleBar(bags, f)
     line:SetPoint("BOTTOMLEFT")
     line:SetPoint("BOTTOMRIGHT")
     line:SetHeight(1)
+    bags.titleTop, bags.titleLine = top, line
     bags.titleText = Skin.fs(top, 20, "text", "LEFT")
     bags.titleText:SetPoint("LEFT", top, "LEFT", 10, 0)
-    bags.freeText = Skin.fs(top, 16, "dim", "LEFT")
-    bags.freeText:SetPoint("LEFT", bags.titleText, "RIGHT", 10, 0)
+    if bags.isGuild then
+        bags.freeText = Skin.fs(top, 16, "dim", "LEFT")
+        bags.freeText:SetPoint("LEFT", bags.titleText, "RIGHT", 10, 0)
+    end
     return top
 end
 
-local function closeLook(close, euiClose)
-    if not euiClose then
-        close:SetSize(24, 24)
-        close.label = Skin.fs(close, 22, "dim", "CENTER")
-        close.label:SetAllPoints()
-        close.label:SetText("\195\151")
-        return
-    end
-    close:SetSize(16, 16)
-    close.icon = close:CreateTexture(nil, "OVERLAY")
-    close.icon:SetAllPoints()
-    close.icon:SetTexture("Interface\\AddOns\\EllesmereUI\\media\\icons\\eui-close.png")
-    close.icon:SetAlpha(0.7)
-    close:SetScript("OnEnter", function()
-        close.icon:SetAlpha(0.9)
-    end)
-    close:SetScript("OnLeave", function()
-        close.icon:SetAlpha(0.7)
-    end)
-end
-
 local function closeButton(f, top)
-    local close = CreateFrame("Button", nil, top)
-    close:SetPoint("RIGHT", top, "RIGHT", -12, 0)
-    local euiClose = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("EllesmereUI")
-    closeLook(close, euiClose)
-    close:SetScript("OnClick", function()
+    local close = Skin.closeButton(top, function()
         f:Hide()
     end)
-    return close, euiClose
+    close:SetPoint("RIGHT", top, "RIGHT", close.eui and -8 or -12, 0)
+    return close
 end
 
 local function itemList(bags, main, head)
@@ -88,9 +69,15 @@ local function itemList(bags, main, head)
         bags.scroll(-delta)
     end)
     bags.list = list
-    bags.empty = Skin.fs(list, 13, "dim", "CENTER")
+    bags.empty = Skin.emptyState(list, EMPTY_HEAD, EMPTY_LINE)
+    bags.empty:ClearAllPoints()
     bags.empty:SetPoint("CENTER")
-    bags.empty:SetText("Nothing here.")
+    bags.empty:SetWidth(EMPTY_W)
+    list:SetScript("OnSizeChanged", function(_, w)
+        bags.empty:SetWidth(math.min(EMPTY_W, math.max(1, (w or EMPTY_W) - 24)))
+    end)
+    bags.empty.head:SetJustifyH("CENTER")
+    bags.empty.line:SetJustifyH("CENTER")
 end
 
 local function sizer(bags, f)
@@ -183,8 +170,9 @@ function Api.build(bags)
     end
     f:Hide()
     local top = titleBar(bags, f)
-    local close, euiClose = closeButton(f, top)
-    Win.searchBox(bags, top, close, euiClose)
+    local close = closeButton(f, top)
+    bags.closeButton = close
+    Win.searchBox(bags, top, close)
     local side = Win.sidePanel(bags, f)
     local main = CreateFrame("Frame", nil, f)
     bags.main = main

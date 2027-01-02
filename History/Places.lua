@@ -1,19 +1,19 @@
 local _, ns = ...
-local Board = ns.HistoryBoard
+local Board, Icons = ns.HistoryBoard, ns.Icons
 
 local AUCTION = {
-    auctionSold = { "sold", "out", "" },
+    auctionSold = { "sold", "out", " sold" },
     auctionExpired = { "didNotSell", "back", " did not sell" },
     auctionCancelled = { "cancelled", "back", " cancelled" },
-    auctionBought = { "bought", "in", "" },
+    auctionBought = { "bought", "in", " bought" },
     auctionWon = { "bought", "in", " won" },
     bidPlaced = { "bought", "out", " bid" },
     auctionOutbid = { "bought", "back", " outbid, refunded" },
 }
 
 local VENDOR = {
-    vendorSold = { "sold", "out", "" },
-    vendorBought = { "bought", "in", "" },
+    vendorSold = { "sold", "out", " sold" },
+    vendorBought = { "bought", "in", " bought" },
     vendorBoughtBack = { "boughtBack", "back", " bought back" },
 }
 
@@ -28,6 +28,7 @@ local function entry(e, how, money)
         link = e.itemLink,
         count = e.itemId and e.quantity or nil,
         money = money,
+        price = e.price,
     }
 end
 
@@ -69,6 +70,13 @@ local function vendorEntries()
     return out
 end
 
+local function moneyCell(e)
+    if e.money == 0 and (e.price or 0) > 0 then
+        return { "|cff8898a8" .. Icons.coins(e.price) .. "|r", "paid when bid" }
+    end
+    return Board.amount(e.money)
+end
+
 local function entryRow(e)
     local _, icon, quality = ns.itemInfo(e.link or e.itemID or 0)
     return {
@@ -78,8 +86,8 @@ local function entryRow(e)
         quality = quality or 1,
         link = e.link or false,
         itemID = e.itemID or false,
-        name = date("%H:%M", e.at) .. "  " .. Board.ARROW[e.dir] .. "  " .. e.what,
-        cells = { count = e.count and ("x" .. e.count) or "", profit = Board.amount(e.money) },
+        name = date("%H:%M", e.at) .. "  " .. e.what,
+        cells = { count = e.count and ("x" .. e.count) or "", profit = moneyCell(e) },
         onClick = function() end,
     }
 end
@@ -113,13 +121,13 @@ local function board(key, cfg)
     cfg.filterHint = "Filter by item"
     cfg.emptyHead = "No history yet"
     cfg.cols = { count = true, profit = true }
-    cfg.labels = { count = "Count", profit = "Gold" }
-    cfg.widths = { count = 64, profit = 130 }
+    cfg.labels = { count = "Count", profit = "Amount" }
+    cfg.widths = { count = 64, profit = 160 }
     cfg.entryRow, cfg.matches, cfg.net = entryRow, matches, net
     function cfg.sumLines(all, from)
         local out = {}
         for i, t in ipairs(cfg.totals) do
-            out[i] = t[2] and line(t[1], sumOf(all, from, t[2])) or (t[1] .. "  not recorded yet")
+            out[i] = line(t[1], sumOf(all, from, t[2]))
         end
         return out
     end
@@ -155,6 +163,5 @@ ns.vendorHistory = board("vendor", {
     totals = {
         { "Sold", { sold = true } },
         { "Bought", { bought = true, boughtBack = true } },
-        { "Repairs" },
     },
 })

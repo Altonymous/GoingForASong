@@ -61,6 +61,7 @@ function R.build(pane)
     list.widths = { count = 60, profit = 110, unqueue = 40 }
     list.source = R.rows
     R.list, R.holder = list, holder
+    pane.need = list.need
     R.paint()
 end
 

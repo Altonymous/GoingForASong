@@ -31,7 +31,8 @@ local function hideLogParts(bags, r)
     r.name:SetAlpha(1)
 end
 
-local function sizeCell(cl, w, shown)
+local function sizeCell(cl, w, shown, oneLine)
+    cl.main:SetWordWrap(not oneLine)
     cl.main:ClearAllPoints()
     cl.sub:ClearAllPoints()
     cl.main:SetShown(shown)
@@ -177,7 +178,7 @@ local function fillLogCells(bags, r, rec, width)
         local col, cl = bags.COLS[c], r.cells[c]
         local w = bags.drawTarget and Win.colShown(bags, col) or Win.colW(bags, col, true)
         x = x - w
-        sizeCell(cl, w, w > 0)
+        sizeCell(cl, w, w > 0, true)
         cl.main:SetAlpha(1)
         local main, sub = logCellText(rec, col[1])
         setCell(cl, r, x, main, sub)
@@ -192,17 +193,45 @@ local function fillLogCells(bags, r, rec, width)
     return x
 end
 
+local foldMarks = setmetatable({}, { __mode = "k" })
+
+function Win.paintFoldMark(r, rec)
+    local mark = foldMarks[r]
+    if not rec.group or rec.folded == nil then
+        if mark then
+            mark.region:Hide()
+        end
+        return 0
+    end
+    if not mark then
+        mark = Skin.arrow(r, 12)
+        foldMarks[r] = mark
+        r.foldMark = mark
+    end
+    mark.region:ClearAllPoints()
+    mark.region:SetPoint("LEFT", r, "LEFT", 10 + (rec.indent or 0), 0)
+    mark.Point(rec.folded and "right" or "down")
+    mark.region:Show()
+    return 18
+end
+
 function Win.fillLog(bags, r, rec, width)
     hideLogParts(bags, r)
     local x = fillLogCells(bags, r, rec, width)
-    r.icon:Show()
+    local lead = Win.paintFoldMark(r, rec)
     r.icon:ClearAllPoints()
-    r.icon:SetPoint("LEFT", r, "LEFT", 10 + (rec.indent or 0), 0)
-    r.icon:Set(rec.icon, rec.quality, 1)
-    r.icon.tex:SetDesaturated(false)
+    r.icon:SetPoint("LEFT", r, "LEFT", 10 + lead + (rec.indent or 0), 0)
     r.name:Show()
     r.name:ClearAllPoints()
-    r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
+    if rec.icon == false then
+        r.icon:Hide()
+        r.name:SetPoint("LEFT", r, "LEFT", 10 + lead + (rec.indent or 0), 0)
+    else
+        r.icon:Show()
+        r.icon:Set(rec.icon, rec.quality, 1)
+        r.icon.tex:SetDesaturated(false)
+        r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
+    end
     r.name:SetPoint("RIGHT", r, "LEFT", x - 6, 0)
     r.name:SetText(Win.qualityHex(rec.quality) .. (rec.name or "?") .. "|r" .. (rec.tag or ""))
 end
@@ -287,7 +316,7 @@ local function unqueueCell(bags, r, cl, w, x, show)
     local b = Win.extraButton(bags, r, "unqueueBtn", w - 8, function(it)
         bags.unqueue(it, r.target and r.target.area)
     end)
-    b.text:SetText("|cff8cbcffRemove from queue|r")
+    b.text:SetText("|cff8cbcffRemove From Queue|r")
     b:ClearAllPoints()
     b:SetPoint("LEFT", r, "LEFT", x + 4, 0)
     b:Show()
@@ -529,6 +558,7 @@ function Win.fillRow(bags, r, rec, width)
         return Win.fillLog(bags, r, rec, width)
     end
     local isItem = rec.kind == "item"
+    Win.paintFoldMark(r, {})
     Win.hideExtras(bags, r)
     r.bg:SetShown(isItem)
     r.hdr:SetShown(not isItem)

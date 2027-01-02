@@ -17,9 +17,19 @@ local function screen(f)
     return UIParent:GetWidth() * ratio, UIParent:GetHeight() * ratio
 end
 
+local function sizeKey(s)
+    if s.view == "auction" and (s.sections.auction or "Buy") == "Sell" then
+        return "auction:Sell", NARROW_W
+    end
+    return s.view or "bank", W
+end
+Activity.sizeKey = sizeKey
+
 local function sizeOf(s)
-    local narrow = s.view == "auction" and (s.sections.auction or "Buy") == "Sell"
-    return narrow and NARROW_W or W, s.size and s.size.h or H
+    local key, startW = sizeKey(s)
+    local saved = s.sizes and s.sizes[key] or {}
+    local minW, minH = Activity.minSize()
+    return math.max(minW, saved.w or startW), math.max(minH, saved.h or (s.size and s.size.h) or H)
 end
 Activity.sizeOf = sizeOf
 
@@ -33,6 +43,7 @@ function Activity.apply()
         s.size = { h = 560 }
     end
     local w, h = sizeOf(s)
+    Activity.fitBounds(f)
     f:SetSize(w, h)
     if s.docked and not s.side then
         local r = rect(host)
@@ -60,6 +71,7 @@ function Activity.apply()
         local pos = s.pos or { left = 40, top = select(2, screen(f)) - 110 }
         f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos.left, pos.top)
     end
+    Activity.placeTabs()
 end
 
 local function moveTo(f, r)
@@ -75,7 +87,6 @@ local function separate()
         s.pos = { left = r.left, top = r.top }
     end
     moveTo(f, s.pos or { left = 40, top = 600 })
-    Activity.placeButton()
 end
 
 local function snapTarget()
@@ -127,7 +138,6 @@ local function finish()
     end
     Activity.moving = nil
     Activity.apply()
-    Activity.placeButton()
 end
 
 function Activity.invDragStart(button)
@@ -150,6 +160,7 @@ function Activity.invDragStop()
     if Activity.moving == "inventory" then
         finish()
     end
+    Activity.placeTabs()
 end
 
 Shared.rect = rect

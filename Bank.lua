@@ -186,7 +186,11 @@ local function buildBagBar(w, anchor)
     end)
     bar:SetScript("OnShow", function(self)
         self:ClearAllPoints()
-        self:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", (anchor:GetRight() or 0) - (f:GetLeft() or 0), 2)
+        if w.hosted then
+            self:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -6)
+        else
+            self:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", (anchor:GetRight() or 0) - (f:GetLeft() or 0), 2)
+        end
         paintBar(self)
     end)
     bar:Hide()
@@ -199,6 +203,17 @@ function ns.buildBankBar(top, search, w)
         b:SetPoint("RIGHT", right, "LEFT", -10, 0)
         right = b
     end
+    local bagBtn = bankBagsSupported()
+        and ns.iconButton(
+            top,
+            "INV_Misc_Bag_08",
+            "Bags",
+            nil,
+            "Shows or hides your bank bags, to swap them or buy a slot."
+        )
+    if bagBtn then
+        place(bagBtn)
+    end
     w.sortBtn = ns.iconButton(
         top,
         "INV_Pet_Broom",
@@ -207,13 +222,10 @@ function ns.buildBankBar(top, search, w)
         "Asks the game to sort your bank and fill partial stacks. Not in combat."
     )
     place(w.sortBtn)
-    if not bankBagsSupported() then
-        return ns.buildSwitch(top, w, "bank", place)
-    end
-    local bagBtn =
-        ns.iconButton(top, "INV_Misc_Bag_08", "Bags", nil, "Shows or hides your bank bags, to swap them or buy a slot.")
-    place(bagBtn)
     ns.buildSwitch(top, w, "bank", place)
+    if not bagBtn then
+        return
+    end
     local bar = buildBagBar(w, bagBtn)
     bagBtn:SetScript("OnClick", function()
         bar:SetShown(not bar:IsShown())

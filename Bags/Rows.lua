@@ -3,7 +3,7 @@ local Win, Api = ns.BagWin, ns.BagApi
 local Logic, BagLogic, Skin = ns.Logic, ns.BagLogic, ns.Skin
 local S = ns.BagShared
 local rowOfButton = S.rowOfButton
-local EUI_ARROW, ITEM_H = S.EUI_ARROW, S.ITEM_H
+local EUI_ARROW, ITEM_ICON = S.EUI_ARROW, S.ITEM_ICON
 
 local SLOT_ART = {
     "NormalTexture",
@@ -188,7 +188,7 @@ function Win.makeRow(bags, i)
     r:RegisterForClicks("AnyUp")
     r:EnableMouseWheel(true)
     rowTextures(r, i)
-    r.icon = Win.iconBox(r, ITEM_H - 10)
+    r.icon = Win.iconBox(r, ITEM_ICON)
     r.name = Skin.fs(r, 14, "text", "LEFT")
     r.name:SetWordWrap(false)
     r.title = Skin.fs(r, 14, "accent", "LEFT")
@@ -250,9 +250,8 @@ function Win.chevron(btn, size, tip)
         if self.arrow then
             self.arrow:SetAlpha(0.9)
         end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        tip(self)
-        GameTooltip:Show()
+        self.tipSide = "right"
+        Skin.tip(self, tip(self))
     end)
     btn:SetScript("OnLeave", function(self)
         if self.arrow then
@@ -305,12 +304,13 @@ function Win.foldFor(bags, r)
         if self.arrow then
             self.arrow:SetAlpha(0.9)
         end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(
-            bags.openStacks and r.rec and bags.openStacks[BagLogic.stackKey(r.rec.e)] and "Hide the stacks"
-                or "Show each stack"
+        self.tipSide = "right"
+        local open = bags.openStacks and r.rec and bags.openStacks[BagLogic.stackKey(r.rec.e)]
+        Skin.tip(
+            self,
+            open and "Hide The Stacks" or "Show Each Stack",
+            "Lists each stack of this item on its own row, to act on one stack."
         )
-        GameTooltip:Show()
     end)
     f:SetScript("OnLeave", function(self)
         if self.arrow then

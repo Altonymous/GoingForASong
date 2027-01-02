@@ -1,70 +1,133 @@
 local _, ns = ...
-local Skin = ns.Skin
 local Activity = ns.activity
 local Shared = ns.ActivityShared
-local TOP_H, BTN, GAME, gameFrame, visitHidden, inv, rect =
-    Shared.TOP_H, Shared.BTN, Shared.GAME, Shared.gameFrame, Shared.visitHidden, Shared.inv, Shared.rect
+local GAME, gameFrame, visitHidden, rect = Shared.GAME, Shared.gameFrame, Shared.visitHidden, Shared.rect
 
-local ICON = "Interface\\AddOns\\GoingForASong\\Media\\icon.png"
+local Icons = ns.Icons
+local TOP_H = Shared.TOP_H
 
-function Activity.placeButton()
-    local b, host = Activity.button, inv()
-    if not (b and host) then
-        return
-    end
-    local s = Activity.state()
-    if s.open and s.docked and (s.side or "right") == "right" and Activity.frame then
-        host = Activity.frame
-    end
-    b:ClearAllPoints()
-    local right, screen = host:GetRight(), UIParent:GetRight()
-    local ratio = (host:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
-    local fits = not (right and screen) or right * ratio + (BTN + 2) * ratio <= screen + 1
-    if fits then
-        b:SetPoint("TOPLEFT", host, "TOPRIGHT", 1, -(TOP_H + 4))
-    else
-        b:SetPoint("TOPRIGHT", host, "TOPRIGHT", -4, -(TOP_H + 4))
-    end
-    b:Show()
+local TABS = {
+    { "auction", "openAuctionHouse" },
+    { "mail", "openMailbox" },
+    { "vendor", "openVendor" },
+    { "bank", "openBank" },
+    { "guild", "openGuildBank" },
+}
+local TAB, GAP, EDGE_GAP = ns.BagShared.ITEM_ICON, 4, 6
+local HORDE_GUILD = "Interface\\AddOns\\GoingForASong\\Media\\Places\\guild_h.png"
+
+local function laneSide(s)
+    return s.docked and s.side == "left" and "left" or "right"
 end
 
-function Activity.buildButton()
-    local host = inv()
-    if Activity.button or not host then
+local function laneFits(edge, side)
+    local ratio = (edge:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+    if side == "left" then
+        local left = edge:GetLeft()
+        return not left or (left - EDGE_GAP - TAB) * ratio >= -1
+    end
+    local right, screen = edge:GetRight(), UIParent:GetRight()
+    return not (right and screen) or (right + EDGE_GAP + TAB) * ratio <= screen + 1
+end
+
+local function laneEdge(host)
+    local f = Activity.frame
+    if f and f:IsShown() then
+        return f, "panel"
+    end
+    return host, "inventory"
+end
+
+function Activity.placeTabs()
+    local col, host = Activity.tabs, Shared.inv()
+    if not (col and host) then
         return
     end
-    local b = CreateFrame("Button", "GoingForASongActivityButton", host)
-    b:SetSize(BTN, BTN)
-    b:SetFrameLevel((host:GetFrameLevel() or 1) + 10)
-    b.bg = Skin.tex(b, "BACKGROUND", "header")
-    b.bg:SetAllPoints()
-    b.active = Skin.tex(b, "BORDER", "tabOn")
-    b.active:SetAllPoints()
-    b.active:Hide()
-    Skin.border(b)
-    b.icon = b:CreateTexture(nil, "OVERLAY")
-    b.icon:SetSize(24, 24)
-    b.icon:SetPoint("CENTER")
-    b.icon:SetTexture(ICON)
-    b:SetScript("OnClick", function()
-        Activity.toggle()
+    local side = laneSide(Activity.state())
+    local edge, on = laneEdge(host)
+    local outside = laneFits(edge, side)
+    col.side, col.tucked, col.on = side, not outside, on
+    col:ClearAllPoints()
+    local y = -(TOP_H + 4)
+    local toRight = (side == "right") == outside
+    local corner = toRight and "TOPLEFT" or "TOPRIGHT"
+    local edgeCorner = side == "right" and "TOPRIGHT" or "TOPLEFT"
+    col:SetPoint(corner, edge, edgeCorner, toRight and EDGE_GAP or -EDGE_GAP, y)
+    local tipSide = (side == "left") == outside and "left" or "right"
+    for _, b in ipairs(col.buttons or {}) do
+        b.tipSide = tipSide
+    end
+end
+
+function Activity.paintPlaceTabs(open)
+    local col = Activity.tabs
+    local view = Activity.state().view
+    col.lit = nil
+    for _, b in ipairs(col.buttons) do
+        local on = open and b.place == view
+        b.lit:SetShown(on)
+        if on then
+            col.lit = b.place
+        end
+    end
+end
+
+local function tabArt(key)
+    if key == "openGuildBank" and UnitFactionGroup and UnitFactionGroup("player") == "Horde" then
+        return HORDE_GUILD
+    end
+    return Icons.LIST[key][1]
+end
+
+local function placeTab(col, i, t)
+    local b = CreateFrame("Button", nil, col)
+    b:SetSize(TAB, TAB)
+    b:SetPoint("TOPLEFT", col, "TOPLEFT", 0, -(i - 1) * (TAB + GAP))
+    b.glyph = b:CreateTexture(nil, "ARTWORK")
+    b.glyph:SetAllPoints()
+    b.glyph:SetTexture(tabArt(t[2]))
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.12)
+    Icons.tip(b, t[2])
+    b.tipSide = "right"
+    b.lit = Shared.selectedMark(b)
+    b.place = t[1]
+    b:SetScript("OnClick", function(self)
+        Activity.openFromTab(self.place)
     end)
-    b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
-        GameTooltip:AddLine("Activity", 1, 1, 1)
-        GameTooltip:AddLine("Your bank, vendor, auctions and mail, where you are or as last seen.", 0.8, 0.8, 0.8, true)
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function()
-        GameTooltip:Hide()
-    end)
-    b:Hide()
-    Activity.button = b
+    return b
+end
+
+function Activity.buildTabs()
+    local host = Shared.inv()
+    if Activity.tabs or not host then
+        return
+    end
+    local col = CreateFrame("Frame", "GoingForASongPlaceTabs", host)
+    col:SetSize(TAB, #TABS * (TAB + GAP) - GAP)
+    col:SetFrameLevel((host:GetFrameLevel() or 1) + 10)
+    col.buttons = {}
+    for i, t in ipairs(TABS) do
+        col.buttons[i] = placeTab(col, i, t)
+    end
+    col:Hide()
+    Activity.tabs = col
+end
+
+function Activity.openFromTab(place)
+    if visitHidden() then
+        Activity.gameVisit = nil
+        Activity.applyGame(ns.where())
+    else
+        Activity.autoOpened = nil
+    end
+    Activity.show(place)
 end
 
 function Activity.resetLayout()
     local s = Activity.state()
-    s.docked, s.side, s.pos, s.size = true, nil, nil, nil
+    s.docked, s.side, s.pos, s.size, s.sizes = true, nil, nil, nil, nil
     if Activity.frame and Activity.frame:IsShown() then
         Activity.apply()
     end

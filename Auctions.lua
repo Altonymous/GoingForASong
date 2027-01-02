@@ -25,11 +25,39 @@ function Auctions.undercut(tiers, unitPrice)
     return below, units, low
 end
 
-function Auctions.timeLeft(a, now)
-    if not (a.postedAt and a.durationHours) then
-        return ""
+local LEFT_BANDS = { "under 30 minutes", "under 2 hours", "under 12 hours", "over 12 hours" }
+local seenEnds, seenBands = {}, {}
+
+function Auctions.readGameTimes(now)
+    local ah = C_AuctionHouse
+    if not (ah and ah.GetNumOwnedAuctions and ah.GetOwnedAuctionInfo) then
+        return
     end
-    local left = a.postedAt + a.durationHours * 3600 - now
+    for i = 1, ah.GetNumOwnedAuctions() or 0 do
+        local info = ah.GetOwnedAuctionInfo(i)
+        if info and info.auctionID then
+            if info.timeLeftSeconds then
+                seenEnds[info.auctionID] = now + info.timeLeftSeconds
+            elseif info.timeLeft then
+                seenBands[info.auctionID] = LEFT_BANDS[info.timeLeft + 1]
+            end
+        end
+    end
+end
+
+local function endsAt(a)
+    if a.auctionId and seenEnds[a.auctionId] then
+        return seenEnds[a.auctionId]
+    end
+    return a.postedAt and a.durationHours and a.postedAt + a.durationHours * 3600
+end
+
+function Auctions.timeLeft(a, now)
+    local ends = endsAt(a)
+    if not ends then
+        return a.auctionId and seenBands[a.auctionId] or "not known yet"
+    end
+    local left = ends - now
     if left <= 0 then
         return "ended or about to"
     end
@@ -48,7 +76,7 @@ end
 
 local function undercutCell(a, look)
     if not look then
-        return "|cff8898a8-|r"
+        return "|cff8898a8not checked|r"
     end
     local below, _, low = Auctions.undercut(look.tiers, a.unitPrice or 0)
     if below == 0 then
@@ -108,6 +136,9 @@ function Auctions.rows()
     local api = GR()
     local mine = api and api.GetMyAuctions() or {}
     local here, now = atAH(), time()
+    if here then
+        Auctions.readGameTimes(now)
+    end
     local out, under, worth, checked = {}, 0, 0, nil
     Auctions.nextUndercut = nil
     for _, a in ipairs(mine) do
@@ -171,7 +202,7 @@ local function paintTop(top, total, n)
             .. (total == 1 and " auction up" or " auctions up")
             .. ", worth "
             .. Icons.coins(cutOf(Auctions.worth or 0))
-            .. " after the cut"
+            .. " after the auction house cut"
     )
     local when = Auctions.checkedAt and ("Checked " .. Logic.ago(time() - Auctions.checkedAt) .. ". ")
         or "Not checked yet. "
@@ -192,8 +223,7 @@ function Auctions.paint()
     Auctions.list.head:SetShown(not empty)
     Auctions.filter:SetShown(not empty)
     Auctions.foot:SetShown(not empty)
-    Auctions.emptyHead:SetShown(empty)
-    Auctions.emptyLine:SetShown(empty)
+    Auctions.empty:SetShown(empty)
     if empty then
         return
     end
@@ -224,29 +254,20 @@ local function buildTop(pane)
 end
 
 local function buildFilter(pane, top)
-    local box = Skin.editBox(pane, 200, 40, 24)
+    local box = Skin.searchBox(pane, 200, "Filter by item")
     box:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 10, -2)
     box:SetPoint("RIGHT", pane, "RIGHT", -10, 0)
-    box.hint = Skin.fs(box, 12, "dim", "LEFT")
-    box.hint:SetPoint("LEFT", box, "LEFT", 8, 0)
-    box.hint:SetText("Filter")
-    box:SetScript("OnTextChanged", function(self)
-        self.hint:SetShown(self:GetText() == "")
+    function box.onChange()
         ns.bags.update()
-    end)
+    end
     Auctions.filter = box
     box.dumpName = "filter"
     return box
 end
 
 local function buildEmpty(pane)
-    Auctions.emptyHead = Skin.fs(pane, 16, "accent", "LEFT")
-    Auctions.emptyHead:SetPoint("TOPLEFT", pane, "TOPLEFT", 12, -12)
-    Auctions.emptyHead:SetText("No auctions up")
-    Auctions.emptyHead.headline = true
-    Auctions.emptyLine = Skin.fs(pane, 13, "dim", "LEFT")
-    Auctions.emptyLine:SetPoint("TOPLEFT", Auctions.emptyHead, "BOTTOMLEFT", 0, -6)
-    Auctions.emptyLine:SetText("Post from the Sell tab.")
+    Auctions.empty = Skin.emptyState(pane, "No auctions up", "Post from the Sell tab.")
+    Auctions.emptyHead, Auctions.emptyLine = Auctions.empty.head, Auctions.empty.line
 end
 
 function Auctions.build(pane)
@@ -263,9 +284,13 @@ function Auctions.build(pane)
         "gfas:auctions",
         { count = true, vendor = true, ah = true, profit = true, unqueue = true }
     )
-    list.labels = { count = "Qty", vendor = "Price each", ah = "Time left", profit = "Undercut", unqueue = "" }
+    list.labels = { count = "Count", vendor = "Price Each", ah = "Time Left", profit = "Undercut", unqueue = "" }
+    list.tips = {
+        profit = "How far below you the cheapest other seller is. A tick means nobody is below you; not checked means no look yet.",
+    }
     list.source = Auctions.rows
     list.widths = { count = 40, vendor = 100, ah = 110, profit = 90, unqueue = 40 }
+    pane.need = list.need
     Auctions.list = list
     local foot = Skin.fs(pane, 12, "dim", "LEFT")
     foot:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 10, 8)

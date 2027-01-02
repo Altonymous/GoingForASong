@@ -99,7 +99,7 @@ function Send.personRow(p, here)
         person = p,
         icon = LETTER,
         quality = 1,
-        name = (folded and "+ " or "- ") .. Send.personName(p),
+        name = Send.personName(p),
         cells = { vendor = P.line(p) },
         buttons = personButtons(p, here),
         onClick = function()
@@ -204,11 +204,12 @@ local function buildList(pane, top)
     local holder = CreateFrame("Frame", nil, pane)
     holder:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, -2)
     holder:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", 0, 0)
-    local list = ns.PlaceList.new(holder, "gfas:send", { count = true, vendor = true, unqueue = true })
+    local list = ns.PlaceList.new(holder, "gfas:send", { count = true, vendor = true, unqueue = true }, nil, nil, true)
     list.labels = { count = "Count", vendor = "Mail", unqueue = "" }
     list.widths = { count = 64, vendor = 220, unqueue = 68 }
     list.source = Send.rows
     Send.list, Send.holder = list, holder
+    pane.need = list.need
 end
 
 function Send.build(pane)

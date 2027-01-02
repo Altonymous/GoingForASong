@@ -221,15 +221,11 @@ local function button(parent, label, onClick)
 end
 
 local function buildClose(d)
-    local close = CreateFrame("Button", nil, d)
-    close:SetSize(14, 14)
-    close:SetPoint("TOPRIGHT", -8, -8)
-    close.label = Skin.fs(close, 14, "dim", "CENTER")
-    close.label:SetAllPoints()
-    close.label:SetText("\195\151")
-    close:SetScript("OnClick", function()
+    local close = Skin.closeButton(d, function()
         d:Hide()
     end)
+    close:SetPoint("TOPRIGHT", -4, -4)
+    d.close = close
 end
 
 local function buildAmount(d)

@@ -146,19 +146,13 @@ local function buildSale(pane)
     h:SetHeight(34)
     h.title = Skin.fs(h, 14, "accent", "LEFT")
     h.title:SetPoint("LEFT", h, "LEFT", 10, 0)
-    h.title:SetText("For sale")
+    h.title:SetText("For Sale")
     h.count = Skin.fs(h, 12, "dim", "LEFT")
     h.count:SetPoint("LEFT", h.title, "RIGHT", 8, 0)
-    local box = Skin.textBox(h, 200, 60, 22)
+    local box = Skin.searchBox(h, 200, "Filter by item")
     box:SetPoint("RIGHT", h, "RIGHT", -10, 0)
     box.dumpName = "filter"
-    box.hint = Skin.fs(box, 12, "dim", "LEFT")
-    box.hint:SetPoint("LEFT", box, "LEFT", 8, 0)
-    box.hint:SetText("Filter")
-    box:SetScript("OnTextChanged", function(self)
-        self.hint:SetShown((self:GetText() or "") == "")
-        ns.refresh()
-    end)
+    box.onChange = ns.refresh
     h.filter = box
     Shop.sale = h
     local holder = CreateFrame("Frame", nil, pane)
@@ -169,6 +163,7 @@ local function buildSale(pane)
     list.widths = { profit = 110, unqueue = 40 }
     list.source = Shop.rows
     Shop.list, Shop.holder = list, holder
+    pane.need = list.need
 end
 
 function Shop.build(pane)

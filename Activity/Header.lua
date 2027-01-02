@@ -16,11 +16,25 @@ Activity.PLACES = PLACES
 local EXTRAS = { history = "History", settings = "Settings" }
 Activity.EXTRAS = EXTRAS
 
+local function selectedMark(b)
+    local m = Skin.tex(b, "OVERLAY", "accent")
+    m:SetPoint("BOTTOMLEFT", 1, 1)
+    m:SetPoint("BOTTOMRIGHT", -1, 1)
+    m:SetHeight(2)
+    m:Hide()
+    return m
+end
+
+local function markSelected(mark, label, on)
+    mark:SetShown(on)
+    if label then
+        Skin.font(label, 13, on and "text" or "dim")
+    end
+end
+
 local function tab(parent, onClick)
-    local b = Skin.button(parent, "", 80, 26, 13)
-    b.active = Skin.tex(b, "BORDER", "tabOn")
-    b.active:SetAllPoints()
-    b.active:Hide()
+    local b = Skin.button(parent, "", 80, Skin.HEADER.BOX, 13)
+    b.active = selectedMark(b)
     b:SetScript("OnClick", onClick)
     return b
 end
@@ -39,21 +53,10 @@ local function buildTabs(top, after)
     for i = 1, 3 do
         local b = tab(Activity.secRow, pickTab)
         b.name = false
-        b:SetPoint("LEFT", prev, "RIGHT", i == 1 and 10 or 4, 0)
+        b:SetPoint("LEFT", prev, "RIGHT", i == 1 and 7 or 4, 0)
         prev = b
         Activity.secTabs[i] = b
     end
-end
-
-local function buildPick(top)
-    local pick = Skin.dropdown(top, 130, PLACES, function(key)
-        Activity.state().view = key
-        Activity.paintTabs()
-    end)
-    pick:SetHeight(26)
-    pick:SetPoint("LEFT", top, "LEFT", 8, 0)
-    Activity.placePick = pick
-    return pick
 end
 
 function Activity.toggleExtra(which)
@@ -88,11 +91,11 @@ local function scanClick(self)
     end
 end
 
+local HEAD_ICON = { size = Skin.HEADER.ICON }
+
 local function litIcon(top, key, onClick)
-    local b = Icons.button(top, key)
-    b.lit = Skin.tex(b, "BORDER", "tabOn")
-    b.lit:SetAllPoints()
-    b.lit:Hide()
+    local b = Icons.button(top, key, HEAD_ICON)
+    b.lit = selectedMark(b)
     b:SetScript("OnClick", onClick)
     return b
 end
@@ -101,43 +104,67 @@ local function buildIcons(top)
     local close = Icons.button(top, "close")
     close:SetPoint("RIGHT", top, "RIGHT", -8, 0)
     close:SetScript("OnClick", closePanel)
-    local game = Icons.button(top, "gameWindow")
-    game:SetPoint("RIGHT", close, "LEFT", -4, 0)
-    game:SetScript("OnClick", function()
-        Activity.showGame()
-    end)
     local gear = litIcon(top, "settings", function()
         Activity.toggleExtra("settings")
     end)
-    gear:SetPoint("RIGHT", game, "LEFT", -4, 0)
+    gear:SetPoint("RIGHT", close, "LEFT", -4, 0)
     local clock = litIcon(top, "history", function()
         Activity.toggleExtra("history")
     end)
     clock:SetPoint("RIGHT", gear, "LEFT", -4, 0)
-    local scan = Icons.button(top, "fullScan")
-    scan:SetPoint("RIGHT", clock, "LEFT", -4, 0)
+    local game = Icons.button(top, "gameWindow", HEAD_ICON)
+    game:SetPoint("RIGHT", clock, "LEFT", -4, 0)
+    game:SetScript("OnClick", function()
+        Activity.showGame()
+    end)
+    local scan = Icons.button(top, "fullScan", HEAD_ICON)
+    scan:SetPoint("RIGHT", game, "LEFT", -4, 0)
     scan:SetScript("OnClick", scanClick)
     scan.progress = Skin.fs(scan, 10, "text", "CENTER")
     scan.progress:SetPoint("BOTTOM", 0, 2)
     scan:Hide()
     Activity.closeButton, Activity.gameButton = close, game
     Activity.settingsButton, Activity.historyButton, Activity.scanButton = gear, clock, scan
+    for _, b in ipairs({ close, game, gear, clock, scan }) do
+        b.tipSide = "below"
+    end
+    for _, b in ipairs({ close, gear, clock }) do
+        b:Show()
+    end
+end
+
+local function buildAwaySlot(top)
+    local slot = CreateFrame("Frame", nil, top)
+    slot:SetPoint("LEFT", top, "LEFT", 0, 0)
+    slot:SetSize(1, Skin.HEADER.BOX)
+    slot.tag = Skin.fs(slot, 12, "away", "LEFT")
+    slot.tag:SetPoint("LEFT", slot, "LEFT", 8, 0)
+    slot.tag:SetText("Away")
+    slot.tag:Hide()
+    Activity.awaySlot = slot
+    return slot
+end
+
+function Activity.showAwayTag(on)
+    local slot = Activity.awaySlot
+    slot.tag:SetShown(on)
+    slot:SetWidth(on and ((slot.tag:GetStringWidth() or 30) + 8) or 1)
 end
 
 function Activity.buildHeader(top)
     Activity.header = top
-    local pick = buildPick(top)
-    buildTabs(top, pick)
+    local slot = buildAwaySlot(top)
+    buildTabs(top, slot)
     buildIcons(top)
 end
 
 function Activity.paintHeader(s, view, pick)
-    Activity.placePick:SetValue(view.key)
     local extras = view.tabs ~= nil
-    Activity.historyButton:SetShown(extras)
-    Activity.settingsButton:SetShown(extras)
-    Activity.historyButton.lit:SetShown(pick == EXTRAS.history)
-    Activity.settingsButton.lit:SetShown(pick == EXTRAS.settings)
+    local why = not extras and (view.name .. " has no History or Settings here yet.") or nil
+    Icons.dim(Activity.historyButton, not extras, why)
+    Icons.dim(Activity.settingsButton, not extras, why)
+    markSelected(Activity.historyButton.lit, nil, extras and pick == EXTRAS.history)
+    markSelected(Activity.settingsButton.lit, nil, extras and pick == EXTRAS.settings)
     local tabs = view.tabs
     for i, b in ipairs(Activity.secTabs) do
         local name = tabs and tabs[i]
@@ -146,10 +173,11 @@ function Activity.paintHeader(s, view, pick)
         if name then
             b.text:SetText(name)
             b:SetWidth(math.max(70, (b.text:GetStringWidth() or 40) + 24))
-            b.active:SetShown(name == pick)
+            markSelected(b.active, b.text, name == pick)
         end
     end
     return s
 end
 
 Shared.PLACES = PLACES
+Shared.selectedMark = selectedMark

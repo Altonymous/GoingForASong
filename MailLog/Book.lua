@@ -103,9 +103,10 @@ local function auctionEntry(m, at)
     return {
         at = at,
         dir = "in",
-        who = sold and "Sold" or "Did not sell",
+        who = "Auction House",
         kind = sold and "sold" or "didNotSell",
-        what = (a.itemName or "?") .. " x" .. (a.quantity or 1),
+        what = (a.itemName or "?") .. " x" .. (a.quantity or 1) .. (sold and " sold" or " did not sell"),
+        itemName = a.itemName,
         itemID = false,
         link = false,
         items = 0,

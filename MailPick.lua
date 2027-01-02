@@ -255,7 +255,7 @@ local function box()
     f.search = Skin.textBox(f, W - 24, 48, 24)
     f.search.hint = Skin.fs(f.search, 11, "dim", "LEFT")
     f.search.hint:SetPoint("LEFT", 8, 0)
-    f.search.hint:SetText("Type a name, then Enter...")
+    f.search.hint:SetText("Type a name, then Enter")
     f.search:SetScript("OnTextChanged", function(self)
         self.hint:SetShown(self:GetText() == "")
     end)
@@ -288,11 +288,10 @@ local function box()
     f.rememberLabel:SetPoint("LEFT", f.remember, "RIGHT", 4, 0)
     f.note = Skin.fs(f, 11, "dim", "LEFT")
     f.note:SetWidth(W - 24)
-    f.done = Skin.button(f, "Done", 60, 22)
-    f.done:SetPoint("BOTTOMRIGHT", -10, 10)
-    f.done:SetScript("OnClick", function()
+    f.done = Skin.closeButton(f, function()
         f:Hide()
     end)
+    f.done:SetPoint("TOPRIGHT", -4, -4)
     f:Hide()
     ns.mailPick = f
     return f
@@ -335,11 +334,11 @@ end
 local function paintHow(f, stack)
     for _, w in ipairs({ f.how, f.how.up, f.how.down }) do
         w:SetEnabled(stack)
-        w:SetAlpha(stack and 1 or 0.4)
+        w:SetAlpha(stack and 1 or 0.45)
     end
-    f.howLabel:SetAlpha(stack and 1 or 0.4)
+    f.howLabel:SetAlpha(stack and 1 or 0.45)
     f.of:SetText("of " .. f.free)
-    f.of:SetAlpha(stack and 1 or 0.4)
+    f.of:SetAlpha(stack and 1 or 0.45)
 end
 
 local function layout(f)

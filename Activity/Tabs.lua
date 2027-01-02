@@ -16,7 +16,7 @@ local TOP_H, BAN_H, QUEUE_W, LISTS, PLACE, byKey, hosts, panes, keyOf =
 
 local WAITING = {
     bank = "Your bank opens here, at a banker or as last seen.",
-    guild = "Your guild bank opens here, at the guild vault or as last seen.",
+    guild = "Your guild bank opens here, at the guild bank or as last seen.",
     ["vendor:Buyback"] = "Shows here at a vendor: what you sold this visit, to buy back.",
     ["mail:Inbox"] = "Shows here at a mailbox, with Inbox picked in Inventory's sidebar.",
     ["mail:Send"] = "Shows here at a mailbox, with Mail picked in Inventory's sidebar.",
@@ -31,7 +31,7 @@ local AWAY_BANNER = {
     ["vendor:Buy"] = "Pinned items and the vendor's goods: buying happens at a vendor.",
     ["vendor:Buyback"] = "Buying back happens at a vendor, for what you sold on that visit.",
     bank = "Queued for the bank: moves when you open the bank.",
-    guild = "Your guild bank as last seen: taking happens at a guild vault.",
+    guild = "Your guild bank as last seen: taking happens at the guild bank.",
 }
 
 local HEADLINE = {
@@ -101,8 +101,13 @@ local function paintBanner(f, view, pick, viewAway)
     Activity.banner:ClearAllPoints()
     Activity.banner:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -(top + 1))
     Activity.banner:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -(top + 1))
-    Activity.banner:SetShown(banner and true or false)
+    local hidden = banner and ns.db().awayBannerHide and true or false
+    Activity.showAwayTag(hidden)
     Activity.awayEdge:SetShown(banner and true or false)
+    if hidden then
+        banner = nil
+    end
+    Activity.banner:SetShown(banner and true or false)
     Activity.gameButton:SetShown(not viewAway and PLACE[view.key] ~= nil)
     if banner then
         Activity.banner.text:SetText(banner)
@@ -206,7 +211,7 @@ function Activity.paintScan()
     local pct = st and (st.totalCount or 0) > 0 and (math.floor(st.doneCount / st.totalCount * 100) .. "%") or ""
     b.progress:SetText(st and pct or "")
     b:SetEnabled(st == nil)
-    b:SetAlpha(st == nil and 1 or 0.6)
+    b:SetAlpha(st == nil and 1 or 0.45)
 end
 
 if GR.ProvidesScanButton then

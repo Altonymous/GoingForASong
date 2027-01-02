@@ -4,17 +4,8 @@
 ## Author: Saiba_Samurai
 ## Version: 2.0
 ## IconTexture: Interface\AddOns\GoingForASong\Media\icon.png
-## Category: Inventory
-## Category-deDE: Inventar
-## Category-esES: Inventario
-## Category-esMX: Inventario
-## Category-frFR: Inventaire
-## Category-itIT: Inventario
-## Category-koKR: 소지품
-## Category-ptBR: Inventário
-## Category-ruRU: Предметы
-## Category-zhCN: 物品栏
-## Category-zhTW: 物品欄
+## Category: Saiba's Addons
+## Group: GoingForASong
 ## SavedVariables: SaibaSelloutDB
 ## Dependencies: Songbook, Syndicator, SignedSealedDelivered, GoingRate
 ## OptionalDeps: DustToDust, EllesmereUI, EllesmereUIBags, EllesmereUIBlizzardSkin, ElvUI
@@ -43,6 +34,7 @@ Core/Startup.lua
 Core/Slash.lua
 Skin.lua
 Icons.lua
+SkinControls.lua
 Bags/Constants.lua
 Bags/State.lua
 Bags/Columns.lua
@@ -57,6 +49,7 @@ Bags/Sidebar.lua
 Bags/List.lua
 Bags/HistoryView.lua
 Bags/Foot.lua
+Bags/Slots.lua
 Bags/Views.lua
 Bags/MakeRoom.lua
 Bags/Refresh.lua
@@ -74,6 +67,7 @@ Activity/Layout.lua
 Activity/Hosts.lua
 Activity/Tabs.lua
 Activity/Header.lua
+Activity/Fit.lua
 Activity/Build.lua
 Activity/Button.lua
 Activity/Arrival.lua

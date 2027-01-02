@@ -36,12 +36,8 @@ end
 
 local function tipOn(w, title, tip)
     w:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText(title)
-        if tip then
-            GameTooltip:AddLine(tip, 1, 1, 1, true)
-        end
-        GameTooltip:Show()
+        self.tipSide = "above"
+        Skin.tip(self, title, tip)
     end)
     w:SetScript("OnLeave", function()
         GameTooltip:Hide()
@@ -56,23 +52,24 @@ local function numMax(row, o)
     return type(row.max) == "function" and row.max(o) or row.max
 end
 
-local function textRow(parent, row, y, width)
+local function textRow(parent, row, y)
     local t = Skin.fs(parent, 11, "dim", "LEFT")
-    t:SetPoint("TOPLEFT", 8, y - 6)
-    t:SetWidth(width - 16)
+    t:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, y - 6)
+    t:SetPoint("RIGHT", parent, "RIGHT", -8, 0)
+    t:SetWordWrap(false)
     t:SetText(row.text)
-    return function() end, {}
+    return function() end, { text = t }
 end
 
 local function buttonRow(parent, row, y)
     local b = Skin.button(parent, row.button, 170, 22, 12)
-    b:SetPoint("TOPLEFT", 8, y - 1)
+    b:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, y - 1)
     b:SetScript("OnClick", function()
         row.onClick()
     end)
     tipOn(b, row.button, row.tip)
     return function(_, on)
-        b:SetAlpha(on and 1 or 0.4)
+        b:SetAlpha(on and 1 or 0.45)
         b:EnableMouse(on)
     end, { button = b }
 end
@@ -132,6 +129,7 @@ local function rowNum(parent, row, right, y)
         changed()
     end)
     st:SetPoint("TOPRIGHT", parent, "TOPRIGHT", right, y - 1)
+    tipOn(st.eb, row.label, row.tip)
     return st
 end
 
@@ -169,13 +167,13 @@ local function rowPainter(row, w)
         if w.num then
             paintNum(row, w, s, on)
         end
-        w.label:SetAlpha(on and 1 or 0.4)
+        w.label:SetAlpha(on and 1 or 0.45)
     end
 end
 
-local function buildRow(parent, row, y, width)
+local function buildRow(parent, row, y)
     if row.text then
-        return textRow(parent, row, y, width)
+        return textRow(parent, row, y)
     end
     if row.button then
         return buttonRow(parent, row, y)
@@ -190,7 +188,7 @@ local function buildRow(parent, row, y, width)
         x = x + 22
     end
     local l = Skin.fs(parent, 12, "text", "LEFT")
-    l:SetPoint("TOPLEFT", x, y - 6)
+    l:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y - 6)
     l:SetText(row.label)
     w.label = l
     local right = -8
@@ -213,7 +211,6 @@ local function buildSection(p, sec)
     local body = CreateFrame("Frame", nil, p)
     body:SetPoint("LEFT", p, "LEFT", PAD, 0)
     body:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
-    local width = W - 2 * PAD
     local painters, y = {}, 0
     sec.widgets = {}
     for _, row in ipairs(sec.rows) do
@@ -225,20 +222,20 @@ local function buildSection(p, sec)
             Skin.border(box)
             local inner = {}
             for i, r in ipairs(row.rows) do
-                local paint, w = buildRow(box, r, -4 - (i - 1) * ROW, width - 16)
+                local paint, w = buildRow(box, r, -4 - (i - 1) * ROW)
                 inner[i] = paint
                 sec.widgets[#sec.widgets + 1] = { row = r, w = w, box = box }
             end
             painters[#painters + 1] = function(o)
                 local on = row.box(o) and true or false
-                box:SetAlpha(on and 1 or 0.5)
+                box:SetAlpha(on and 1 or 0.45)
                 for _, paint in ipairs(inner) do
                     paint(o, on)
                 end
             end
             y = y - #row.rows * ROW - 10
         else
-            local paint, w = buildRow(body, row, y, width)
+            local paint, w = buildRow(body, row, y)
             painters[#painters + 1] = function(o)
                 paint(o, true)
             end
@@ -257,15 +254,24 @@ local function buildSection(p, sec)
     head:SetPoint("LEFT", p, "LEFT", PAD, 0)
     head:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
     head.text = Skin.fs(head, 13, "accent", "LEFT")
-    head.text:SetPoint("LEFT", 0, 0)
+    head.arrow = Skin.arrow(head, 12)
+    head.arrow.region:SetPoint("LEFT", 0, 0)
     sec.head = head
+end
+
+local function paintHead(head, text, foldable, open)
+    head.text:ClearAllPoints()
+    head.text:SetPoint("LEFT", foldable and 18 or 0, 0)
+    head.text:SetText(text)
+    head.arrow.region:SetShown(foldable)
+    head.arrow.Point(open and "down" or "right")
 end
 
 local function placeSection(p, sec, open, y)
     sec.head:ClearAllPoints()
     sec.head:SetPoint("TOPLEFT", p, "TOPLEFT", PAD, y)
     sec.head:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
-    sec.head.text:SetText((open and "v  " or ">  ") .. sec.title)
+    paintHead(sec.head, sec.title, true, open)
     y = y - HEAD
     sec.body:ClearAllPoints()
     sec.body:SetPoint("TOPLEFT", p, "TOPLEFT", PAD, y)
@@ -307,11 +313,10 @@ local function panel()
     p.title = Skin.fs(p, 15, "text", "LEFT")
     p.title:SetPoint("TOPLEFT", PAD, -PAD)
     p.title:SetText("Settings")
-    p.close = Skin.button(p, "Close", 60, 22)
-    p.close:SetPoint("TOPRIGHT", -PAD, -PAD + 4)
-    p.close:SetScript("OnClick", function()
+    p.close = Skin.closeButton(p, function()
         p:Hide()
     end)
+    p.close:SetPoint("TOPRIGHT", -PAD + 4, -PAD + 4)
     p.open = 0
     for i, sec in ipairs(SECTIONS) do
         if p.open == 0 and not sec.place then
@@ -343,7 +348,19 @@ end
 ns.settingsPanelBuild = panel
 
 ns.settingsBuildSection = buildSection
-ns.settingsLayout = { PAD = PAD, W = W, HEAD = HEAD, ROW = ROW }
+local function rowNeed(w)
+    local span = ns.ActivityShared.span
+    local lead = w.text or w.label or w.button
+    local need = lead and span(lead, lead:GetParent()) or 0
+    local stop = w.num or w.name or w.choice
+    if stop then
+        local _, _, _, x = stop:GetPoint(1)
+        need = need + 6 + math.abs(x or 0) + stop:GetWidth()
+    end
+    return need
+end
+
+ns.settingsLayout = { PAD = PAD, W = W, HEAD = HEAD, ROW = ROW, paintHead = paintHead, rowNeed = rowNeed }
 
 function ns.toggleSettings()
     if not ns.bags.frame then

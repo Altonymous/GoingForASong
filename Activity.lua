@@ -6,7 +6,7 @@ ns.activity = Activity
 
 local W, H, MIN_W, MIN_H, MAX_W, MAX_H = 640, 600, 300, 400, 1400, 1200
 local NARROW_W = 300
-local TOP_H, SEC_H, BTN, BAN_H, QUEUE_W = 44, 30, 36, 30, 236
+local TOP_H, SEC_H, BAN_H, QUEUE_W = 44, 30, 30, 236
 
 Activity.VIEWS = {
     {
@@ -42,6 +42,7 @@ local ARRIVE =
 local GAME = {
     mail = { frame = "MailFrame", opt = "hideGameMail" },
     auction = { frame = "AuctionHouseFrame", opt = "hideGameAuction" },
+    vendor = { frame = "MerchantFrame", opt = "hideGameVendor", whileOpen = true },
 }
 Activity.GAME = GAME
 
@@ -51,6 +52,9 @@ function Activity.gameHidden(place)
         return false
     end
     local o = (ns.db and ns.db() or {}).opts or {}
+    if g.whileOpen and not (Activity.frame and Activity.frame:IsVisible()) then
+        return false
+    end
     return o[g.opt] ~= false
 end
 
@@ -152,7 +156,6 @@ Shared.MAX_W = MAX_W
 Shared.MAX_H = MAX_H
 Shared.TOP_H = TOP_H
 Shared.SEC_H = SEC_H
-Shared.BTN = BTN
 Shared.BAN_H = BAN_H
 Shared.QUEUE_W = QUEUE_W
 Shared.LISTS = LISTS

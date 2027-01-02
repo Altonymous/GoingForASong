@@ -50,7 +50,9 @@ local function sideFold(bags, b)
     b.fold:SetSize(16, SIDE_ROW_H)
     b.fold:SetPoint("RIGHT", b, "RIGHT", -4, 0)
     Win.chevron(b.fold, 10, function()
-        GameTooltip:SetText(Win.state(bags).sideFold[b.key] and "Show its sub-categories" or "Hide its sub-categories")
+        local folded = Win.state(bags).sideFold[b.key]
+        return folded and "Show Its Sub-Categories" or "Hide Its Sub-Categories",
+            "Folds or unfolds this category's entries in the sidebar. The item list is not changed."
     end)
     b.fold:SetScript("OnClick", function()
         local folds = Win.state(bags).sideFold
@@ -354,16 +356,6 @@ function Api.paintViewPick(bags, on)
             bags.update()
         end)
         bags.viewPick:SetPoint("TOPLEFT", bags.side, "TOPLEFT", 8, -28 - 4)
-        local vp = bags.viewPick
-        vp.arrow:Hide()
-        vp.chev = Skin.arrow(vp, 12)
-        vp.chev.region:SetPoint("RIGHT", vp, "RIGHT", -6, 0)
-        vp.menu:HookScript("OnShow", function()
-            vp.chev.Point("up")
-        end)
-        vp.menu:HookScript("OnHide", function()
-            vp.chev.Point("down")
-        end)
     end
     local area = Win.state(bags).area
     bags.viewPick:SetValue(area or "all")
@@ -381,7 +373,7 @@ function Api.paintViewPick(bags, on)
         end
     end
     bags.viewPick.text:SetText(name or "All Items")
-    bags.viewPick.chev.Point(bags.viewPick.menu:IsShown() and "up" or "down")
+    bags.viewPick.arrow.Point(bags.viewPick.menu:IsShown() and "up" or "down")
     bags.viewPick:Show()
 end
 
@@ -407,9 +399,12 @@ function Api.paintFoldAll(bags, row)
         b.chev.region:SetPoint("CENTER")
         b:SetScript("OnEnter", function(self)
             self.chev.Lit(true)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(self.chev.dir == "down" and "Fold all categories" or "Unfold all categories")
-            GameTooltip:Show()
+            self.tipSide = "right"
+            Skin.tip(
+                self,
+                self.chev.dir == "down" and "Fold All Categories" or "Unfold All Categories",
+                "Folds or unfolds every category in the sidebar at once."
+            )
         end)
         b:SetScript("OnLeave", function(self)
             self.chev.Lit(false)

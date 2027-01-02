@@ -1,6 +1,6 @@
 local _, ns = ...
 local Win, Api = ns.BagWin, ns.BagApi
-local Logic, BagLogic, Skin = ns.Logic, ns.BagLogic, ns.Skin
+local Logic, BagLogic = ns.Logic, ns.BagLogic
 local S = ns.BagShared
 local LOG_VIEWS = S.LOG_VIEWS
 
@@ -124,11 +124,9 @@ local function restButtons(bags, list)
     end
 end
 
-local function bankSlots(bags)
-    local slots = bags.freeCounts and BagLogic.usedLabel(bags.freeCounts)
-        or BagLogic.allBagsLabel((bags.total - bags.free) .. " / " .. bags.total .. " Slots")
+local function bankNote(bags)
     if not bags.offline or bags.viewing or bags.known then
-        return slots
+        return nil
     end
     if not ns.hasSyndicator() then
         return "|cff8898a8install Syndicator to see it here|r"
@@ -145,27 +143,16 @@ local function paintTitle(bags)
     end
     if bags.isBank then
         bags.titleText:SetText(bags.ownerName() .. "'s Bank")
-        bags.freeText:SetText(bankSlots(bags))
+        if bags.merged then
+            bags.titleText:SetShown(bags.viewing ~= nil)
+        end
+        Win.paintSlots(bags, bankNote(bags))
         restButtons(bags, { bags.sortBtn or false, bags.bagBtn or false, bags.depositBtn or false })
         return
     end
     bags.titleText:SetText(bags.ownerName() .. "'s Inventory")
-    bags.freeText:SetText(
-        bags.freeCounts and BagLogic.freeLabel(bags.freeCounts) or BagLogic.allBagsLabel(bags.free .. " Slots Free")
-    )
+    Win.paintSlots(bags)
     restButtons(bags, { bags.sortBtn or false, bags.bagBtn or false, bags.keyBtn or false })
-end
-
-local function paintHistoryButton(bags)
-    if not bags.historyBtn then
-        return
-    end
-    local on = Win.state(bags).area == "gfas:history"
-    bags.historyBtn.on:SetShown(on)
-    bags.historyBtn.lit:SetShown(on)
-    if bags.historyBtn.text then
-        Skin.font(bags.historyBtn.text, 12, on and "accent" or "text")
-    end
 end
 
 local function drawAll(bags, allEntries)
@@ -181,7 +168,6 @@ local function drawAll(bags, allEntries)
         ns.postRefresh()
     end
     bags.paintMakeRoom()
-    paintHistoryButton(bags)
     if ns.paintMailPanel then
         ns.paintMailPanel()
     end

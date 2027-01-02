@@ -1,7 +1,7 @@
 local _, ns = ...
 
 ns.BagWin, ns.BagApi = {}, {}
-ns.PROTECT_ICON = "Interface\\AddOns\\GoingForASong\\media\\Protected.png"
+ns.PROTECT_ICON = "Interface\\AddOns\\GoingForASong\\Media\\Protected.png"
 
 ns.BagShared = {
     TOP_H = 44,
@@ -9,6 +9,7 @@ ns.BagShared = {
     SIDE_W = 184,
     RAIL_W = 46,
     ITEM_H = 44,
+    ITEM_ICON = 34,
     GROUP_H = 28,
     ACT_SIZE = 30,
     ACT_GAP = 3,

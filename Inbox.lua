@@ -223,6 +223,16 @@ function Inbox.letterRow(m, text)
     }
 end
 
+local GROUP_ICONS = {
+    sold = 133784,
+    unsold = "Interface\\Icons\\INV_Misc_Bag_07",
+    bought = "Interface\\Icons\\INV_Misc_Bag_08",
+    own = "Interface\\Icons\\Ability_Rogue_Sprint",
+    player = LETTER,
+    cod = "Interface\\Icons\\INV_Misc_Coin_01",
+    game = "Interface\\Icons\\INV_Misc_Note_01",
+}
+
 function Inbox.groupRow(g, here)
     local folded = Inbox.folded(g.key)
     local rec = {
@@ -230,9 +240,9 @@ function Inbox.groupRow(g, here)
         group = true,
         folded = folded,
         key = g.key,
-        icon = LETTER,
+        icon = GROUP_ICONS[g.key] or LETTER,
         quality = 1,
-        name = (folded and "+ " or "- ") .. g.name,
+        name = g.name,
         tag = "  |cff8898a8" .. #g.mails .. "|r",
         cells = { vendor = Inbox.collectingKey == g.key and "collecting" or g.summary },
         onClick = function()
@@ -355,7 +365,7 @@ function Inbox.rowClick(rec, button, anchor)
         local player = m.kind == "player" or m.kind == "own" or m.kind == "cod"
         for _, b in ipairs({ { f.take, G.hasLeft(m) }, { f.reply, player and m.senderName ~= nil }, { f.ret, player } }) do
             b[1]:SetEnabled(b[2])
-            b[1]:SetAlpha(b[2] and 1 or 0.4)
+            b[1]:SetAlpha(b[2] and 1 or 0.45)
         end
         f:ClearAllPoints()
         f:SetPoint("LEFT", anchor, "RIGHT", -160, 0)

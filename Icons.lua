@@ -95,8 +95,8 @@ Icons.LIST = {
         "Edit Letter",
         "Opens the subject, message and gold or Cash on Delivery for that mail, in place.",
     },
-    history = { I .. "INV_Misc_PocketWatch_01", "History", "Shows what happened at this place, by day." },
-    settings = { I .. "INV_Misc_Gear_01", "Settings", "Shows the settings for this place." },
+    history = { I .. "INV_Misc_Book_11", "History", "Shows what happened at this place, by day." },
+    settings = { I .. "INV_Misc_Wrench_01", "Settings", "Shows the settings for this place." },
     allSettings = { I .. "INV_Misc_Gear_08", "All Settings", "Opens the full settings list." },
     clearHistory = {
         "Interface\\Buttons\\UI-GroupLoot-Pass-Up",
@@ -109,7 +109,41 @@ Icons.LIST = {
         "Uses the game's own window here and hides this panel until you leave.",
     },
     close = { "Interface\\Buttons\\UI-Panel-MinimizeButton-Up", "Close", "Closes this panel." },
-    cancel = { I .. "INV_Misc_Bone_HumanSkull_01", "Cancel", "Cancels this auction. The item comes back by mail." },
+    hideAwayBanner = {
+        "Interface\\FriendsFrame\\ClearBroadcastIcon",
+        "Hide Away Banner",
+        "Hides this banner at every place. The Away tag by the place list still shows. Bring it back in Settings, Bank.",
+    },
+    openBank = {
+        "Interface\\AddOns\\GoingForASong\\Media\\Places\\bank.png",
+        "Bank",
+        "Opens the Activity window on your bank, as it is now or as last seen.",
+    },
+    openGuildBank = {
+        "Interface\\AddOns\\GoingForASong\\Media\\Places\\guild_a.png",
+        "Guild Bank",
+        "Opens the Activity window on your guild bank, as it is now or as last seen.",
+    },
+    openMailbox = {
+        "Interface\\AddOns\\GoingForASong\\Media\\Places\\mail.png",
+        "Mailbox",
+        "Opens the Activity window on your mail: what is waiting and what is queued to send.",
+    },
+    openAuctionHouse = {
+        "Interface\\AddOns\\GoingForASong\\Media\\Places\\auction.png",
+        "Auction House",
+        "Opens the Activity window on the auction house: buying, selling and your auctions.",
+    },
+    openVendor = {
+        "Interface\\AddOns\\GoingForASong\\Media\\Places\\vendor.png",
+        "Vendor",
+        "Opens the Activity window on vendors: pinned items and buyback.",
+    },
+    cancel = {
+        "Interface\\RaidFrame\\ReadyCheck-NotReady",
+        "Cancel",
+        "Cancels this auction. The item comes back by mail.",
+    },
     copyLink = { I .. "INV_Misc_Note_06", "Copy Link", "Shows the addon's page link, ready to copy." },
 }
 
@@ -122,18 +156,15 @@ local function bindingText(b)
 end
 
 function Icons.showTip(b)
-    GameTooltip:SetOwner(b, "ANCHOR_TOPRIGHT")
-    local a = Skin.style.accent
-    GameTooltip:AddLine(b.tipTitle, a[1], a[2], a[3])
-    GameTooltip:AddLine(b.tipText, 1, 1, 1, true)
+    local extra = {}
     local key = bindingText(b)
     if key then
-        GameTooltip:AddLine(key, 0.6, 0.6, 0.6)
+        extra[#extra + 1] = { key, 0.6, 0.6, 0.6 }
     end
     if b.why then
-        GameTooltip:AddLine(b.why, 1, 0.4, 0.4, true)
+        extra[#extra + 1] = { b.why, 1, 0.4, 0.4 }
     end
-    GameTooltip:Show()
+    Skin.tip(b, b.tipTitle, b.tipText, extra)
 end
 
 local function hideTip()
@@ -159,11 +190,25 @@ function Icons.texture(b, key, size)
     return t
 end
 
-function Icons.button(parent, key, opts)
-    opts = opts or {}
-    local b = Skin.button(parent, "", Icons.SIZE, Icons.SIZE)
+local CLOSE_LOOK = { close = true, hideAwayBanner = true }
+
+local function plainClose(parent, key)
+    local b = Skin.closeButton(parent)
+    local def = Icons.LIST[key]
+    b.iconKey, b.tipTitle, b.tipText = key, def[2], def[3]
     b.main, b.count, b.why = false, false, false
-    Icons.texture(b, key, Icons.SIZE - 6):SetPoint("CENTER")
+    return b
+end
+
+function Icons.button(parent, key, opts)
+    if CLOSE_LOOK[key] then
+        return plainClose(parent, key)
+    end
+    opts = opts or {}
+    local size = opts.size or Icons.SIZE
+    local b = Skin.button(parent, "", size, size)
+    b.main, b.count, b.why = false, false, false
+    Icons.texture(b, key, size - 6):SetPoint("CENTER")
     Icons.tip(b, key, opts.bind)
     if opts.main then
         Skin.border(b, "accent")

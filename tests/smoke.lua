@@ -11,6 +11,15 @@ local function check(cond, msg)
         print("FAIL " .. msg)
     end
 end
+local function slotText(w)
+    local out = {}
+    for _, c in ipairs(w.slotBar and w.slotBar.cells or {}) do
+        if c:IsShown() then
+            out[#out + 1] = c.dumpName:sub(7) .. "=" .. c.text:GetText()
+        end
+    end
+    return table.concat(out, ",")
+end
 
 local frames, events = {}, {}
 local Frame = {}
@@ -147,7 +156,7 @@ function Frame.GetRegions(self)
     return unpack(out)
 end
 function Frame.GetParent(self)
-    return self.parent
+    return rawget(self, "parent") or rawget(self, "owner")
 end
 function Frame.SetEnabled(self, e)
     self.enabled = e
@@ -185,6 +194,21 @@ function Frame.SetPoint(self, point, rel, relPoint, x, y)
     local list = rawget(self, "anchors") or {}
     list[#list + 1] = { point = point, rel = rel, relPoint = relPoint, x = x, y = y }
     self.anchors = list
+end
+function Frame.SetClipsChildren(self, on)
+    self.clips = on
+end
+function Frame.SetResizeBounds(self, ...)
+    self.bounds = { ... }
+end
+function Frame.SetAllPoints(self, to)
+    self.allPoints = to or true
+end
+function Frame.SetFont(self, _, size)
+    self.fontSize = size
+end
+function Frame.SetWordWrap(self, on)
+    self.wrap = on
 end
 function Frame.ClearAllPoints(self)
     self.anchors = nil
@@ -908,16 +932,16 @@ local function readoutLine(l)
     end
     return t
 end
-local function iconByTitle(title)
+local function iconByTitle(title, body)
     for _, def in pairs(ns.Icons.LIST) do
-        if def[2] == title then
+        if def[2] == title and def[3] == body then
             return def
         end
     end
 end
 local function elementRules(name, e, seen)
     if e.kind == "icon" then
-        local def = iconByTitle(e.tooltipTitle)
+        local def = iconByTitle(e.tooltipTitle, e.tooltipBody)
         check(def and e.tooltipBody == def[3], name .. " | " .. tostring(e.action) .. " tooltip matches the icon list")
         check(
             titleCase(e.tooltipTitle or ""),
@@ -1569,6 +1593,11 @@ do
     ch.name:GetScript("OnEnterPressed")(ch.name)
     check(S.editing == P.keyOf("Bob") and ed:IsShown(), "New Mail starts a letter to the new person")
     check(ns.mailReply == "Bob", "and what you right-click in Inventory's Mail goes to them")
+    ns.updateBags()
+    check(
+        not (S.list.empty and S.list.empty:IsShown()),
+        "while a letter is open, Send shows no list-is-empty message: it has no filter to blame"
+    )
     S.edit(S.editing)
     ns.mailReply, ns.mailExtra = nil, {}
     ssd.own = {}
@@ -1718,10 +1747,30 @@ do
     local D2 = F .. "Click a mailbox: every group is folded, as you left it on this character | "
     local data = inboxData()
     check(
-        groupNames(data) == "Sold,From your characters,From players,Cash on Delivery,From the game",
+        groupNames(data) == "Sold,From Your Characters,From Players,Cash on Delivery,From The Game",
         D2 .. "mail is grouped by kind"
     )
     check(#data == 5, D2 .. "every group starts folded")
+    do
+        local seenIcons, distinct = {}, 0
+        for _, rec in ipairs(data) do
+            if rec.group and not seenIcons[rec.icon] then
+                seenIcons[rec.icon] = true
+                distinct = distinct + 1
+            end
+        end
+        check(distinct == 5, D2 .. "each group has its own icon, not all envelopes")
+        local oneLine = #(IB.list.rows or {}) > 0
+        for _, r in ipairs(IB.list.rows or {}) do
+            for _, cl in ipairs(r.cells or {}) do
+                oneLine = oneLine and rawget(cl.main, "wrap") == false
+            end
+        end
+        check(
+            IB.list.widths.profit >= 150 and oneLine,
+            D2 .. "Why and Amount stay on one line each, with room for the coins"
+        )
+    end
     check(
         IB.top.head:GetText() == ns.Icons.coins(9287) .. " and 1 item waiting"
             and IB.top.line:GetText() == "6 mails. 3 expire soon, the first in 1 day.",
@@ -1811,7 +1860,7 @@ do
     IB.filter:GetScript("OnTextChanged")(IB.filter)
     data = inboxData()
     local D4 = F .. "Type in the filter: only matching mail shows, and the button collects only that | "
-    check(groupNames(data) == "Did not sell", D4 .. "only matching mail shows")
+    check(groupNames(data) == "Did Not Sell", D4 .. "only matching mail shows")
     check(
         IB.top.head:GetText() == "1 stack of cloth in 1 mail"
             and IB.top.line:GetText() == "Gold and Cash on Delivery are left alone.",
@@ -2008,10 +2057,12 @@ do
         A.applyGame("mail")
         check(rawget(MailFrame, "alpha") == 1 and not A.frame:IsShown(), "and both stay that way for the visit")
         check(A.state().open, "the panel is still open for the next visit")
-        A.button:GetScript("OnClick")(A.button)
+        local mailTab = A.tabs.buttons[2]
+        check(A.tabs:IsShown() and mailTab.place == "mail", "with the game's window up, the place tabs are back")
+        mailTab:GetScript("OnClick")(mailTab)
         check(
-            A.frame:IsShown() and rawget(MailFrame, "alpha") == 0,
-            "the Activity tab brings the panel back and hides the game's window"
+            A.frame:IsShown() and rawget(MailFrame, "alpha") == 0 and A.tabs:IsShown() and A.tabs.lit == "mail",
+            "the Mailbox tab brings the panel back, hides the game's window, and the tabs stay with Mailbox lit"
         )
         A.gameButton:GetScript("OnClick")(A.gameButton)
         fire("MAIL_CLOSED")
@@ -2021,6 +2072,7 @@ do
             MailFrame:IsShown() and rawget(MailFrame, "alpha") == 0 and A.frame:IsShown(),
             "the next visit hides the game's window and shows the panel again"
         )
+        check(A.tabs:IsShown(), "a place opening by itself keeps the place tabs")
         for _, v in ipairs({ "bank", "vendor", "auction", "mail" }) do
             check(A.GAME[v] == nil or A.GAME[v].frame, v .. " names its game window")
         end
@@ -2100,7 +2152,7 @@ do
     ns.updateBags()
     local D2 = F .. "Click the clock icon at a mailbox: days are folded except today | "
     local data = H.list.data or {}
-    check(data[1] and data[1].group and data[1].name == "- Today" and not data[1].folded, D2 .. "today is open, first")
+    check(data[1] and data[1].group and data[1].name == "Today" and not data[1].folded, D2 .. "today is open, first")
     local last = data[#data]
     check(last.group and last.folded, D2 .. "older days are folded")
     check(
@@ -2116,14 +2168,33 @@ do
         data[3].name:find("Cash on Delivery", 1, true) and data[3].name:find("not paid yet", 1, true),
         D2 .. "Cash on Delivery you sent says not paid yet"
     )
+    do
+        local realInfo = C_Item.GetItemInfo
+        C_Item.GetItemInfo = function(item)
+            if item == "Thick Leather" then
+                return "Thick Leather", nil, 1, nil, nil, nil, nil, nil, nil, 134257
+            end
+            return realInfo(item)
+        end
+        local sold
+        for _, r in ipairs(H.rows()) do
+            if (r.name or ""):find("Thick Leather", 1, true) then
+                sold = r
+            end
+        end
+        C_Item.GetItemInfo = realInfo
+        check(sold and sold.icon == 134257, D2 .. "an auction mail row shows the item's icon, not an envelope")
+    end
     check(
-        data[4].cells.vendor == "Sold" and data[4].cells.profit == ns.Icons.gain(388120),
+        data[4].cells.vendor == "Auction House"
+            and data[4].name:find(" sold", 1, true)
+            and data[4].cells.profit == ns.Icons.gain(388120),
         D2 .. "a sale is a green gain"
     )
     check(H.top.sums[1]:GetText() == "Earned  " .. ns.Icons.gain(388120), D2 .. "Earned is gold from sales")
     check(H.top.sums[2]:GetText() == "Spent  " .. ns.Icons.cost(90), D2 .. "Spent is postage in the period")
     check(
-        H.top.sums[3]:GetText() == "Moved between yours  " .. ns.Icons.coins(2500000) .. ", 40 items",
+        H.top.sums[3]:GetText() == "Moved between your characters  " .. ns.Icons.coins(2500000) .. ", 40 items",
         D2 .. "Moved between yours is never counted as earned or spent"
     )
     check(H.top.sums[4]:GetText() == "Sent to players  17 items", D2 .. "Sent to players counts items")
@@ -2145,7 +2216,10 @@ do
     check(not H.folded({ key = last.key }, now) and ns.db().histFolded.mail[last.key] == false, "a day's fold is kept")
     H.kindPick.items[2]:GetScript("OnClick")(H.kindPick.items[2])
     ns.updateBags()
-    check(#H.list.data == 2 and H.list.data[2].cells.vendor == "Sold", "the kind pick list shows only that kind")
+    check(
+        #H.list.data == 2 and H.list.data[2].cells.vendor == "Auction House",
+        "the kind pick list shows only that kind"
+    )
     H.kindPick.items[1]:GetScript("OnClick")(H.kindPick.items[1])
     H.filter:SetText("mira")
     ns.updateBags()
@@ -2791,18 +2865,53 @@ do
     )
     BankFrame:Hide()
     local openWas = A.state().open
+    local bagsWas = ns.bags.frame:IsShown()
+    ns.setBagsShown(true)
     ns.merchantOpen = true
     MerchantFrame:Show()
     A.state().open = true
     A.sync()
+    check(
+        rawget(MerchantFrame, "alpha") == 0 and MerchantFrame:IsShown(),
+        "at a vendor with the Activity window open, the game's merchant window is hidden but stays open for selling"
+    )
     A.showGame()
     check(
-        A.gameVisit == "vendor" and not A.frame:IsShown(),
-        "Show The Game's Window at a vendor leaves the game's window and hides the panel"
+        A.gameVisit == "vendor" and not A.frame:IsShown() and rawget(MerchantFrame, "alpha") == 1,
+        "Show The Game's Window at a vendor brings the game's window back and hides the panel"
     )
+    A.gameVisit = nil
+    A.state().open = false
+    A.sync()
+    check(rawget(MerchantFrame, "alpha") == 1, "with the Activity window closed, the game's merchant window shows")
+    A.state().open = true
+    A.sync()
+    local host = A.frame:GetParent()
+    local function follow(script)
+        local fn = A.frame:GetScript(script)
+        if fn then
+            fn(A.frame)
+        end
+    end
+    local hostWas = rawget(host, "shown")
+    host.shown = false
+    follow("OnHide")
+    check(
+        not A.frame:IsVisible() and rawget(MerchantFrame, "alpha") == 1,
+        "closing Inventory at a vendor takes the panel with it and the game's merchant window shows again"
+    )
+    host.shown = hostWas
+    follow("OnShow")
+    check(
+        A.frame:IsVisible() and rawget(MerchantFrame, "alpha") == 0,
+        "opening Inventory again brings the panel back and hides the game's merchant window"
+    )
+    A.state().open = false
+    A.sync()
     ns.merchantOpen = false
     MerchantFrame:Hide()
     A.gameVisit, A.state().open = nil, openWas
+    ns.setBagsShown(bagsWas)
     A.sync()
     GetTime = realTime
 end
@@ -3106,7 +3215,7 @@ do
     local realAfter = C_Timer.After
     C_Timer.After = function() end
     tools.clear:GetScript("OnClick")(tools.clear)
-    check(#d.sold > 0 and tools.clear.text:GetText() == "Click again", "Clear history asks for a second click")
+    check(#d.sold > 0 and tools.clear.text:GetText() == "Click Again", "Clear history asks for a second click")
     tools.clear:GetScript("OnClick")(tools.clear)
     check(#d.sold == 0, "and the second clears Vendored history")
     C_Timer.After = realAfter
@@ -4274,8 +4383,15 @@ do
     check(items == 2, "listing the bank's items")
     check(K.rows[1] and #K.rows[1].acts == 0, "with no action buttons")
     check(
-        K.titleText:GetText():find("Bank", 1, true) and K.freeText:GetText() == "2 / 4 Slots",
-        "and its slots in the title"
+        K.titleText:GetText():find("Bank", 1, true) and not K.freeText and slotText(K) == "bank=2 / 4 used",
+        "its slots are in the footer, not the title"
+    )
+    local cell = K.slotBar.cells[1]
+    tipLines = {}
+    cell:GetScript("OnEnter")(cell)
+    check(
+        tipLines[1] == "Bank Slots" and tipLines[2] and tipLines[2]:find("^Slots used in your bank"),
+        "the bank slot count has a tooltip with a header and a description"
     )
     check(K.bagBtn and not K.bagBar:IsShown(), "the bank has a Bags icon")
     K.bagBtn:GetScript("OnClick")(K.bagBtn)
@@ -4415,6 +4531,16 @@ do
         check(GoingForASongDebug.worthOf("0", 1) == nil, "and returns nil for anything but bag and slot numbers")
     end
     check(rawget(ns.bags.topDivider, "line"), "the top bar divider is a frame, not a texture")
+    check(
+        not ns.bags.freeText
+            and slotText(ns.bags):find("^bags=%d+ free")
+            and ns.bags.slotBar:GetParent() == ns.bags.footFrame,
+        "Inventory's free slots are in its footer with a bag icon, not in the title bar"
+    )
+    check(
+        rawget(ns.bags.slotBar.cells[1].icon, "texture") == "Interface\\Icons\\INV_Misc_Bag_07",
+        "the bag slot count shows a bag"
+    )
     _G.Syndicator = {
         API = {
             GetAllCharacters = function()
@@ -4453,11 +4579,13 @@ do
     end
     check(items == 2, "listing what the bank held")
     check(
-        K.freeText:GetText() == "2 / 4 Slots (all bags)" and K.visit:GetText() == "Last visit: unknown",
-        "with its slots, and no visit time yet"
+        slotText(K) == "bank=2 / 4 used"
+            and K.visit:GetText() == ""
+            and ns.visitText(nil, "bank") == "Last visit: unknown",
+        "with its slots; the visit time is in the Away banner only, not the footer too"
     )
     check(K.money:GetText() == "", "the bank footer leaves the gold to the bag window")
-    check(rawget(K.sortBtn, "alpha") == 0.35, "with Sort greyed")
+    check(rawget(K.sortBtn, "alpha") == 0.45, "with Sort greyed")
     local slotShown = false
     for _, r in ipairs(K.rows or {}) do
         if r:IsShown() and r.slot and r.slot:IsShown() then
@@ -4525,10 +4653,10 @@ do
     end
     check(items == 1 and acts > 0 and slots == 0, "an alt's bags list its items with their buttons greyed")
     check(
-        B.titleText:GetText():find("Altie", 1, true) and B.freeText:GetText() == "2 Slots Free (all bags)",
-        "titled with the alt's name and free slots"
+        B.titleText:GetText():find("Altie", 1, true) and slotText(B) == "bags=2 free",
+        "titled with the alt's name, free slots in the footer"
     )
-    check(rawget(B.sortBtn, "alpha") == 0.35, "Sort greys while looking at an alt")
+    check(rawget(B.sortBtn, "alpha") == 0.45, "Sort greys while looking at an alt")
     check(B.money:GetText() == ns.Logic.money(123456), "the footer shows the alt's gold")
     ns.setBagsShown(false)
     ns.setBagsShown(true)
@@ -4662,6 +4790,31 @@ do
     ns.db().guild.area = "gfas:guildinfo"
     G.update()
     check(G.infoText:IsShown() and G.infoText:GetText() == "Mats only, please.", "Info shows the tab's text")
+    check(not G.empty:IsShown() and not G.head:IsShown(), "Info says only its text: no Nothing here, no column headers")
+    local sideNames = {}
+    for _, b in ipairs(G.sideButtons) do
+        if b:IsShown() then
+            sideNames[#sideNames + 1] = rawget(b, "name") or "?"
+        end
+    end
+    local order = table.concat(sideNames, ",")
+    check(
+        order:find("Log,Money Log,Info", 1, true)
+            and order:find("Info", 1, true) < (order:find("Categories", 1, true) or math.huge),
+        "the guild's Log, Money log and Info sit above Categories, not in it"
+    )
+    GetNumGuildBankTabs = function()
+        return 0
+    end
+    ns.db().guild.area = nil
+    G.update()
+    check(
+        G.empty:IsShown() and G.empty.head:GetText() == "No tabs bought yet" and not G.head:IsShown(),
+        "a guild with no tabs says so once, with no column headers"
+    )
+    GetNumGuildBankTabs = function()
+        return 1
+    end
     ns.db().guild.area = nil
     G.update()
     GetCursorInfo = function()
@@ -4752,11 +4905,13 @@ do
         "away from the guild bank, it shows as Syndicator last saw it"
     )
     check(
-        G.visit:GetText():find("^Last visit: %a+ %d+, %d+:%d+$") and rawget(G.tabBtn, "alpha") == 0.35,
-        "the footer says when you last visited, with Tabs greyed"
+        G.visit:GetText() == ""
+            and ns.visitText(nil, "guild"):find("^Last visit: %a+ %d+, %d+:%d+$")
+            and rawget(G.tabBtn, "alpha") == 0.45,
+        "the last visit is said once, in the banner, with Tabs greyed"
     )
     check(
-        G.money:GetText():find("Guild:", 1, true) and rawget(G.depositMoneyBtn, "alpha") == 0.35,
+        G.money:GetText():find("Guild:", 1, true) and rawget(G.depositMoneyBtn, "alpha") == 0.45,
         "the saved gold shows, money buttons greyed"
     )
     local others = ns.otherCharacters("guild")
@@ -5125,7 +5280,9 @@ do
         "the Protect box starts on this character, until unprotected"
     )
     check(
-        rawget(box.days, "alpha") == 0.4 and rawget(box.levels, "alpha") == 0.4 and rawget(box.whoBtn, "alpha") == 0.4,
+        rawget(box.days, "alpha") == 0.45
+            and rawget(box.levels, "alpha") == 0.45
+            and rawget(box.whoBtn, "alpha") == 0.45,
         "the day and level boxes and Choose... are greyed until their choice is picked"
     )
     box.everywhere:GetScript("OnClick")(box.everywhere)
@@ -5464,6 +5621,20 @@ do
     for _, sec in ipairs(ns.SETTINGS) do
         for _, it in ipairs(sec.widgets) do
             check(it.row.num == nil or it.row.max ~= nil, "every number row has a most: " .. tostring(it.row.label))
+            local control = it.row.check or it.row.num or it.row.choice or it.row.name or it.row.button
+            check(
+                not control or (type(it.row.tip) == "string" and it.row.tip:find("%.$") and not it.row.tip:find("COD")),
+                "every setting has a one-line description: " .. tostring(it.row.label or it.row.button)
+            )
+            if it.row.num == "repairFreshMins" then
+                tipLines = {}
+                local enter = it.w.num.eb:GetScript("OnEnter")
+                if enter then
+                    enter(it.w.num.eb)
+                end
+                local said = table.concat(tipLines, "|")
+                check(said:find("Repair prices last") and said:find("worth repairing"), "a number row shows its tip")
+            end
         end
     end
     B.settingsBtn:GetScript("OnClick")(B.settingsBtn)
@@ -5852,7 +6023,7 @@ do
     local digit = 10
     local function gaps(text)
         local n = 0
-        for w in text:gmatch("media\\blank:1:(%d+)|t") do
+        for w in text:gmatch("Media\\blank:1:(%d+)|t") do
             n = n + tonumber(w)
         end
         return n
@@ -6156,7 +6327,7 @@ do
         end
         f:Show()
         B.update()
-        check(A.button:IsShown(), "away from every place, Inventory has the Activity button")
+        check(A.tabs:IsShown(), "away from every place, Inventory has the place tabs")
         A.state().open, A.state().view, A.state().sections.vendor = true, "vendor", "Buy"
         A.sync()
         A.paintTabs()
@@ -6165,6 +6336,25 @@ do
             A.banner:IsShown() and A.banner.text.text:find("^Pinned items") and ns.vendorShop.away:IsShown(),
             "away, Vendor: Buy says buying happens at a vendor, under an Away banner"
         )
+        A.banner.close:GetScript("OnClick")(A.banner.close)
+        check(
+            ns.db().awayBannerHide and not A.banner:IsShown() and A.awaySlot.tag:IsShown() and A.awayEdge:IsShown(),
+            "the banner's Close hides it for the account; the Away tag by the place list still marks the place"
+        )
+        local bankSec
+        for _, sec in ipairs(ns.SETTINGS) do
+            if sec.title == "Bank" then
+                bankSec = sec
+            end
+        end
+        local row = bankSec and bankSec.rows[1]
+        check(
+            row and row.check == "awayBannerHide" and row.invert and row.account and row.label == "Show Away Banner",
+            "Settings, Bank has a Show Away Banner tick, kept for the whole account"
+        )
+        ns.db().awayBannerHide = nil
+        row.onChange(true)
+        check(A.banner:IsShown() and not A.awaySlot.tag:IsShown(), "ticking it brings the banner back")
         local sec
         for _, b in ipairs(A.secTabs) do
             if b.name == "Buyback" then
@@ -6190,23 +6380,116 @@ do
             f:Hide()
         end
     end
-    local bp = A.button and (rawget(A.button, "anchors") or {})[1]
+    local cp = A.tabs and (rawget(A.tabs, "anchors") or {})[1]
+    local order = {}
+    for i, t in ipairs(A.tabs.buttons) do
+        order[i] = t.place .. "=" .. t.tipTitle
+    end
     check(
-        A.button
-            and A.button:IsShown()
-            and bp
-            and bp.point == "TOPLEFT"
-            and bp.relPoint == "TOPRIGHT"
+        A.tabs:IsShown()
+            and cp
+            and cp.point == "TOPLEFT"
+            and cp.rel == f
+            and cp.relPoint == "TOPRIGHT"
+            and cp.x == 6
+            and table.concat(order, ",") == "auction=Auction House,mail=Mailbox,vendor=Vendor,bank=Bank,guild=Guild Bank"
             and B.gutter == nil,
-        "the Activity button is a tab outside Inventory's right edge, and the list runs to the edge"
+        "with the Activity window closed, five place tabs stand just off Inventory's right edge: Auction House, Mailbox, Vendor, Bank, Guild Bank"
     )
-    A.toggle()
-    local s = A.state()
-    local bp2 = (rawget(A.button, "anchors") or {})[1]
     check(
-        s.open and s.docked and (s.side or "right") == "right" and A.button:IsShown() and bp2 and bp2.rel == A.frame,
-        "docked on the right, the tab rides on the open panel's outer edge"
+        A.tabs.buttons[1]:GetWidth() == ns.BagShared.ITEM_ICON
+            and A.tabs.buttons[1]:GetHeight() == ns.BagShared.ITEM_ICON
+            and A.tabs:GetParent() == f
+            and rawget(A.tabs.buttons[1].glyph, "texture")
+                == "Interface\\AddOns\\GoingForASong\\Media\\Places\\auction.png",
+        "each place tab is a painted icon the size of an Inventory item icon, scaled with Inventory"
     )
+    do
+        local kept, factionWas = A.tabs, _G.UnitFactionGroup
+        A.tabs, _G.UnitFactionGroup = nil, function()
+            return "Horde"
+        end
+        A.buildTabs()
+        check(
+            rawget(A.tabs.buttons[5].glyph, "texture") == "Interface\\AddOns\\GoingForASong\\Media\\Places\\guild_h.png",
+            "a Horde character's Guild Bank tab shows the Horde guild chest"
+        )
+        A.tabs:Hide()
+        A.tabs, _G.UnitFactionGroup = kept, factionWas
+    end
+    check(
+        not (B.search and (rawget(B.search, "anchors") or {})[1].rel == A.tabs),
+        "Inventory's title bar has no Activity button"
+    )
+    local bankTab = A.tabs.buttons[4]
+    bankTab:GetScript("OnClick")(bankTab)
+    local s = A.state()
+    check(
+        s.open
+            and s.view == "bank"
+            and A.frame:IsShown()
+            and A.tabs:IsShown()
+            and A.tabs.lit == "bank"
+            and A.tabs.buttons[4].lit:IsShown()
+            and not A.tabs.buttons[1].lit:IsShown(),
+        "clicking the Bank tab opens the Activity window on the bank, the column stays and only Bank is lit"
+    )
+    do
+        local tp = (rawget(A.tabs, "anchors") or {})[1]
+        check(
+            tp
+                and tp.point == "TOPLEFT"
+                and tp.rel == A.frame
+                and tp.relPoint == "TOPRIGHT"
+                and tp.x == 6
+                and A.tabs.on == "panel",
+            "docked right and open, the place tabs hang on the panel's outer right edge"
+        )
+        A.frame.GetRight = function()
+            return 1400
+        end
+        UIParent.GetRight = function()
+            return 1410
+        end
+        A.placeTabs()
+        tp = (rawget(A.tabs, "anchors") or {})[1]
+        check(
+            tp and tp.point == "TOPRIGHT" and tp.rel == A.frame and tp.relPoint == "TOPRIGHT" and A.tabs.tucked,
+            "with no room past the panel's right edge, the place tabs tuck inside it"
+        )
+        A.frame.GetRight, UIParent.GetRight = nil, nil
+        local sideWas = s.side
+        s.side = "left"
+        A.apply()
+        tp = (rawget(A.tabs, "anchors") or {})[1]
+        check(
+            tp and tp.point == "TOPRIGHT" and tp.rel == A.frame and tp.relPoint == "TOPLEFT" and tp.x == -6,
+            "docked left and open, the place tabs hang on the panel's outer left edge"
+        )
+        local la = A.frame.anchors and A.frame.anchors[1]
+        check(
+            la and la.point == "TOPRIGHT" and la.relPoint == "TOPLEFT" and la.rel == f and la.x == 0,
+            "and the panel docks flush against Inventory, with no lane between"
+        )
+        A.tabs.buttons[4]:GetScript("OnClick")(A.tabs.buttons[4])
+        check(s.open and s.view == "bank", "clicking the lit tab leaves the panel open")
+        A.toggle()
+        tp = (rawget(A.tabs, "anchors") or {})[1]
+        check(
+            tp and tp.point == "TOPRIGHT" and tp.rel == f and tp.relPoint == "TOPLEFT" and A.tabs.on == "inventory",
+            "closed with a left dock, the tabs drop back beside Inventory on its left"
+        )
+        A.toggle()
+        s.side = "top"
+        A.apply()
+        tp = (rawget(A.tabs, "anchors") or {})[1]
+        check(
+            tp and tp.rel == A.frame and tp.relPoint == "TOPRIGHT" and A.tabs.side == "right",
+            "docked on top and open, the tabs hang on the panel's right edge"
+        )
+        s.side = sideWas
+        A.apply()
+    end
     local anchor = A.frame.anchors and A.frame.anchors[1]
     check(
         A.frame:IsShown()
@@ -6221,7 +6504,12 @@ do
             and A.frame.anchors[2].relPoint == "BOTTOMRIGHT",
         "the button opens the Activity panel docked on the right of Inventory the first time, sharing its top and bottom edges"
     )
-    check(A.button.active:IsShown(), "and shows pressed while it is open")
+    check(
+        A.tabs:IsShown() and anchor.x == 0 and A.tabs.on == "panel",
+        "while the Activity window is open the place tabs stay, on the panel's outer edge"
+    )
+    A.show("vendor")
+    check(A.tabs.lit == "vendor" and A.tabs.side == "right", "switching place lights the new tab")
     A.frame.GetLeft = function()
         return 1400
     end
@@ -6252,7 +6540,7 @@ do
     top.scripts.OnDragStop(top)
     check(s.docked and s.side == "right", "brought within 20 units of Inventory's edge, it snaps back docked")
     A.toggle()
-    check(not A.frame:IsShown() and not A.button.active:IsShown(), "the button closes it again")
+    check(not A.frame:IsShown() and A.tabs:IsShown(), "closing the Activity window brings the place tabs back")
     A.state().view = "auction"
     A.state().sections.auction = "History"
     A.toggle()
@@ -6447,25 +6735,39 @@ do
         local D2 = "screen: History: Click the clock icon at the auction house: days are folded except today | "
         local data = H.list.data or {}
         check(
-            data[1] and data[1].group and data[1].name == "- Today" and not data[1].folded,
+            data[1] and data[1].group and data[1].name == "Today" and not data[1].folded,
             D2 .. "today is open, first"
         )
         check(data[5] and data[5].group and data[5].folded and #data == 5, D2 .. "older days are folded")
         check(data[1].cells.profit == ns.Icons.gain(3800 - 50 - 600), D2 .. "each day shows its net")
+        check(data[1].icon == false, D2 .. "a day row has no envelope icon")
+        do
+            local H2 = ns.auctionHistory
+            local mark
+            for _, r in ipairs(H2.list.rows or {}) do
+                if r.rec == data[1] then
+                    mark = rawget(r, "foldMark")
+                end
+            end
+            check(
+                mark and mark.dir == "down" and not data[1].name:find("^[%+%-] "),
+                D2 .. "an open day shows the chevron pointing down, no typed plus or minus"
+            )
+        end
         check(
-            data[2].name:find("Iron Ore", 1, true)
-                and data[2].name:find("Arrow-Up", 1, true)
+            data[2].name:find("Iron Ore sold", 1, true)
+                and not data[2].name:find("Arrow", 1, true)
                 and data[2].cells.count == "x40"
                 and data[2].cells.profit == ns.Icons.gain(3800),
-            D2 .. "a sale has the out arrow, its count and a green gain"
+            D2 .. "a sale says sold, with its count and a green gain, no arrow"
         )
         check(
             data[3].name:find("Sage's Sash did not sell", 1, true) and data[3].cells.profit == ns.Icons.cost(50),
             D2 .. "an auction that did not sell costs its deposit"
         )
         check(
-            data[4].name:find("Arrow-Down", 1, true) and data[4].cells.profit == ns.Icons.cost(600),
-            D2 .. "a purchase has the in arrow and a red cost"
+            data[4].name:find(" bought", 1, true) and data[4].cells.profit == ns.Icons.cost(600),
+            D2 .. "a purchase says bought, with a red cost"
         )
         check(H.top.sums[1]:GetText() == "Sold  " .. ns.Icons.gain(3800), D2 .. "Sold total")
         check(H.top.sums[2]:GetText() == "Bought  " .. ns.Icons.cost(600), D2 .. "Bought total")
@@ -6503,8 +6805,8 @@ do
         H.filter:SetText("")
         local vendorSums = ns.vendorHistory.cfg.sumLines({}, 0)
         check(
-            vendorSums[1] == "Sold  0" and vendorSums[3] == "Repairs  not recorded yet",
-            "Vendor totals are Sold, Bought and Repairs, which is not recorded yet"
+            vendorSums[1] == "Sold  0" and #vendorSums == 2,
+            "Vendor totals are Sold and Bought; no placeholder line for repairs"
         )
         ns.db().histFolded = nil
         GR.GetPosts, GR.GetPurchases = postsWas, buysWas
@@ -6521,6 +6823,14 @@ do
         not A.bodyTitle:IsShown() and ns.buy.panel and ns.buy.start:IsVisible() and not ns.buy.list.frame:IsVisible(),
         "Auction: Buy opens on its start screen, not an empty results list"
     )
+    do
+        local b = ns.buy.box
+        local _, rel, _, x = b:GetPoint(1)
+        check(
+            b:GetNumPoints() == 1 and b.hint:IsShown() and b.hint:GetText() ~= "" and rel == ns.buy.top and x == 0,
+            "Buy's search box starts at the left edge with a hint"
+        )
+    end
     do
         local found = ns.buy.matchTypes("leath")
         check(
@@ -6558,6 +6868,25 @@ do
                     == "ended or about to",
             "time left counts down from the post"
         )
+        do
+            local realAH = C_AuctionHouse
+            C_AuctionHouse = {
+                GetNumOwnedAuctions = function()
+                    return 2
+                end,
+                GetOwnedAuctionInfo = function(i)
+                    return i == 1 and { auctionID = 501, timeLeftSeconds = 7200 } or { auctionID = 502, timeLeft = 3 }
+                end,
+            }
+            ns.auctions.readGameTimes(1000)
+            C_AuctionHouse = realAH
+            check(
+                ns.auctions.timeLeft({ auctionId = 501 }, 1000 + 1800) == "about 1 hour"
+                    and ns.auctions.timeLeft({ auctionId = 502 }, 1000) == "over 12 hours"
+                    and ns.auctions.timeLeft({ auctionId = 503 }, 1000) == "not known yet",
+                "time left comes from the game's own auctions when Going Rate has no duration"
+            )
+        end
         local api = GoingRate.API
         local was = { api.GetMyAuctions, api.GetLatestListings }
         api.GetMyAuctions = function()
@@ -6586,8 +6915,21 @@ do
         check(rows[1].tipLine == "Lowest: " .. ns.Icons.coins(44), D .. "the lowest price is in the row tooltip")
         check(rows[1].icon ~= nil and rows[1].cells.vendor == ns.Icons.coins(47), D .. "item icon and coin prices")
         check(rows[1].button.icon == "cancel" and not rows[1].button.enabled, D .. "Cancel is an icon, greyed away")
+        do
+            local hit
+            for _, h in pairs(ns.auctions.list.headHits or {}) do
+                hit = hit or h
+            end
+            if hit then
+                hit:GetScript("OnEnter")(hit)
+            end
+            check(
+                hit and table.concat(tipLines, " "):find("A tick means nobody is below you", 1, true),
+                D .. "the Undercut header explains the tick and not checked"
+            )
+        end
         check(
-            ahTop.head:GetText() == "1 auction up, worth " .. ns.Icons.coins(1786) .. " after the cut"
+            ahTop.head:GetText() == "1 auction up, worth " .. ns.Icons.coins(1786) .. " after the auction house cut"
                 and ahTop.checked:GetText():find("1 of 1 undercut", 1, true),
             D .. "totals line and checked line"
         )
@@ -6701,7 +7043,7 @@ do
             D3 .. "item icon and coin price on each row"
         )
         B.update()
-        check(BY.list.frame:IsVisible() and BY.list.labels.ah == "Price each", D3 .. "full-height results list")
+        check(BY.list.frame:IsVisible() and BY.list.labels.ah == "Price Each", D3 .. "full-height results list")
         BY.results[1].onClick(BY.results[1])
         check(
             BY.panel.head:GetText():find("2h 0m ago", 1, true)
@@ -7040,14 +7382,14 @@ do
                 and heads.Mail == false
                 and heads.Window ~= false
                 and reset,
-            "the cog keeps Inventory, window and general settings, and gains Reset window layout"
+            "the cog keeps Inventory, window and general settings, and gains Reset Window Layout"
         )
         local st = A.state()
         st.docked, st.side, st.size = false, "left", { w = 900, h = 700 }
         reset.scripts.OnClick(reset)
         check(
             st.docked and st.size == nil and st.pos == nil and st.side ~= "left",
-            "Reset window layout docks the Activity panel beside Inventory again at its first size"
+            "Reset Window Layout docks the Activity panel beside Inventory again at its first size"
         )
         A.state().view, A.state().sections.mail = "mail", "Inbox"
         A.paintTabs()
@@ -7083,6 +7425,58 @@ do
             and not A.bodyTitle:IsShown(),
         "today's Bank window fills the Bank tab, opened as last seen when away"
     )
+    do
+        local K, G = ns.bank, ns.guild
+        local sideAt = (rawget(K.side, "anchors") or {})[1]
+        local searchAt = (rawget(K.search, "anchors") or {})[1]
+        local sortAt = (rawget(K.sortBtn, "anchors") or {})[1]
+        check(
+            K.titleTop:GetParent() == A.header
+                and not K.closeButton:IsShown()
+                and not K.titleLine:IsShown()
+                and not K.titleText:IsShown()
+                and searchAt
+                and searchAt.rel == K.titleTop
+                and searchAt.relPoint == "RIGHT"
+                and K.search:GetWidth() == 150
+                and sideAt
+                and sideAt.y == -1,
+            "in the Activity window the bank's controls join the top row: no second title row, no second Close, no name for your own bank"
+        )
+        check(
+            sortAt and sortAt.rel == (K.bagBtn or K.search),
+            "left to right: Switch Character, Sort Items, Bags, search"
+        )
+        check(
+            G.titleTop and G.titleTop:GetParent() == A.header and G.freeText:GetParent() == G.guildFoot,
+            "the guild bank's controls join the top row too, and its slot line goes to the footer"
+        )
+    end
+    do
+        local K = ns.bank
+        local function nameRoom(width)
+            K.fitColumns(width)
+            local taken, shown = 0, {}
+            for _, col in ipairs(K.COLS) do
+                local w = K.colW(col)
+                taken = taken + w
+                if w > 0 then
+                    shown[#shown + 1] = col[1]
+                    check(w >= col[3], "in the Activity window the bank's " .. col[1] .. " column keeps its full width")
+                end
+            end
+            return width - taken, table.concat(shown, ",")
+        end
+        local room, shown = nameRoom(410)
+        check(
+            room >= 170 and not shown:find("tags", 1, true),
+            "in the Activity window the bank list keeps room for item names, dropping Tags first (shows "
+                .. shown
+                .. ")"
+        )
+        room, shown = nameRoom(900)
+        check(room >= 170 and shown:find("tags", 1, true), "with room to spare every bank column shows")
+    end
     A.toggle()
     bank:Hide()
     do
@@ -7122,7 +7516,7 @@ do
     f:Show()
     B.update()
     check(
-        B.viewPick and B.viewPick:IsShown() and B.viewPick.text.text == "All Items" and B.viewPick.chev.dir == "down",
+        B.viewPick and B.viewPick:IsShown() and B.viewPick.text.text == "All Items" and B.viewPick.arrow.dir == "down",
         "Inventory's sidebar starts with the View pick list, its name alone and the column's arrow"
     )
     local rowNames = {}
@@ -7139,7 +7533,7 @@ do
             and rowNames["Categories"],
         "its views and the old pinned areas leave the rows; Categories follow"
     )
-    check(B.historyBtn:IsShown(), "the footer has History")
+    check(B.historyBtn == nil, "Inventory's footer has no History button; History is in the Activity window")
     for _, it in ipairs(B.viewPick.items) do
         if it.text.text == "Cheapest" then
             it.scripts.OnClick(it)
@@ -7154,17 +7548,9 @@ do
             and mr.parent == B.frame,
         "Cheapest is a View: the destroy-first list fills the item list"
     )
-    B.historyBtn.scripts.OnClick(B.historyBtn)
-    check(
-        B.state().area == "gfas:history"
-            and B.historyBtn.on:IsShown()
-            and B.historyBtn.lit:IsShown()
-            and not mr:IsShown(),
-        "the footer's History opens History, lit while it shows, and Cheapest gives its list back"
-    )
-    check(B.historyBtn.scripts.OnEnter ~= nil, "History says what it is for")
-    B.historyBtn.scripts.OnClick(B.historyBtn)
-    check(B.state().area ~= "gfas:history" and not B.historyBtn.lit:IsShown(), "a second click goes back to the items")
+    B.state().area = nil
+    B.update()
+    check(not mr:IsShown(), "leaving Cheapest gives the list back")
     if B.foldAll and B.foldAll:IsShown() then
         local dir = B.foldAll.chev.dir
         B.foldAll.scripts.OnClick(B.foldAll)
@@ -7607,23 +7993,47 @@ do
             tabRow and tabRow.kind == "button" and tabRow.name == "Tab2",
             W .. "tab buttons carry tab:<Tab> and a stable name"
         )
-        check(pickRow and pickRow.kind == "pick", W .. "the place pick list is kind pick, action place")
+        check(pickRow == nil and A.placePick == nil, W .. "the top row has no place pick list; the tabs pick the place")
         check(headerRow and headerRow.name == "HeaderHistory", W .. "header icons have stable names")
         GoingForASongFrames[tabRow.name]:GetScript("OnClick")(GoingForASongFrames[tabRow.name])
         check(s.sections.auction == "Sell", W .. "a tab button switches tabs when clicked from code")
         A.show("auction", "Buy")
         local lines = R.screen()
         check(lines[1]:find("^build: commit=dev; designVersion=1798879138%-6a8b"), "the build line comes first")
+        local openInv = R.inventory()
+        s.open = false
+        A.sync()
         local inv = R.inventory()
-        local hasButton
+        s.open = true
+        A.sync()
+        check(
+            lines[2]:find(
+                "placeTabsShown=yes; placeTabLit=AuctionHouse; placeTabsSide=right; placeTabsTucked=no; placeTabsOn=panel",
+                1,
+                true
+            ),
+            "the screen line says the tabs show with the panel, which is lit and which side they are on"
+        )
+        check(
+            lines[2]:find("; minWidth=%d+; minHeight=%d+;"),
+            "the screen line says the place's minimum width and height"
+        )
+        local openTabs = 0
+        for _, l in ipairs(openInv) do
+            if l:find("action=open", 1, true) then
+                openTabs = openTabs + 1
+            end
+        end
+        check(openTabs == 5, "with the Activity window open, the inventory readout still has the place tabs")
+        local tabs = 0
         for _, l in ipairs(inv) do
-            if l:find("action=activity", 1, true) and l:find("lit=", 1, true) then
-                hasButton = true
+            if l:find("action=open", 1, true) then
+                tabs = tabs + 1
             end
         end
         check(
-            hasButton and inv[#inv]:find("^end: elements=%d+$"),
-            "the inventory readout has the Activity button and an end line"
+            tabs == 5 and inv[#inv]:find("^end: elements=%d+$") and lines[2]:find("placeTabsShown=", 1, true),
+            "the inventory readout has the five place tabs and an end line; the screen line says if they show"
         )
         local printed = {}
         local printWas = print
@@ -7645,16 +8055,12 @@ do
         table.concat(labels, ",") == "Auction House,Mailbox,Vendor,Bank,Guild Bank",
         "screen: The window and the panel | place pick list offers the places"
     )
-    check(
-        A.placePick.text:GetText() == "Auction House",
-        "screen: The window and the panel | pick list shows the place you are at"
-    )
     local wide = A.frame:GetWidth()
     A.show("auction", "Sell")
-    local narrow = A.frame:GetWidth()
+    local narrow, sellMin = A.frame:GetWidth(), A.minSize()
     A.show("auction", "Auctions")
     check(
-        narrow == 300 and wide == 640 and A.frame:GetWidth() == wide,
+        narrow < wide and narrow == math.max(300, sellMin) and wide == 640 and A.frame:GetWidth() == wide,
         "screen: The window and the panel | narrow on Sell, one wide width elsewhere"
     )
     A.show("mail", "Inbox")
@@ -7724,7 +8130,10 @@ do
         keys.post and keys.post.text:GetText() == "Post" and keys.post.main and keys.post.glyph,
         D .. "Post keeps its word with the gavel and is the main button"
     )
-    check(A.frame:GetWidth() == 300, D .. "the panel is narrow on Sell")
+    check(
+        A.frame:GetWidth() == math.max(300, (A.minSize())),
+        D .. "the panel is narrow on Sell, as narrow as its top row allows"
+    )
     ns.Logic.setQueue(d, e.itemID, queueWas)
     fire("AUCTION_HOUSE_CLOSED")
     s.open, s.view, s.sections.auction = openWas, viewWas, secWas
@@ -7811,6 +8220,432 @@ do
     end
     toc:close()
     check(#found == 0, "no shipped string says COD; it is Cash on Delivery: " .. table.concat(found, ", "))
+end
+do
+    local missing = {}
+    local toc = assert(io.open("GoingForASong.toc"))
+    for line in toc:lines() do
+        local file = line:gsub("\r", "")
+        if not file:find("^#") and file:find("%.lua$") then
+            local f = assert(io.open(file))
+            for path in f:read("*a"):gmatch('"Interface\\\\AddOns\\\\GoingForASong\\\\([^"]+)"') do
+                local rel = path:gsub("\\\\", "/")
+                local found = io.open(rel) or io.open(rel .. ".tga") or io.open(rel .. ".blp")
+                if found then
+                    found:close()
+                else
+                    missing[#missing + 1] = file .. ": " .. rel
+                end
+            end
+            f:close()
+        end
+    end
+    toc:close()
+    check(#missing == 0, "every texture the addon names is in the addon: " .. table.concat(missing, ", "))
+end
+do
+    local byLower, clashes = {}, {}
+    local list = assert(io.popen("git ls-files"))
+    for path in list:lines() do
+        local dir = ""
+        for part in path:gmatch("[^/]+") do
+            dir = dir == "" and part or (dir .. "/" .. part)
+            local key = dir:lower()
+            if byLower[key] and byLower[key] ~= dir then
+                clashes[#clashes + 1] = byLower[key] .. " / " .. dir
+            end
+            byLower[key] = byLower[key] or dir
+        end
+    end
+    list:close()
+    check(#clashes == 0, "no two paths differ only by letter case: " .. table.concat(clashes, ", "))
+end
+do
+    local A = ns.activity
+    local seen, dupes = {}, {}
+    for _, b in ipairs({ A.historyButton, A.settingsButton, A.gameButton, A.scanButton }) do
+        local t = rawget(b.glyph, "texture")
+        if seen[t] then
+            dupes[#dupes + 1] = b.tipTitle
+        end
+        seen[t] = true
+        check(b.tipBelow, "the " .. b.tipTitle .. " tooltip opens just under its icon")
+    end
+    check(#dupes == 0, "History, Settings, Show The Game's Window and Full Scan each have their own icon")
+    local close = A.closeButton
+    check(
+        close.label and close.label.text == "\195\151" and close.tipTitle == "Close" and close.tipBelow,
+        "the top row's Close is the same plain X as Inventory's, with its tooltip"
+    )
+    close:GetScript("OnEnter")(close)
+    local ownerAnchor = rawget(GameTooltip, "owner")
+    check(
+        ownerAnchor == nil or ownerAnchor == "ANCHOR_NONE",
+        "and its tooltip is placed by the icon, not the game's default"
+    )
+end
+do
+    local A, B = ns.activity, ns.bags
+    local s = A.state()
+    local keep = { s.docked, s.side, s.view, s.open, s.sizes, s.sections.auction, B.resizeTo }
+    local f = A.frame
+    local sizer
+    for _, child in ipairs(frames) do
+        if child.parent == f and child.scripts.OnMouseUp and child.scripts.OnDoubleClick then
+            sizer = child
+        end
+    end
+    local resized
+    B.resizeTo = function(w, h)
+        resized = { w = w, h = h }
+    end
+    local function drag(w, h)
+        f.w, f.h, resized = w, h, nil
+        sizer.scripts.OnMouseUp(sizer)
+    end
+    s.docked, s.side, s.view, s.open, s.sizes = false, nil, "bank", true, nil
+    A.sync()
+    drag(800, 650)
+    check(
+        s.sizes.bank.w == 800 and s.sizes.bank.h == 650 and ns.db().activity.sizes.bank.w == 800,
+        "undocked, a dragged size is saved for the place, in the saved variables, so it comes back after a reload"
+    )
+    s.view = "vendor"
+    A.apply()
+    check(f:GetWidth() == 640, "a wide Bank does not make the Vendor wide: the Vendor keeps its own 640 default")
+    s.view = "bank"
+    A.apply()
+    check(f:GetWidth() == 800 and f:GetHeight() == 650, "going back to the Bank restores its size")
+    drag(200, 650)
+    check(
+        s.sizes.bank.w == ns.bags.frame.minW + 2,
+        "the narrowest the Bank goes is what the hosted bank window needs, inside the panel's border"
+    )
+    s.view, s.sections.auction = "auction", "Sell"
+    drag(200, 600)
+    check(
+        s.sizes["auction:Sell"].w == math.max(300, (A.minSize())),
+        "Sell keeps its own width, no narrower than its top row needs"
+    )
+    s.view, s.docked, s.side = "bank", true, "right"
+    drag(900, 500)
+    check(
+        resized and resized.h == 500 and s.sizes.bank.w == 900 and s.sizes.bank.h == 650,
+        "docked beside Inventory, dragging the height resizes Inventory to match; the width stays the place's own"
+    )
+    s.side = "top"
+    drag(1000, 420)
+    check(
+        resized and resized.w == 1000 and s.sizes.bank.w == 900 and s.sizes.bank.h == 420,
+        "docked above or below, dragging the width resizes Inventory to match; the height stays the place's own"
+    )
+    local line = ns.Readout.screenLine()
+    check(
+        line:find("savedSizes=", 1, true) and line:find("sizeKey=bank", 1, true),
+        "the readout reports the size key and the saved sizes"
+    )
+    sizer.scripts.OnDoubleClick(sizer)
+    check(s.sizes.bank == nil, "double-clicking the grip resets the place's size")
+    s.docked, s.side, s.view, s.open, s.sizes, s.sections.auction, B.resizeTo =
+        keep[1], keep[2], keep[3], keep[4], keep[5], keep[6], keep[7]
+    A.sync()
+end
+do
+    local A, B = ns.activity, ns.bags
+    local closes = { A.closeButton, B.closeButton, ns.settingsPanel and ns.settingsPanel.close }
+    local sameClose = #closes == 3
+    for _, c in ipairs(closes) do
+        sameClose = sameClose and c:GetWidth() >= 24 and c:GetHeight() >= 24 and rawget(c, "label") ~= nil
+    end
+    check(sameClose, "every window's close is the same plain cross with a 24px click area")
+    local boxes = {
+        ns.auctionHistory.filter,
+        ns.vendorHistory.filter,
+        ns.mailPage.filter,
+        ns.inbox.filter,
+        ns.auctions.filter,
+        ns.vendorShop.sale.filter,
+        ns.buy.box,
+        B.search,
+    }
+    local sameBox, hints = true, {}
+    for _, b in ipairs(boxes) do
+        local hint = b and b.hint:GetText() or ""
+        hints[#hints + 1] = hint
+        sameBox = sameBox and rawget(b, "clear") ~= nil and hint ~= "" and not hint:find("%.")
+    end
+    check(
+        sameBox,
+        "every search box has the same look, a clear cross and a hint with no dots: " .. table.concat(hints, " | ")
+    )
+    local f = ns.auctions.filter
+    f:SetText("Linen")
+    check(f:GetText() == "Linen" and not rawget(f, "numeric"), "the Auctions filter takes letters, not only digits")
+    f:SetText("")
+    local pick = ns.auctionHistory.kindPick
+    check(pick.arrow and pick.arrow.dir == "down" and pick.arrow.Point, "a dropdown shows the chevron, not a letter")
+    local lines = {}
+    local realAdd = GameTooltip.AddLine
+    GameTooltip.AddLine = function(self, t, ...)
+        lines[#lines + 1] = t
+        return realAdd(self, t, ...)
+    end
+    B.closeButton:GetScript("OnEnter")(B.closeButton)
+    GameTooltip.AddLine = realAdd
+    check(lines[1] == "Close" and lines[2] and lines[2] ~= "", "a tooltip has a header and a description")
+end
+do
+    local A = ns.activity
+    local s = A.state()
+    local keep = { s.view, s.open, s.sections.auction }
+    local function leftOf(b)
+        local _, rel = b:GetPoint(1)
+        return rel
+    end
+    check(
+        leftOf(A.settingsButton) == A.closeButton
+            and leftOf(A.historyButton) == A.settingsButton
+            and leftOf(A.gameButton) == A.historyButton,
+        "header icons from the right: Close, Settings, History, then place-only icons"
+    )
+    s.open, s.view = true, "bank"
+    A.sync()
+    A.paintTabs()
+    check(
+        rawget(A.historyButton, "shown") ~= false and rawget(A.historyButton, "alpha") == 0.45 and A.historyButton.why,
+        "where History does not apply it is dimmed with the reason, not removed"
+    )
+    s.view, s.sections.auction = "auction", "Buy"
+    A.sync()
+    local on, off
+    for _, b in ipairs(A.secTabs) do
+        if b.name == "Buy" then
+            on = b
+        elseif b.name then
+            off = b
+        end
+    end
+    check(
+        on and on.active:IsShown() and rawget(on.active, "h") == 2 and off and not off.active:IsShown(),
+        "the selected tab has a 2px accent line; others do not"
+    )
+    check(rawget(A.historyButton, "alpha") == 1, "History is lit again where it applies")
+    check(
+        ns.Icons.gain(5):find("^|cff78d088%+")
+            and ns.Icons.gain(5):find("|r$")
+            and ns.Icons.cost(5):find("^|cffe06060%-")
+            and ns.Icons.cost(5):find("|r$"),
+        "a gain is a green plus and green amount, a cost a red minus and red amount"
+    )
+    s.view, s.open, s.sections.auction = keep[1], keep[2], keep[3]
+    A.sync()
+end
+do
+    local Layout = dofile("tests/layout.lua")
+    local A = ns.activity
+    local s = A.state()
+    local keep = { s.open, s.view, s.docked, s.sizes, s.sections.auction, s.sections.mail, s.sections.vendor }
+    local function nameOf(r)
+        local bits = {}
+        local p = r
+        for _ = 1, 4 do
+            if not p or p == A.frame then
+                break
+            end
+            local text = rawget(p, "text")
+            bits[#bits + 1] = (rawget(p, "objType") or rawget(p, "kind") or "Frame")
+                .. (type(text) == "string" and ("'" .. text:sub(1, 24) .. "'") or "")
+            p = Frame.GetParent(p)
+        end
+        return table.concat(bits, " in ")
+    end
+    local getW, getH, getSW = Frame.GetWidth, Frame.GetHeight, Frame.GetStringWidth
+    local function measured(L)
+        Frame.GetWidth = function(self)
+            local rc = not rawget(self, "w") and L.rect(self)
+            return rawget(self, "w") or (rc and rc.right - rc.left) or 100
+        end
+        Frame.GetHeight = function(self)
+            local rc = not rawget(self, "h") and L.rect(self)
+            return rawget(self, "h") or (rc and rc.bottom - rc.top) or 400
+        end
+    end
+    local function paintAt(w, h)
+        for _ = 1, 2 do
+            measured(Layout.new(A.frame, { left = 0, top = 0, right = w, bottom = h }))
+            A.paintTabs()
+            for _, t in ipairs(ns.bags.targets or {}) do
+                ns.bags.drawInto(t)
+            end
+            for _, r in ipairs(Layout.shownUnder(frames, A.frame)) do
+                local sized = r.scripts and rawget(r, "scripts").OnSizeChanged
+                if sized then
+                    sized(r, r:GetWidth(), r:GetHeight())
+                end
+            end
+        end
+        Frame.GetWidth, Frame.GetHeight = getW, getH
+        return Layout.new(A.frame, { left = 0, top = 0, right = w, bottom = h })
+    end
+    local function topItems()
+        local list = {}
+        for _, b in ipairs(A.secTabs) do
+            list[#list + 1] = b
+        end
+        for _, b in ipairs({
+            A.closeButton,
+            A.settingsButton,
+            A.historyButton,
+            A.gameButton,
+            A.scanButton,
+            A.awaySlot.tag,
+            A.banner.tag,
+            A.banner.text,
+            A.banner.when,
+            A.banner.close,
+        }) do
+            list[#list + 1] = b
+        end
+        return list
+    end
+    local function checkPlace(view, tab)
+        local where = view .. (tab and (" " .. tab) or "")
+        s.open, s.view, s.docked, s.sizes = true, view, false, {}
+        if tab then
+            s.sections[view] = tab
+        end
+        s.sizes[(A.sizeKey(s))] = { w = 1, h = 1 }
+        A.sync()
+        local w, h = A.frame:GetWidth(), A.frame:GetHeight()
+        local minW, minH = A.minSize()
+        check(w == minW and h == minH, "layout: " .. where .. " | a saved size below the minimum is raised to it")
+        local L = paintAt(w, h)
+        local shown, outside = {}, {}
+        for _, r in ipairs(Layout.shownUnder(frames, A.frame)) do
+            shown[r] = true
+            local rc = L.rect(r)
+            if rc and (rc.left < -0.5 or rc.right > w + 0.5 or rc.top < -0.5 or rc.bottom > h + 0.5) then
+                outside[#outside + 1] = nameOf(r)
+            end
+        end
+        check(
+            #outside == 0,
+            "layout: " .. where .. " | at its minimum size nothing reaches past the panel: " .. (outside[1] or "")
+        )
+        local top, hits = topItems(), {}
+        for i = 1, #top do
+            for j = i + 1, #top do
+                local ra = shown[top[i]] and L.rect(top[i])
+                local rb = shown[top[j]] and L.rect(top[j])
+                if ra and rb and Layout.overlap(ra, rb) then
+                    hits[#hits + 1] = nameOf(top[i]) .. " / " .. nameOf(top[j])
+                end
+            end
+        end
+        check(#hits == 0, "layout: " .. where .. " | nothing in the top row or banner overlaps: " .. (hits[1] or ""))
+    end
+    Frame.GetStringWidth = Layout.textWidth
+    for _, v in ipairs(A.VIEWS) do
+        for _, t in ipairs(v.sections or { false }) do
+            checkPlace(v.key, t or nil)
+        end
+    end
+    Frame.GetStringWidth = getSW
+    check(rawget(A.frame, "clips") == true, "layout: the Activity panel clips what it holds to its own edges")
+    local bounds = rawget(A.frame, "bounds")
+    local minW, minH = A.minSize()
+    check(
+        bounds and bounds[1] == minW and bounds[2] == minH,
+        "layout: the resize grip stops at the place's minimum size"
+    )
+    local dd
+    for _, f in ipairs(frames) do
+        if rawget(f, "menu") and rawget(f, "choices") then
+            dd = f
+        end
+    end
+    check(
+        dd and rawget(dd.menu, "parent") == UIParent,
+        "layout: dropdown menus open outside the panel so its clipping never cuts them"
+    )
+    s.open, s.view, s.docked, s.sizes = keep[1], keep[2], keep[3], keep[4]
+    s.sections.auction, s.sections.mail, s.sections.vendor = keep[5], keep[6], keep[7]
+    A.sync()
+end
+do
+    local A, H = ns.activity, ns.Skin.HEADER
+    local s = A.state()
+    local keep = { s.open, s.view, s.sections.auction }
+    local allowed = { [H.ICON] = true, [H.BOX] = true, [H.CLOSE] = true }
+    local invIcon
+    for _, f in ipairs(frames) do
+        if Frame.GetParent(f) == ns.bags.titleTop and rawget(f, "icon") and rawget(f, "label") then
+            invIcon = invIcon or rawget(f, "w")
+        end
+    end
+    check(invIcon == H.ICON, "header: Inventory's header icons use the shared icon size")
+    for _, v in ipairs(A.VIEWS) do
+        s.open, s.view = true, v.key
+        s.sections[v.key] = v.tabs and v.tabs[#v.tabs] or nil
+        A.sync()
+        local odd = {}
+        local controls = { A.closeButton, A.settingsButton, A.historyButton, A.gameButton, A.scanButton, A.awaySlot }
+        for _, b in ipairs(A.secTabs) do
+            controls[#controls + 1] = b
+        end
+        for _, c in ipairs(controls) do
+            if not allowed[rawget(c, "h")] then
+                odd[#odd + 1] = tostring(rawget(c, "h"))
+            end
+            if rawget(c, "iconKey") and rawget(c, "iconKey") ~= "close" and rawget(c, "w") ~= H.ICON then
+                odd[#odd + 1] = c.iconKey .. " is " .. tostring(rawget(c, "w"))
+            end
+        end
+        check(
+            #odd == 0,
+            "header: " .. v.key .. " | every Activity top-row control has a shared header height: " .. (odd[1] or "")
+        )
+        check(
+            rawget(A.closeButton, "w") == rawget(ns.bags.closeButton or A.closeButton, "w")
+                and rawget(A.closeButton, "h") == H.CLOSE,
+            "header: " .. v.key .. " | Close is the same size as Inventory's Close"
+        )
+    end
+    local bc = A.banner.close
+    check(
+        rawget(bc, "label") ~= nil
+            and rawget(bc, "w") == H.CLOSE
+            and bc.tipTitle == "Hide Away Banner"
+            and bc.tipText:find("Away tag", 1, true),
+        "header: the Away banner's close is the shared plain cross, with its own tooltip"
+    )
+    s.open, s.view, s.sections.auction = keep[1], keep[2], keep[3]
+    A.sync()
+end
+do
+    local boxes = {
+        { ns.bags.search, true, "Inventory" },
+        { ns.buy.box, false, "Buy" },
+        { ns.auctions.box or ns.auctions.filter, false, "Auctions" },
+        { ns.auctionHistory.filter, false, "History" },
+    }
+    for _, b in ipairs(boxes) do
+        local box, clears, name = b[1], b[2], b[3]
+        if box then
+            local was = box:GetText()
+            box:SetText("linen")
+            box:GetScript("OnEscapePressed")(box)
+            check(
+                (box:GetText() == "") == clears,
+                "escape: "
+                    .. name
+                    .. (clears and " | Escape clears the search" or " | Escape keeps the text and only drops focus")
+            )
+            box:SetText(was)
+        else
+            check(false, "escape: " .. name .. " | box found")
+        end
+    end
 end
 if os.getenv("GFAS_LIST_SCREENS") then
     print("screens checked: " .. table.concat(SCREEN_RAN, "; "))

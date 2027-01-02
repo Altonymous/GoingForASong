@@ -105,7 +105,8 @@ end
 function Api.drawFoot(bags)
     paintMoney(bags)
     if bags.visit then
-        bags.visit:SetText(bags.offline and ns.visitText(bags.viewing, bags.kind) or "")
+        local inBanner = bags.hosted and not ns.db().awayBannerHide
+        bags.visit:SetText(bags.offline and not inBanner and ns.visitText(bags.viewing, bags.kind) or "")
     end
     if bags.isGuild and ns.drawGuildFoot then
         ns.drawGuildFoot(bags)
@@ -287,9 +288,14 @@ local function paintLock(bags, lock)
 end
 
 local function lockTip(bags, self)
-    GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
-    GameTooltip:AddLine(Win.state(bags).locked and "Window locked" or "Window unlocked")
-    GameTooltip:Show()
+    local locked = Win.state(bags).locked
+    self.tipSide = "above"
+    Skin.tip(
+        self,
+        locked and "Window Locked" or "Window Unlocked",
+        locked and "The window stays where it is. Click to let it move and resize."
+            or "The window can be moved and resized. Click to hold it in place."
+    )
 end
 
 local function lockButton(bags, foot)
@@ -318,41 +324,6 @@ local function lockButton(bags, foot)
     end)
     paintLock(bags, lock)
     return lock
-end
-
-local function historyButton(bags, foot)
-    local hist = Skin.button(foot, "History", 64, 22, 12)
-    hist:SetPoint("RIGHT", foot, "RIGHT", -24, 0)
-    hist.on = Skin.tex(hist, "BORDER", "tabOn")
-    hist.on:SetAllPoints()
-    hist.on:Hide()
-    hist.lit = CreateFrame("Frame", nil, hist)
-    hist.lit:SetAllPoints()
-    Skin.border(hist.lit, "accent")
-    hist.lit:Hide()
-    hist:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
-        GameTooltip:AddLine("History", 1, 1, 1)
-        GameTooltip:AddLine(
-            "Shows what you sold, bought, posted and mailed, at every place, in this list. Click again to go back to your items.",
-            0.8,
-            0.8,
-            0.8,
-            true
-        )
-        GameTooltip:Show()
-    end)
-    hist:SetScript("OnLeave", function()
-        GameTooltip:Hide()
-    end)
-    hist:SetScript("OnClick", function()
-        local s = Win.state(bags)
-        s.area = s.area ~= "gfas:history" and "gfas:history" or nil
-        bags.offset = 0
-        bags.update()
-    end)
-    hist:Hide()
-    return hist
 end
 
 local function footButton(bags, foot, a)
@@ -405,7 +376,7 @@ local function inventoryFoot(bags, foot)
         end
     end)
     bags.currency = Skin.fs(foot, 12, "text", "LEFT")
-    bags.currency:SetPoint("LEFT", foot, "LEFT", 10, 0)
+    bags.currency:SetPoint("LEFT", Win.slotBar(bags, foot), "RIGHT", 10, 0)
     bags.footBtns = {}
     for _, a in ipairs(BagLogic.ACTIONS) do
         bags.footBtns[#bags.footBtns + 1] = footButton(bags, foot, a)
@@ -437,11 +408,14 @@ function Win.footBar(bags, f)
     footLine:SetHeight(1)
     local lock = lockButton(bags, foot)
     if bags.hasActs then
-        bags.historyBtn, bags.lockBtn, bags.footFrame = historyButton(bags, foot), lock, foot
+        bags.lockBtn, bags.footFrame = lock, foot
     end
     bags.money = Skin.fs(foot, 13, "text", "RIGHT")
     bags.money:SetPoint("RIGHT", lock, "LEFT", -8, 0)
-    if bags.isBank or bags.isGuild then
+    if bags.isBank then
+        bags.visit = Skin.fs(foot, 12, "dim", "LEFT")
+        bags.visit:SetPoint("LEFT", Win.slotBar(bags, foot), "RIGHT", 10, 0)
+    elseif bags.isGuild then
         bags.visit = Skin.fs(foot, 12, "dim", "LEFT")
         bags.visit:SetPoint("LEFT", foot, "LEFT", 10, 0)
     end

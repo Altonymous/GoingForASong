@@ -109,7 +109,7 @@ local function kindOf(o)
     local t = o.GetObjectType and o:GetObjectType() or "Frame"
     if tabIndex(o) then
         return "button"
-    elseif o == ns.activity.placePick or (rawget(o, "menu") and rawget(o, "choices")) then
+    elseif rawget(o, "menu") and rawget(o, "choices") then
         return "pick"
     elseif rawget(o, "iconKey") then
         return "icon"
@@ -125,8 +125,6 @@ local function actionOf(o, kind)
     local i = tabIndex(o)
     if i then
         return "tab:" .. tostring(o.name)
-    elseif o == ns.activity.placePick then
-        return "place"
     elseif kind == "icon" then
         return ACTION[o.iconKey] or o.iconKey
     end
@@ -348,12 +346,34 @@ local function job()
     return "", "", "no"
 end
 
+local function tabsFields(tabs)
+    if not tabs then
+        return "no", "None", "None", "no", "None"
+    end
+    return yes(tabs:IsShown()),
+        tabs.lit and PLACE[tabs.lit] or "None",
+        tabs.side or "None",
+        yes(tabs.tucked),
+        tabs.on or "None"
+end
+
+local function savedSizes(s)
+    local out = {}
+    for key, v in pairs(s.sizes or {}) do
+        out[#out + 1] = key .. ":" .. tostring(v.w or "-") .. "x" .. tostring(v.h or "-")
+    end
+    table.sort(out)
+    return table.concat(out, ",")
+end
+
 function Readout.screenLine()
     local A = ns.activity
     local s, f = A.state(), A.frame
     local shown = f and f:IsShown() or false
     local j, progress, stop = job()
     local tab = s.sections[s.view] or TAB[s.view] or ""
+    local tabsShown, lit, side, tucked, tabsOn = tabsFields(A.tabs)
+    local minW, minH = A.minSize()
     return Readout.line("screen", {
         { "place", shown and (PLACE[s.view] or "None") or "None" },
         { "tab", tab },
@@ -361,7 +381,15 @@ function Readout.screenLine()
         { "panelShown", yes(shown) },
         { "width", f and math.floor((f:GetWidth() or 0) + 0.5) or 0 },
         { "height", f and math.floor((f:GetHeight() or 0) + 0.5) or 0 },
-        { "activityButtonLit", yes(A.button and A.button.active:IsShown()) },
+        { "minWidth", minW },
+        { "minHeight", minH },
+        { "placeTabsShown", tabsShown },
+        { "placeTabLit", lit },
+        { "placeTabsSide", side },
+        { "placeTabsTucked", tucked },
+        { "placeTabsOn", tabsOn },
+        { "sizeKey", (A.sizeKey(s)) },
+        { "savedSizes", savedSizes(s) },
         { "job", j },
         { "jobProgress", progress },
         { "jobStop", stop },
@@ -399,14 +427,6 @@ local function inventoryExtra(o, fields)
     local t = rawget(o, "glyph") or rawget(o, "icon")
     if type(t) == "table" then
         fields[#fields + 1] = { "texture", textureOf(t) }
-    end
-    if o == ns.activity.button then
-        fields[#fields + 1] = { "lit", yes(o.active:IsShown()) }
-        for _, kv in ipairs(fields) do
-            if kv[1] == "action" then
-                kv[2] = "activity"
-            end
-        end
     end
 end
 

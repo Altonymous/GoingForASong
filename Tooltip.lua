@@ -23,7 +23,7 @@ function Tooltip.coins(n)
     return ns.coinTexture(n) or Logic.plainMoney(n)
 end
 
-local BLANK = "Interface\\AddOns\\GoingForASong\\media\\blank"
+local BLANK = "Interface\\AddOns\\GoingForASong\\Media\\blank"
 local ICON = {
     "Interface\\MoneyFrame\\UI-GoldIcon",
     "Interface\\MoneyFrame\\UI-SilverIcon",

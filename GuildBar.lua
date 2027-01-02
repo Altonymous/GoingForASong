@@ -33,7 +33,7 @@ end
 
 local function infoLine(w)
     if w.offline then
-        return "|cff8898a8Info, Log and Money log are only shown at the guild bank.|r"
+        return "|cff8898a8Info, Log and Money Log are only shown at the guild bank.|r"
     end
     local t = w.tab or 1
     local body = numTabs() > 0 and GetGuildBankText and GetGuildBankText(t) or nil
@@ -57,6 +57,9 @@ function ns.paintGuildTop(w)
         or (GetGuildInfo and GetGuildInfo("player"))
         or "Guild"
     w.titleText:SetText((name or "Guild") .. "'s Bank")
+    if w.merged then
+        w.titleText:SetShown(w.viewing ~= nil)
+    end
     ns.restButton(w.tabBtn, w.offline)
     if w.offline then
         w.tabBar:Hide()
@@ -150,6 +153,16 @@ function ns.buildGuildBar(top, search, w)
     )
     place(tabBtn)
     ns.buildSwitch(top, w, "guild", place)
+    w.freeText:SetPoint("RIGHT", right, "LEFT", -10, 0)
+    w.freeText:SetWordWrap(false)
+    function w.emptyNote()
+        if ns.db().guild.area == "gfas:guildinfo" then
+            return false
+        end
+        if not w.offline and not w.viewing and numTabs() == 0 then
+            return "No tabs bought yet", "The guild master buys tabs at the guild bank."
+        end
+    end
     local f = w.frame
     local bar = Skin.slotBar(f)
     bar.slots = {}
@@ -170,7 +183,11 @@ function ns.buildGuildBar(top, search, w)
     end
     bar:SetScript("OnShow", function(self)
         self:ClearAllPoints()
-        self:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", (tabBtn:GetRight() or 0) - (f:GetLeft() or 0), 2)
+        if w.hosted then
+            self:SetPoint("TOPRIGHT", tabBtn, "BOTTOMRIGHT", 0, -6)
+        else
+            self:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", (tabBtn:GetRight() or 0) - (f:GetLeft() or 0), 2)
+        end
         w.paintTabs()
     end)
     bar:Hide()
@@ -195,16 +212,17 @@ local function popup(which)
 end
 
 function ns.buildGuildFoot(foot, w)
-    w.withdrawBtn = textButton(foot, "Withdraw money", function()
+    w.withdrawBtn = textButton(foot, "Withdraw Money", function()
         popup("GUILDBANK_WITHDRAW")
     end)
     w.withdrawBtn:SetPoint("RIGHT", w.money, "LEFT", -10, 0)
-    w.depositMoneyBtn = textButton(foot, "Deposit money", function()
+    w.depositMoneyBtn = textButton(foot, "Deposit Money", function()
         popup("GUILDBANK_DEPOSIT")
     end)
     w.depositMoneyBtn:SetPoint("RIGHT", w.withdrawBtn, "LEFT", -6, 0)
     w.allowText = Skin.fs(foot, 12, "dim", "LEFT")
     w.allowText:SetPoint("LEFT", foot, "LEFT", 10, 0)
+    w.guildFoot = foot
 end
 
 local function itemAllowance(w)

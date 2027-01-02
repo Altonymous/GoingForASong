@@ -33,6 +33,36 @@ function Win.drawRows(bags, list, rows, data, offset)
     return offset
 end
 
+local function headTip(t, c, fs, text)
+    t.headHits = t.headHits or {}
+    local hit = t.headHits[c]
+    if not hit then
+        hit = CreateFrame("Frame", nil, t.head)
+        hit:EnableMouse(true)
+        hit:SetScript("OnEnter", function(self)
+            self.tipSide = "above"
+            Skin.tip(self, self.head, self.tip)
+        end)
+        hit:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
+        t.headHits[c] = hit
+    end
+    hit.head, hit.tip = fs:GetText(), text
+    hit:SetAllPoints(fs)
+end
+
+function Api.columnsNeed(bags, t)
+    local outer = bags.drawTarget
+    bags.drawTarget = t
+    local w = ITEM_H + S.COL_MIN
+    for _, col in ipairs(bags.COLS) do
+        w = w + Win.colShown(bags, col)
+    end
+    bags.drawTarget = outer
+    return w
+end
+
 function Api.drawInto(bags, t)
     local outer = bags.drawTarget
     bags.drawTarget = t
@@ -52,6 +82,10 @@ function Api.drawInto(bags, t)
                 fs:SetPoint("LEFT", t.head, "LEFT", x, 0)
                 fs:SetWidth(math.max(1, w - 8))
                 fs:SetText(w > 0 and (t.labels and t.labels[col[1]] or col[2]) or "")
+                local tip = t.tips and t.tips[col[1]]
+                if tip then
+                    headTip(t, c, fs, tip)
+                end
             end
         end
     end)
@@ -62,7 +96,7 @@ function Api.drawInto(bags, t)
     if t.empty then
         t.empty:SetShown(#(t.data or {}) == 0)
         if t.emptyText then
-            t.empty:SetText(t.emptyText())
+            t.empty.Set(t.emptyText())
         end
     end
 end
@@ -90,7 +124,19 @@ function Api.drawList(bags)
     local data = bags.data or {}
     bags.rows = bags.rows or {}
     bags.offset = Win.drawRows(bags, bags.list, bags.rows, data, bags.offset)
-    bags.empty:SetShown(#data == 0)
+    local note, line = nil, nil
+    if bags.emptyNote then
+        note, line = bags.emptyNote()
+    end
+    if note then
+        bags.empty.Set(note, line)
+    elseif note == nil then
+        bags.empty.Set("Nothing to show", "Nothing in this view matches. Pick All Items or clear the search.")
+    end
+    bags.empty:SetShown(#data == 0 and note ~= false)
+    if bags.isGuild then
+        bags.head:SetShown(#data > 0)
+    end
     for _, t in ipairs(bags.targets or {}) do
         if t.data and t.list:IsVisible() then
             bags.drawInto(t)

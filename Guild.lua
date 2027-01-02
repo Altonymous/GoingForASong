@@ -169,7 +169,7 @@ function ns.guildViews()
         { key = "gfas:guildlog", name = "Log", icon = "Interface\\Icons\\INV_Scroll_03", items = {}, noCount = true },
         {
             key = "gfas:moneylog",
-            name = "Money log",
+            name = "Money Log",
             icon = "Interface\\Icons\\INV_Misc_Coin_02",
             items = {},
             noCount = true,

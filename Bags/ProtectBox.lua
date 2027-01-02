@@ -23,21 +23,20 @@ function Win.liftBox(bags)
             f.onPick(where)
         end
     end
-    f.here = Skin.button(box, "On this character", 150, 22)
+    f.here = Skin.button(box, "On This Character", 150, 22)
     f.here:SetPoint("TOPLEFT", 10, -8)
     f.here:SetScript("OnClick", function()
         choose("here")
     end)
-    f.everywhere = Skin.button(box, "On all characters", 150, 22)
+    f.everywhere = Skin.button(box, "On All Characters", 150, 22)
     f.everywhere:SetPoint("TOPLEFT", f.here, "BOTTOMLEFT", 0, -6)
     f.everywhere:SetScript("OnClick", function()
         choose("all")
     end)
-    f.cancel = Skin.button(f, "Cancel", 60, 22)
-    f.cancel:SetPoint("BOTTOMRIGHT", -10, 10)
-    f.cancel:SetScript("OnClick", function()
+    f.cancel = Skin.closeButton(f, function()
         f:Hide()
     end)
+    f.cancel:SetPoint("TOPRIGHT", -4, -4)
     f:Hide()
     bags.liftBox = f
     return f
@@ -148,7 +147,7 @@ end
 
 local function paintChoices(f)
     local some = f.where == "some"
-    f.whoBtn:SetAlpha(some and 1 or 0.4)
+    f.whoBtn:SetAlpha(some and 1 or 0.45)
     f.whoBtn:EnableMouse(some)
     local names = chosenNames(f)
     f.whoBtn.text:SetText(some and #names > 0 and (#names == 1 and names[1] or (#names .. " chosen")) or "Choose...")

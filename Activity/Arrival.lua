@@ -11,22 +11,21 @@ function Activity.sync()
         ns.bags.applyLayout()
     end
     if not on then
-        if Activity.button then
-            Activity.button:Hide()
+        if Activity.tabs then
+            Activity.tabs:Hide()
         end
         if Activity.frame then
             Activity.frame:Hide()
         end
         return
     end
-    Activity.buildButton()
+    Activity.buildTabs()
     Activity.build()
     adoptWindows()
     seatAll()
     local s = Activity.state()
-    Activity.placeButton()
     local open = s.open and not visitHidden()
-    Activity.button.active:SetShown(open and true or false)
+    Activity.tabs:Show()
     if open then
         Activity.apply()
         Activity.frame:Show()
@@ -34,6 +33,9 @@ function Activity.sync()
     else
         Activity.frame:Hide()
     end
+    Activity.placeTabs()
+    Activity.paintPlaceTabs(open)
+    Activity.applyGame("vendor")
 end
 
 local function arrive(was, here)
