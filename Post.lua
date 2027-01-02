@@ -148,7 +148,6 @@ function ns.postRefresh()
     local on = ns.where() == "auction" and e and B and B.frame and B.frame:IsShown() and not B.offline
     panel:SetShown(on and true or false)
     if not on then return end
-    panel:SetHeight(B.frame:GetHeight())
     panel.icon:SetTexture(e.icon)
     local hex = e.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[e.quality] and ITEM_QUALITY_COLORS[e.quality].hex or "|cffffffff"
     panel.name:SetText(hex .. (e.name or "?") .. "|r")
@@ -269,7 +268,6 @@ local function build()
     panel = p
     ns.postPanel = p
     p:SetWidth(W)
-    p:SetPoint("TOPLEFT", B.frame, "TOPRIGHT", 4, 0)
     p:EnableMouse(true)
     p.bg = Skin.tex(p, "BACKGROUND", "bg")
     p.bg:SetAllPoints()

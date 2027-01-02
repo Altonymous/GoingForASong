@@ -257,36 +257,19 @@ local function currentKey()
     return keyOf(view.key, view.sections and (s.sections[view.key] or view.sections[1]))
 end
 
-local function seat(h, on)
-    if (h.seated and true or false) == on then return end
+local function seat(h)
+    if h.seated then return end
+    h.seated = true
+    local pane = paneFor(h.key)
+    if h.win then return h.win.hostIn(pane) end
     local f = h.frame
-    if on then
-        local pane = paneFor(h.key)
-        if h.win then
-            h.win.hostIn(pane)
-            h.seated = true
-            return
-        end
-        if not h.saved then
-            local points = {}
-            for i = 1, f:GetNumPoints() do points[i] = { f:GetPoint(i) } end
-            h.saved = { parent = f:GetParent(), points = points }
-        end
-        f:SetParent(pane)
-        f:ClearAllPoints()
-        -- beside a list, the panel sits at the tab's right edge, where the list leaves it room
-        local edge = LISTS[h.key] and "RIGHT" or "LEFT"
-        local x = edge == "RIGHT" and -8 or 8
-        f:SetPoint("TOP" .. edge, pane, "TOP" .. edge, x, -8)
-        f:SetPoint("BOTTOM" .. edge, pane, "BOTTOM" .. edge, x, 8)
-    elseif h.win then
-        h.win.hostIn(nil)
-    else
-        f:SetParent(h.saved.parent)
-        f:ClearAllPoints()
-        for _, a in ipairs(h.saved.points) do f:SetPoint(unpack(a)) end
-    end
-    h.seated = on
+    f:SetParent(pane)
+    f:ClearAllPoints()
+    -- beside a list, the panel sits at the tab's right edge, where the list leaves it room
+    local edge = LISTS[h.key] and "RIGHT" or "LEFT"
+    local x = edge == "RIGHT" and -8 or 8
+    f:SetPoint("TOP" .. edge, pane, "TOP" .. edge, x, -8)
+    f:SetPoint("BOTTOM" .. edge, pane, "BOTTOM" .. edge, x, 8)
 end
 
 local function anyShown()
@@ -327,7 +310,7 @@ function Activity.adopt(frame, view, section, win)
             shownChanged(h)
         end
     end
-    if Activity.frame then seat(h, true) end
+    if Activity.frame then seat(h) end
 end
 
 local function adoptWindows()
@@ -340,11 +323,11 @@ local function adoptWindows()
     end
 end
 
-local function seatAll(on)
-    for _, h in pairs(hosts) do seat(h, on) end
+local function seatAll()
+    for _, h in pairs(hosts) do seat(h) end
 end
 
--- away, the bank and guild bank tabs open the window as last seen, as today's top bar buttons did
+-- away, the bank and guild bank tabs open the window as last seen
 local function openAway(key)
     if key == "bank" and ns.bank.frame and not ns.bank.frame:IsShown() and ns.where() ~= "bank" then
         ns.bank.toggle()
@@ -671,7 +654,6 @@ function Activity.sync()
         ns.bags.applyLayout(Activity.GUTTER)
     end
     if not on then
-        seatAll(false)
         if Activity.button then Activity.button:Hide() end
         if Activity.frame then Activity.frame:Hide() end
         return
@@ -679,7 +661,7 @@ function Activity.sync()
     Activity.buildButton()
     Activity.build()
     adoptWindows()
-    seatAll(true)
+    seatAll()
     local s = Activity.state()
     Activity.button:Show()
     Activity.button.active:SetShown(s.open and true or false)

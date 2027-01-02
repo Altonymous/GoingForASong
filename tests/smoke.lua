@@ -2291,8 +2291,6 @@ do
     local K = ns.bank
     check(K.frame and K.frame:IsShown(), "the bank opens its own window")
     check(ns.bags.frame:IsShown(), "and the bags with it")
-    ns.bags.bankBtn:GetScript("OnClick")(ns.bags.bankBtn)
-    check(K.frame:IsShown(), "the Bank icon leaves an open bank alone")
     local items = 0
     for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
     check(items == 2, "listing the bank's items")
@@ -2402,7 +2400,7 @@ do
         GetCurrentCharacter = function() return "Me-Realm" end,
     } }
     ns.setBagsShown(true)
-    ns.bags.bankBtn:GetScript("OnClick")(ns.bags.bankBtn)
+    ns.bank.toggle()
     check(K.frame:IsShown() and K.offline, "away from the banker it opens the bank as Syndicator last saw it")
     items = 0
     for _, r in ipairs(K.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
@@ -2418,8 +2416,8 @@ do
     check(not (K.dropWin and K.dropWin:IsShown()), "and no bank Drop here")
     GetCursorInfo = function() return nil end
     ns.updateDrop()
-    ns.bags.bankBtn:GetScript("OnClick")(ns.bags.bankBtn)
-    check(not K.frame:IsShown(), "the Bank icon closes it again")
+    ns.bank.toggle()
+    check(not K.frame:IsShown(), "a second toggle closes it again")
     ns.setBagsShown(false)
     _G.Syndicator = nil
 end
@@ -2554,10 +2552,10 @@ do
     } }
     ns.noteVisit("guild")
     ns.setBagsShown(true)
-    ns.bags.guildBtn:GetScript("OnClick")(ns.bags.guildBtn)
+    ns.guild.toggle()
     items = 0
     for _, r in ipairs(G.rows or {}) do if r:IsShown() and r.rec and r.rec.kind == "item" then items = items + 1 end end
-    check(G.frame:IsShown() and G.offline and items == 2, "away from the guild bank, its Guild Bank icon shows it as Syndicator last saw it")
+    check(G.frame:IsShown() and G.offline and items == 2, "away from the guild bank, it shows as Syndicator last saw it")
     check(G.visit:GetText():find("^Last visit: %a+ %d+, %d+:%d+$") and rawget(G.tabBtn, "alpha") == 0.35, "the footer says when you last visited, with Tabs greyed")
     check(G.money:GetText():find("Guild:", 1, true) and rawget(G.depositMoneyBtn, "alpha") == 0.35, "the saved gold shows, money buttons greyed")
     local others = ns.otherCharacters("guild")
@@ -3596,8 +3594,7 @@ do
     for _, b in ipairs(B.sideButtons or {}) do if b:IsShown() then rowNames[b.name] = true end end
     check(not rowNames["All Items"] and not rowNames["Recent Items"] and not rowNames["Auto-Sell"] and not rowNames["History"] and rowNames["Categories"],
         "its views and the old pinned areas leave the rows; Categories follow")
-    check(not B.bankBtn:IsShown() and not B.guildBtn:IsShown() and B.historyBtn:IsShown(),
-        "the top bar loses Bank and Guild Bank, and the footer gains History")
+    check(B.historyBtn:IsShown(), "the footer has History")
     for _, it in ipairs(B.viewPick.items) do if it.text.text == "Cheapest" then it.scripts.OnClick(it) end end
     local mr = B.makeRoomPanel
     check(B.state().area == "gfas:cheapest" and mr and mr:IsShown() and mr.title.text == "Cheapest" and mr.parent == B.frame,

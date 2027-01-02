@@ -457,7 +457,6 @@ local function opened()
     guild.setShown(true)
     queryAll()
     ns.noteVisit("guild")
-    if ns.bags.paintGuild then ns.bags.paintGuild() end
 end
 
 function closed()
@@ -470,7 +469,6 @@ function closed()
     closing = false
     if guild.openedBags then ns.setBagsShown(false) end
     guild.openedBags = nil
-    if ns.bags.paintGuild then ns.bags.paintGuild() end
 end
 
 function ns.debugGuild()

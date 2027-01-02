@@ -138,10 +138,9 @@ if hasActs then COLS[#COLS + 1] = { "actions", "Actions", ACT_W } end
 if hasActs then COLS[#COLS + 1] = { "unqueue", "", 150, true } end
 
 local function db() return ns.db() end
--- the new design's Inventory, behind the same switch as the Activity panel
 local sideArea
 local VIEW_LIST = { [false] = true, ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:cheapest"] = true }
--- until the places move into the Activity panel, each place's area stays in the sidebar while you are there
+-- a place's list lives in its Activity tab, so Inventory never shows one
 local PLACE_AREA = { ["gfas:auction"] = "auction", ["gfas:vendor"] = "vendor", ["gfas:inbox"] = "mail", ["gfas:mail"] = "mail" }
 
 local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:cheapest"] = true, ["gfas:autosell"] = true, ["gfas:scan"] = true, ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:history"] = true, ["gfas:mail"] = true, ["gfas:inbox"] = true,
@@ -1681,8 +1680,6 @@ function bags.drawSide()
     -- with the View pick list, its four views leave the rows; the rail keeps them as icons
     function sideArea(key)
         if not hasActs then return true end
-        -- the places are the Activity panel's now, so Inventory stays the bag list there
-        if PLACE_AREA[key] then return false end
         return not picker and VIEW_LIST[key or false] or false
     end
     local items = {}
@@ -1860,7 +1857,7 @@ end
 local HISTORY_HEAD = { name = "Item", count = "Count", vendor = "How", ah = "When", profit = "Gold", actions = "" }
 
 -- the guild bank's logs share History's columns
-local LOG_VIEWS = { ["gfas:history"] = true, ["gfas:guildlog"] = true, ["gfas:moneylog"] = true, ["gfas:inbox"] = true }
+local LOG_VIEWS = { ["gfas:history"] = true, ["gfas:guildlog"] = true, ["gfas:moneylog"] = true }
 local function inHistory() return LOG_VIEWS[state().area] or false end
 
 local function historyGroupOf(mode)
@@ -2093,33 +2090,6 @@ function bags.drawList()
 end
 
 local function netAH(ahUnit) return Logic.netAH(ahUnit, db().opts) end
-
-function bags.paintStrip()
-    local strip, head = bags.strip, bags.head
-    if not strip then return end
-    local on = state().area == "gfas:auction"
-    strip:SetShown(on)
-    local list = bags.list
-    list:ClearAllPoints()
-    list:SetPoint("TOPLEFT", on and strip or head, "BOTTOMLEFT")
-    list:SetPoint("BOTTOMRIGHT", list:GetParent(), "BOTTOMRIGHT")
-    if not on then return end
-    local open = not state().collapsed["gfas:sec:queued"]
-    if strip.arrow then turnArrow(strip.arrow, open) end
-    strip.title:SetText((strip.arrow and "" or (open and "- " or "+ ")) .. "Queued for Auction")
-    local queue, posted = bags.postQueue or {}, bags.posted or 0
-    local at
-    for i, e in ipairs(queue) do if e == bags.postNextE then at = i end end
-    if ns.where() ~= "auction" then
-        strip.sub:SetText(#queue > 0 and (#queue .. " queued: open the auction house to post") or "nothing queued: click Auction on an item to add it")
-    elseif bags.postNextE and not at then
-        strip.sub:SetText("posting an unqueued item, then " .. (posted + 1) .. " of " .. (posted + #queue))
-    elseif #queue == 0 then
-        strip.sub:SetText(posted > 0 and ("all " .. posted .. " posted") or "nothing queued: click Auction on an item to add it")
-    else
-        strip.sub:SetText((posted + (at or 1)) .. " of " .. (posted + #queue))
-    end
-end
 
 -- Skip leaves the item queued and moves posting on to the next one.
 function bags.skipNext()
@@ -2372,7 +2342,7 @@ end
 
 local function auctionDefs()
     return {
-        { key = "gfas:sec:queued", name = "Queued for Auction", strip = true, has = function(e)
+        { key = "gfas:sec:queued", name = "Queued for Auction", has = function(e)
             local c = actionContext(e)
             -- a protected item joins only with a pass the gamer said yes to
             if c.protected and c.override ~= "auction" then return false end
@@ -2520,7 +2490,6 @@ local function buybackPanel()
     if bags.buybackPanel then return bags.buybackPanel end
     local p = CreateFrame("Frame", "GoingForASongBuybackPanel", bags.frame)
     p:SetWidth(260)
-    p:SetPoint("TOPLEFT", bags.frame, "TOPRIGHT", 4, 0)
     p:EnableMouse(true)
     local bg = Skin.tex(p, "BACKGROUND", "bg")
     bg:SetAllPoints()
@@ -2588,7 +2557,6 @@ function bags.paintBuyback()
         return
     end
     local p = buybackPanel()
-    p:SetHeight(bags.frame:GetHeight())
     local list = ns.readBuyback()
     p.count:SetText(#list == 1 and "1 item" or (#list .. " items"))
     -- the game adds each sale at the end, so the newest is drawn first
@@ -2885,15 +2853,10 @@ function bags.update()
         end
         matches = function(e) return (not search or search(e)) and bags.footSet[e.link or e.itemID] end
     end
-    -- The queue is worked through in the Auction view's order, filter and all; from any other view the post panel
-    -- keeps going through the whole queue.
-    local auctionData
+    -- the post panel works through the whole queue in the Sell list's order
     if hasActs and BagLogic.find(bags.tree, "gfas:auction") then
-        local inAuction = s.area == "gfas:auction"
-        local order
         local auctionPool = BagLogic.inArea(allEntries, bags.tree, "gfas:auction")
-        auctionData, order = BagLogic.sections(auctionPool, bags.tree,
-            inAuction and s.selected or nil, inAuction and matches or nil,
+        local _, order = BagLogic.sections(auctionPool, bags.tree, nil, nil,
             { hideEmpty = true, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending }, auctionDefs())
         bags.skipped = bags.skipped or {}
         bags.postQueue = order["gfas:sec:queued"]
@@ -2903,30 +2866,14 @@ function bags.update()
         bags.postQueue, bags.postNextE = {}, nil
     end
     if hasActs and ns.watchNext then ns.watchNext(ns.where() == "auction" and bags.postNextE or nil) end
-    if s.area == "gfas:inbox" then
-        bags.data = ns.inboxRows(query)
-    elseif s.area == "gfas:history" and hasActs then
+    if s.area == "gfas:history" then
         bags.data = bags.eventHistory(nil, query)
     elseif LOG_VIEWS[s.area] then
-        local d = db()
         bags.data = {}
-        local log = s.area == "gfas:history" and BagLogic.history(d.sold, ns.mailHistory(), ns.auctionLog(), ns.me, d.known,
-            d.opts.auctionProfit, ns.vendorPriceFor)
-            or ns.guildLog(s.area)
-        for _, rec in ipairs(log) do
-            -- how it left is searched too, so a name finds what was mailed to them
+        for _, rec in ipairs(ns.guildLog(s.area)) do
             if query == "" or Logic.matches(query, rec.name or "", rec.how or "") then bags.data[#bags.data + 1] = rec end
         end
         BagLogic.sortHistory(bags.data, s.histSort, s.histDesc)
-        if s.area == "gfas:history" then
-            bags.data = BagLogic.historyGroups(bags.data, s.histGroup or "day", s.collapsed, historyGroupOf(s.histGroup or "day"))
-        end
-    elseif s.area == "gfas:auction" then
-        bags.data = auctionData
-    elseif s.area == "gfas:vendor" then
-        bags.data = vendorData(entries, s.selected, matches)
-    elseif s.area == "gfas:mail" then
-        bags.data = mailData(entries, s.selected, matches)
     else
         bags.data = BagLogic.rows(entries, bags.tree, s.selected, matches,
             { hideEmpty = (act or s.area) and true or db().opts.bagsHideEmpty, collapsed = s.collapsed, openStacks = bags.openStacks, sortKey = s.sortKey, descending = s.descending })
@@ -2940,7 +2887,6 @@ function bags.update()
             end
         end
     end
-    bags.paintStrip()
     if isGuild then
         if ns.paintGuildTop then ns.paintGuildTop(bags) end
     elseif isBank then
@@ -3268,43 +3214,11 @@ function bags.build()
         main:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1 - w, FOOT_H + 1)
     end
     -- Queued for Auction stays under the column headers while the list scrolls under it
-    local strip = CreateFrame("Button", nil, main)
-    strip:SetHeight(GROUP_H)
-    strip.bg = Skin.tex(strip, "BACKGROUND", "header")
-    strip.bg:SetAllPoints()
-    strip.rule = strip:CreateTexture(nil, "BORDER")
-    strip.rule:SetColorTexture(0.54, 0.48, 0.1, 1)
-    strip.rule:SetPoint("BOTTOMLEFT")
-    strip.rule:SetPoint("BOTTOMRIGHT")
-    strip.rule:SetHeight(1)
-    strip.arrow = false
-    if euiArrow() then
-        strip.arrow = strip:CreateTexture(nil, "OVERLAY")
-        strip.arrow:SetSize(12, 12)
-        strip.arrow:SetTexture(EUI_ARROW)
-        strip.arrow:SetAlpha(0.6)
-        strip.arrow:SetPoint("LEFT", strip, "LEFT", 12, 0)
-    end
-    strip.title = Skin.fs(strip, 14, "accent", "LEFT")
-    strip.title:SetPoint("LEFT", strip, "LEFT", strip.arrow and 28 or 10, 0)
-    strip.sub = Skin.fs(strip, 12, "dim", "LEFT")
-    strip.sub:SetPoint("LEFT", strip.title, "RIGHT", 10, 0)
-    strip:SetScript("OnClick", function()
-        local c = state().collapsed
-        c["gfas:sec:queued"] = not c["gfas:sec:queued"] or nil
-        bags.update()
-    end)
-    strip:SetScript("OnMouseWheel", function(_, delta) bags.scroll(-delta) end)
-    strip:Hide()
-    bags.strip = strip
-
     local head = CreateFrame("Frame", nil, main)
     head:SetPoint("TOPLEFT")
     head:SetPoint("TOPRIGHT")
     head:SetHeight(HEAD_H)
     bags.head = head
-    strip:SetPoint("TOPLEFT", head, "BOTTOMLEFT")
-    strip:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT")
     local headBg = Skin.tex(head, "BACKGROUND", "header")
     headBg:SetAllPoints()
     bags.headButtons = {}
@@ -3700,7 +3614,6 @@ function bags.applyLayout(gutter)
         end
     end
     if PLACE_AREA[s.area or ""] then s.area, s.areaBefore = s.areaBefore or nil, nil end
-    if bags.topBarNewDesign then bags.topBarNewDesign(true) end
     if bags.historyBtn then
         bags.historyBtn:Show()
         bags.lockBtn:ClearAllPoints()

@@ -12,8 +12,6 @@ local function panel()
     local bags = ns.bags
     local p = CreateFrame("Frame", "GoingForASongMailPanel", bags.frame)
     p:SetWidth(W)
-    p:SetPoint("TOPLEFT", bags.frame, "TOPRIGHT", 4, 0)
-    p:SetPoint("BOTTOMLEFT", bags.frame, "BOTTOMRIGHT", 4, 0)
     p:EnableMouse(true)
     local bg = Skin.tex(p, "BACKGROUND", "bg")
     bg:SetAllPoints()

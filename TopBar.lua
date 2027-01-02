@@ -338,61 +338,7 @@ function ns.buildTopBar(top, search)
 
     ns.buildSwitch(top, bags, "bags", place)
 
-    local beforeGuild = right
-    -- achievement_guildperk_bountifulbags, by file ID
-    local guildBtn = iconButton(top, 413571, "Guild Bank", function()
-        if not ns.guildOpen and IsInGuild and IsInGuild() then ns.guild.toggle() end
-    end, function()
-        if not (IsInGuild and IsInGuild()) then return "You are not in a guild." end
-        return ns.guildOpen and "Your guild bank is open." or "Shows what your guild bank held at your last visit."
-    end)
-    local function paintGuild()
-        local off = ns.guildOpen or not (IsInGuild and IsInGuild())
-        guildBtn.icon:SetDesaturated(off and true or false)
-        guildBtn.icon:SetAlpha(off and 0.35 or 0.9)
-    end
-    guildBtn:HookScript("OnEnter", paintGuild)
-    guildBtn:HookScript("OnLeave", paintGuild)
-    for _, ev in ipairs({ "PLAYER_GUILD_UPDATE", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
-        "GUILDBANKFRAME_OPENED", "GUILDBANKFRAME_CLOSED" }) do
-        guildBtn:RegisterEvent(ev)
-    end
-    -- the guild bank's own handler sets ns.guildOpen on the same events, so the paint waits a frame for it
-    guildBtn:SetScript("OnEvent", function() C_Timer.After(0, paintGuild) end)
-    paintGuild()
-    bags.guildBtn, bags.paintGuild = guildBtn, paintGuild
-    place(guildBtn)
-
-    -- achievement_guildperk_mobilebanking, by file ID like the Bank action
-    -- At the banker the bank window is the visit itself: closing it would end it, so the icon rests.
-    local bankBtn = iconButton(top, 413587, "Bank", function() if not (ns.where() == "bank") then ns.bank.toggle() end end,
-        function()
-            return (ns.where() == "bank") and "Your bank is open." or "Shows what your bank held at your last visit."
-        end)
-    local function paintBank(open)
-        bankBtn.icon:SetDesaturated(open)
-        if open then bankBtn.icon:SetAlpha(0.35) end
-    end
-    bankBtn:HookScript("OnEnter", function() paintBank((ns.where() == "bank") and true or false) end)
-    bankBtn:HookScript("OnLeave", function() paintBank((ns.where() == "bank") and true or false) end)
-    bankBtn:RegisterEvent("BANKFRAME_OPENED")
-    bankBtn:RegisterEvent("BANKFRAME_CLOSED")
-    bankBtn:SetScript("OnEvent", function(self, event)
-        local open = event == "BANKFRAME_OPENED"
-        paintBank(open)
-        if not open then self.icon:SetAlpha(0.9) end
-    end)
-    paintBank((ns.where() == "bank") and true or false)
-    bags.bankBtn = bankBtn
-    place(bankBtn)
     bags.hearthDivider = divider()
-    -- the new design reaches the bank and guild bank through the Activity panel, so their buttons leave the bar
-    function bags.topBarNewDesign(on)
-        guildBtn:SetShown(not on)
-        bankBtn:SetShown(not on)
-        bags.hearthDivider:ClearAllPoints()
-        bags.hearthDivider:SetPoint("RIGHT", on and beforeGuild or bankBtn, "LEFT", -10, 0)
-    end
 
     local spot = CreateFrame("Frame", nil, top)
     spot:SetSize(ICON, ICON)

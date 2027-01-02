@@ -390,19 +390,19 @@ do
     local e3 = { itemID = 3, name = "Three", category = "a" }
     local queued = { [1] = true, [2] = true }
     local defs = {
-        { key = "q", name = "Queued", strip = true, has = function(e) return queued[e.itemID] end },
+        { key = "q", name = "Queued", has = function(e) return queued[e.itemID] end },
         { key = "r", name = "Recommended", has = function(e) return e.itemID ~= 2 end },
         { key = "o", name = "Other", has = function() return true end },
     }
     local rows, order = B.sections({ e1, e2, e3 }, tree, nil, nil, { hideEmpty = true, collapsed = {} }, defs)
     local seq = {}
     for _, r in ipairs(rows) do seq[#seq + 1] = r.kind == "item" and r.e.name or (r.node.key .. r.depth) end
-    eq(table.concat(seq, ","), "a0,One,b0,Two,r0,a1,Three", "queued rows sit under the strip; a section header carries its categories")
+    eq(table.concat(seq, ","), "q0,a1,One,b1,Two,r0,a1,Three", "each section has a header that carries its categories")
     eq(#order.q .. #order.r .. #order.o, "210", "each item in its first section only; an empty section has no header")
     rows = B.sections({ e1, e2, e3 }, tree, nil, nil, { hideEmpty = true, collapsed = { q = true, r = true } }, defs)
     seq = {}
     for _, r in ipairs(rows) do seq[#seq + 1] = r.kind == "item" and r.e.name or r.node.key end
-    eq(table.concat(seq, ","), "r", "a folded section keeps only its header")
+    eq(table.concat(seq, ","), "q,r", "a folded section keeps only its header")
     local skipped = {}
     eq(B.postNext(order.q, skipped).name, "One", "posting starts at the top of the queue")
     skipped[1] = true

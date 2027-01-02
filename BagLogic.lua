@@ -509,13 +509,13 @@ function BagLogic.sections(entries, tree, selected, matches, opts, defs)
         end
         order[def.key] = items
         local folded = opts.collapsed and opts.collapsed[def.key]
-        if not def.strip and #items > 0 then
+        if #items > 0 then
             out[#out + 1] = { kind = "parent", node = { key = def.key, name = def.name, children = {} }, count = #items, depth = 0, section = true }
         end
-        if not folded and (def.strip or #items > 0) then
+        if not folded and #items > 0 then
             for _, r in ipairs(inner) do
                 r.inSection = def.key
-                r.depth = (r.depth or 0) + (def.strip and 0 or 1)
+                r.depth = (r.depth or 0) + 1
                 out[#out + 1] = r
             end
         end
