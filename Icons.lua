@@ -115,27 +115,27 @@ Icons.LIST = {
         "Hides this banner at every place. The Away tag by the place list still shows. Bring it back in Settings, Bank.",
     },
     openBank = {
-        "Interface\\Minimap\\Tracking\\Banker",
+        "Interface\\AddOns\\GoingForASong\\Media\\Places\\bank.png",
         "Bank",
         "Opens the Activity window on your bank, as it is now or as last seen.",
     },
     openGuildBank = {
-        I .. "INV_Shirt_GuildTabard_01",
+        "Interface\\AddOns\\GoingForASong\\Media\\Places\\guild_a.png",
         "Guild Bank",
         "Opens the Activity window on your guild bank, as it is now or as last seen.",
     },
     openMailbox = {
-        I .. "INV_Letter_01",
+        "Interface\\AddOns\\GoingForASong\\Media\\Places\\mail.png",
         "Mailbox",
         "Opens the Activity window on your mail: what is waiting and what is queued to send.",
     },
     openAuctionHouse = {
-        I .. "INV_Hammer_15",
+        "Interface\\AddOns\\GoingForASong\\Media\\Places\\auction.png",
         "Auction House",
         "Opens the Activity window on the auction house: buying, selling and your auctions.",
     },
     openVendor = {
-        "Interface\\Minimap\\Tracking\\Food",
+        "Interface\\AddOns\\GoingForASong\\Media\\Places\\vendor.png",
         "Vendor",
         "Opens the Activity window on vendors: pinned items and buyback.",
     },

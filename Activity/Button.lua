@@ -7,13 +7,14 @@ local Icons = ns.Icons
 local TOP_H = Shared.TOP_H
 
 local TABS = {
+    { "auction", "openAuctionHouse" },
+    { "mail", "openMailbox" },
+    { "vendor", "openVendor" },
     { "bank", "openBank" },
     { "guild", "openGuildBank" },
-    { "mail", "openMailbox" },
-    { "auction", "openAuctionHouse" },
-    { "vendor", "openVendor" },
 }
-local GAP = 4
+local TAB, GAP, EDGE_GAP = 48, 4, 6
+local HORDE_GUILD = "Interface\\AddOns\\GoingForASong\\Media\\Places\\guild_h.png"
 
 function Activity.placeTabs()
     local col, host = Activity.tabs, Shared.inv()
@@ -23,12 +24,37 @@ function Activity.placeTabs()
     col:ClearAllPoints()
     local right, screen = host:GetRight(), UIParent:GetRight()
     local ratio = (host:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
-    local fits = not (right and screen) or (right + Icons.SIZE + 2) * ratio <= screen + 1
+    local fits = not (right and screen) or (right + EDGE_GAP + TAB) * ratio <= screen + 1
     if fits then
-        col:SetPoint("TOPLEFT", host, "TOPRIGHT", 1, -(TOP_H + 4))
+        col:SetPoint("TOPLEFT", host, "TOPRIGHT", EDGE_GAP, -(TOP_H + 4))
     else
-        col:SetPoint("TOPRIGHT", host, "TOPRIGHT", -4, -(TOP_H + 4))
+        col:SetPoint("TOPRIGHT", host, "TOPRIGHT", -EDGE_GAP, -(TOP_H + 4))
     end
+end
+
+local function tabArt(key)
+    if key == "openGuildBank" and UnitFactionGroup and UnitFactionGroup("player") == "Horde" then
+        return HORDE_GUILD
+    end
+    return Icons.LIST[key][1]
+end
+
+local function placeTab(col, i, t)
+    local b = CreateFrame("Button", nil, col)
+    b:SetSize(TAB, TAB)
+    b:SetPoint("TOPLEFT", col, "TOPLEFT", 0, -(i - 1) * (TAB + GAP))
+    b.glyph = b:CreateTexture(nil, "ARTWORK")
+    b.glyph:SetAllPoints()
+    b.glyph:SetTexture(tabArt(t[2]))
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.12)
+    Icons.tip(b, t[2])
+    b.place = t[1]
+    b:SetScript("OnClick", function(self)
+        Activity.openFromTab(self.place)
+    end)
+    return b
 end
 
 function Activity.buildTabs()
@@ -37,17 +63,11 @@ function Activity.buildTabs()
         return
     end
     local col = CreateFrame("Frame", "GoingForASongPlaceTabs", host)
-    col:SetSize(Icons.SIZE, #TABS * (Icons.SIZE + GAP) - GAP)
+    col:SetSize(TAB, #TABS * (TAB + GAP) - GAP)
     col:SetFrameLevel((host:GetFrameLevel() or 1) + 10)
     col.buttons = {}
     for i, t in ipairs(TABS) do
-        local b = Icons.button(col, t[2])
-        b.place = t[1]
-        b:SetPoint("TOPLEFT", col, "TOPLEFT", 0, -(i - 1) * (Icons.SIZE + GAP))
-        b:SetScript("OnClick", function(self)
-            Activity.openFromTab(self.place)
-        end)
-        col.buttons[i] = b
+        col.buttons[i] = placeTab(col, i, t)
     end
     col:Hide()
     Activity.tabs = col

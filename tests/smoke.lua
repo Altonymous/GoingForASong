@@ -2017,7 +2017,7 @@ do
         A.applyGame("mail")
         check(rawget(MailFrame, "alpha") == 1 and not A.frame:IsShown(), "and both stay that way for the visit")
         check(A.state().open, "the panel is still open for the next visit")
-        local mailTab = A.tabs.buttons[3]
+        local mailTab = A.tabs.buttons[2]
         check(A.tabs:IsShown() and mailTab.place == "mail", "with the game's window up, the place tabs are back")
         mailTab:GetScript("OnClick")(mailTab)
         check(
@@ -6249,15 +6249,35 @@ do
             and cp.point == "TOPLEFT"
             and cp.rel == f
             and cp.relPoint == "TOPRIGHT"
-            and table.concat(order, ",") == "bank=Bank,guild=Guild Bank,mail=Mailbox,auction=Auction House,vendor=Vendor"
+            and cp.x == 6
+            and table.concat(order, ",") == "auction=Auction House,mail=Mailbox,vendor=Vendor,bank=Bank,guild=Guild Bank"
             and B.gutter == nil,
-        "with the Activity window closed, five place tabs hang on Inventory's right edge: Bank, Guild Bank, Mailbox, Auction House, Vendor"
+        "with the Activity window closed, five place tabs stand just off Inventory's right edge: Auction House, Mailbox, Vendor, Bank, Guild Bank"
     )
+    check(
+        A.tabs.buttons[1]:GetWidth() == 48
+            and rawget(A.tabs.buttons[1].glyph, "texture")
+                == "Interface\\AddOns\\GoingForASong\\Media\\Places\\auction.png",
+        "each place tab is a 48-pixel painted icon"
+    )
+    do
+        local kept, factionWas = A.tabs, _G.UnitFactionGroup
+        A.tabs, _G.UnitFactionGroup = nil, function()
+            return "Horde"
+        end
+        A.buildTabs()
+        check(
+            rawget(A.tabs.buttons[5].glyph, "texture") == "Interface\\AddOns\\GoingForASong\\Media\\Places\\guild_h.png",
+            "a Horde character's Guild Bank tab shows the Horde guild chest"
+        )
+        A.tabs:Hide()
+        A.tabs, _G.UnitFactionGroup = kept, factionWas
+    end
     check(
         not (B.search and (rawget(B.search, "anchors") or {})[1].rel == A.tabs),
         "Inventory's title bar has no Activity button"
     )
-    local bankTab = A.tabs.buttons[1]
+    local bankTab = A.tabs.buttons[4]
     bankTab:GetScript("OnClick")(bankTab)
     local s = A.state()
     check(
@@ -7958,6 +7978,28 @@ do
     end
     toc:close()
     check(#found == 0, "no shipped string says COD; it is Cash on Delivery: " .. table.concat(found, ", "))
+end
+do
+    local missing = {}
+    local toc = assert(io.open("GoingForASong.toc"))
+    for line in toc:lines() do
+        local file = line:gsub("\r", "")
+        if not file:find("^#") and file:find("%.lua$") then
+            local f = assert(io.open(file))
+            for path in f:read("*a"):gmatch('"Interface\\\\AddOns\\\\GoingForASong\\\\([^"]+)"') do
+                local rel = path:gsub("\\\\", "/")
+                local found = io.open(rel) or io.open(rel .. ".tga") or io.open(rel .. ".blp")
+                if found then
+                    found:close()
+                else
+                    missing[#missing + 1] = file .. ": " .. rel
+                end
+            end
+            f:close()
+        end
+    end
+    toc:close()
+    check(#missing == 0, "every texture the addon names is in the addon: " .. table.concat(missing, ", "))
 end
 if os.getenv("GFAS_LIST_SCREENS") then
     print("screens checked: " .. table.concat(SCREEN_RAN, "; "))
