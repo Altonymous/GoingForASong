@@ -462,7 +462,8 @@ EUI_Bags = Frame.new()
 SaibaSelloutDB = { rulesets = { ["RP PvP Horde"] = { mailLog = { { t = 1, from = "Tester" } }, auctionLog = { { t = 1 } } },
     ["PvP Horde"] = { priceHist = {}, priceEach = true }, ["PvP Alliance"] = { priceHist = { [5] = { { t = 1, p = 2 } } }, priceEach = true } },
     friendProfessions = { ["mira bell"] = { at = 1, skills = {} } },
-    ignoreAll = { [901] = true }, ignoreExcept = {}, profiles = { Tester = { ignore = { [902] = { untilT = 1 } } } } }
+    ignoreAll = { [901] = true }, ignoreExcept = {}, profiles = { Tester = { ignore = { [902] = { untilT = 1 } },
+        opts = { newDesign = true }, bags = { area = "gfas:mail", areaBefore = "gfas:recent" } } } }
 fire("ADDON_LOADED", "GoingForASong")
 check(SaibaSelloutDB.friendProfessions.mirabell and SaibaSelloutDB.friendProfessions["mira bell"] == nil
     and SaibaSelloutDB.friendKeys == true, "friends' shared professions are re-keyed once by the mail library's name form")
@@ -477,6 +478,8 @@ check(SaibaSelloutDB.rulesets["PvP Horde"].priceHist == nil and SaibaSelloutDB.r
     "old saved prices are dropped on login: prices live in Going Rate")
 check(SaibaSelloutDB.rulesets["PvE Horde"].priceHist == nil, "a new market starts with no price table")
 check(SaibaSelloutDB.rulesets["RPPvP Horde"].auctionLog == nil, "the old auction log is dropped on load")
+check(ns.db().opts.newDesign == nil and ns.db().bags.area == nil and ns.db().bags.areaBefore == nil,
+    "the old layout's keys go on load, and a place's view is left for the bag list")
 check(#SaibaSelloutDB.rulesets["RPPvP Horde"].mailLog == 1, "the old mail log stays until the mail library has a copy")
 SaibaSelloutDB.rulesets["RPPvP Horde"], SaibaSelloutDB.rulesets["PvP Horde"], SaibaSelloutDB.rulesets["PvP Alliance"] = nil, nil, nil
 check(SaibaSelloutDB and ns.db().opts.grayOn == true, "defaults filled, gray selling on")

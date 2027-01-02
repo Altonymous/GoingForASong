@@ -155,6 +155,16 @@ local function migrate()
         r.priceHist, r.priceEach, r.auctionLog, r.ownedLogs = nil, nil, nil, nil
         if SaibaSelloutDB.mailImported then r.mailLog = nil end
     end
+    -- a place's list lives in its Activity tab now, and the single-window layout and its switch are gone
+    local placeArea = { ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:inbox"] = true, ["gfas:mail"] = true }
+    for _, p in pairs(SaibaSelloutDB.profiles or {}) do
+        if p.opts then p.opts.newDesign = nil end
+        local b = p.bags
+        if b then
+            if placeArea[b.area or ""] then b.area = nil end
+            b.areaBefore = nil
+        end
+    end
 end
 
 -- The one auction price of an item away from a live check: the cheapest listing that is neither yours nor bait

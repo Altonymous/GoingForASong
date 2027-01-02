@@ -140,8 +140,6 @@ if hasActs then COLS[#COLS + 1] = { "unqueue", "", 150, true } end
 local function db() return ns.db() end
 local sideArea
 local VIEW_LIST = { [false] = true, ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:cheapest"] = true }
--- a place's list lives in its Activity tab, so Inventory never shows one
-local PLACE_AREA = { ["gfas:auction"] = "auction", ["gfas:vendor"] = "vendor", ["gfas:inbox"] = "mail", ["gfas:mail"] = "mail" }
 
 local AREAS = { ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:cheapest"] = true, ["gfas:autosell"] = true, ["gfas:scan"] = true, ["gfas:auction"] = true, ["gfas:vendor"] = true, ["gfas:history"] = true, ["gfas:mail"] = true, ["gfas:inbox"] = true,
     ["gfas:guildlog"] = true, ["gfas:moneylog"] = true, ["gfas:guildinfo"] = true }
@@ -3613,7 +3611,6 @@ function bags.applyLayout(gutter)
             bags.compactOpen = true
         end
     end
-    if PLACE_AREA[s.area or ""] then s.area, s.areaBefore = s.areaBefore or nil, nil end
     if bags.historyBtn then
         bags.historyBtn:Show()
         bags.lockBtn:ClearAllPoints()
