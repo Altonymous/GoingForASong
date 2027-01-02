@@ -2,7 +2,7 @@ local _, ns = ...
 local Skin = ns.Skin
 local bags = ns.bags
 
-local ICON = 30
+local ICON = Skin.HEADER.ICON
 local KEYRING = Enum and Enum.BagIndex and Enum.BagIndex.Keyring
 
 local function state()

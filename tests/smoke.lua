@@ -8540,6 +8540,48 @@ do
     s.sections.auction, s.sections.mail, s.sections.vendor = keep[5], keep[6], keep[7]
     A.sync()
 end
+do
+    local A, H = ns.activity, ns.Skin.HEADER
+    local s = A.state()
+    local keep = { s.open, s.view, s.sections.auction }
+    local allowed = { [H.ICON] = true, [H.BOX] = true, [H.CLOSE] = true }
+    local invIcon
+    for _, f in ipairs(frames) do
+        if Frame.GetParent(f) == ns.bags.titleTop and rawget(f, "icon") and rawget(f, "label") then
+            invIcon = invIcon or rawget(f, "w")
+        end
+    end
+    check(invIcon == H.ICON, "header: Inventory's header icons use the shared icon size")
+    for _, v in ipairs(A.VIEWS) do
+        s.open, s.view = true, v.key
+        s.sections[v.key] = v.tabs and v.tabs[#v.tabs] or nil
+        A.sync()
+        local odd = {}
+        local controls = { A.closeButton, A.settingsButton, A.historyButton, A.gameButton, A.scanButton, A.awaySlot }
+        for _, b in ipairs(A.secTabs) do
+            controls[#controls + 1] = b
+        end
+        for _, c in ipairs(controls) do
+            if not allowed[rawget(c, "h")] then
+                odd[#odd + 1] = tostring(rawget(c, "h"))
+            end
+            if rawget(c, "iconKey") and rawget(c, "iconKey") ~= "close" and rawget(c, "w") ~= H.ICON then
+                odd[#odd + 1] = c.iconKey .. " is " .. tostring(rawget(c, "w"))
+            end
+        end
+        check(
+            #odd == 0,
+            "header: " .. v.key .. " | every Activity top-row control has a shared header height: " .. (odd[1] or "")
+        )
+        check(
+            rawget(A.closeButton, "w") == rawget(ns.bags.closeButton or A.closeButton, "w")
+                and rawget(A.closeButton, "h") == H.CLOSE,
+            "header: " .. v.key .. " | Close is the same size as Inventory's Close"
+        )
+    end
+    s.open, s.view, s.sections.auction = keep[1], keep[2], keep[3]
+    A.sync()
+end
 if os.getenv("GFAS_LIST_SCREENS") then
     print("screens checked: " .. table.concat(SCREEN_RAN, "; "))
 end

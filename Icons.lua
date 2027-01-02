@@ -203,9 +203,10 @@ function Icons.button(parent, key, opts)
         return plainClose(parent)
     end
     opts = opts or {}
-    local b = Skin.button(parent, "", Icons.SIZE, Icons.SIZE)
+    local size = opts.size or Icons.SIZE
+    local b = Skin.button(parent, "", size, size)
     b.main, b.count, b.why = false, false, false
-    Icons.texture(b, key, Icons.SIZE - 6):SetPoint("CENTER")
+    Icons.texture(b, key, size - 6):SetPoint("CENTER")
     Icons.tip(b, key, opts.bind)
     if opts.main then
         Skin.border(b, "accent")

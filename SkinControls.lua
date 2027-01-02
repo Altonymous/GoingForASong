@@ -123,7 +123,7 @@ function Skin.dropdown(parent, w, choices, onPick)
 end
 
 local EUI_CLOSE = "Interface\\AddOns\\EllesmereUI\\media\\icons\\eui-close.png"
-local HIT = 24
+local HIT = Skin.HEADER.CLOSE
 
 local function euiLoaded()
     return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("EllesmereUI") or false

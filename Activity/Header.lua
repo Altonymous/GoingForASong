@@ -33,7 +33,7 @@ local function markSelected(mark, label, on)
 end
 
 local function tab(parent, onClick)
-    local b = Skin.button(parent, "", 80, 26, 13)
+    local b = Skin.button(parent, "", 80, Skin.HEADER.BOX, 13)
     b.active = selectedMark(b)
     b:SetScript("OnClick", onClick)
     return b
@@ -91,8 +91,10 @@ local function scanClick(self)
     end
 end
 
+local HEAD_ICON = { size = Skin.HEADER.ICON }
+
 local function litIcon(top, key, onClick)
-    local b = Icons.button(top, key)
+    local b = Icons.button(top, key, HEAD_ICON)
     b.lit = selectedMark(b)
     b:SetScript("OnClick", onClick)
     return b
@@ -110,12 +112,12 @@ local function buildIcons(top)
         Activity.toggleExtra("history")
     end)
     clock:SetPoint("RIGHT", gear, "LEFT", -4, 0)
-    local game = Icons.button(top, "gameWindow")
+    local game = Icons.button(top, "gameWindow", HEAD_ICON)
     game:SetPoint("RIGHT", clock, "LEFT", -4, 0)
     game:SetScript("OnClick", function()
         Activity.showGame()
     end)
-    local scan = Icons.button(top, "fullScan")
+    local scan = Icons.button(top, "fullScan", HEAD_ICON)
     scan:SetPoint("RIGHT", game, "LEFT", -4, 0)
     scan:SetScript("OnClick", scanClick)
     scan.progress = Skin.fs(scan, 10, "text", "CENTER")
@@ -134,7 +136,7 @@ end
 local function buildAwaySlot(top)
     local slot = CreateFrame("Frame", nil, top)
     slot:SetPoint("LEFT", top, "LEFT", 0, 0)
-    slot:SetSize(1, 26)
+    slot:SetSize(1, Skin.HEADER.BOX)
     slot.tag = Skin.fs(slot, 12, "away", "LEFT")
     slot.tag:SetPoint("LEFT", slot, "LEFT", 8, 0)
     slot.tag:SetText("Away")

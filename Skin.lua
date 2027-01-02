@@ -1,6 +1,7 @@
 local _, ns = ...
 local Skin = {}
 ns.Skin = Skin
+Skin.HEADER = { ICON = 30, BOX = 32, CLOSE = 24 }
 
 local BLIZZARD = {
     bg = { 0.08, 0.065, 0.05, 1 },
