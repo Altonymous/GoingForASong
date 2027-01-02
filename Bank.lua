@@ -141,6 +141,18 @@ local function placeBuys(bar)
     end
 end
 
+local function paintTabSlot(b, slotNo, bought, first)
+    b.bagSlot = slotNo
+    b.bought = bought
+    local info = b.bought and C_Container.GetContainerItemInfo(holder(), slotNo)
+    b.hasBag = info and true or false
+    b.icon:SetTexture(info and info.iconFileID or "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag")
+    b.icon:SetDesaturated(not b.bought)
+    b.icon:SetAlpha(b.bought and 1 or 0.35)
+    b.count:SetText(info and first and (C_Container.GetContainerNumFreeSlots(first + slotNo - 1) or 0) or "")
+    b:Show()
+end
+
 local function paintBar(bar)
     local maxBags = C_Bank.FetchMaxNumBankTabs(Enum.BankType.Character) or 0
     local bought = C_Bank.FetchPurchasedBankTabData(Enum.BankType.Character) or {}
@@ -150,15 +162,7 @@ local function paintBar(bar)
         n = n + 1
         local b = bar.slots[n] or bagSlot(bar, n)
         bar.slots[n] = b
-        b.bagSlot = slotNo
-        b.bought = bought[slotNo] ~= nil
-        local info = b.bought and C_Container.GetContainerItemInfo(holder(), slotNo)
-        b.hasBag = info and true or false
-        b.icon:SetTexture(info and info.iconFileID or "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag")
-        b.icon:SetDesaturated(not b.bought)
-        b.icon:SetAlpha(b.bought and 1 or 0.35)
-        b.count:SetText(info and first and (C_Container.GetContainerNumFreeSlots(first + slotNo - 1) or 0) or "")
-        b:Show()
+        paintTabSlot(b, slotNo, bought[slotNo] ~= nil, first)
     end
     for i = n + 1, #bar.slots do
         bar.slots[i]:Hide()

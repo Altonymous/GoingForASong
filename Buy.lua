@@ -204,6 +204,69 @@ local function cheapest(listings)
     end
 end
 
+local function seenLine(rec)
+    local at = rec.search.observedAt
+    return rec.search.lowestUnitPrice
+            and ("Last seen at " .. Logic.money(rec.search.lowestUnitPrice) .. " each" .. (at and (", " .. Logic.ago(
+                time() - at
+            )) or "") .. ".")
+        or "Not seen in a scan yet."
+end
+
+local function headLine(rec, here, ls)
+    if not rec then
+        return here and "Search, then pick a result to see its listings."
+            or "Prices as of the last scan. Buy and Bid work at the auction house."
+    elseif not here then
+        return seenLine(rec)
+    elseif not ls then
+        return "Reading its listings..."
+    elseif #ls == 0 then
+        return "Nobody sells it now."
+    end
+end
+
+local function commodityLines(p, ls, first, lines)
+    p.qty:SetRange(1, math.max(1, available(ls)))
+    local n = p.qty.GetValue()
+    local total, top, got = Buy.cost(ls, n)
+    lines[#lines + 1] = "Price each, lowest first: "
+        .. Logic.money(first.unitPrice)
+        .. (top ~= first.unitPrice and (", then up to " .. Logic.money(top)) or "")
+    lines[#lines + 1] = "Total for " .. got .. ": " .. Logic.money(total)
+    Buy.order = { kind = "commodity", itemId = first.itemId, quantity = got, top = top }
+    return got > 0
+end
+
+local function itemLines(ls, lines)
+    local l = cheapest(ls)
+    if not l then
+        return false, false
+    end
+    lines[#lines + 1] = "Cheapest: " .. (l.buyoutAmount and Logic.money(l.buyoutAmount) or "bids only")
+    lines[#lines + 1] = "Current bid: "
+        .. (l.bidAmount and l.bidAmount > 0 and Logic.money(l.bidAmount) or "no bids")
+        .. ", lowest bid "
+        .. Logic.money(l.minBid or 0)
+    Buy.order = { kind = "item", auctionId = l.auctionId, minBid = l.minBid or 0 }
+    if Buy.bidFor ~= l.auctionId then
+        Buy.bidFor = l.auctionId
+        Buy.setBid(l.minBid or 0)
+    end
+    return l.buyoutAmount ~= nil, true
+end
+
+local function paintButtons(p, commodity, here, buyOn, bidOn)
+    p.bid:SetShown(not commodity)
+    for _, st in ipairs(p.coins) do
+        st:SetOn(here and bidOn)
+    end
+    p.bidLabel:SetShown(not commodity)
+    p.bidBtn:SetShown(not commodity)
+    greyed(p.buyBtn, buyOn, not here and AT_AH or nil)
+    greyed(p.bidBtn, bidOn, not here and AT_AH or nil)
+end
+
 function Buy.paintPanel()
     local p = Buy.panel
     if not p then
@@ -217,59 +280,15 @@ function Buy.paintPanel()
     local commodity = first and first.kind == "commodity"
     p.qty:SetShown(commodity and true or false)
     p.qtyLabel:SetShown(commodity and true or false)
-    local lines = {}
-    if not rec then
-        lines[1] = here and "Search, then pick a result to see its listings."
-            or "Prices as of the last scan. Buy and Bid work at the auction house."
-    elseif not here then
-        local at = rec.search.observedAt
-        lines[1] = rec.search.lowestUnitPrice
-                and ("Last seen at " .. Logic.money(rec.search.lowestUnitPrice) .. " each" .. (at and (", " .. Logic.ago(
-                    time() - at
-                )) or "") .. ".")
-            or "Not seen in a scan yet."
-    elseif not ls then
-        lines[1] = "Reading its listings..."
-    elseif #ls == 0 then
-        lines[1] = "Nobody sells it now."
-    end
+    local lines = { headLine(rec, here, ls) }
     local buyOn, bidOn = false, false
     if here and commodity then
-        p.qty:SetRange(1, math.max(1, available(ls)))
-        local n = p.qty.GetValue()
-        local total, top, got = Buy.cost(ls, n)
-        lines[#lines + 1] = "Price each, lowest first: "
-            .. Logic.money(first.unitPrice)
-            .. (top ~= first.unitPrice and (", then up to " .. Logic.money(top)) or "")
-        lines[#lines + 1] = "Total for " .. got .. ": " .. Logic.money(total)
-        Buy.order = { kind = "commodity", itemId = first.itemId, quantity = got, top = top }
-        buyOn = got > 0
+        buyOn = commodityLines(p, ls, first, lines)
     elseif here and first then
-        local l = cheapest(ls)
-        if l then
-            lines[#lines + 1] = "Cheapest: " .. (l.buyoutAmount and Logic.money(l.buyoutAmount) or "bids only")
-            lines[#lines + 1] = "Current bid: "
-                .. (l.bidAmount and l.bidAmount > 0 and Logic.money(l.bidAmount) or "no bids")
-                .. ", lowest bid "
-                .. Logic.money(l.minBid or 0)
-            Buy.order = { kind = "item", auctionId = l.auctionId, minBid = l.minBid or 0 }
-            buyOn = l.buyoutAmount ~= nil
-            bidOn = true
-            if Buy.bidFor ~= l.auctionId then
-                Buy.bidFor = l.auctionId
-                Buy.setBid(l.minBid or 0)
-            end
-        end
+        buyOn, bidOn = itemLines(ls, lines)
     end
     p.info:SetText(table.concat(lines, "\n"))
-    p.bid:SetShown(not commodity)
-    for _, st in ipairs(p.coins) do
-        st:SetOn(here and bidOn)
-    end
-    p.bidLabel:SetShown(not commodity)
-    p.bidBtn:SetShown(not commodity)
-    greyed(p.buyBtn, buyOn, not here and AT_AH or nil)
-    greyed(p.bidBtn, bidOn, not here and AT_AH or nil)
+    paintButtons(p, commodity, here, buyOn, bidOn)
 end
 
 function Buy.buyNow()
@@ -319,15 +338,7 @@ function Buy.bidNow()
     end)
 end
 
-function Buy.build(pane)
-    if Buy.frame then
-        return
-    end
-    local side = CreateFrame("Frame", nil, pane)
-    side:SetPoint("TOPLEFT", pane, "TOPLEFT", 8, -8)
-    side:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 8, 8)
-    side:SetWidth(SIDE_W - 16)
-    Buy.frame = side
+local function buildSearchBox(side)
     local box = CreateFrame("EditBox", nil, side)
     box:SetSize(SIDE_W - 16, 24)
     box:SetPoint("TOPLEFT")
@@ -345,6 +356,10 @@ function Buy.build(pane)
         self:ClearFocus()
     end)
     Buy.box = box
+    return box
+end
+
+local function buildCategories(side, box)
     local head = Skin.fs(side, 12, "dim", "LEFT")
     head:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -10)
     head:SetText("Categories")
@@ -369,11 +384,10 @@ function Buy.build(pane)
         Buy.cats[i] = b
         prev = b
     end
-    Buy.status = Skin.fs(side, 11, "dim", "LEFT")
-    Buy.status:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -10)
-    Buy.status:SetPoint("RIGHT", side, "RIGHT", 0, 0)
-    Buy.status:SetText("Type a name and press Enter.")
+    return prev
+end
 
+local function buildList(pane)
     Buy.list = ns.PlaceList.new(pane, "gfas:buy", { count = true, ah = true }, PANEL_W, SIDE_W)
     Buy.list.labels = { count = "Available", ah = "Price each" }
     Buy.list.widths = { count = 76 }
@@ -392,7 +406,9 @@ function Buy.build(pane)
     Buy.list.source = function()
         return Buy.results or {}
     end
+end
 
+local function buildPanelTop(pane)
     local p = CreateFrame("Frame", nil, pane)
     p:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -8, -8)
     p:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -8, 8)
@@ -415,6 +431,10 @@ function Buy.build(pane)
     p.info = Skin.fs(p, 12, "text", "LEFT")
     p.info:SetPoint("TOPLEFT", p.qtyLabel, "BOTTOMLEFT", 0, -12)
     p.info:SetPoint("RIGHT", p, "RIGHT", -10, 0)
+    return p
+end
+
+local function buildBuyButton(p)
     p.buyBtn = Skin.button(p, "Buy", PANEL_W - 36, 30, 14)
     p.buyBtn:SetPoint("TOPLEFT", p.info, "BOTTOMLEFT", 0, -12)
     p.buyBtn:SetScript("OnClick", function(self)
@@ -429,8 +449,11 @@ function Buy.build(pane)
     p.bid = CreateFrame("Frame", nil, p)
     p.bid:SetPoint("TOPLEFT", p.bidLabel, "BOTTOMLEFT", 0, -6)
     p.bid:SetSize(PANEL_W - 36, 22)
+end
+
+local function buildBidCoins(p)
     p.coins = {}
-    prev = nil
+    local prev
     for i, most in ipairs({ 99999, 99, 99 }) do
         local st = Skin.stepper(p.bid, i == 1 and 48 or 24, 0, most)
         if prev then
@@ -445,6 +468,9 @@ function Buy.build(pane)
         p.coins[i], st.coin = st, coin
         prev = coin
     end
+end
+
+local function buildBidButton(p)
     p.bidBtn = Skin.button(p, "Bid", PANEL_W - 36, 26, 13)
     p.bidBtn:SetPoint("TOPLEFT", p.bid, "BOTTOMLEFT", 0, -10)
     p.bidBtn:SetScript("OnClick", function(self)
@@ -457,6 +483,29 @@ function Buy.build(pane)
     p.note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 10, 10)
     p.note:SetPoint("RIGHT", p, "RIGHT", -10, 0)
     p.note:SetText("A bid at or over the buyout buys it. If you win, it arrives by mail.")
+end
+
+function Buy.build(pane)
+    if Buy.frame then
+        return
+    end
+    local side = CreateFrame("Frame", nil, pane)
+    side:SetPoint("TOPLEFT", pane, "TOPLEFT", 8, -8)
+    side:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 8, 8)
+    side:SetWidth(SIDE_W - 16)
+    Buy.frame = side
+    local box = buildSearchBox(side)
+    local prev = buildCategories(side, box)
+    Buy.status = Skin.fs(side, 11, "dim", "LEFT")
+    Buy.status:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -10)
+    Buy.status:SetPoint("RIGHT", side, "RIGHT", 0, 0)
+    Buy.status:SetText("Type a name and press Enter.")
+
+    buildList(pane)
+    local p = buildPanelTop(pane)
+    buildBuyButton(p)
+    buildBidCoins(p)
+    buildBidButton(p)
     Buy.panel = p
     Buy.paintPanel()
 end

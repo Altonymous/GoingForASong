@@ -83,10 +83,9 @@ recentWatch:SetScript("OnEvent", function()
     bags.trackRecent()
 end)
 
-function ns.viewState(itemID)
-    local d = ns.db()
+local function windowView(d)
     local s = d.bags or {}
-    local out = {
+    return {
         now = time(),
         lastRescan = ns.lastRescan,
         lastUpdate = bags.lastUpdate,
@@ -97,27 +96,24 @@ function ns.viewState(itemID)
         footFilter = bags.footFilter,
         viewing = bags.viewing,
     }
-    if not itemID then
-        return out
-    end
-    out.itemID = itemID
-    out.protected = d.ignore[itemID] ~= nil
-    local keep = not out.protected and (d.keep[itemID] or 0) > 0 and d.keep[itemID] or nil
-    out.keep = keep
-    local held = 0
+end
+
+local function heldInBags(itemID)
+    local held, found = 0, nil
     local first, last = ns.bagRange()
     for bag = first, last do
         for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
             if C_Container.GetContainerItemID(bag, slot) == itemID then
-                out.inBags = true
+                found = true
                 local info = C_Container.GetContainerItemInfo(bag, slot)
                 held = held + (info and info.stackCount or 1)
             end
         end
     end
-    out.held = held
-    out.spare = out.protected and 0 or math.max(0, held - (keep or 0))
-    out.sellable = out.spare > 0
+    return held, found
+end
+
+local function shownIn(out, itemID)
     for _, e in ipairs(bags.entries or {}) do
         if e.itemID == itemID then
             out.inScan, out.category = true, e.category
@@ -133,6 +129,24 @@ function ns.viewState(itemID)
             out.categoryInSidebar = true
         end
     end
+end
+
+function ns.viewState(itemID)
+    local d = ns.db()
+    local out = windowView(d)
+    if not itemID then
+        return out
+    end
+    out.itemID = itemID
+    out.protected = d.ignore[itemID] ~= nil
+    local keep = not out.protected and (d.keep[itemID] or 0) > 0 and d.keep[itemID] or nil
+    out.keep = keep
+    local held, found = heldInBags(itemID)
+    out.inBags = found
+    out.held = held
+    out.spare = out.protected and 0 or math.max(0, held - (keep or 0))
+    out.sellable = out.spare > 0
+    shownIn(out, itemID)
     out.inList, out.inBags, out.inScan = out.inList or false, out.inBags or false, out.inScan or false
     out.categoryInSidebar = out.categoryInSidebar or false
     return out

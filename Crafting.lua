@@ -24,36 +24,45 @@ function Crafting.recordMerchant(store, now)
     end
 end
 
-function Crafting.summary(reagents, product, look)
-    local cost, unpriced, oldest = 0, 0, nil
-    local function age(at)
-        if at and (not oldest or at < oldest) then
-            oldest = at
-        end
+local function reagentUnit(r, look)
+    local unit, at = look.auction(nil, r.itemID)
+    local vendor = look.vendorBuy(r.itemID)
+    if vendor and (not unit or vendor <= unit) then
+        unit, at = vendor, nil
     end
+    return unit, at
+end
+
+local function reagentCost(reagents, look)
+    local cost, unpriced, oldest = 0, 0, nil
     for _, r in ipairs(reagents) do
-        local unit, at = look.auction(nil, r.itemID)
-        local vendor = look.vendorBuy(r.itemID)
-        if vendor and (not unit or vendor <= unit) then
-            unit, at = vendor, nil
-        end
+        local unit, at = reagentUnit(r, look)
         if unit and unit > 0 then
             cost = cost + unit * r.quantity
-            age(at)
+            if at and (not oldest or at < oldest) then
+                oldest = at
+            end
         else
             unpriced = unpriced + 1
         end
     end
-    local sells, sellsAt, cut
+    return cost, unpriced, oldest
+end
+
+local function productSale(product, look)
     local unit, at = look.auction(product.link, product.itemID)
     if unit and unit > 0 then
-        sells, sellsAt, cut = unit * product.count, at, Logic.AH_CUT
-    else
-        local vendor = look.vendorSell(product.itemID)
-        if vendor and vendor > 0 then
-            sells, cut = vendor * product.count, 0
-        end
+        return unit * product.count, at, Logic.AH_CUT
     end
+    local vendor = look.vendorSell(product.itemID)
+    if vendor and vendor > 0 then
+        return vendor * product.count, nil, 0
+    end
+end
+
+function Crafting.summary(reagents, product, look)
+    local cost, unpriced, oldest = reagentCost(reagents, look)
+    local sells, sellsAt, cut = productSale(product, look)
     local out = { cost = cost, unpriced = unpriced, sells = sells }
     if sells then
         out.profit = math.floor(sells * (1 - cut) - cost)
@@ -71,6 +80,14 @@ local function days(seconds)
     return d == 1 and "1 day old" or (d .. " days old")
 end
 
+local function profitLine(s, money, loss)
+    local p = s.profit
+    local cap = s.unpriced > 0 and p >= 0 and (GREY .. "at most|r ") or ""
+    local text = p < 0 and (loss and loss(p) or ("-" .. money(-p))) or (cap .. money(p))
+    local colour = p < 0 and "bad" or (s.unpriced == 0 and "good" or nil)
+    return { "Profit, after the cut", text, colour }
+end
+
 function Crafting.lines(s, money, loss)
     local out = {}
     local costAge = s.costAge and ("  " .. GREY .. days(s.costAge) .. "|r") or ""
@@ -85,11 +102,7 @@ function Crafting.lines(s, money, loss)
     if s.sells then
         local sellsAge = s.sellsAge and ("  " .. GREY .. days(s.sellsAge) .. "|r") or ""
         out[#out + 1] = { "Sells for" .. sellsAge, money(s.sells) }
-        local p = s.profit
-        local cap = s.unpriced > 0 and p >= 0 and (GREY .. "at most|r ") or ""
-        local text = p < 0 and (loss and loss(p) or ("-" .. money(-p))) or (cap .. money(p))
-        local colour = p < 0 and "bad" or (s.unpriced == 0 and "good" or nil)
-        out[#out + 1] = { "Profit, after the cut", text, colour }
+        out[#out + 1] = profitLine(s, money, loss)
     else
         out[#out + 1] = { "Sells for", GREY .. "no price seen|r" }
     end
@@ -126,6 +139,30 @@ local function look()
     }
 end
 
+local function basicReagents(schematic)
+    local reagents = {}
+    for _, slot in ipairs(schematic.reagentSlotSchematics) do
+        local basic = not (Enum and Enum.CraftingReagentType) or slot.reagentType == Enum.CraftingReagentType.Basic
+        local first = slot.reagents and slot.reagents[1]
+        if basic and first and first.itemID then
+            reagents[#reagents + 1] = { itemID = first.itemID, quantity = slot.quantityRequired or 1 }
+        end
+    end
+    return reagents
+end
+
+local function recipeProduct(info, schematic)
+    local made = math.max(1, schematic.quantityMin or 1)
+    local product = { itemID = schematic.outputItemID, count = made }
+    if C_TradeSkillUI.GetRecipeOutputItemData then
+        local ok, data = pcall(C_TradeSkillUI.GetRecipeOutputItemData, info.recipeID)
+        if ok and type(data) == "table" then
+            product.link, product.itemID = data.hyperlink, product.itemID or data.itemID
+        end
+    end
+    return product
+end
+
 function Crafting.read(form)
     local info = form.GetRecipeInfo and form:GetRecipeInfo()
     if not (info and info.recipeID and C_TradeSkillUI and C_TradeSkillUI.GetRecipeSchematic) then
@@ -136,25 +173,11 @@ function Crafting.read(form)
     if not (schematic and schematic.reagentSlotSchematics) then
         return nil
     end
-    local reagents = {}
-    for _, slot in ipairs(schematic.reagentSlotSchematics) do
-        local basic = not (Enum and Enum.CraftingReagentType) or slot.reagentType == Enum.CraftingReagentType.Basic
-        local first = slot.reagents and slot.reagents[1]
-        if basic and first and first.itemID then
-            reagents[#reagents + 1] = { itemID = first.itemID, quantity = slot.quantityRequired or 1 }
-        end
-    end
+    local reagents = basicReagents(schematic)
     if #reagents == 0 then
         return nil
     end
-    local made = math.max(1, schematic.quantityMin or 1)
-    local product = { itemID = schematic.outputItemID, count = made }
-    if C_TradeSkillUI.GetRecipeOutputItemData then
-        local ok, data = pcall(C_TradeSkillUI.GetRecipeOutputItemData, info.recipeID)
-        if ok and type(data) == "table" then
-            product.link, product.itemID = data.hyperlink, product.itemID or data.itemID
-        end
-    end
+    local product = recipeProduct(info, schematic)
     if not product.itemID then
         return nil
     end
@@ -263,6 +286,19 @@ local function place(form)
     end
 end
 
+local function paintRow(row, line)
+    row[1]:SetText(line and line[1] or "")
+    row[2]:SetText(line and line[2] or "")
+    local c = line and line[3]
+    if c == "good" then
+        row[2]:SetTextColor(0.12, 1, 0)
+    elseif c == "bad" then
+        row[2]:SetTextColor(1, 0.38, 0.38)
+    else
+        row[2]:SetTextColor(1, 1, 1)
+    end
+end
+
 function Crafting.update(form)
     if not panel then
         return
@@ -278,17 +314,7 @@ function Crafting.update(form)
     end
     local rows = Crafting.lines(Crafting.summary(reagents, product, look()), restyle(form))
     for i, row in ipairs(panel.rows) do
-        local line = rows[i]
-        row[1]:SetText(line and line[1] or "")
-        row[2]:SetText(line and line[2] or "")
-        local c = line and line[3]
-        if c == "good" then
-            row[2]:SetTextColor(0.12, 1, 0)
-        elseif c == "bad" then
-            row[2]:SetTextColor(1, 0.38, 0.38)
-        else
-            row[2]:SetTextColor(1, 1, 1)
-        end
+        paintRow(row, rows[i])
     end
     place(form)
     panel:Show()

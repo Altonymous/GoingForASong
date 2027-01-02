@@ -160,12 +160,7 @@ end
 local looks = {}
 local record
 
-function ns.listings(item)
-    local l = looks[item]
-    if l then
-        return l
-    end
-    local got = GR.GetLatestListings(item, { bait = baitOptions() }) or { state = "unchecked" }
+local function listingTiers(got)
     local tiers, lowest = {}, nil
     for _, t in ipairs(got.tiers or {}) do
         tiers[#tiers + 1] =
@@ -174,6 +169,16 @@ function ns.listings(item)
             lowest = t.unitPrice
         end
     end
+    return tiers, lowest
+end
+
+function ns.listings(item)
+    local l = looks[item]
+    if l then
+        return l
+    end
+    local got = GR.GetLatestListings(item, { bait = baitOptions() }) or { state = "unchecked" }
+    local tiers, lowest = listingTiers(got)
     l = {
         state = got.state,
         attempt = got.attempt,
@@ -372,7 +377,7 @@ ns.AH_BUSY = "The auction house is busy (a scan may be running). Try again in a 
 ns.AH_POSTING = "Posting... waiting for the auction house to confirm it."
 ns.AH_CHECKING = "Checking the current auction house price..."
 
-function ns.postBlock(e)
+local function itemBlock(e)
     if not atAH() then
         return "Open the auction house to post this item."
     end
@@ -390,6 +395,9 @@ function ns.postBlock(e)
     if not modern() then
         return "This game version gives this addon no way to post items."
     end
+end
+
+local function houseBlock()
     local _, _, reason = GR.CanAct()
     if posting or reason == "confirming" then
         return ns.AH_POSTING
@@ -397,6 +405,9 @@ function ns.postBlock(e)
     if ahBusy(reason) then
         return ns.AH_BUSY
     end
+end
+
+local function priceBlock(e)
     local state, price = ns.priceState(e)
     price = picked[keyOf(e)] or price
     if sale[keyOf(e)] and sale[keyOf(e)].price then
@@ -415,6 +426,10 @@ function ns.postBlock(e)
         return "The auction house price has not been checked yet. Click Check."
     end
     return nil
+end
+
+function ns.postBlock(e)
+    return itemBlock(e) or houseBlock() or priceBlock(e)
 end
 
 function ns.listingFor(e)
