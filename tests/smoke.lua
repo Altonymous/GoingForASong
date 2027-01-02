@@ -840,6 +840,10 @@ C_Bank = {
         return false
     end,
 }
+local globalsBeforeLoad = {}
+for k in pairs(_G) do
+    globalsBeforeLoad[k] = true
+end
 local tocFiles = {}
 for line in io.lines("GoingForASong.toc") do
     local f = line:match("^([%w_/]+%.lua)%s*$")
@@ -6373,6 +6377,39 @@ do
     ns.priceChanged, api.GetScanState = changedWas, nil
     gr.looks["1"] = nil
     fire("AUCTION_HOUSE_CLOSED")
+end
+
+do
+    local saved = {}
+    for line in io.lines("GoingForASong.toc") do
+        for name in (line:match("^## SavedVariables[%w]*: (.+)") or ""):gmatch("[%w_]+") do
+            saved[name] = true
+        end
+    end
+    local surface = {}
+    for k in pairs(_G) do
+        local ours = type(k) == "string" and (k:find("^GoingForASong") or k:find("GOINGFORASONG") or saved[k])
+        if ours and not globalsBeforeLoad[k] then
+            surface[k] = true
+        end
+    end
+    for k in pairs(GoingForASongDebug or {}) do
+        surface["GoingForASongDebug." .. k] = true
+    end
+    for k in pairs(SlashCmdList) do
+        surface["SlashCmdList." .. k] = true
+    end
+    for fn in io.open("Bindings.xml"):read("*a"):gmatch("([%w_]+)%(%)") do
+        check(type(_G[fn]) == "function", "the key binding's " .. fn .. " is a global function")
+    end
+    local listed = {}
+    for line in io.lines("tests/public_surface.txt") do
+        listed[line] = true
+        check(surface[line], "public name " .. line .. " is still there")
+    end
+    for k in pairs(surface) do
+        check(listed[k], "new public name " .. k .. " is listed in tests/public_surface.txt")
+    end
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))
