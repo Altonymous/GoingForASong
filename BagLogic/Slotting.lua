@@ -85,32 +85,75 @@ function BagLogic.freeCounts(bagList)
     return c
 end
 
-local function apart(c)
-    local s = ""
+local I = "Interface\\Icons\\"
+BagLogic.SLOT_ICONS = {
+    bags = I .. "INV_Misc_Bag_07",
+    bank = I .. "INV_Box_02",
+    reagent = I .. "INV_Misc_Herb_07",
+    profession = I .. "INV_Pick_02",
+}
+
+local function kindEntries(out, c, where)
     if c.hasReagent then
-        s = s .. " + " .. c.reagent .. " reagent"
+        out[#out + 1] = {
+            key = "reagent",
+            text = tostring(c.reagent),
+            title = "Free Reagent Slots",
+            body = "Empty slots in the reagent bags of your " .. where .. ".",
+        }
     end
     if c.hasProfession then
-        s = s .. " + " .. c.profession .. " profession"
+        out[#out + 1] = {
+            key = "profession",
+            text = tostring(c.profession),
+            title = "Free Profession Bag Slots",
+            body = "Empty slots in the profession bags of your "
+                .. where
+                .. ", which hold only their own kind of item.",
+        }
     end
-    return s
+    return out
 end
 
-function BagLogic.freeLabel(c)
-    return c.general .. " Slots Free" .. apart(c)
-end
-
-function BagLogic.usedLabel(c)
-    return (c.generalSlots - c.general)
-        .. " / "
-        .. c.generalSlots
-        .. " Slots"
-        .. apart(c)
-        .. (apart(c) ~= "" and " free" or "")
-end
-
-function BagLogic.allBagsLabel(text)
-    return text .. " (all bags)"
+function BagLogic.slotEntries(c, free, total, isBank)
+    if isBank then
+        if not c then
+            return {
+                {
+                    key = "bank",
+                    text = (total - free) .. " / " .. total,
+                    title = "Bank Slots",
+                    body = "Slots used in your bank, of all it has, every bag counted together.",
+                },
+            }
+        end
+        return kindEntries({
+            {
+                key = "bank",
+                text = (c.generalSlots - c.general) .. " / " .. c.generalSlots,
+                title = "Bank Slots",
+                body = "Slots used in your bank, of all it has, not counting reagent or profession bags.",
+            },
+        }, c, "bank")
+    end
+    if not c then
+        return {
+            {
+                key = "bags",
+                text = tostring(free),
+                title = "Free Bag Slots",
+                body = "Empty slots in all your bags, counted together.",
+            },
+        }
+    end
+    return kindEntries({
+        {
+            key = "bags",
+            text = tostring(c.general),
+            title = "Free Bag Slots",
+            body = "Empty slots in your bags, not counting reagent or profession bags.",
+        },
+    }, c, "bags")
 end
 
 function BagLogic.splitTarget(srcBag, itemFamily, bagList, isReagent)

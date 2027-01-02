@@ -11,6 +11,15 @@ local function check(cond, msg)
         print("FAIL " .. msg)
     end
 end
+local function slotText(w)
+    local out = {}
+    for _, c in ipairs(w.slotBar and w.slotBar.cells or {}) do
+        if c:IsShown() then
+            out[#out + 1] = c.dumpName:sub(7) .. "=" .. c.text:GetText()
+        end
+    end
+    return table.concat(out, ",")
+end
 
 local frames, events = {}, {}
 local Frame = {}
@@ -4277,8 +4286,15 @@ do
     check(items == 2, "listing the bank's items")
     check(K.rows[1] and #K.rows[1].acts == 0, "with no action buttons")
     check(
-        K.titleText:GetText():find("Bank", 1, true) and K.freeText:GetText() == "2 / 4 Slots",
-        "and its slots in the title"
+        K.titleText:GetText():find("Bank", 1, true) and not K.freeText and slotText(K) == "bank=2 / 4",
+        "its slots are in the footer, not the title"
+    )
+    local cell = K.slotBar.cells[1]
+    tipLines = {}
+    cell:GetScript("OnEnter")(cell)
+    check(
+        tipLines[1] == "Bank Slots" and tipLines[2] and tipLines[2]:find("^Slots used in your bank"),
+        "the bank slot count has a tooltip with a header and a description"
     )
     check(K.bagBtn and not K.bagBar:IsShown(), "the bank has a Bags icon")
     K.bagBtn:GetScript("OnClick")(K.bagBtn)
@@ -4418,6 +4434,16 @@ do
         check(GoingForASongDebug.worthOf("0", 1) == nil, "and returns nil for anything but bag and slot numbers")
     end
     check(rawget(ns.bags.topDivider, "line"), "the top bar divider is a frame, not a texture")
+    check(
+        not ns.bags.freeText
+            and slotText(ns.bags):find("^bags=%d+")
+            and ns.bags.slotBar:GetParent() == ns.bags.footFrame,
+        "Inventory's free slots are in its footer with a bag icon, not in the title bar"
+    )
+    check(
+        rawget(ns.bags.slotBar.cells[1].icon, "texture") == "Interface\\Icons\\INV_Misc_Bag_07",
+        "the bag slot count shows a bag"
+    )
     _G.Syndicator = {
         API = {
             GetAllCharacters = function()
@@ -4456,7 +4482,7 @@ do
     end
     check(items == 2, "listing what the bank held")
     check(
-        K.freeText:GetText() == "2 / 4 Slots (all bags)" and K.visit:GetText() == "Last visit: unknown",
+        slotText(K) == "bank=2 / 4" and K.visit:GetText() == "Last visit: unknown",
         "with its slots, and no visit time yet"
     )
     check(K.money:GetText() == "", "the bank footer leaves the gold to the bag window")
@@ -4528,8 +4554,8 @@ do
     end
     check(items == 1 and acts > 0 and slots == 0, "an alt's bags list its items with their buttons greyed")
     check(
-        B.titleText:GetText():find("Altie", 1, true) and B.freeText:GetText() == "2 Slots Free (all bags)",
-        "titled with the alt's name and free slots"
+        B.titleText:GetText():find("Altie", 1, true) and slotText(B) == "bags=2",
+        "titled with the alt's name, free slots in the footer"
     )
     check(rawget(B.sortBtn, "alpha") == 0.35, "Sort greys while looking at an alt")
     check(B.money:GetText() == ns.Logic.money(123456), "the footer shows the alt's gold")

@@ -405,7 +405,7 @@ local function inventoryFoot(bags, foot)
         end
     end)
     bags.currency = Skin.fs(foot, 12, "text", "LEFT")
-    bags.currency:SetPoint("LEFT", foot, "LEFT", 10, 0)
+    bags.currency:SetPoint("LEFT", Win.slotBar(bags, foot), "RIGHT", 10, 0)
     bags.footBtns = {}
     for _, a in ipairs(BagLogic.ACTIONS) do
         bags.footBtns[#bags.footBtns + 1] = footButton(bags, foot, a)
@@ -441,7 +441,10 @@ function Win.footBar(bags, f)
     end
     bags.money = Skin.fs(foot, 13, "text", "RIGHT")
     bags.money:SetPoint("RIGHT", lock, "LEFT", -8, 0)
-    if bags.isBank or bags.isGuild then
+    if bags.isBank then
+        bags.visit = Skin.fs(foot, 12, "dim", "LEFT")
+        bags.visit:SetPoint("LEFT", Win.slotBar(bags, foot), "RIGHT", 10, 0)
+    elseif bags.isGuild then
         bags.visit = Skin.fs(foot, 12, "dim", "LEFT")
         bags.visit:SetPoint("LEFT", foot, "LEFT", 10, 0)
     end

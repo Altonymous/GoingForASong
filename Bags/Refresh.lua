@@ -124,11 +124,9 @@ local function restButtons(bags, list)
     end
 end
 
-local function bankSlots(bags)
-    local slots = bags.freeCounts and BagLogic.usedLabel(bags.freeCounts)
-        or BagLogic.allBagsLabel((bags.total - bags.free) .. " / " .. bags.total .. " Slots")
+local function bankNote(bags)
     if not bags.offline or bags.viewing or bags.known then
-        return slots
+        return nil
     end
     if not ns.hasSyndicator() then
         return "|cff8898a8install Syndicator to see it here|r"
@@ -145,14 +143,12 @@ local function paintTitle(bags)
     end
     if bags.isBank then
         bags.titleText:SetText(bags.ownerName() .. "'s Bank")
-        bags.freeText:SetText(bankSlots(bags))
+        Win.paintSlots(bags, bankNote(bags))
         restButtons(bags, { bags.sortBtn or false, bags.bagBtn or false, bags.depositBtn or false })
         return
     end
     bags.titleText:SetText(bags.ownerName() .. "'s Inventory")
-    bags.freeText:SetText(
-        bags.freeCounts and BagLogic.freeLabel(bags.freeCounts) or BagLogic.allBagsLabel(bags.free .. " Slots Free")
-    )
+    Win.paintSlots(bags)
     restButtons(bags, { bags.sortBtn or false, bags.bagBtn or false, bags.keyBtn or false })
 end
 

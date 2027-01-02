@@ -48,6 +48,7 @@ Bags/Sidebar.lua
 Bags/List.lua
 Bags/HistoryView.lua
 Bags/Foot.lua
+Bags/Slots.lua
 Bags/Views.lua
 Bags/MakeRoom.lua
 Bags/Refresh.lua

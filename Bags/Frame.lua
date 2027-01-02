@@ -42,8 +42,10 @@ local function titleBar(bags, f)
     line:SetHeight(1)
     bags.titleText = Skin.fs(top, 20, "text", "LEFT")
     bags.titleText:SetPoint("LEFT", top, "LEFT", 10, 0)
-    bags.freeText = Skin.fs(top, 16, "dim", "LEFT")
-    bags.freeText:SetPoint("LEFT", bags.titleText, "RIGHT", 10, 0)
+    if bags.isGuild then
+        bags.freeText = Skin.fs(top, 16, "dim", "LEFT")
+        bags.freeText:SetPoint("LEFT", bags.titleText, "RIGHT", 10, 0)
+    end
     return top
 end
 
