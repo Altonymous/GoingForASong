@@ -4,15 +4,31 @@ ns.ActivityShared = Shared
 local Activity = {}
 ns.activity = Activity
 
-local W, H, MIN_W, MIN_H, MAX_W, MAX_H = 800, 600, 720, 400, 1400, 1200
+local W, H, MIN_W, MIN_H, MAX_W, MAX_H = 720, 600, 318, 400, 1400, 1200
+local NARROW_W = 318
 local TOP_H, SEC_H, BTN, BAN_H, QUEUE_W = 44, 30, 36, 30, 236
 
 Activity.VIEWS = {
+    {
+        key = "auction",
+        name = "Auction House",
+        tabs = { "Buy", "Sell", "Auctions" },
+        sections = { "Buy", "Sell", "Auctions", "History", "Settings" },
+    },
+    {
+        key = "mail",
+        name = "Mailbox",
+        tabs = { "Inbox", "Send" },
+        sections = { "Inbox", "Send", "History", "Settings" },
+    },
+    {
+        key = "vendor",
+        name = "Vendor",
+        tabs = { "Sell", "Auto-Sell", "Buyback" },
+        sections = { "Sell", "Auto-Sell", "Buyback", "History", "Settings" },
+    },
     { key = "bank", name = "Bank" },
     { key = "guild", name = "Guild Bank" },
-    { key = "vendor", name = "Vendor", sections = { "Sell", "Auto-Sell", "Buyback", "History", "Settings" } },
-    { key = "auction", name = "Auction", sections = { "Buy", "Sell", "Auctions", "History", "Settings" } },
-    { key = "mail", name = "Mailbox", sections = { "Inbox", "Send", "History", "Settings" } },
 }
 
 local LISTS = {
@@ -172,6 +188,7 @@ local function locked()
 end
 
 Shared.W = W
+Shared.NARROW_W = NARROW_W
 Shared.H = H
 Shared.MIN_W = MIN_W
 Shared.MIN_H = MIN_H

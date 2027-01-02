@@ -1,9 +1,8 @@
 local _, ns = ...
 local Skin, Dock = ns.Skin, ns.Dock
-local GR = GoingRate.API
 local Activity = ns.activity
 local Shared = ns.ActivityShared
-local W, H, MIN_W, MIN_H, MAX_W, MAX_H, TOP_H, SEC_H, BAN_H, LISTS, inv, locked, rect, separate, startPreview, finish, paneFor, keyOf =
+local W, H, MIN_W, MIN_H, MAX_W, MAX_H, TOP_H, BAN_H, LISTS, inv, locked, rect, separate, startPreview, finish, paneFor, keyOf =
     Shared.W,
     Shared.H,
     Shared.MIN_W,
@@ -11,7 +10,6 @@ local W, H, MIN_W, MIN_H, MAX_W, MAX_H, TOP_H, SEC_H, BAN_H, LISTS, inv, locked,
     Shared.MAX_W,
     Shared.MAX_H,
     Shared.TOP_H,
-    Shared.SEC_H,
     Shared.BAN_H,
     Shared.LISTS,
     Shared.inv,
@@ -66,61 +64,6 @@ local function titleDragStop()
     finish()
 end
 
-local function tab(parent, label, onClick)
-    local b = Skin.button(parent, label, 100, 30, 13)
-    b.active = Skin.tex(b, "BORDER", "tabOn")
-    b.active:SetAllPoints()
-    b.active:Hide()
-    b:SetWidth(math.max(80, (b.text:GetStringWidth() or 50) + 28))
-    b:SetScript("OnClick", onClick)
-    return b
-end
-
-local function buildViewTabs(top)
-    Activity.tabs = {}
-    local prev
-    for _, v in ipairs(Activity.VIEWS) do
-        local b = tab(top, v.name, function()
-            Activity.state().view = v.key
-            Activity.paintTabs()
-        end)
-        b.key = v.key
-        if prev then
-            b:SetPoint("LEFT", prev, "RIGHT", 4, 0)
-        else
-            b:SetPoint("LEFT", top, "LEFT", 8, 0)
-        end
-        prev = b
-        Activity.tabs[#Activity.tabs + 1] = b
-    end
-end
-
-local function showGameTip(self)
-    GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
-    GameTooltip:AddLine("Show the game's window", 1, 1, 1)
-    GameTooltip:AddLine(
-        "Uses the game's own window here and hides this panel until you leave. The Activity tab brings it back.",
-        0.8,
-        0.8,
-        0.8,
-        true
-    )
-    GameTooltip:Show()
-end
-
-local function buildGameButton(top)
-    local game = Skin.button(top, "Show the game's window", 170, 26, 12)
-    game:SetPoint("RIGHT", top, "RIGHT", -8, 0)
-    game:SetScript("OnClick", function()
-        Activity.showGame()
-    end)
-    game:SetScript("OnEnter", showGameTip)
-    game:SetScript("OnLeave", function()
-        GameTooltip:Hide()
-    end)
-    Activity.gameButton = game
-end
-
 local function buildTitle(f)
     local top = Skin.titleBar(f, TOP_H)
     top:SetScript("OnDragStart", titleDragStart)
@@ -130,77 +73,8 @@ local function buildTitle(f)
     rule:SetPoint("BOTTOMRIGHT")
     rule:SetHeight(1)
 
-    buildViewTabs(top)
-    buildGameButton(top)
+    Activity.buildHeader(top)
     return top
-end
-
-local function buildSections(f, top)
-    local sec = CreateFrame("Frame", nil, f)
-    sec:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
-    sec:SetPoint("TOPRIGHT", top, "BOTTOMRIGHT", 0, 0)
-    sec:SetHeight(SEC_H)
-    Activity.secRow = sec
-    Activity.secTabs = {}
-    local prev
-    for i = 1, 5 do
-        local b = tab(sec, "", function(self)
-            local s = Activity.state()
-            s.sections[s.view] = self.name
-            Activity.paintTabs()
-        end)
-        b:SetHeight(24)
-        b.name = false
-        if prev then
-            b:SetPoint("LEFT", prev, "RIGHT", 4, 0)
-        else
-            b:SetPoint("LEFT", sec, "LEFT", 8, 0)
-        end
-        prev = b
-        Activity.secTabs[i] = b
-    end
-    return sec
-end
-
-local function scanTip(self)
-    GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
-    GameTooltip:AddLine("Full scan", 1, 1, 1)
-    GameTooltip:AddLine(
-        "Reads every auction on the auction house at once, for prices. The game allows one every 15 minutes.",
-        0.8,
-        0.8,
-        0.8,
-        true
-    )
-    local at = GR.GetLastScan and GR.GetLastScan().fullAt
-    GameTooltip:AddLine(
-        at and ("Last full scan: " .. date("%b ", at) .. tonumber(date("%d", at)) .. date(", %H:%M", at))
-            or "Last full scan: none yet",
-        0.8,
-        0.8,
-        0.8
-    )
-    if self.why then
-        GameTooltip:AddLine("Not started: " .. self.why .. ".", 1, 0.4, 0.4, true)
-    end
-    GameTooltip:Show()
-end
-
-local function buildScan(sec)
-    local scan = Skin.button(sec, "Full scan", 130, 24, 12)
-    scan:SetPoint("RIGHT", sec, "RIGHT", -8, 0)
-    scan:SetScript("OnClick", function(self)
-        local ok, why = GR.StartScan("full")
-        self.why = not ok and why or nil
-        Activity.paintScan()
-        self:GetScript(self.why and self:IsMouseOver() and "OnEnter" or "OnLeave")(self)
-    end)
-    scan:SetScript("OnEnter", scanTip)
-    scan:SetScript("OnLeave", function()
-        GameTooltip:Hide()
-    end)
-    scan:Hide()
-    Activity.scanButton = scan
 end
 
 local function buildBody(f)
@@ -334,9 +208,7 @@ function Activity.build()
     f:SetFrameLevel((host:GetFrameLevel() or 1) + 5)
     Skin.window(f, MIN_W, MIN_H, MAX_W, MAX_H)
     f:Hide()
-    local top = buildTitle(f)
-    local sec = buildSections(f, top)
-    buildScan(sec)
+    buildTitle(f)
     buildBody(f)
     buildLists()
     buildBanner(f)

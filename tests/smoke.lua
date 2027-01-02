@@ -74,6 +74,9 @@ function Frame.SetShown(self, s)
     end
 end
 function Frame.IsShown(self)
+    if rawget(self, "objType") then
+        return rawget(self, "shown") ~= false
+    end
     return rawget(self, "shown") and true or false
 end
 function Frame.IsVisible(self)
@@ -105,7 +108,7 @@ function Frame.RegisterEvent(self, e)
 end
 function Frame.CreateTexture(self)
     local t = Frame.new()
-    t.owner = self
+    t.owner, t.objType = self, "Texture"
     return t
 end
 function Frame.SetTexture(self, t)
@@ -113,8 +116,29 @@ function Frame.SetTexture(self, t)
 end
 function Frame.CreateFontString(self)
     local t = Frame.new()
-    t.owner = self
+    t.owner, t.objType = self, "FontString"
     return t
+end
+function Frame.GetObjectType(self)
+    return rawget(self, "objType") or rawget(self, "kind") or "Frame"
+end
+function Frame.GetChildren(self)
+    local out = {}
+    for _, f in ipairs(frames) do
+        if rawget(f, "parent") == self and not rawget(f, "owner") then
+            out[#out + 1] = f
+        end
+    end
+    return unpack(out)
+end
+function Frame.GetRegions(self)
+    local out = {}
+    for _, f in ipairs(frames) do
+        if rawget(f, "owner") == self then
+            out[#out + 1] = f
+        end
+    end
+    return unpack(out)
 end
 function Frame.GetParent(self)
     return self.parent
@@ -5656,8 +5680,10 @@ do
     A.state().sections.auction = "History"
     A.toggle()
     check(
-        A.bodyTitle.text == "Auction: History" and A.secRow:IsShown() and A.LISTS["auction:History"].t.source ~= nil,
-        "each view has its section tabs, History among them"
+        A.bodyTitle.text == "Auction House: History"
+            and A.secRow:IsShown()
+            and A.LISTS["auction:History"].t.source ~= nil,
+        "History opens from the clock icon, as a section of its place"
     )
     do
         local d = ns.db()
@@ -6163,10 +6189,7 @@ do
                 and not st.hiddenCols.vendor,
             "the first time on a screen too narrow for both at full size, Inventory opens compact with the sidebar as a rail"
         )
-        check(
-            A.state().size and A.state().size.w == 720 and A.state().size.h == 560,
-            "and the Activity panel beside it at 720 x 560"
-        )
+        check(A.state().size and A.state().size.h == 560, "and the Activity panel beside it 560 high")
         A.toggle()
         st.size, st.rail, st.hiddenCols, st.newDesignOpened = keep.size, keep.rail, keep.hidden, keep.opened
         B.compactOpen = nil
@@ -6288,8 +6311,8 @@ do
     A.paintTabs()
     local scan = A.scanButton
     check(
-        scan:IsShown() and scan.text:GetText() == "Full scan",
-        "at the auction house the Auction tab row has Full scan"
+        scan:IsShown() and scan.iconKey == "fullScan" and scan.progress:GetText() == "",
+        "at the auction house the header has the Full Scan icon"
     )
     local hidden, hideWas = 0, GameTooltip.Hide
     GameTooltip.Hide = function()
@@ -6299,25 +6322,22 @@ do
     GameTooltip.Hide = hideWas
     check(hidden == 1, "starting a full scan takes its tooltip down")
     check(
-        started[1] == "full" and scan.text:GetText() == "Full scan 0%" and rawget(scan, "enabled") == false,
+        started[1] == "full" and scan.progress:GetText() == "0%" and rawget(scan, "enabled") == false,
         "Full scan starts Going Rate's full scan and shows its progress"
     )
     state.doneCount = 100
     for _, fn in ipairs(gr.listeners) do
         fn()
     end
-    check(scan.text:GetText() == "Full scan 50%", "progress follows Going Rate")
+    check(scan.progress:GetText() == "50%", "progress follows Going Rate")
     state = nil
     for _, fn in ipairs(gr.listeners) do
         fn()
     end
-    check(
-        scan.text:GetText() == "Full scan" and rawget(scan, "enabled") == true,
-        "and it is ready again when the scan ends"
-    )
+    check(scan.progress:GetText() == "" and rawget(scan, "enabled") == true, "and it is ready again when the scan ends")
     scan:GetScript("OnClick")(scan)
     check(
-        scan.why == "a full scan is allowed in 15 minutes",
+        scan.why == "Not started: a full scan is allowed in 15 minutes.",
         "a refused scan keeps Going Rate's reason for the tooltip"
     )
     A.state().sections.auction = "Sell"
@@ -6325,7 +6345,7 @@ do
     check(scan:IsShown(), "Full scan is on every Auction tab, not only Buy")
     fire("AUCTION_HOUSE_CLOSED")
     A.paintTabs()
-    check(not scan:IsShown() and rawget(scan, "why") == nil, "away from the auction house it is gone")
+    check(not scan:IsShown() and rawget(scan, "why") == false, "away from the auction house it is gone")
     api.StartScan, api.GetScanState, api.GetLastScan = nil, nil, nil
     A.state().open = openWas
     A.sync()
@@ -6433,6 +6453,26 @@ do
     end
 end
 
+local function compareSnapshot(path, lines)
+    if os.getenv("GFAS_WRITE_SNAPSHOT") then
+        local out = io.open(path, "w")
+        out:write(table.concat(lines, "\n"), "\n")
+        out:close()
+        return
+    end
+    local want = {}
+    for line in io.lines(path) do
+        want[#want + 1] = line
+    end
+    local shown = 0
+    for i = 1, math.max(#want, #lines) do
+        if want[i] ~= lines[i] and shown < 5 then
+            shown = shown + 1
+            check(false, path .. " line " .. i .. ": want " .. tostring(want[i]) .. " got " .. tostring(lines[i]))
+        end
+    end
+end
+
 do
     local function holder(f)
         return rawget(f, "parent") or rawget(f, "owner")
@@ -6490,41 +6530,152 @@ do
         }, " | ")
     end
     local roots = {}
-    for _, name in ipairs({ "GoingForASongBags", "GoingForASongBank", "GoingForASongGuildBank" }) do
+    for _, name in ipairs({
+        "GoingForASongBags",
+        "GoingForASongBank",
+        "GoingForASongGuildBank",
+        "GoingForASongActivity",
+        "GoingForASongActivityButton",
+    }) do
         if _G[name] then
             roots[_G[name]] = name
         end
     end
-    local lines = {}
+    local byFile = { inventory = {}, activity = {} }
     for _, f in ipairs(frames) do
         local window, depth = windowOf(f, roots)
         if window then
+            local lines = window:find("^GoingForASongActivity") and byFile.activity or byFile.inventory
             lines[#lines + 1] = describe(f, window, depth)
         end
     end
-    table.sort(lines)
-    local path = "tests/windows_snapshot.txt"
-    if os.getenv("GFAS_WRITE_SNAPSHOT") then
-        local out = io.open(path, "w")
-        out:write(table.concat(lines, "\n"), "\n")
-        out:close()
-    else
-        local want = {}
-        for line in io.lines(path) do
-            want[#want + 1] = line
-        end
-        local shown = 0
-        for i = 1, math.max(#want, #lines) do
-            if want[i] ~= lines[i] and shown < 5 then
-                shown = shown + 1
-                check(
-                    false,
-                    "window snapshot line " .. i .. ": want " .. tostring(want[i]) .. " got " .. tostring(lines[i])
-                )
-            end
-        end
+    for _, lines in pairs(byFile) do
+        table.sort(lines)
     end
+    compareSnapshot("tests/windows_snapshot.txt", byFile.inventory)
+    compareSnapshot("tests/activity_snapshot.txt", byFile.activity)
 end
 
+local SCREEN_RAN = {}
+local function titleCase(t)
+    for word in t:gmatch("%S+") do
+        if not word:match("^[%u%d]") then
+            return false
+        end
+    end
+    return true
+end
+local function screenRules(name)
+    SCREEN_RAN[#SCREEN_RAN + 1] = name
+    local rows = ns.Dump.rows() or {}
+    local mains, seen = 0, {}
+    for i = 2, #rows do
+        local kind, key, text, _, flags = rows[i]:match("^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$")
+        if kind == "icon" then
+            local def = ns.Icons.LIST[key]
+            check(
+                def and text == def[2] and flags:find("tip=" .. def[3], 1, true),
+                name .. ": " .. key .. " tooltip matches the icon list"
+            )
+            check(titleCase(text), name .. ": " .. key .. " tooltip header is in Title Case")
+            seen[key] = true
+        elseif kind == "button" and key ~= "post" then
+            check(
+                text == "" or text:match("^[%d%s]*$") or key == "tab" or key == "pick",
+                name .. ": button has no word on it: " .. text
+            )
+        end
+        if flags and flags:find("main", 1, true) then
+            mains = mains + 1
+        end
+        local lower = (text or ""):lower()
+        check(
+            not (text or ""):find("COD")
+                and not (text or ""):find("Cash On Delivery")
+                and not lower:find("^cash on delivery"),
+            name .. ": Cash on Delivery is spelled in full: " .. tostring(text)
+        )
+        check(
+            not lower:find("donat")
+                and not lower:find("patreon")
+                and not lower:find("paypal")
+                and not lower:find("buy me a"),
+            name .. ": no donation or support link: " .. tostring(text)
+        )
+    end
+    check(mains <= 1, name .. ": at most one main button, saw " .. mains)
+    return rows, seen
+end
+
+do
+    local A = ns.activity
+    local s = A.state()
+    local openWas, viewWas, secWas = s.open, s.view, s.sections.auction
+    local bagsWas = ns.bags.frame:IsShown()
+    ns.setBagsShown(true)
+    fire("AUCTION_HOUSE_SHOW")
+    A.show("auction", "Buy")
+    local _, seen = screenRules("screen: The window and the panel")
+    for _, key in ipairs({ "history", "settings", "gameWindow", "close" }) do
+        check(seen[key], "screen: The window and the panel: header has the " .. key .. " icon")
+    end
+    local labels = {}
+    for _, c in ipairs(A.PLACES) do
+        labels[#labels + 1] = c[2]
+    end
+    check(
+        table.concat(labels, ",") == "Auction House,Mailbox,Vendor,Bank,Guild Bank",
+        "screen: The window and the panel: place pick list offers the places"
+    )
+    check(
+        A.placePick.text:GetText() == "Auction House",
+        "screen: The window and the panel: pick list shows the place you are at"
+    )
+    local wide = A.frame:GetWidth()
+    A.show("auction", "Sell")
+    local narrow = A.frame:GetWidth()
+    A.show("auction", "Auctions")
+    check(
+        narrow == 318 and wide == 720 and A.frame:GetWidth() == wide,
+        "screen: The window and the panel: narrow on Sell, one wide width elsewhere"
+    )
+    A.show("mail", "Inbox")
+    check(A.frame:GetWidth() == wide, "screen: The window and the panel: the mailbox uses the same wide width")
+    A.show("auction", "Buy")
+    A.historyButton:GetScript("OnClick")(A.historyButton)
+    check(
+        s.sections.auction == "History" and A.historyButton.lit:IsShown(),
+        "screen: The window and the panel: the clock opens History and lights"
+    )
+    A.historyButton:GetScript("OnClick")(A.historyButton)
+    check(
+        s.sections.auction == "Buy" and not A.historyButton.lit:IsShown(),
+        "screen: The window and the panel: a second click goes back to the tab"
+    )
+    A.settingsButton:GetScript("OnClick")(A.settingsButton)
+    check(
+        s.sections.auction == "Settings" and A.settingsButton.lit:IsShown(),
+        "screen: The window and the panel: the gear opens Settings"
+    )
+    A.settingsButton:GetScript("OnClick")(A.settingsButton)
+    A.closeButton:GetScript("OnClick")(A.closeButton)
+    check(not A.frame:IsShown() and not s.open, "screen: The window and the panel: the X closes the panel")
+    local textures = {}
+    for key, def in pairs(ns.Icons.LIST) do
+        check(
+            not textures[def[1]],
+            "one icon, one action: " .. key .. " shares its texture with " .. tostring(textures[def[1]])
+        )
+        textures[def[1]] = key
+    end
+    fire("AUCTION_HOUSE_CLOSED")
+    s.open, s.view, s.sections.auction = openWas, viewWas, secWas
+    ns.setBagsShown(bagsWas)
+    A.sync()
+end
+
+if os.getenv("GFAS_LIST_SCREENS") then
+    print("screens checked: " .. table.concat(SCREEN_RAN, "; "))
+end
 print(fails == 0 and "ok" or (fails .. " failures"))
 os.exit(fails == 0 and 0 or 1)

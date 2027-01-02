@@ -57,6 +57,12 @@ local SLASH = {
     },
     { "^%s*preview", togglePreview },
     {
+        "^%s*dump",
+        function()
+            ns.Dump.run()
+        end,
+    },
+    {
         "^%s*debug%s+activity",
         function()
             ns.activity.debug()

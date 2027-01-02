@@ -2,7 +2,7 @@ local _, ns = ...
 local Dock = ns.Dock
 local Activity = ns.activity
 local Shared = ns.ActivityShared
-local W, H, inv = Shared.W, Shared.H, Shared.inv
+local W, H, NARROW_W, inv = Shared.W, Shared.H, Shared.NARROW_W, Shared.inv
 
 local function rect(f)
     local l, t = f:GetLeft(), f:GetTop()
@@ -18,8 +18,10 @@ local function screen(f)
 end
 
 local function sizeOf(s)
-    return s.size and s.size.w or W, s.size and s.size.h or H
+    local narrow = s.view == "auction" and (s.sections.auction or "Buy") == "Sell"
+    return narrow and NARROW_W or W, s.size and s.size.h or H
 end
+Activity.sizeOf = sizeOf
 
 function Activity.apply()
     local f, host = Activity.frame, inv()
@@ -28,7 +30,7 @@ function Activity.apply()
     end
     local s = Activity.state()
     if not s.size and ns.bags.compactOpen then
-        s.size = { w = 720, h = 560 }
+        s.size = { h = 560 }
     end
     local w, h = sizeOf(s)
     f:SetSize(w, h)

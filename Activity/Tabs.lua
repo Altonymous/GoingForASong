@@ -2,9 +2,8 @@ local _, ns = ...
 local GR = GoingRate.API
 local Activity = ns.activity
 local Shared = ns.ActivityShared
-local TOP_H, SEC_H, BAN_H, QUEUE_W, LISTS, PLACE, byKey, hosts, panes, keyOf =
+local TOP_H, BAN_H, QUEUE_W, LISTS, PLACE, byKey, hosts, panes, keyOf =
     Shared.TOP_H,
-    Shared.SEC_H,
     Shared.BAN_H,
     Shared.QUEUE_W,
     Shared.LISTS,
@@ -60,22 +59,9 @@ local function openAway(key)
 end
 
 local function paintViewTabs(s, view)
-    for _, b in ipairs(Activity.tabs) do
-        b.active:SetShown(b.key == s.view)
-    end
     local secs = view.sections
-    local pick = secs and (s.sections[view.key] or secs[1])
-    for i, b in ipairs(Activity.secTabs) do
-        local name = secs and secs[i]
-        b.name = name or false
-        b:SetShown(name ~= nil)
-        if name then
-            b.text:SetText(name)
-            b.name = name
-            b:SetWidth(math.max(70, (b.text:GetStringWidth() or 40) + 24))
-            b.active:SetShown(name == pick)
-        end
-    end
+    local pick = secs and (s.sections[view.key] or view.tabs[1])
+    Activity.paintHeader(s, view, pick)
     return secs, pick
 end
 
@@ -91,10 +77,10 @@ local function fadeAtOnly(view, viewAway)
     end
 end
 
-local function paintBanner(f, view, secs, pick, viewAway)
+local function paintBanner(f, view, pick, viewAway)
     fadeAtOnly(view, viewAway)
     local banner = viewAway and (AWAY_BANNER[keyOf(view.key, pick)] or (not pick and AWAY_BANNER[view.key]))
-    local top = TOP_H + (secs and SEC_H or 0)
+    local top = TOP_H
     Activity.banner:ClearAllPoints()
     Activity.banner:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -(top + 1))
     Activity.banner:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -(top + 1))
@@ -111,6 +97,7 @@ end
 
 local function paintBody(f, view, secs, pick, viewAway, top)
     Activity.secRow:SetShown(secs ~= nil)
+    Activity.apply()
     Activity.paintScan()
     Activity.body:ClearAllPoints()
     Activity.body:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -(top + 1))
@@ -192,7 +179,7 @@ function Activity.paintTabs()
     local secs, pick = paintViewTabs(s, view)
     local f = Activity.frame
     local viewAway = awayFrom(view.key)
-    local top = paintBanner(f, view, secs, pick, viewAway)
+    local top = paintBanner(f, view, pick, viewAway)
     local key = paintBody(f, view, secs, pick, viewAway, top)
     Activity.painting = true
     if f:IsShown() then
@@ -213,16 +200,12 @@ function Activity.paintScan()
     local show = Activity.state().view == "auction" and ns.where() == "auction" and GR.StartScan ~= nil
     b:SetShown(show)
     if not show then
-        b.why = nil
+        b.why = false
         return
     end
     local st = GR.GetScanState and GR.GetScanState()
-    if st then
-        local pct = (st.totalCount or 0) > 0 and (" " .. math.floor(st.doneCount / st.totalCount * 100) .. "%") or "..."
-        b.text:SetText((st.kind == "full" and "Full scan" or "Scanning") .. pct)
-    else
-        b.text:SetText("Full scan")
-    end
+    local pct = st and (st.totalCount or 0) > 0 and (math.floor(st.doneCount / st.totalCount * 100) .. "%") or ""
+    b.progress:SetText(st and pct or "")
     b:SetEnabled(st == nil)
     b:SetAlpha(st == nil and 1 or 0.6)
 end

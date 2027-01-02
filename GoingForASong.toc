@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Going for a Song
 ## Notes: Stop guessing what your loot is worth. Tells you whether to vendor it, mail it or auction it, then does it in a click.
-## Author: Altonymous
+## Author: Saiba_Samurai
 ## Version: 2.0
 ## IconTexture: Interface\AddOns\GoingForASong\Media\icon.png
 ## Category: Inventory
@@ -42,6 +42,7 @@ Core/Links.lua
 Core/Startup.lua
 Core/Slash.lua
 Skin.lua
+Icons.lua
 Bags/Constants.lua
 Bags/State.lua
 Bags/Columns.lua
@@ -73,9 +74,11 @@ Activity.lua
 Activity/Layout.lua
 Activity/Hosts.lua
 Activity/Tabs.lua
+Activity/Header.lua
 Activity/Build.lua
 Activity/Button.lua
 Activity/Arrival.lua
+Dump.lua
 PlaceList.lua
 Buy.lua
 Auctions.lua
