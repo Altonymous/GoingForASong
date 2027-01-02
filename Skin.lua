@@ -142,6 +142,32 @@ function Skin.stepper(parent, w, lo, hi, onChange)
     return f
 end
 
+-- One arrow for every fold and pick list: EllesmereUI's own art when it is loaded, else a plain glyph.
+-- dir is left, right, down or up; the art points left, so it turns from there.
+local EUI_ARROW = "Interface\\AddOns\\EllesmereUI\\media\\icons\\eui-arrow-left.png"
+local TURN = { left = 0, right = math.pi, down = math.pi / 2, up = -math.pi / 2 }
+local GLYPH = { left = "<", right = ">", down = "v", up = "^" }
+function Skin.arrow(parent, size)
+    local a = {}
+    if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("EllesmereUI") then
+        a.tex = parent:CreateTexture(nil, "OVERLAY")
+        a.tex:SetSize(size, size)
+        a.tex:SetTexture(EUI_ARROW)
+        a.tex:SetAlpha(0.4)
+        a.region = a.tex
+    else
+        a.fs = Skin.fs(parent, 13, "dim", "CENTER")
+        a.fs:SetSize(size + 8, size + 8)
+        a.region = a.fs
+    end
+    function a.Point(dir)
+        a.dir = dir
+        if a.tex then a.tex:SetRotation(TURN[dir]) else a.fs:SetText(GLYPH[dir]) end
+    end
+    function a.Lit(on) if a.tex then a.tex:SetAlpha(on and 0.9 or 0.4) end end
+    return a
+end
+
 -- A button showing the picked choice; a click opens the list of choices under it and a pick closes it.
 -- choices are { value, label } pairs.
 function Skin.dropdown(parent, w, choices, onPick)

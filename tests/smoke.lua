@@ -3623,7 +3623,8 @@ do
     local shownWas = f:IsShown()
     f:Show()
     B.update()
-    check(B.viewPick and B.viewPick:IsShown() and B.viewPick.text.text == "View: All Items", "Inventory's sidebar starts with the View pick list")
+    check(B.viewPick and B.viewPick:IsShown() and B.viewPick.text.text == "All Items" and B.viewPick.chev.dir == "down",
+        "Inventory's sidebar starts with the View pick list, its name alone and the column's arrow")
     local rowNames = {}
     for _, b in ipairs(B.sideButtons or {}) do if b:IsShown() then rowNames[b.name] = true end end
     check(not rowNames["All Items"] and not rowNames["Recent Items"] and not rowNames["Auto-Sell"] and not rowNames["History"] and rowNames["Categories"],
@@ -3632,15 +3633,15 @@ do
         "the top bar loses Bank and Guild Bank, and the footer gains History")
     for _, it in ipairs(B.viewPick.items) do if it.text.text == "Cheapest" then it.scripts.OnClick(it) end end
     local mr = B.makeRoomPanel
-    check(B.state().area == "gfas:cheapest" and mr and rawget(mr, "lent") and mr:IsShown() and mr.title.text == "Cheapest" and not mr.side.button:IsShown(),
+    check(B.state().area == "gfas:cheapest" and mr and rawget(mr, "lent") and mr:IsShown() and mr.title.text == "Cheapest" and not mr.side.button:IsShown() and not mr.headIcon:IsShown(),
         "Cheapest is a View: the destroy-first list fills the item list, with no side button")
     B.historyBtn.scripts.OnClick(B.historyBtn)
     check(B.state().area == "gfas:history" and B.historyBtn.on:IsShown() and not rawget(mr, "lent"), "the footer's History opens History and Cheapest gives its list back")
     B.historyBtn.scripts.OnClick(B.historyBtn)
     if B.foldAll and B.foldAll:IsShown() then
-        local label = B.foldAll.text.text
+        local dir = B.foldAll.chev.dir
         B.foldAll.scripts.OnClick(B.foldAll)
-        check(B.foldAll.text.text ~= label, "one toggle collapses or expands every category with sub-categories")
+        check(B.foldAll.chev.dir ~= dir, "one arrow folds or unfolds every category with sub-categories")
         B.foldAll.scripts.OnClick(B.foldAll)
     end
     B.state().area = "gfas:cheapest"

@@ -1792,6 +1792,13 @@ function bags.paintViewPick(on)
             bags.update()
         end)
         bags.viewPick:SetPoint("TOPLEFT", bags.side, "TOPLEFT", 8, -28 - 4)
+        local vp = bags.viewPick
+        -- the same arrow as the column's and the folds', not the list's own letter
+        vp.arrow:Hide()
+        vp.chev = Skin.arrow(vp, 12)
+        vp.chev.region:SetPoint("RIGHT", vp, "RIGHT", -6, 0)
+        vp.menu:HookScript("OnShow", function() vp.chev.Point("up") end)
+        vp.menu:HookScript("OnHide", function() vp.chev.Point("down") end)
     end
     local area = state().area
     bags.viewPick:SetValue(area or "all")
@@ -1799,7 +1806,8 @@ function bags.paintViewPick(on)
     for _, c in ipairs(VIEW_CHOICES) do if c[1] == (area or "all") then name = c[2] end end
     -- a place's own area shows by name, though the pick list does not offer it
     if not name then for _, n in ipairs(bags.tree or {}) do if n.key == area then name = n.name end end end
-    bags.viewPick.text:SetText("View: " .. (name or "All Items"))
+    bags.viewPick.text:SetText(name or "All Items")
+    bags.viewPick.chev.Point(bags.viewPick.menu:IsShown() and "up" or "down")
     bags.viewPick:Show()
 end
 
@@ -1816,7 +1824,17 @@ local function parents()
 end
 function bags.paintFoldAll(row)
     if not bags.foldAll then
-        local b = Skin.button(bags.side, "", 90, 18, 10)
+        local b = CreateFrame("Button", nil, bags.side)
+        b:SetSize(20, 20)
+        b.chev = Skin.arrow(b, 12)
+        b.chev.region:SetPoint("CENTER")
+        b:SetScript("OnEnter", function(self)
+            self.chev.Lit(true)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(self.chev.dir == "down" and "Fold all categories" or "Unfold all categories")
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function(self) self.chev.Lit(false); GameTooltip:Hide() end)
         b:SetScript("OnClick", function()
             local folds = state().sideFold
             local anyOpen = false
@@ -1830,9 +1848,9 @@ function bags.paintFoldAll(row)
     local folds = state().sideFold
     local anyOpen = false
     for _, key in ipairs(parents()) do if not folds[key] then anyOpen = true end end
-    b.text:SetText(anyOpen and "Collapse all" or "Expand all")
+    b.chev.Point(anyOpen and "down" or "right")
     b:ClearAllPoints()
-    b:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+    b:SetPoint("RIGHT", row, "RIGHT", -4, 0)
     b:SetFrameLevel((row:GetFrameLevel() or 1) + 2)
     b.row = row
     b:Show()
@@ -2799,11 +2817,18 @@ local function lendPanel(p, lend)
         p:SetAllPoints(bags.main)
         p:SetFrameLevel((bags.main:GetFrameLevel() or 1) + 10)
         p.close:Hide()
+        -- as a View it wears Inventory's list header, so the side panel's icon stays with the side panel
+        p.headIcon:Hide()
+        p.title:ClearAllPoints()
+        p.title:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -8)
         p:Show()
         p.lent = true
     elseif p.lent then
         p.lent = nil
         p.close:Show()
+        p.headIcon:Show()
+        p.title:ClearAllPoints()
+        p.title:SetPoint("LEFT", p.headIcon, "RIGHT", 6, 0)
         p.side.anchor()
         p.side.hide()
     end
@@ -3232,7 +3257,7 @@ function bags.build()
     chev:SetScript("OnEnter", function(self)
         if self.arrow then self.arrow:SetAlpha(0.9) end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(bags.isRail() and "Expand Sidebar" or "Collapse Sidebar")
+        GameTooltip:SetText(bags.isRail() and "Show this column" or "Hide this column")
         GameTooltip:Show()
     end)
     chev:SetScript("OnLeave", function(self)
