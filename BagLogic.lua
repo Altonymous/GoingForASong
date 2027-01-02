@@ -4,8 +4,6 @@ local BagLogic = {}
 ns.BagLogic = BagLogic
 local Logic = ns.Logic
 
--- The sidebar's own order for Songbook's top-level categories; Songbook's order says where items land, not
--- where they are drawn.
 BagLogic.TOP_ORDER = {
     "gfas:recent",
     "gfas:protected",
@@ -32,11 +30,6 @@ BagLogic.TOP_ORDER = {
     "gfas:guildinfo",
 }
 
--- categories: Songbook's list ({ key, name, icon, parent }). sets: the character's equipment sets
--- ({ id, name, icon, items = { [itemID] = true } }). Returns the top-level nodes in sidebar order, each
--- { key, name, icon, children = { nodes } }. A player's own top-level category sits before Junk.
--- Gear Sets is a view, not a category: its nodes carry items, an item can sit in several sets, and every item
--- keeps its category as well.
 function BagLogic.tree(categories, sets, pinned)
     local nodes, byKey, top = {}, {}, {}
     local function node(c)
@@ -111,7 +104,6 @@ function BagLogic.tree(categories, sets, pinned)
     return top
 end
 
--- Songbook answers whether a category sits inside another; GFAS's own views (gfas: keys) are not its to answer.
 local isInside
 function BagLogic.setInside(fn)
     isInside = fn
@@ -155,7 +147,6 @@ function BagLogic.parentOf(tree, key, parent)
     end
 end
 
--- item count per key; a parent counts what its categories hold
 function BagLogic.counts(entries, tree)
     local own = {}
     for _, e in ipairs(entries) do
@@ -194,8 +185,6 @@ end
 
 BagLogic.RECENT_MAX = 15
 
--- Recent Items: the newest gains first, at most RECENT_MAX. last holds the counts of the previous read; with no
--- previous read nothing is new, so logging in does not mark the whole bag.
 function BagLogic.trackRecent(recent, last, entries)
     local now = {}
     for _, e in ipairs(entries) do
@@ -227,8 +216,6 @@ function BagLogic.idSet(list)
     return out
 end
 
--- The game locks a stack while it sits in a trade, mail or auction, so a merged row's button moves on to the
--- next stack that is still free.
 function BagLogic.freeStack(e, isLocked)
     for _, st in ipairs(e.stacks or { e }) do
         if not isLocked(st.bag, st.slot) then
@@ -260,7 +247,6 @@ local SLOT_TAKES = {
     [19] = "TABARD",
 }
 
--- Whether an item with this equip location can go in that character slot, so it can swap with what was there.
 function BagLogic.slotTakes(invSlot, equipLoc)
     local takes = SLOT_TAKES[invSlot]
     local loc = equipLoc and equipLoc:match("^INVTYPE_(.+)$")
@@ -275,8 +261,6 @@ function BagLogic.slotTakes(invSlot, equipLoc)
     return false
 end
 
--- Where a split stack goes: its own bag first, then plain bags, then a profession bag that takes the item.
--- bagList: { bag, family, free = { slots }, reagent = true for the reagent bag } in bag order; family 0 is a plain bag.
 function BagLogic.splitTargets(srcBag, itemFamily, bagList, isReagent)
     local function fits(b)
         if b.reagent then
@@ -311,9 +295,6 @@ function BagLogic.splitTargets(srcBag, itemFamily, bagList, isReagent)
     return out
 end
 
--- Only plain bags count as free: the game says the bags are full when they are, whatever the reagent bag or a
--- profession bag still has room for.
--- bagList: { free = n, slots = n, family, reagent = true for the reagent bag }.
 function BagLogic.freeCounts(bagList)
     local c = { general = 0, generalSlots = 0, reagent = 0, profession = 0, hasReagent = false, hasProfession = false }
     for _, b in ipairs(bagList) do
@@ -352,7 +333,6 @@ function BagLogic.usedLabel(c)
         .. (apart(c) ~= "" and " free" or "")
 end
 
--- Syndicator keeps no bag family, so a count from it cannot leave the special bags out.
 function BagLogic.allBagsLabel(text)
     return text .. " (all bags)"
 end
@@ -364,14 +344,10 @@ function BagLogic.splitTarget(srcBag, itemFamily, bagList, isReagent)
     end
 end
 
--- The most a split can take: up to a full stack, always leaving one behind.
 function BagLogic.splitMax(total, maxStack)
     return math.max(math.min(total - 1, maxStack or total), 1)
 end
 
--- How a split of n comes out of a row's stacks ({ bag, slot, count, locked }), as EllesmereUI does it:
--- a stack that already holds n only comes apart, else the smallest bigger one is split (Auto Split splits the
--- biggest), else the biggest is filled up from the rest.
 function BagLogic.splitPlan(stacks, n, auto)
     local exact, over, top
     for _, st in ipairs(stacks) do
@@ -405,8 +381,6 @@ function BagLogic.splitPlan(stacks, n, auto)
     return { mode = "gather", piece = top, sources = rest }
 end
 
--- One row per item: stacks of the same item add up. Gear with another item level or suffix has another link,
--- so it keeps its own row. The first stack's bag and slot stand for the row (tooltip, clicks).
 function BagLogic.merge(entries)
     local out, byKey = {}, {}
     for _, e in ipairs(entries) do
@@ -428,7 +402,6 @@ function BagLogic.stackKey(e)
     return e.link or e.itemID
 end
 
--- Actions sorts by what is recommended: auction first, then vendor, then scan, then nothing
 local REC_RANK = { auction = 1, vendor = 2, scan = 3 }
 local function recRank(e)
     local r = ns.recommendation and not e.bound and ns.recommendation(e)
@@ -436,15 +409,12 @@ local function recRank(e)
 end
 BagLogic.recRank = recRank
 
--- only gear has an item level worth showing; trade goods carry one too, but it means nothing to the gamer
 function BagLogic.gearLevel(e)
     if (e.classID == 2 or e.classID == 4) and (e.ilvl or 0) > 0 then
         return e.ilvl
     end
 end
 
--- The most a whole stack would bring, for choosing what to destroy. A stack that should not be destroyed carries a
--- reason in place of a value; so does one with no price, which is unknown rather than worthless.
 local QUEST_CLASS = 12
 function BagLogic.worth(e, opts, protected)
     if protected then
@@ -481,8 +451,6 @@ local function ago(secs)
     return d .. (d == 1 and " day ago" or " days ago")
 end
 
--- How a stack's Worth is worked out, line by line, so the number can be checked by hand.
--- age: seconds since the auction price was seen, or nil; money(copper) formats a value.
 function BagLogic.worthLines(e, opts, age, money)
     opts = opts or {}
     local count = e.count or 1
@@ -528,9 +496,6 @@ function BagLogic.worthLines(e, opts, age, money)
     return lines
 end
 
--- The Make room list: one row per stack, the one to destroy first on top. Protected, quest and equipment-set
--- stacks are never offered; stacks with no price follow every priced one.
--- isIgnored hides an item from this list only, on this character; it protects nothing.
 function BagLogic.makeRoom(stacks, opts, isProtected, isIgnored)
     local out = {}
     for _, e in ipairs(stacks) do
@@ -570,7 +535,6 @@ local function sortItems(list, sortKey, descending)
             av, bv =
                 (pa or -math.huge) * (pa and (a.count or 1) or 1), (pb or -math.huge) * (pb and (b.count or 1) or 1)
         elseif sortKey == "actions" then
-            -- negated, so the first click (most first) puts the best recommendation at the top
             av, bv = -recRank(a), -recRank(b)
         elseif sortKey == "tags" then
             local d = ns.db and ns.db()
@@ -605,8 +569,6 @@ local function sortItems(list, sortKey, descending)
     end)
 end
 
--- The sidebar's top part is the area you are in (All Items, or a pinned view such as Protected); its categories
--- below filter within that area. The entries an area holds:
 function BagLogic.inArea(entries, tree, area)
     local n = area and BagLogic.find(tree, area)
     if not n then
@@ -621,10 +583,6 @@ function BagLogic.inArea(entries, tree, area)
     return out
 end
 
--- The list to draw: { kind = "parent" | "category", node, count } headers and { kind = "item", e } rows, in sidebar
--- order. selected: a category key from the tree, or nil for every category. matches(e): the search. An item whose
--- category is not in the tree (still loading) goes under Loading at the end. hideEmpty leaves out headers with
--- nothing under them.
 function BagLogic.rows(entries, tree, selected, matches, opts)
     opts = opts or {}
     if songbookPick(selected) then
@@ -687,7 +645,6 @@ function BagLogic.rows(entries, tree, selected, matches, opts)
         local n = BagLogic.find(tree, selected)
         roots = n and { n } or {}
     end
-    -- a picked sub-category keeps its main category's header above it
     local parent = selected and BagLogic.parentOf(tree, selected)
     if parent and roots[1] then
         local at = #out + 1
@@ -721,9 +678,6 @@ function BagLogic.rows(entries, tree, selected, matches, opts)
     return out
 end
 
--- A view split into sections, each with the categories inside it. defs: { key, name, has(e), strip } in order; an
--- item goes to the first section that has it. A strip section has no header row: its title is drawn above the
--- column headers instead. Returns the rows and, per section key, its items in the order they are drawn.
 function BagLogic.sections(entries, tree, selected, matches, opts, defs)
     opts = opts or {}
     local split, taken = {}, {}
@@ -779,10 +733,6 @@ function BagLogic.sections(entries, tree, selected, matches, opts, defs)
     return out, order
 end
 
--- The item posting goes to next: the one picked by hand while it is still queued, else the first in the queue's
--- order not skipped this visit; once every one has been skipped, the skips are forgotten and it starts over.
--- chosen is an item right-clicked anywhere in the Auction view, so it is looked for in pool (all of it), not only the queue
--- done holds what was posted this visit: an item queued every visit can still be in the bags (part of a stack posted)
 function BagLogic.postNext(queue, skipped, chosen, pool, done)
     done = done or {}
     if chosen then
@@ -792,7 +742,6 @@ function BagLogic.postNext(queue, skipped, chosen, pool, done)
             end
         end
     end
-    -- damaged gear cannot be posted until repaired, so posting passes it by unless picked by hand
     local left = {}
     for _, e in ipairs(queue) do
         if not done[BagLogic.stackKey(e)] and not e.damaged then
@@ -813,31 +762,24 @@ function BagLogic.postNext(queue, skipped, chosen, pool, done)
 end
 
 BagLogic.ACTIONS = {
-    -- achievement_goblinhead; icons go by file ID
     { key = "auction", label = "Auction", icon = 463874 },
-    -- inv_misc_coin_02, by file ID like the others
     { key = "vendor", label = "Vendor", icon = 133785 },
     { key = "mail", label = "Mail", icon = "Interface\\Icons\\INV_Letter_15" },
-    -- achievement_guildperk_mobilebanking; newer icons load only by file ID
     { key = "bank", label = "Bank", icon = 413587 },
     { key = "protect", label = "Protect", icon = "Interface\\PetBattles\\PetBattle-LockIcon" },
 }
 
 local WEAPON, ARMOR = 2, 4
 
--- Uncommon to epic weapons and armor; everything else gives nothing to an enchanter.
 function BagLogic.canDisenchant(e)
     local q = e.quality or 1
     return q >= 2 and q <= 4 and (e.classID == WEAPON or e.classID == ARMOR)
 end
 
--- How one action button looks for a row. ctx: protected, queued (action key), always, rec ("vendor" or
--- "auction"). Returns enabled, queue state ("once", "always" or nil), recommended, pressed.
 function BagLogic.actionState(e, act, ctx)
     if act == "protect" then
         return true, nil, false, (ctx.protected or ctx.partProtect) and true or false
     end
-    -- the bank cannot lose an item, so protection leaves it alone; the others ask first (BagLogic.needsConfirm)
     if ctx.protected and act ~= "bank" and not BagLogic.CONFIRMS[act] then
         return false, nil, false, false
     end
@@ -853,8 +795,6 @@ end
 
 BagLogic.CONFIRMS = { auction = true, vendor = true, mail = true }
 
--- An action that would reach protected ones asks first; spare ones above the protected amount go without asking,
--- and a click that takes the item off the queue never asks.
 function BagLogic.needsConfirm(act, ctx)
     if not BagLogic.CONFIRMS[act] or ctx.override == act or ctx.queued == act then
         return false
@@ -862,7 +802,6 @@ function BagLogic.needsConfirm(act, ctx)
     return ctx.protected or (ctx.partProtect or 0) >= (ctx.held or 1)
 end
 
--- The items a view shows, folds ignored, each once.
 function BagLogic.shown(entries, tree, selected, matches)
     if songbookPick(selected) then
         return picked(entries, selected, matches)
@@ -876,7 +815,6 @@ function BagLogic.shown(entries, tree, selected, matches)
     return out
 end
 
--- Queued and recommended are counted apart: queuing an item elsewhere does not change what is recommended.
 local function recommended(act, e, ctx)
     return ctx.rec == act and BagLogic.actionState(e, act, ctx) and true or false
 end
@@ -911,7 +849,6 @@ function BagLogic.footCounts(items, ctxOf, netAH)
     return out
 end
 
--- The footer's filter: the items one of its counts covers.
 function BagLogic.footMatch(act, e, ctx)
     if act == "protect" then
         return (ctx.protected or ctx.partProtect) and true or false
@@ -922,7 +859,6 @@ function BagLogic.footMatch(act, e, ctx)
     return ctx.queued == act or recommended(act, e, ctx)
 end
 
--- A filtered row queued for another action stays in the list, faded.
 function BagLogic.footMoved(act, e, ctx)
     if not BagLogic.footMatch(act, e, ctx) then
         return true
@@ -930,9 +866,6 @@ function BagLogic.footMoved(act, e, ctx)
     return act ~= "protect" and ctx.queued ~= nil and ctx.queued ~= act
 end
 
--- History: what left this character's bags, newest first. Mail and auctions are saved for the ruleset, so
--- other characters' lines are left out; an auction that expired brought the item back, so it is not listed.
--- profitMode "gain" shows an auction sale as what it brought above the vendor price, when vendorFor knows it
 function BagLogic.history(sold, mailLog, auctionLog, me, known, profitMode, vendorFor)
     local out = {}
     local function add(r, how, count, gold)
@@ -981,8 +914,6 @@ end
 
 local HIST_FIELD = { name = "name", count = "count", vendor = "how", ah = "t", profit = "gold" }
 
--- History under headers, keeping the list's own sort inside each: by day (newest first) or by category (by name).
--- groupOf(rec) gives a group's key and title; a day key must sort as text in date order.
 function BagLogic.historyGroups(list, mode, collapsed, groupOf)
     if mode ~= "day" and mode ~= "category" then
         return list
@@ -1017,7 +948,6 @@ function BagLogic.historyGroups(list, mode, collapsed, groupOf)
     return out
 end
 
--- What left since `since`, from History's rows: items and gold for each way it went
 function BagLogic.sessionTotals(rows, since)
     local out =
         { sold = { items = 0, gold = 0 }, auctioned = { items = 0, gold = 0 }, mailed = { items = 0, gold = 0 } }
@@ -1036,7 +966,6 @@ function BagLogic.sessionTotals(rows, since)
     return out
 end
 
--- History by a column (the item list's keys); with none, newest first. Ties stay newest first.
 function BagLogic.sortHistory(list, key, descending)
     local field = HIST_FIELD[key]
     if not field then
@@ -1060,10 +989,6 @@ function BagLogic.sortHistory(list, key, descending)
     return list
 end
 
--- The small line under an item's name: how it binds, then any protected amount (left in the line's own color).
--- full: the whole item is protected; keep: how many of it are; inView: the Protected view, which shows the total
--- Items on the Protected or Auto-Sell list that are not in the bags, under a header of their own, as history-style
--- rows: the only place such an item can be seen or taken off the list.
 function BagLogic.ruleRows(rule, db, carried, query, collapsed)
     local ids = {}
     if rule == "protect" then
@@ -1140,9 +1065,6 @@ function BagLogic.underLine(e)
     end
 end
 
--- History for the new design: one event per item or amount of money moved, read from where each is stored (vendor
--- sales here, auctions in Going Rate, mail in Signed, Sealed, Delivered), never copied. money is copper, + in, - out.
--- eventId is source | sourceKey | part, so one stored record can never give the same event twice.
 local HOW = {
     vendorSold = "Sold to vendor",
     vendorBoughtBack = "Bought back",
@@ -1260,7 +1182,6 @@ function BagLogic.historyEvents(src)
             characterKey = b.character,
         })
     end
-    -- a bid's gold leaves when it is placed, so a won auction whose bid is logged pays nothing more
     local loggedBids = {}
     for _, b in ipairs(src.bids or {}) do
         add({
@@ -1310,7 +1231,6 @@ function BagLogic.historyEvents(src)
             })
         end
     end
-    -- an auction house mail's gold is the sale Going Rate already gives, so only other mail counts as taken
     for _, m in ipairs(src.received or {}) do
         local won = m.auction and m.auction.kind == "won"
         if won then
@@ -1353,7 +1273,6 @@ function BagLogic.historyEvents(src)
             end
         end
         if not m.auction then
-            -- a COD is paid once, when the first of its items is taken
             local firstTaken
             for _, a in ipairs(m.attachments or {}) do
                 if a.takenAt and (not firstTaken or a.takenAt < firstTaken) then
@@ -1414,7 +1333,6 @@ function BagLogic.historyEvents(src)
     return out
 end
 
--- History's list rows from events; info(itemId) gives name, icon and quality. place narrows them to one place.
 function BagLogic.eventRows(events, info, place, query, matches)
     local rows = {}
     for _, e in ipairs(events) do
@@ -1425,7 +1343,6 @@ function BagLogic.eventRows(events, info, place, query, matches)
             end
             name = e.itemId and (e.itemName or name) or "Gold"
             local how = HOW[e.eventType] .. (e.counterparty and (" " .. e.counterparty) or "")
-            -- the place's name is searched too, so "vendor" or "mailbox" narrows the whole History to one place
             if not query or query == "" or matches(query, name or "", how .. " " .. PLACE_WORDS[e.place]) then
                 rows[#rows + 1] = {
                     kind = "log",
