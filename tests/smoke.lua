@@ -3785,7 +3785,37 @@ do
     o.hideGameAuction = true
     A.applyGames()
     check(rawget(AuctionHouseFrame, "alpha") == 0, "turning it on hides the open window")
+    local api, started, state = GoingRate.API, {}, nil
+    api.StartScan = function(kind)
+        started[#started + 1] = kind
+        if #started > 1 then return false, "a full scan is allowed in 15 minutes", 900 end
+        state = { kind = kind, doneCount = 0, totalCount = 200 }
+        return true
+    end
+    api.GetScanState = function() return state end
+    api.GetLastScan = function() return { fullAt = time() } end
+    A.state().view, A.state().sections.auction = "auction", "Buy"
+    A.paintTabs()
+    local scan = A.scanButton
+    check(scan:IsShown() and scan.text:GetText() == "Full scan", "at the auction house the Auction tab row has Full scan")
+    scan:GetScript("OnClick")(scan)
+    check(started[1] == "full" and scan.text:GetText() == "Full scan 0%" and rawget(scan, "enabled") == false,
+        "Full scan starts Going Rate's full scan and shows its progress")
+    state.doneCount = 100
+    for _, fn in ipairs(gr.listeners) do fn() end
+    check(scan.text:GetText() == "Full scan 50%", "progress follows Going Rate")
+    state = nil
+    for _, fn in ipairs(gr.listeners) do fn() end
+    check(scan.text:GetText() == "Full scan" and rawget(scan, "enabled") == true, "and it is ready again when the scan ends")
+    scan:GetScript("OnClick")(scan)
+    check(scan.why == "a full scan is allowed in 15 minutes", "a refused scan keeps Going Rate's reason for the tooltip")
+    A.state().sections.auction = "Sell"
+    A.paintTabs()
+    check(scan:IsShown(), "Full scan is on every Auction tab, not only Buy")
     fire("AUCTION_HOUSE_CLOSED")
+    A.paintTabs()
+    check(not scan:IsShown() and rawget(scan, "why") == nil, "away from the auction house it is gone")
+    api.StartScan, api.GetScanState, api.GetLastScan = nil, nil, nil
     A.state().open = openWas
     A.sync()
 end

@@ -1,5 +1,6 @@
 local _, ns = ...
 local Skin, Dock, Logic = ns.Skin, ns.Dock, ns.Logic
+local GR = GoingRate.API
 
 -- The Activity panel: one panel with a tab per view, docked beside Inventory or separated.
 local Activity = {}
@@ -473,6 +474,7 @@ function Activity.paintTabs()
         top = top + BAN_H
     end
     Activity.secRow:SetShown(secs ~= nil)
+    Activity.paintScan()
     Activity.body:ClearAllPoints()
     Activity.body:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -(top + 1))
     Activity.body:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
@@ -509,6 +511,26 @@ function Activity.paintTabs()
     Activity.pickButton:SetShown(picking and true or false)
     if picking then Activity.pickButton.text:SetText(B.frame:IsShown() and "Show Inventory's Auction view" or "Open Inventory: Auction view") end
 end
+
+function Activity.paintScan()
+    local b = Activity.scanButton
+    if not b then return end
+    local show = Activity.state().view == "auction" and ns.where() == "auction" and GR.StartScan ~= nil
+    b:SetShown(show)
+    if not show then b.why = nil return end
+    local st = GR.GetScanState and GR.GetScanState()
+    if st then
+        local pct = (st.totalCount or 0) > 0 and (" " .. math.floor(st.doneCount / st.totalCount * 100) .. "%") or "..."
+        b.text:SetText((st.kind == "full" and "Full scan" or "Scanning") .. pct)
+    else
+        b.text:SetText("Full scan")
+    end
+    b:SetEnabled(st == nil)
+    b:SetAlpha(st == nil and 1 or 0.6)
+end
+
+if GR.ProvidesScanButton then GR.ProvidesScanButton() end
+GR.AddListener(function() if Activity.scanButton and Activity.scanButton:IsShown() then Activity.paintScan() end end)
 
 local function tab(parent, label, onClick)
     local b = Skin.button(parent, label, 100, 30, 13)
@@ -593,6 +615,30 @@ function Activity.build()
         prev = b
         Activity.secTabs[i] = b
     end
+
+    -- in the tab row, not in Buy's pane, so it stays put whatever Buy becomes
+    local scan = Skin.button(sec, "Full scan", 130, 24, 12)
+    scan:SetPoint("RIGHT", sec, "RIGHT", -8, 0)
+    scan:SetScript("OnClick", function(self)
+        local ok, why = GR.StartScan("full")
+        self.why = not ok and why or nil
+        Activity.paintScan()
+        if self:IsMouseOver() then self:GetScript("OnEnter")(self) end
+    end)
+    scan:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
+        GameTooltip:AddLine("Full scan", 1, 1, 1)
+        GameTooltip:AddLine("Reads every auction on the auction house at once, for prices. The game allows one every 15 minutes.",
+            0.8, 0.8, 0.8, true)
+        local at = GR.GetLastScan and GR.GetLastScan().fullAt
+        GameTooltip:AddLine(at and ("Last full scan: " .. date("%b ", at) .. tonumber(date("%d", at)) .. date(", %H:%M", at))
+            or "Last full scan: none yet", 0.8, 0.8, 0.8)
+        if self.why then GameTooltip:AddLine("Not started: " .. self.why .. ".", 1, 0.4, 0.4, true) end
+        GameTooltip:Show()
+    end)
+    scan:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    scan:Hide()
+    Activity.scanButton = scan
 
     local body = CreateFrame("Frame", nil, f)
     Activity.body = body
