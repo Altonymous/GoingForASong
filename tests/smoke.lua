@@ -1730,7 +1730,7 @@ do
     local D2 = F .. "Click a mailbox: every group is folded, as you left it on this character | "
     local data = inboxData()
     check(
-        groupNames(data) == "Sold,From your characters,From players,Cash on Delivery,From the game",
+        groupNames(data) == "Sold,From Your Characters,From Players,Cash on Delivery,From The Game",
         D2 .. "mail is grouped by kind"
     )
     check(#data == 5, D2 .. "every group starts folded")
@@ -1843,7 +1843,7 @@ do
     IB.filter:GetScript("OnTextChanged")(IB.filter)
     data = inboxData()
     local D4 = F .. "Type in the filter: only matching mail shows, and the button collects only that | "
-    check(groupNames(data) == "Did not sell", D4 .. "only matching mail shows")
+    check(groupNames(data) == "Did Not Sell", D4 .. "only matching mail shows")
     check(
         IB.top.head:GetText() == "1 stack of cloth in 1 mail"
             and IB.top.line:GetText() == "Gold and Cash on Delivery are left alone.",
@@ -2169,13 +2169,15 @@ do
         check(sold and sold.icon == 134257, D2 .. "an auction mail row shows the item's icon, not an envelope")
     end
     check(
-        data[4].cells.vendor == "Sold" and data[4].cells.profit == ns.Icons.gain(388120),
+        data[4].cells.vendor == "Auction House"
+            and data[4].name:find(" sold", 1, true)
+            and data[4].cells.profit == ns.Icons.gain(388120),
         D2 .. "a sale is a green gain"
     )
     check(H.top.sums[1]:GetText() == "Earned  " .. ns.Icons.gain(388120), D2 .. "Earned is gold from sales")
     check(H.top.sums[2]:GetText() == "Spent  " .. ns.Icons.cost(90), D2 .. "Spent is postage in the period")
     check(
-        H.top.sums[3]:GetText() == "Moved between yours  " .. ns.Icons.coins(2500000) .. ", 40 items",
+        H.top.sums[3]:GetText() == "Moved between your characters  " .. ns.Icons.coins(2500000) .. ", 40 items",
         D2 .. "Moved between yours is never counted as earned or spent"
     )
     check(H.top.sums[4]:GetText() == "Sent to players  17 items", D2 .. "Sent to players counts items")
@@ -2197,7 +2199,10 @@ do
     check(not H.folded({ key = last.key }, now) and ns.db().histFolded.mail[last.key] == false, "a day's fold is kept")
     H.kindPick.items[2]:GetScript("OnClick")(H.kindPick.items[2])
     ns.updateBags()
-    check(#H.list.data == 2 and H.list.data[2].cells.vendor == "Sold", "the kind pick list shows only that kind")
+    check(
+        #H.list.data == 2 and H.list.data[2].cells.vendor == "Auction House",
+        "the kind pick list shows only that kind"
+    )
     H.kindPick.items[1]:GetScript("OnClick")(H.kindPick.items[1])
     H.filter:SetText("mira")
     ns.updateBags()
@@ -3166,7 +3171,7 @@ do
     local realAfter = C_Timer.After
     C_Timer.After = function() end
     tools.clear:GetScript("OnClick")(tools.clear)
-    check(#d.sold > 0 and tools.clear.text:GetText() == "Click again", "Clear history asks for a second click")
+    check(#d.sold > 0 and tools.clear.text:GetText() == "Click Again", "Clear history asks for a second click")
     tools.clear:GetScript("OnClick")(tools.clear)
     check(#d.sold == 0, "and the second clears Vendored history")
     C_Timer.After = realAfter
@@ -4750,7 +4755,7 @@ do
     end
     local order = table.concat(sideNames, ",")
     check(
-        order:find("Log,Money log,Info", 1, true)
+        order:find("Log,Money Log,Info", 1, true)
             and order:find("Info", 1, true) < (order:find("Categories", 1, true) or math.huge),
         "the guild's Log, Money log and Info sit above Categories, not in it"
     )
@@ -6699,8 +6704,8 @@ do
         H.filter:SetText("")
         local vendorSums = ns.vendorHistory.cfg.sumLines({}, 0)
         check(
-            vendorSums[1] == "Sold  0" and vendorSums[3] == "Repairs  not recorded yet",
-            "Vendor totals are Sold, Bought and Repairs, which is not recorded yet"
+            vendorSums[1] == "Sold  0" and #vendorSums == 2,
+            "Vendor totals are Sold and Bought; no placeholder line for repairs"
         )
         ns.db().histFolded = nil
         GR.GetPosts, GR.GetPurchases = postsWas, buysWas
@@ -6823,7 +6828,7 @@ do
             )
         end
         check(
-            ahTop.head:GetText() == "1 auction up, worth " .. ns.Icons.coins(1786) .. " after the cut"
+            ahTop.head:GetText() == "1 auction up, worth " .. ns.Icons.coins(1786) .. " after the auction house cut"
                 and ahTop.checked:GetText():find("1 of 1 undercut", 1, true),
             D .. "totals line and checked line"
         )
@@ -6937,7 +6942,7 @@ do
             D3 .. "item icon and coin price on each row"
         )
         B.update()
-        check(BY.list.frame:IsVisible() and BY.list.labels.ah == "Price each", D3 .. "full-height results list")
+        check(BY.list.frame:IsVisible() and BY.list.labels.ah == "Price Each", D3 .. "full-height results list")
         BY.results[1].onClick(BY.results[1])
         check(
             BY.panel.head:GetText():find("2h 0m ago", 1, true)

@@ -25,7 +25,7 @@ local WHERE_LABEL = {
     auction = "At the auction house",
     mail = "At a mailbox",
     bank = "At a banker",
-    guild = "At a guild vault",
+    guild = "At a guild bank",
 }
 
 local function titleDragStart(_, button)

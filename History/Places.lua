@@ -121,13 +121,13 @@ local function board(key, cfg)
     cfg.filterHint = "Filter by item"
     cfg.emptyHead = "No history yet"
     cfg.cols = { count = true, profit = true }
-    cfg.labels = { count = "Count", profit = "Gold" }
+    cfg.labels = { count = "Count", profit = "Amount" }
     cfg.widths = { count = 64, profit = 160 }
     cfg.entryRow, cfg.matches, cfg.net = entryRow, matches, net
     function cfg.sumLines(all, from)
         local out = {}
         for i, t in ipairs(cfg.totals) do
-            out[i] = t[2] and line(t[1], sumOf(all, from, t[2])) or (t[1] .. "  not recorded yet")
+            out[i] = line(t[1], sumOf(all, from, t[2]))
         end
         return out
     end
@@ -163,6 +163,5 @@ ns.vendorHistory = board("vendor", {
     totals = {
         { "Sold", { sold = true } },
         { "Bought", { bought = true, boughtBack = true } },
-        { "Repairs" },
     },
 })

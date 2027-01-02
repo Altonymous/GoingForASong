@@ -274,7 +274,7 @@ local SECTIONS = {
             {
                 check = "craftCost",
                 label = "Craft cost in the professions window",
-                tip = "Under a recipe's reagents: what the reagents cost, what the result sells for and the profit after the cut.",
+                tip = "Under a recipe's reagents: what the reagents cost, what the result sells for and the profit after the auction house cut.",
             },
         },
     },

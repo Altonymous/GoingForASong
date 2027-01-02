@@ -405,7 +405,7 @@ GoingForASongBags | 3 | region |  | nilxnil | All | nil | CENTER,nil,nil,nil,nil
 GoingForASongBags | 3 | region |  | nilxnil | Alt | nil | LEFT,CheckButton:nil,RIGHT,4,0 | 
 GoingForASongBags | 3 | region |  | nilxnil | Armor | nil | LEFT,Button:nil,LEFT,26,0;RIGHT,Button:nil,RIGHT,-34,0 | 
 GoingForASongBags | 3 | region |  | nilxnil | Armor | nil | LEFT,Button:nil,LEFT,26,0;RIGHT,Button:nil,RIGHT,-34,0 | 
-GoingForASongBags | 3 | region |  | nilxnil | Back to the list | nil | CENTER,nil,nil,nil,nil | 
+GoingForASongBags | 3 | region |  | nilxnil | Back To The List | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongBags | 3 | region |  | nilxnil | Bob | nil | LEFT,8,0,nil,nil | 
 GoingForASongBags | 3 | region |  | nilxnil | Cancel | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongBags | 3 | region |  | nilxnil | Categories | nil | LEFT,Button:nil,LEFT,10,0;RIGHT,Button:nil,RIGHT,-34,0 | 
@@ -1116,8 +1116,8 @@ GoingForASongBags | 4 | region |  | nilxnil | Ignore | nil | CENTER,nil,nil,nil,
 GoingForASongBags | 4 | region |  | nilxnil | Name | nil | LEFT,4,0,nil,nil;RIGHT,-8,0,nil,nil | 
 GoingForASongBags | 4 | region |  | nilxnil | Nothing in this view matches. Pick All Items or clear the search. | nil | TOPLEFT,region:Nothing to show,BOTTOMLEFT,0,-6;RIGHT,nil,nil,nil,nil | 
 GoingForASongBags | 4 | region |  | nilxnil | Nothing to show | nil | TOPLEFT,nil,nil,nil,nil;RIGHT,nil,nil,nil,nil | 
-GoingForASongBags | 4 | region |  | nilxnil | On all characters | nil | CENTER,nil,nil,nil,nil | 
-GoingForASongBags | 4 | region |  | nilxnil | On this character | nil | CENTER,nil,nil,nil,nil | 
+GoingForASongBags | 4 | region |  | nilxnil | On All Characters | nil | CENTER,nil,nil,nil,nil | 
+GoingForASongBags | 4 | region |  | nilxnil | On This Character | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongBags | 4 | region |  | nilxnil | Profit | nil | LEFT,4,0,nil,nil;RIGHT,-20,0,nil,nil | 
 GoingForASongBags | 4 | region |  | nilxnil | Queued | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-150,-28 | 
 GoingForASongBags | 4 | region |  | nilxnil | Recommended | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-10,-28 | 
@@ -1794,7 +1794,7 @@ GoingForASongBags | 6 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,
 GoingForASongBags | 6 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongBags | 6 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
 GoingForASongBags | 6 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
-GoingForASongBags | 6 | region |  | nilxnil | Clear history | nil | CENTER,nil,nil,nil,nil | 
+GoingForASongBags | 6 | region |  | nilxnil | Clear History | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongBags | 6 | region |  | nilxnil | Group: Day | nil | LEFT,6,0,nil,nil;RIGHT,-16,0,nil,nil | 
 GoingForASongBags | 6 | region |  | nilxnil | nil | nil |  | 
 GoingForASongBags | 6 | region |  | nilxnil | nil | nil |  | 
@@ -2365,14 +2365,14 @@ GoingForASongGuildBank | 3 | region |  | nilxnil | < | nil |  |
 GoingForASongGuildBank | 3 | region |  | nilxnil | All Items | nil | LEFT,region:nil,RIGHT,8,0;RIGHT,Button:nil,RIGHT,-34,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | Armor | nil | LEFT,Button:nil,LEFT,26,0;RIGHT,Button:nil,RIGHT,-34,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | Categories | nil | LEFT,Button:nil,LEFT,10,0;RIGHT,Button:nil,RIGHT,-34,0 | 
-GoingForASongGuildBank | 3 | region |  | nilxnil | Deposit money | nil | CENTER,nil,nil,nil,nil | 
+GoingForASongGuildBank | 3 | region |  | nilxnil | Deposit Money | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | Info | nil | LEFT,region:nil,RIGHT,8,0;RIGHT,Button:nil,RIGHT,-34,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | Log | nil | LEFT,region:nil,RIGHT,8,0;RIGHT,Button:nil,RIGHT,-34,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | Mats only, please. | nil | TOPLEFT,Frame:nil,TOPLEFT,14,-12;RIGHT,Frame:nil,RIGHT,-14,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | Miscellaneous | nil | LEFT,Button:nil,LEFT,10,0;RIGHT,Button:nil,RIGHT,-34,0 | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | Miscellaneous | nil | LEFT,Button:nil,LEFT,10,0;RIGHT,Button:nil,RIGHT,-34,0 | 
-GoingForASongGuildBank | 3 | region |  | nilxnil | Money log | nil | LEFT,region:nil,RIGHT,8,0;RIGHT,Button:nil,RIGHT,-34,0 | 
-GoingForASongGuildBank | 3 | region |  | nilxnil | Withdraw money | nil | CENTER,nil,nil,nil,nil | 
+GoingForASongGuildBank | 3 | region |  | nilxnil | Money Log | nil | LEFT,region:nil,RIGHT,8,0;RIGHT,Button:nil,RIGHT,-34,0 | 
+GoingForASongGuildBank | 3 | region |  | nilxnil | Withdraw Money | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | ^ | nil |  | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | nil | 133784 | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
 GoingForASongGuildBank | 3 | region |  | nilxnil | nil | Interface\PaperDoll\UI-PaperDoll-Slot-Bag | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 

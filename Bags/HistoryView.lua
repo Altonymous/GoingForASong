@@ -49,30 +49,30 @@ function Win.historyTools(bags, head)
     end)
     t.group:SetHeight(18)
     t.group:SetPoint("LEFT", 4, 0)
-    t.clear = Skin.button(t, "Clear history", 96, 18, 11)
+    t.clear = Skin.button(t, "Clear History", 96, 18, 11)
     t.clear:SetPoint("LEFT", t.group, "RIGHT", 4, 0)
     local armedAt
     t.clear:SetScript("OnClick", function(self)
         if armedAt and GetTime() - armedAt < 3 then
             armedAt = nil
-            self.text:SetText("Clear history")
+            self.text:SetText("Clear History")
             bags.clearHistory()
             bags.update()
         else
             local mine = GetTime()
             armedAt = mine
-            self.text:SetText("Click again")
+            self.text:SetText("Click Again")
             C_Timer.After(3, function()
                 if armedAt == mine then
                     armedAt = nil
-                    self.text:SetText("Clear history")
+                    self.text:SetText("Clear History")
                 end
             end)
         end
     end)
     t.clear:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Clear history")
+        GameTooltip:SetText("Clear History")
         GameTooltip:AddLine(
             "Clears what you sold to vendors on this character. Auctioned and Mailed history stay: their libraries keep them.",
             1,

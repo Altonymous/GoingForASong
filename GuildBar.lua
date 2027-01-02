@@ -33,7 +33,7 @@ end
 
 local function infoLine(w)
     if w.offline then
-        return "|cff8898a8Info, Log and Money log are only shown at the guild bank.|r"
+        return "|cff8898a8Info, Log and Money Log are only shown at the guild bank.|r"
     end
     local t = w.tab or 1
     local body = numTabs() > 0 and GetGuildBankText and GetGuildBankText(t) or nil
@@ -212,11 +212,11 @@ local function popup(which)
 end
 
 function ns.buildGuildFoot(foot, w)
-    w.withdrawBtn = textButton(foot, "Withdraw money", function()
+    w.withdrawBtn = textButton(foot, "Withdraw Money", function()
         popup("GUILDBANK_WITHDRAW")
     end)
     w.withdrawBtn:SetPoint("RIGHT", w.money, "LEFT", -10, 0)
-    w.depositMoneyBtn = textButton(foot, "Deposit money", function()
+    w.depositMoneyBtn = textButton(foot, "Deposit Money", function()
         popup("GUILDBANK_DEPOSIT")
     end)
     w.depositMoneyBtn:SetPoint("RIGHT", w.withdrawBtn, "LEFT", -6, 0)

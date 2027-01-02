@@ -134,7 +134,7 @@ local function priceBox(p, priceL, part, x)
 end
 
 local function buildPrice(p, qtyL, inner)
-    local priceL = label(p, "Price each", 12)
+    local priceL = label(p, "Price Each", 12)
     priceL:SetPoint("TOPLEFT", qtyL, "BOTTOMLEFT", 0, -(4 + BOX_H + GAP))
     local share = (inner - 12) / 3.3
     local x = 0

@@ -191,7 +191,7 @@ local function panelButtons(bags, p)
         bags.makeRoomIgnored, bags.makeRoomOffset = true, 0
         bags.paintMakeRoom()
     end)
-    p.backBtn = Skin.button(p, "Back to the list", 100, 20, 11)
+    p.backBtn = Skin.button(p, "Back To The List", 100, 20, 11)
     p.backBtn:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -BB_PAD, 8)
     p.backBtn:SetScript("OnClick", function()
         bags.makeRoomIgnored, bags.makeRoomOffset = false, 0

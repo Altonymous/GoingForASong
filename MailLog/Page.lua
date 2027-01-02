@@ -64,7 +64,7 @@ local function sumLines(all, from)
     return {
         "Earned  " .. Icons.gain(t.earned),
         "Spent  " .. Icons.cost(t.spent),
-        "Moved between yours  " .. moved,
+        "Moved between your characters  " .. moved,
         "Sent to players  " .. t.sentItems .. (t.sentItems == 1 and " item" or " items"),
     }
 end
@@ -77,7 +77,7 @@ ns.mailPage = Board.new({
     emptyHead = "No mail history yet",
     emptyLine = "Mail you collect or send shows here.",
     cols = { vendor = true, profit = true },
-    labels = { vendor = "Who", profit = "Gold" },
+    labels = { vendor = "From Or To", profit = "Amount" },
     widths = { vendor = 170, profit = 160 },
     entries = function()
         return B.entries(ns.myMail())

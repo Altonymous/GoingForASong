@@ -202,7 +202,7 @@ local function paintTop(top, total, n)
             .. (total == 1 and " auction up" or " auctions up")
             .. ", worth "
             .. Icons.coins(cutOf(Auctions.worth or 0))
-            .. " after the cut"
+            .. " after the auction house cut"
     )
     local when = Auctions.checkedAt and ("Checked " .. Logic.ago(time() - Auctions.checkedAt) .. ". ")
         or "Not checked yet. "
@@ -284,7 +284,7 @@ function Auctions.build(pane)
         "gfas:auctions",
         { count = true, vendor = true, ah = true, profit = true, unqueue = true }
     )
-    list.labels = { count = "Qty", vendor = "Price each", ah = "Time left", profit = "Undercut", unqueue = "" }
+    list.labels = { count = "Count", vendor = "Price Each", ah = "Time Left", profit = "Undercut", unqueue = "" }
     list.tips = {
         profit = "How far below you the cheapest other seller is. A tick means nobody is below you; not checked means no look yet.",
     }

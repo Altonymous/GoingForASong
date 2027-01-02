@@ -106,7 +106,11 @@ local function sums(top, t)
         lines[#lines + 1] = "Returned to you  " .. Icons.coins(t.returned) .. ", " .. t.returnedItems .. " items"
     end
     if t.moved > 0 or t.movedItems > 0 then
-        lines[#lines + 1] = "Moved from your characters  " .. Icons.coins(t.moved) .. ", " .. t.movedItems .. " items"
+        lines[#lines + 1] = "Moved between your characters  "
+            .. Icons.coins(t.moved)
+            .. ", "
+            .. t.movedItems
+            .. " items"
     end
     for i, l in ipairs(top.sums) do
         l:SetText(lines[i] or "")

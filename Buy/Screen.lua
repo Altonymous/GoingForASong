@@ -162,7 +162,7 @@ local function buildBody(pane, filters)
     holder:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -34)
     holder:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", 0, 8)
     Buy.list = ns.PlaceList.new(holder, "gfas:buy", { count = true, ah = true }, Buy.COLUMN_W, 8)
-    Buy.list.labels = { count = "Available", ah = "Price each" }
+    Buy.list.labels = { count = "Count", ah = "Price Each" }
     Buy.list.widths = { count = 76 }
     Buy.list.emptyText = emptyText
     Buy.list.source = function()
