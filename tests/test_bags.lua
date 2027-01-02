@@ -1,7 +1,7 @@
 local ns = {}
 assert(loadfile("tests/ssd_names.lua"))()
-assert(loadfile("tests/load_logic.lua"))(ns)
-assert(loadfile("BagLogic.lua"))("GoingForASong", ns)
+assert(loadfile("tests/load_logic.lua"))(ns, "Logic")
+assert(loadfile("tests/load_logic.lua"))(ns, "BagLogic")
 local B = ns.BagLogic
 local fails = 0
 local function eq(a, b, msg)

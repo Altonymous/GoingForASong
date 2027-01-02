@@ -27,6 +27,11 @@ Logic/Queue.lua
 Logic/MailRules.lua
 Logic/Stacks.lua
 BagLogic.lua
+BagLogic/Split.lua
+BagLogic/Worth.lua
+BagLogic/Listing.lua
+BagLogic/Ledger.lua
+BagLogic/Timeline.lua
 Slots.lua
 Core.lua
 Skin.lua
