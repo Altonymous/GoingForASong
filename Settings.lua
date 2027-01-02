@@ -102,7 +102,7 @@ local function store(row) return row.account and ns.db() or opts() end
 local function changed()
     if ns.applyMinimap then ns.applyMinimap() end
     if ns.applyScale then ns.applyScale() end
-    if ns.applyGameMail then ns.applyGameMail() end
+    if ns.activity then ns.activity.applyGames() end
     if ns.bags.frame and ns.bags.frame:IsShown() then ns.updateBags() end
     if ns.settingsPanel then ns.settingsPanel.paint() end
     for _, v in ipairs(ns.placeSettings or {}) do v.paint() end

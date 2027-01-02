@@ -352,22 +352,4 @@ SSD.RegisterCallback("MailboxClosed", function()
     if ns.inboxMenu then ns.inboxMenu:Hide() end
 end)
 
--- The game's mail window is only made invisible: the mail library counts the mailbox as open while it is shown,
--- and hiding or reparenting it would run its OnHide, which closes the mailbox.
-local function gameMailHidden()
-    local o = ns.db and ns.db() and ns.db().opts or {}
-    return o.hideGameMail ~= false
-end
-
-function ns.applyGameMail()
-    local f = _G.MailFrame
-    if not (f and f.SetAlpha) then return end
-    local hide = gameMailHidden() and f:IsShown()
-    f:SetAlpha(hide and 0 or 1)
-    f:SetScale(hide and 0.001 or 1)
-end
-
-if _G.MailFrame and MailFrame.HookScript then
-    MailFrame:HookScript("OnShow", function() C_Timer.After(0, ns.applyGameMail) end)
-    MailFrame:HookScript("OnHide", function() MailFrame:SetAlpha(1); MailFrame:SetScale(1) end)
-end
+function ns.applyGameMail() ns.activity.applyGame("mail") end

@@ -70,6 +70,58 @@ Activity.LISTS = LISTS
 -- arriving at a place opens the panel on that place's view
 local ARRIVE = { vendor = { "vendor", "Sell" }, auction = { "auction", "Sell" }, mail = { "mail", "Inbox" }, bank = { "bank" } }
 
+-- The game's own windows are only made invisible: the game counts the place as open while its frame is shown,
+-- and hiding it would run its OnHide, which ends the visit.
+local GAME = { mail = { frame = "MailFrame", opt = "hideGameMail" } }
+Activity.GAME = GAME
+
+function Activity.gameHidden(place)
+    local g = GAME[place]
+    if not g or Activity.gameVisit == place then return false end
+    local o = (ns.db and ns.db() or {}).opts or {}
+    return o[g.opt] ~= false
+end
+
+-- the auction house's frame only exists once the game loads it at the first visit
+local function gameFrame(place)
+    local g = GAME[place]
+    local f = g and _G[g.frame]
+    if not (f and f.SetAlpha) then return nil end
+    if not g.hooked and f.HookScript then
+        g.hooked = true
+        f:HookScript("OnShow", function() C_Timer.After(0, function() Activity.applyGame(place) end) end)
+        f:HookScript("OnHide", function() f:SetAlpha(1); f:SetScale(1) end)
+    end
+    return f
+end
+
+function Activity.applyGame(place)
+    local f = gameFrame(place)
+    if not f then return end
+    local hide = Activity.gameHidden(place) and f:IsShown()
+    f:SetAlpha(hide and 0 or 1)
+    f:SetScale(hide and 0.001 or 1)
+end
+
+function Activity.applyGames()
+    for place in pairs(GAME) do Activity.applyGame(place) end
+end
+
+local function visitHidden()
+    local here = ns.where()
+    return here ~= nil and Activity.gameVisit == here
+end
+Activity.visitHidden = visitHidden
+
+-- for the rest of this visit the game's window is used and this panel stays out of its way
+function Activity.showGame()
+    local here = ns.where()
+    if not here then return end
+    Activity.gameVisit = here
+    Activity.applyGame(here)
+    Activity.sync()
+end
+
 local byKey = {}
 for _, v in ipairs(Activity.VIEWS) do byKey[v.key] = v end
 
@@ -408,7 +460,7 @@ function Activity.paintTabs()
     Activity.banner:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -(top + 1))
     Activity.banner:SetShown(banner and true or false)
     Activity.awayEdge:SetShown(banner and true or false)
-    Activity.gameButton:SetShown(not viewAway)
+    Activity.gameButton:SetShown(not viewAway and PLACE[view.key] ~= nil)
     if banner then
         Activity.banner.text:SetText(banner)
         Activity.banner.when:SetText(keyOf(view.key, pick) == "mail:Inbox" and Activity.inboxSeen()
@@ -505,14 +557,13 @@ function Activity.build()
         Activity.tabs[#Activity.tabs + 1] = b
     end
 
-    -- greyed until the views move in: at a place it opens the game's own window and hides this view for the visit
     local game = Skin.button(top, "Show the game's window", 170, 26, 12)
     game:SetPoint("RIGHT", top, "RIGHT", -8, 0)
-    game:SetAlpha(0.45)
+    game:SetScript("OnClick", function() Activity.showGame() end)
     game:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
         GameTooltip:AddLine("Show the game's window", 1, 1, 1)
-        GameTooltip:AddLine("At a place: opens the game's own window and hides this view for this visit.", 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine("Uses the game's own window here and hides this panel until you leave. The Activity tab brings it back.", 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     game:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -696,8 +747,9 @@ function Activity.sync()
     seatAll()
     local s = Activity.state()
     Activity.placeButton()
-    Activity.button.active:SetShown(s.open and true or false)
-    if s.open then
+    local open = s.open and not visitHidden()
+    Activity.button.active:SetShown(open and true or false)
+    if open then
         Activity.apply()
         Activity.frame:Show()
         Activity.paintTabs()
@@ -713,6 +765,8 @@ function Activity.onUpdate()
     if here == Activity.lastPlace then return end
     local was = Activity.lastPlace
     Activity.lastPlace = here
+    if Activity.gameVisit and Activity.gameVisit ~= here then Activity.gameVisit = nil end
+    if here then Activity.applyGame(here) end
     local s = Activity.state()
     local go = here and ARRIVE[here]
     if was == "auction" then ns.bags.leaveAuctionView() end
@@ -744,6 +798,13 @@ end
 
 function Activity.toggle()
     local s = Activity.state()
+    if visitHidden() then
+        local here = ns.where()
+        Activity.gameVisit = nil
+        Activity.applyGame(here)
+        s.open = true
+        return Activity.sync()
+    end
     s.open, Activity.autoOpened = not s.open, nil
     Activity.sync()
 end
@@ -759,3 +820,5 @@ function Activity.debug()
     if r then parts[#parts + 1] = ("at=%d,%d size=%dx%d"):format(r.left, r.top, r.width, r.height) end
     print("|cff66ccffGoing for a Song:|r activity " .. table.concat(parts, ", "))
 end
+
+for place in pairs(GAME) do gameFrame(place) end

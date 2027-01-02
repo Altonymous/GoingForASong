@@ -960,6 +960,37 @@ do
     ns.applyGameMail()
     check(rawget(MailFrame, "alpha") == 1, "and shows again with its setting off")
     d.opts.hideGameMail = true
+    do
+        local A = ns.activity
+        A.state().open = true
+        A.applyGames()
+        ns.updateBags()
+        check(A.frame:IsShown() and A.gameButton:IsShown() and rawget(MailFrame, "alpha") == 0,
+            "at the mailbox the panel shows, with Show the game's window")
+        A.gameButton:GetScript("OnClick")(A.gameButton)
+        check(rawget(MailFrame, "alpha") == 1 and rawget(MailFrame, "scale") == 1 and not A.frame:IsShown(),
+            "Show the game's window brings the game's mail window back and hides the panel")
+        ns.updateBags()
+        A.applyGame("mail")
+        check(rawget(MailFrame, "alpha") == 1 and not A.frame:IsShown(), "and both stay that way for the visit")
+        check(A.state().open, "the panel is still open for the next visit")
+        A.button:GetScript("OnClick")(A.button)
+        check(A.frame:IsShown() and rawget(MailFrame, "alpha") == 0, "the Activity tab brings the panel back and hides the game's window")
+        A.gameButton:GetScript("OnClick")(A.gameButton)
+        fire("MAIL_CLOSED")
+        check(A.gameVisit == nil, "leaving ends the visit's choice")
+        fire("MAIL_SHOW")
+        check(MailFrame:IsShown() and rawget(MailFrame, "alpha") == 0 and A.frame:IsShown(),
+            "the next visit hides the game's window and shows the panel again")
+        for _, v in ipairs({ "bank", "vendor", "auction", "mail" }) do
+            check(A.GAME[v] == nil or A.GAME[v].frame, v .. " names its game window")
+        end
+        A.state().view = "guild"
+        A.paintTabs()
+        check(not A.gameButton:IsShown(), "the guild bank has no Show the game's window")
+        A.state().view = "mail"
+        A.paintTabs()
+    end
     StaticPopup_Show = realShow
     C_Container.GetContainerNumFreeSlots = realFree
     ssd.inbox = nil
