@@ -1428,13 +1428,13 @@ GoingForASongActivity | 6 | EditBox |  | 30x22 | # | nil | LEFT,nil,nil,nil,nil 
 GoingForASongActivity | 6 | EditBox |  | 30x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
 GoingForASongActivity | 6 | EditBox |  | 44x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
 GoingForASongActivity | 6 | EditBox |  | 50x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongActivity | 6 | EditBox |  | 52x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongActivity | 6 | EditBox |  | 52x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongActivity | 6 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongActivity | 6 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongActivity | 6 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongActivity | 6 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongActivity | 6 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
+GoingForASongActivity | 6 | EditBox |  | 52x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
+GoingForASongActivity | 6 | EditBox |  | 52x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
+GoingForASongActivity | 6 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
+GoingForASongActivity | 6 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
+GoingForASongActivity | 6 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
+GoingForASongActivity | 6 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
+GoingForASongActivity | 6 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
 GoingForASongActivity | 6 | Frame |  | 110x42 | nil | nil | TOPLEFT,Button:table,BOTTOMLEFT,0,-1 | OnHide,OnShow
 GoingForASongActivity | 6 | Frame |  | 110x42 | nil | nil | TOPLEFT,Button:table,BOTTOMLEFT,0,-1 | OnHide,OnShow
 GoingForASongActivity | 6 | Frame |  | 110x62 | nil | nil | TOPLEFT,Button:table,BOTTOMLEFT,0,-1 | OnHide,OnShow
@@ -2421,10 +2421,10 @@ GoingForASongActivity | 7 | Button |  | 94x20 | table | nil | TOPLEFT,1,-41,nil,
 GoingForASongActivity | 7 | EditBox |  | 22x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
 GoingForASongActivity | 7 | EditBox |  | 22x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
 GoingForASongActivity | 7 | EditBox |  | 44x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongActivity | 7 | EditBox |  | 52x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongActivity | 7 | EditBox |  | 52x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongActivity | 7 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongActivity | 7 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
+GoingForASongActivity | 7 | EditBox |  | 52x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
+GoingForASongActivity | 7 | EditBox |  | 52x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
+GoingForASongActivity | 7 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
+GoingForASongActivity | 7 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
 GoingForASongActivity | 7 | Frame |  | 34x34 | nil | nil | LEFT,Button:nil,LEFT,10,0 | 
 GoingForASongActivity | 7 | Frame |  | 34x34 | nil | nil | LEFT,Button:nil,LEFT,10,0 | 
 GoingForASongActivity | 7 | Frame |  | 34x34 | nil | nil | LEFT,Button:nil,LEFT,10,0 | 

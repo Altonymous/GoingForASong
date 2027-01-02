@@ -128,6 +128,7 @@ local function rowNum(parent, row, right, y)
         changed()
     end)
     st:SetPoint("TOPRIGHT", parent, "TOPRIGHT", right, y - 1)
+    tipOn(st.eb, row.label, row.tip)
     return st
 end
 

@@ -5577,6 +5577,20 @@ do
     for _, sec in ipairs(ns.SETTINGS) do
         for _, it in ipairs(sec.widgets) do
             check(it.row.num == nil or it.row.max ~= nil, "every number row has a most: " .. tostring(it.row.label))
+            local control = it.row.check or it.row.num or it.row.choice or it.row.name or it.row.button
+            check(
+                not control or (type(it.row.tip) == "string" and it.row.tip:find("%.$") and not it.row.tip:find("COD")),
+                "every setting has a one-line description: " .. tostring(it.row.label or it.row.button)
+            )
+            if it.row.num == "repairFreshMins" then
+                tipLines = {}
+                local enter = it.w.num.eb:GetScript("OnEnter")
+                if enter then
+                    enter(it.w.num.eb)
+                end
+                local said = table.concat(tipLines, "|")
+                check(said:find("Repair prices last") and said:find("worth repairing"), "a number row shows its tip")
+            end
         end
     end
     B.settingsBtn:GetScript("OnClick")(B.settingsBtn)
@@ -7281,14 +7295,14 @@ do
                 and heads.Mail == false
                 and heads.Window ~= false
                 and reset,
-            "the cog keeps Inventory, window and general settings, and gains Reset window layout"
+            "the cog keeps Inventory, window and general settings, and gains Reset Window Layout"
         )
         local st = A.state()
         st.docked, st.side, st.size = false, "left", { w = 900, h = 700 }
         reset.scripts.OnClick(reset)
         check(
             st.docked and st.size == nil and st.pos == nil and st.side ~= "left",
-            "Reset window layout docks the Activity panel beside Inventory again at its first size"
+            "Reset Window Layout docks the Activity panel beside Inventory again at its first size"
         )
         A.state().view, A.state().sections.mail = "mail", "Inbox"
         A.paintTabs()

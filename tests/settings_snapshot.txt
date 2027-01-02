@@ -107,7 +107,7 @@ GoingForASongSettingsPanel | 2 | region |  | nilxnil | Hide empty categories | n
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Hide the game's auction window | nil | TOPLEFT,30,-120,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Hide the game's mail window | nil | TOPLEFT,30,-32,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Hide the game's merchant window | nil | TOPLEFT,30,-110,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
-GoingForASongSettingsPanel | 2 | region |  | nilxnil | Item tooltips | nil | LEFT,18,0,nil,nil | 
+GoingForASongSettingsPanel | 2 | region |  | nilxnil | Item Tooltips | nil | LEFT,18,0,nil,nil | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Keep auction history forever | nil | TOPLEFT,30,-6,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Keep the category filter between views | nil | TOPLEFT,30,-84,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Keep vendor history forever | nil | TOPLEFT,30,-6,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
@@ -116,7 +116,7 @@ GoingForASongSettingsPanel | 2 | region |  | nilxnil | Listings looked at | nil 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | More than vendor by | nil | TOPLEFT,8,-32,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Price slope, percent | nil | TOPLEFT,8,-110,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Price | nil | TOPLEFT,8,-6,nil,nil;RIGHT,Button:table,LEFT,-6,0 | 
-GoingForASongSettingsPanel | 2 | region |  | nilxnil | Professions window | nil | LEFT,18,0,nil,nil | 
+GoingForASongSettingsPanel | 2 | region |  | nilxnil | Professions Window | nil | LEFT,18,0,nil,nil | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Refill On Opening spends at most, gold | nil | TOPLEFT,8,-58,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Repair prices last, minutes | nil | TOPLEFT,8,-84,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Say Scan when the price is old | nil | TOPLEFT,30,-146,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
@@ -161,13 +161,13 @@ GoingForASongSettingsPanel | 3 | Button |  | 96x22 | table | nil | TOPRIGHT,Fram
 GoingForASongSettingsPanel | 3 | Button |  | 96x22 | table | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-5 | OnClick,OnEnter,OnHide,OnLeave
 GoingForASongSettingsPanel | 3 | Button |  | 96x22 | table | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-5 | OnClick,OnEnter,OnHide,OnLeave
 GoingForASongSettingsPanel | 3 | CheckButton | UICheckButtonTemplate | 24x24 | nil | nil | TOPLEFT,4,-4,nil,nil | OnClick,OnEnter,OnLeave
-GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
+GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
+GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
+GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
+GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
+GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
+GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
+GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
 GoingForASongSettingsPanel | 3 | Frame |  | 110x42 | nil | nil | TOPLEFT,Button:table,BOTTOMLEFT,0,-1 | OnHide,OnShow
 GoingForASongSettingsPanel | 3 | Frame |  | 110x42 | nil | nil | TOPLEFT,Button:table,BOTTOMLEFT,0,-1 | OnHide,OnShow
 GoingForASongSettingsPanel | 3 | Frame |  | 110x62 | nil | nil | TOPLEFT,Button:table,BOTTOMLEFT,0,-1 | OnHide,OnShow
@@ -265,7 +265,7 @@ GoingForASongSettingsPanel | 3 | region |  | nilxnil | Keep for | nil | TOPLEFT,
 GoingForASongSettingsPanel | 3 | region |  | nilxnil | Keep for | nil | TOPLEFT,8,-10,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
 GoingForASongSettingsPanel | 3 | region |  | nilxnil | List the materials it can give | nil | TOPLEFT,30,-10,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
 GoingForASongSettingsPanel | 3 | region |  | nilxnil | Older than | nil | TOPLEFT,8,-10,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
-GoingForASongSettingsPanel | 3 | region |  | nilxnil | Reset window layout | nil | CENTER,nil,nil,nil,nil | 
+GoingForASongSettingsPanel | 3 | region |  | nilxnil | Reset Window Layout | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongSettingsPanel | 3 | region |  | nilxnil | Undercut By | nil | TOPLEFT,8,-10,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
 GoingForASongSettingsPanel | 3 | region |  | nilxnil | Undercut | nil | LEFT,6,0,nil,nil;RIGHT,-16,0,nil,nil | 
 GoingForASongSettingsPanel | 3 | region |  | nilxnil | nil | nil |  | 
@@ -304,10 +304,10 @@ GoingForASongSettingsPanel | 4 | Button |  | 94x20 | table | nil | TOPLEFT,1,-21
 GoingForASongSettingsPanel | 4 | Button |  | 94x20 | table | nil | TOPLEFT,1,-41,nil,nil | OnClick,OnEnter,OnLeave
 GoingForASongSettingsPanel | 4 | Button |  | 94x20 | table | nil | TOPLEFT,1,-41,nil,nil | OnClick,OnEnter,OnLeave
 GoingForASongSettingsPanel | 4 | Button |  | 94x20 | table | nil | TOPLEFT,1,-61,nil,nil | OnClick,OnEnter,OnLeave
-GoingForASongSettingsPanel | 4 | EditBox |  | 52x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongSettingsPanel | 4 | EditBox |  | 52x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongSettingsPanel | 4 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
-GoingForASongSettingsPanel | 4 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
+GoingForASongSettingsPanel | 4 | EditBox |  | 52x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
+GoingForASongSettingsPanel | 4 | EditBox |  | 52x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
+GoingForASongSettingsPanel | 4 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
+GoingForASongSettingsPanel | 4 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnter,OnEnterPressed,OnEscapePressed,OnLeave,OnMouseWheel,OnTextChanged
 GoingForASongSettingsPanel | 4 | Frame |  | 96x42 | nil | nil | TOPLEFT,Button:table,BOTTOMLEFT,0,-1 | OnHide,OnShow
 GoingForASongSettingsPanel | 4 | Frame |  | 96x82 | nil | nil | TOPLEFT,Button:table,BOTTOMLEFT,0,-1 | OnHide,OnShow
 GoingForASongSettingsPanel | 4 | Frame |  | 96x82 | nil | nil | TOPLEFT,Button:table,BOTTOMLEFT,0,-1 | OnHide,OnShow
