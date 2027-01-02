@@ -1,28 +1,127 @@
 ## Interface: 16001
 ## Title: Going for a Song
-## Notes: Side panel at vendors, mailboxes and the auction house: sell, mail or post items, with advice on which is better and a history of each.
-## Author: Altonymous
+## Notes: Stop guessing what your loot is worth. Tells you whether to vendor it, mail it or auction it, then does it in a click.
+## Author: Saiba_Samurai
 ## Version: 2.0
 ## IconTexture: Interface\AddOns\GoingForASong\Media\icon.png
-## Category: Auctions
-## Category-deDE: Auktionen
-## Category-esES: Subastas
-## Category-esMX: Subastas
-## Category-frFR: Ventes
-## Category-itIT: Aste
-## Category-koKR: 경매
-## Category-ptBR: Leilões
-## Category-ruRU: Лоты
-## Category-zhCN: 拍卖
-## Category-zhTW: 拍賣
+## Category: Inventory
+## Category-deDE: Inventar
+## Category-esES: Inventario
+## Category-esMX: Inventario
+## Category-frFR: Inventaire
+## Category-itIT: Inventario
+## Category-koKR: 소지품
+## Category-ptBR: Inventário
+## Category-ruRU: Предметы
+## Category-zhCN: 物品栏
+## Category-zhTW: 物品欄
 ## SavedVariables: SaibaSelloutDB
-## OptionalDeps: Auctionator, EllesmereUI, EllesmereUIBags, EllesmereUIBlizzardSkin, ElvUI
+## Dependencies: Songbook, Syndicator, SignedSealedDelivered, GoingRate
+## OptionalDeps: DustToDust, EllesmereUI, EllesmereUIBags, EllesmereUIBlizzardSkin, ElvUI
 
 Logic.lua
+Logic/Price.lua
+Logic/Protection.lua
+Logic/Professions.lua
+Logic/Queue.lua
+Logic/MailRules.lua
+Logic/Stacks.lua
+BagLogic.lua
+BagLogic/Slotting.lua
+BagLogic/Worth.lua
+BagLogic/Listing.lua
+BagLogic/Ledger.lua
+BagLogic/Timeline.lua
 Core.lua
+Core/Place.lua
+Core/ItemEntry.lua
+Core/Selling.lua
+Core/Deposit.lua
+Core/Repair.lua
+Core/Links.lua
+Core/Startup.lua
+Core/Slash.lua
 Skin.lua
-UI.lua
-Options.lua
+Icons.lua
+Bags/Constants.lua
+Bags/State.lua
+Bags/Columns.lua
+Bags/Contents.lua
+Bags/ColumnText.lua
+Bags/Actions.lua
+Bags/Rows.lua
+Bags/ProtectBox.lua
+Bags/Cells.lua
+Bags/Clicks.lua
+Bags/Sidebar.lua
+Bags/List.lua
+Bags/HistoryView.lua
+Bags/Foot.lua
+Bags/Views.lua
+Bags/MakeRoom.lua
+Bags/Refresh.lua
+Bags/Search.lua
+Bags/Head.lua
+Bags/SidebarScroll.lua
+Bags/Events.lua
+Bags/Frame.lua
+Bags/Placement.lua
+Bags/Factory.lua
+Bags.lua
+Dock.lua
+Activity.lua
+Activity/Layout.lua
+Activity/Hosts.lua
+Activity/Tabs.lua
+Activity/Header.lua
+Activity/Build.lua
+Activity/Button.lua
+Activity/Arrival.lua
+Readout.lua
+PlaceList.lua
+Buy.lua
+Buy/Saved.lua
+Buy/Filters.lua
+Buy/Column.lua
+Buy/Start.lua
+Buy/Screen.lua
+Auctions.lua
+History.lua
+TopBar.lua
+Drop.lua
+Split.lua
+Protect.lua
+Takeover.lua
+Bank.lua
+Chars.lua
+Guild.lua
+GuildBar.lua
+GuildOpen.lua
 Mail.lua
+MailPick.lua
+Send/Plan.lua
+MailSend.lua
+Send/Sheet.lua
+Send/Letter.lua
+Send/Recipient.lua
+Inbox/Groups.lua
+Inbox.lua
+Inbox/Panel.lua
+History/Days.lua
+History/Board.lua
+History/Places.lua
+MailLog/Book.lua
+MailLog/Page.lua
+Vendor/Stock.lua
+Vendor/Shop.lua
+Vendor/Returns.lua
+SettingsList.lua
+Settings.lua
+History/Wipe.lua
+Settings/ForPlace.lua
 Auction.lua
+PostPanel.lua
+Post.lua
 Minimap.lua
+Tooltip.lua
+Crafting.lua

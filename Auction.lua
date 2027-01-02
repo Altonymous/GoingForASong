@@ -2,102 +2,110 @@ local _, ns = ...
 local Logic = ns.Logic
 local db = ns.db
 
-local function ah() return _G.C_AuctionHouse end
-local function modern() local a = ah(); return a and a.PostItem and a.PostCommodity and a.GetItemCommodityStatus end
-local function legacy() return _G.StartAuction and _G.ClickAuctionSellItemButton end
-
-local function known(name, itemID, icon, quality)
-    if not name then return end
-    local k = db().known[name] or {}
-    k.itemID = itemID or k.itemID
-    k.icon = icon or k.icon
-    k.quality = quality or k.quality
-    db().known[name] = k
+local function ah()
+    return _G.C_AuctionHouse
 end
-
-local function logAuction(kind, name, itemID, count, received, t)
-    local log = db().auctionLog
-    log[#log + 1] = { t = t or time(), kind = kind, name = name, itemID = itemID or (db().known[name] or {}).itemID,
-        count = count or 1, received = received }
-end
-
-local function pc(fn, ...)
-    if not fn then return nil end
-    local ok, v = pcall(fn, ...)
-    if ok then return v end
-end
-
--- Any listing made on the auction house is counted as posted, whether this addon or the gamer made it.
-local hooked
-local function hookPosting()
-    if hooked then return end
+local function modern()
     local a = ah()
-    if modern() then
-        hooked = true
-        local function posted(loc, _, qty)
-            local itemID = pc(C_Item.GetItemID, loc)
-            local name = pc(C_Item.GetItemName, loc) or (itemID and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID))
-            if not name then return end
-            known(name, itemID, pc(C_Item.GetItemIcon, loc), pc(C_Item.GetItemQuality, loc))
-            logAuction("posted", name, itemID, qty)
-        end
-        hooksecurefunc(a, "PostItem", posted)
-        hooksecurefunc(a, "PostCommodity", posted)
-    elseif legacy() and _G.GetAuctionSellItemInfo then
-        hooked = true
-        hooksecurefunc("StartAuction", function(_, _, _, stackSize, numStacks)
-            local name, icon, count, quality = GetAuctionSellItemInfo()
-            if not name then return end
-            known(name, nil, icon, quality)
-            for _ = 1, numStacks or 1 do logAuction("posted", name, nil, stackSize or count) end
-        end)
+    return a and a.PostItem and a.PostCommodity and a.GetItemCommodityStatus
+end
+local function atAH()
+    return ns.where() == "auction"
+end
+
+local posting
+
+function ns.postWaiting()
+    return posting ~= nil
+end
+function ns.onPosted(fn)
+    if posting then
+        posting.onDone = fn
     end
 end
 
-function ns.ahShown() hookPosting() end
+local readyEvents = CreateFrame("Frame")
+pcall(readyEvents.RegisterEvent, readyEvents, "AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
 
-local FRESH_SECS = 120
-local fresh = {}
-local waiting, current = {}, nil
+local GR = GoingRate.API
 
-local function locOf(e) return ItemLocation:CreateFromBagAndSlot(e.bag, e.slot) end
-
-local function isCommodity(e)
-    local a = ah()
-    local ok, v = pcall(a.GetItemCommodityStatus, locOf(e))
-    return ok and v == Enum.ItemCommodityStatus.Commodity
+local function scanning()
+    return GR.GetScanState and GR.GetScanState() ~= nil
 end
 
--- gear differs by item level and suffix, so only commodities share one price across stacks
+local heldDuringScan = false
+local function changed()
+    if scanning() then
+        heldDuringScan = true
+        return
+    end
+    if ns.priceChanged then
+        ns.priceChanged()
+    end
+end
+readyEvents:SetScript("OnEvent", changed)
+
+local function locOf(e)
+    return ItemLocation:CreateFromBagAndSlot(e.bag, e.slot)
+end
+
+local function isCommodity(e)
+    if e.commodity ~= nil then
+        return e.commodity
+    end
+    local a = ah()
+    local ok, v = pcall(a.GetItemCommodityStatus, locOf(e))
+    local S = Enum.ItemCommodityStatus
+    if not ok or v == nil or v == S.Unknown then
+        return false
+    end
+    e.commodity = v == S.Commodity
+    return e.commodity
+end
+
 local function keyOf(e)
     return isCommodity(e) and e.itemID or (e.link or e.itemID)
 end
 
 local picked, sale = {}, {}
 
-function ns.pickedPrice(e) return picked[keyOf(e)] end
+function ns.pickedPrice(e)
+    return picked[keyOf(e)]
+end
 
--- choosing a listing sets the price to follow; a price typed in by hand is dropped
+function ns.handPriced(e)
+    local s = sale[keyOf(e)]
+    return (s and s.price) ~= nil or picked[keyOf(e)] ~= nil
+end
+
 function ns.pickPrice(e, price)
     picked[keyOf(e)] = price
     local s = sale[keyOf(e)]
-    if s then s.price = nil end
+    if s then
+        s.price = nil
+    end
 end
 
--- what the gamer changed for this item before posting: quantity, duration in hours, and a hand-typed price
 function ns.sale(e)
     local k = keyOf(e)
     sale[k] = sale[k] or {}
     return sale[k]
 end
 
+function ns.keepOf(e)
+    return Logic.partProtect(db(), e.itemID, "auction") or 0
+end
+
 function ns.available(e)
     local first = (e.stacks and e.stacks[1]) or e
+    local n = e.count
     if modern() and isCommodity(first) and ah().GetAvailablePostCount then
-        local ok, n = pcall(ah().GetAvailablePostCount, locOf(first))
-        if ok and n and n > 0 then return n end
+        local ok, v = pcall(ah().GetAvailablePostCount, locOf(first))
+        if ok and v and v > 0 then
+            n = v
+        end
     end
-    return e.count
+    return math.max(0, n - ns.keepOf(e))
 end
 
 function ns.saleQty(e)
@@ -105,367 +113,444 @@ function ns.saleQty(e)
     return math.max(1, math.min(q, ns.available(e)))
 end
 
+function ns.historyPrice(e)
+    return (ns.marketPrice(e.link, e.itemID))
+end
+
+local function noLivePrice(state)
+    return state == "none" or state == "failed"
+end
+
+function ns.usingHistory(e)
+    if not noLivePrice((ns.priceState(e))) then
+        return false
+    end
+    return Logic.listingPrice(ns.historyPrice(e), db().opts) ~= nil
+end
+
 function ns.saleHours(e)
     return ns.sale(e).hours or db().opts.postHours or 8
 end
 
 function ns.deposit(e)
-    if not modern() then return nil end
-    local first = (e.stacks and e.stacks[1]) or e
-    local a = ah()
-    local code = Logic.POST_HOURS[ns.saleHours(e)] or 2
-    local ok, v
-    if isCommodity(first) then
-        ok, v = pcall(a.CalculateCommodityDeposit, e.itemID, code, ns.saleQty(e))
-    else
-        ok, v = pcall(a.CalculateItemDeposit, locOf(first), code, ns.saleQty(e))
+    if not modern() then
+        return nil
     end
+    local first = (e.stacks and e.stacks[1]) or e
+    local ok, v = pcall(GR.GetDeposit, first.bag, first.slot, ns.saleQty(e), ns.saleHours(e))
     return ok and v or nil
 end
 
-function ns.priceAttempt(e)
-    local f = fresh[keyOf(e)]
-    return f and f.attempt
+local FRESH_SECS = 120
+
+local function grItem(e)
+    return e.link or e.itemID
+end
+
+local function baitOptions()
+    local o = db().opts
+    return {
+        maxListings = o.baitListings or 15,
+        outlierMultiple = o.baitOutlier or 3,
+        minJumpPercent = o.baitJump or 5,
+        slopePercent = o.baitSlope or 50,
+    }
+end
+
+local looks = {}
+local record
+
+local function listingTiers(got)
+    local tiers, lowest = {}, nil
+    for _, t in ipairs(got.tiers or {}) do
+        tiers[#tiers + 1] =
+            { price = t.unitPrice, qty = t.quantity or 1, mine = t.isMine and true or false, bait = t.isBait or nil }
+        if not lowest and not t.isMine and not t.isBait and (t.unitPrice or 0) > 0 then
+            lowest = t.unitPrice
+        end
+    end
+    return tiers, lowest
+end
+
+function ns.listings(item)
+    local l = looks[item]
+    if l then
+        return l
+    end
+    local got = GR.GetLatestListings(item, { bait = baitOptions() }) or { state = "unchecked" }
+    local tiers, lowest = listingTiers(got)
+    l = {
+        state = got.state,
+        attempt = got.attempt,
+        tiers = #tiers > 0 and tiers or nil,
+        lowest = lowest,
+        at = got.observedAt,
+        source = got.source,
+    }
+    looks[item] = l
+    return l
+end
+
+local function look(e)
+    return ns.listings(grItem(e))
+end
+
+local quiet = 0
+GR.AddListener(function(_, itemId)
+    looks, record = {}, nil
+    if ns.watchedE and itemId == ns.watchedE.itemID then
+        C_Timer.After(0.1, changed)
+        return
+    end
+    quiet = quiet + 1
+    local mine = quiet
+    C_Timer.After(2, function()
+        if mine == quiet then
+            changed()
+        end
+    end)
+end)
+
+local known = {}
+
+local function knownPrice(e)
+    local item = grItem(e)
+    local l, k = look(e), known[item]
+    local answered = l.state == "ready" or l.state == "none"
+    if answered and (not k or (l.at or 0) >= k.at) then
+        k = { unit = l.state == "ready" and l.lowest or nil, at = l.at or time() }
+        known[item] = k
+    end
+    return k
+end
+
+function ns.groupPrice(e)
+    local own = sale[keyOf(e)]
+    if own and own.price then
+        return own.price
+    end
+    local k = knownPrice(e)
+    if not k then
+        return nil
+    end
+    if not k.unit then
+        return Logic.listingPrice(ns.historyPrice(e), db().opts)
+    end
+    return Logic.listingPrice(picked[keyOf(e)] or k.unit, db().opts)
 end
 
 function ns.priceTiers(e)
-    local f = fresh[keyOf(e)]
-    return f and (f.state == "ready" or f.state == "checking") and f.tiers or nil
-end
-
--- state is "ready", "checking", "none" (nobody is selling it) or "failed"; nil when never checked
-function ns.priceState(e)
-    local f = fresh[keyOf(e)]
-    if not f then return nil end
-    if f.state == "ready" and time() - f.t > FRESH_SECS then return nil end
-    return f.state, f.price
-end
-
-local ATTEMPTS, ATTEMPT_SECONDS, EMPTY_PAUSE = 3, 6, 1
-
-local startNext
-
-local function finishCheck(mine, state)
-    if current ~= mine then return end
-    fresh[mine.key] = { state = state, t = time() }
-    current = nil
-    if ns.updateUI then ns.updateUI() end
-    C_Timer.After(0.3, startNext)
-end
-
-local runAttempt
-
--- An empty answer or no answer is tried again, up to ATTEMPTS times; only then is the item called unlisted or unanswered.
-local function retryOrFinish(mine, reason)
-    if current ~= mine then return end
-    local count = reason .. "s"
-    mine[count] = (mine[count] or 0) + 1
-    if mine.attempt >= ATTEMPTS then
-        return finishCheck(mine, (mine.empties or 0) >= (mine.timeouts or 0) and "none" or "failed")
-    end
-    C_Timer.After(reason == "empty" and EMPTY_PAUSE or 0.3, function() runAttempt(mine) end)
-end
-
-runAttempt = function(mine)
-    if current ~= mine then return end
-    mine.attempt = (mine.attempt or 0) + 1
-    mine.answered = false
-    local id = mine.attempt
-    local a = ah()
-    local old = fresh[mine.key]
-    fresh[mine.key] = { state = "checking", attempt = id, t = time(), tiers = old and old.tiers, price = old and old.price }
-    if ns.updateUI then ns.updateUI() end
-    local function send()
-        if current ~= mine or mine.attempt ~= id then return end
-        local ready = not a.IsThrottledMessageSystemReady or a.IsThrottledMessageSystemReady()
-        local known = not a.GetItemKeyInfo or a.GetItemKeyInfo(mine.itemKey) ~= nil
-        if not (ready and known) then return C_Timer.After(0.5, send) end
-        pcall(a.SendSearchQuery, mine.itemKey, { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }, false)
-    end
-    send()
-    C_Timer.After(ATTEMPT_SECONDS, function()
-        if current == mine and mine.attempt == id and not mine.answered then retryOrFinish(mine, "timeout") end
-    end)
-end
-
-startNext = function()
-    if current or #waiting == 0 or not (ns.ahOpen and modern()) then return end
-    local e = table.remove(waiting, 1)
-    local a = ah()
-    local k = keyOf(e)
-    local okKey, itemKey = pcall(a.GetItemKeyFromItem, locOf(e))
-    if not (okKey and itemKey) then
-        fresh[k] = { state = "failed", t = time() }
-        return startNext()
-    end
-    current = { e = e, key = k, itemKey = itemKey, commodity = isCommodity(e), attempt = 0 }
-    runAttempt(current)
-end
-
-local MAX_TIERS = 60
-
--- the listings found, cheapest first, with equal prices added together: { price, qty, mine }
-local function tiersOf(kind, arg)
-    local a = ah()
-    local tiers = {}
-    local function add(price, qty, mine)
-        if not price or price <= 0 then return end
-        local last = tiers[#tiers]
-        if last and last.price == price and last.mine == mine then last.qty = last.qty + qty
-        elseif #tiers < MAX_TIERS then tiers[#tiers + 1] = { price = price, qty = qty, mine = mine } end
-    end
-    if kind == "commodity" then
-        for i = 1, a.GetNumCommoditySearchResults(arg) or 0 do
-            local r = a.GetCommoditySearchResultInfo(arg, i)
-            if r then add(r.unitPrice, r.quantity or 1, r.containsOwnerItem and true or false) end
-        end
-    else
-        for i = 1, a.GetNumItemSearchResults(arg) or 0 do
-            local r = a.GetItemSearchResultInfo(arg, i)
-            if r then add(r.buyoutAmount, r.quantity or 1, r.containsOwnerItem and true or false) end
-        end
-    end
-    return tiers
-end
-
-local function matches(kind, arg, mine)
-    if kind == "commodity" then return arg == mine.e.itemID end
-    return type(arg) == "table" and arg.itemID == mine.e.itemID
-end
-
-local function resultsComplete(kind, arg)
-    local a = ah()
-    if kind == "commodity" then
-        return not a.HasFullCommoditySearchResults or a.HasFullCommoditySearchResults(arg)
-    end
-    return not a.HasFullItemSearchResults or a.HasFullItemSearchResults(arg)
-end
-
-local function onResults(kind, arg)
-    local mine = current
-    if not mine or (kind == "commodity") ~= mine.commodity or not matches(kind, arg, mine) then return end
-    local tiers = tiersOf(kind, arg)
-    if #tiers == 0 then
-        -- an empty answer only counts once the game says it has every result
-        if resultsComplete(kind, arg) and not mine.answered then
-            mine.answered = true
-            retryOrFinish(mine, "empty")
-        end
-        return
-    end
-    local lowest
-    for _, t in ipairs(tiers) do
-        if not t.mine then lowest = t.price break end
-    end
-    mine.answered = true
-    if not lowest then return finishCheck(mine, "none") end
-    fresh[mine.key] = { state = "ready", price = lowest, tiers = tiers, t = time() }
-    current = nil
-    if ns.updateUI then ns.updateUI() end
-    C_Timer.After(0.3, startNext)
-end
-
-local searchEvents = CreateFrame("Frame")
-for _, ev in ipairs({ "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED", "AUCTION_HOUSE_CLOSED" }) do
-    pcall(searchEvents.RegisterEvent, searchEvents, ev)
-end
-searchEvents:SetScript("OnEvent", function(_, event, arg)
-    if event == "AUCTION_HOUSE_CLOSED" then
-        waiting, current, fresh, picked, sale = {}, nil, {}, {}, {}
-    else
-        onResults(event == "COMMODITY_SEARCH_RESULTS_UPDATED" and "commodity" or "item", arg)
-    end
-end)
-
--- Prices are read from the live auction house, never from the last Auctionator scan.
-function ns.checkPrice(e, force)
-    if not (ns.ahOpen and modern()) then return end
-    local k = keyOf(e)
+    local l = look(e)
     local state = ns.priceState(e)
-    if state == "checking" or (state and not force and state ~= "failed" and state ~= "none") then return end
-    if current and current.key == k then return end
-    for _, w in ipairs(waiting) do if keyOf(w) == k then return end end
-    local old = fresh[k]
-    fresh[k] = { state = "checking", t = time(), tiers = old and old.tiers, price = old and old.price }
-    waiting[#waiting + 1] = e
-    startNext()
+    return (state == "ready" or state == "checking") and l.tiers or nil
 end
 
-function ns.checkQueuePrices()
-    if not (ns.ahOpen and modern()) then return end
-    for _, e in ipairs(ns.auctionRows()) do
-        local state = ns.priceState(e)
-        if state == nil then ns.checkPrice(e) end
+function ns.priceState(e)
+    local l = look(e)
+    local s = l.state
+    if s == "waiting" or s == "checking" then
+        return "checking", l.lowest
     end
-end
-
-function ns.sellRow(e)
-    if not (modern() and isCommodity(e)) then return e end
-    local row = setmetatable({ count = 0, stacks = {} }, { __index = e })
-    for _, o in ipairs(ns.entries) do
-        if o.itemID == e.itemID and not o.gone then
-            row.count = row.count + o.count
-            row.stacks[#row.stacks + 1] = o
+    if s == "ready" then
+        if not l.at or time() - l.at > FRESH_SECS then
+            return nil
         end
-    end
-    return row
-end
-
--- one row per commodity (all its stacks post together) and one per piece of gear
-function ns.auctionRows()
-    local out, byItem = {}, {}
-    for _, e in ipairs(Logic.auctionItems(ns.entries, db())) do
-        if modern() and isCommodity(e) then
-            local row = byItem[e.itemID]
-            if row then
-                row.count = row.count + e.count
-                row.stacks[#row.stacks + 1] = e
-            else
-                row = setmetatable({ count = e.count, stacks = { e } }, { __index = e })
-                byItem[e.itemID] = row
-                out[#out + 1] = row
-            end
-        else
-            out[#out + 1] = e
+        if not l.lowest then
+            return "none"
         end
+        return "ready", l.lowest
     end
-    return out
-end
-
--- why an item cannot be posted right now, or nil
-function ns.postBlock(e)
-    if not ns.ahOpen then return "Open the auction house to post this item." end
-    if e.bound then return "This item is soulbound, so it cannot be posted." end
-    if not (modern() or legacy()) then return "This game version gives this addon no way to post items." end
-    if modern() then
-        local state, price = ns.priceState(e)
-        price = picked[keyOf(e)] or price
-        if sale[keyOf(e)] and sale[keyOf(e)].price then return nil end
-        if state == "checking" then return "Checking the current auction house price..." end
-        if state == "none" then return "Nobody is selling this on the auction house, so there is no price to follow. Click Check to look again." end
-        if state ~= "ready" or not Logic.listingPrice(price, db().opts) then return "The auction house price has not been checked yet. Click Check." end
-    elseif not Logic.listingPrice(e.ahUnit, db().opts) then
-        return "Auctionator has no price for this item yet. Scan the AH first."
+    if s == "none" or s == "failed" then
+        return s
     end
     return nil
 end
 
+function ns.priceAge(e)
+    local at = look(e).at
+    if at then
+        return math.max(0, time() - at)
+    end
+end
+
+local RECHECK_SECS = 15
+
+local closed = CreateFrame("Frame")
+closed:RegisterEvent("AUCTION_HOUSE_CLOSED")
+closed:SetScript("OnEvent", function()
+    picked, sale, known = {}, {}, {}
+    Logic.dropOverrides(db(), "auction")
+    ns.watchedKey, ns.watchedE = nil, nil
+end)
+
+function ns.checkPrice(e, force)
+    if not (atAH() and modern()) or scanning() then
+        return
+    end
+    local raw = look(e).state
+    if raw == "checking" then
+        return
+    end
+    if raw == "waiting" then
+        if force then
+            GR.CheckItems(grItem(e), { urgent = true })
+        end
+        return
+    end
+    local state = ns.priceState(e)
+    if state and not force and state ~= "failed" and state ~= "none" then
+        return
+    end
+    GR.CheckItems(grItem(e), { urgent = force or nil, force = true })
+    looks[grItem(e)] = nil
+    changed()
+end
+
+function ns.watchNext(e)
+    ns.watchedE = e
+    local k = e and keyOf(e)
+    if k == ns.watchedKey then
+        return
+    end
+    ns.watchedKey = k
+    if e then
+        ns.checkPrice(e, true)
+    end
+end
+
+function ns.recheckNext()
+    if ns.watchedE then
+        ns.checkPrice(ns.watchedE, true)
+    end
+end
+
+function ns.priceTick()
+    if heldDuringScan and not scanning() then
+        heldDuringScan = false
+        changed()
+    end
+    local e = ns.watchedE
+    if not (e and atAH()) then
+        return
+    end
+    local age = ns.priceAge(e)
+    local state = ns.priceState(e)
+    if state ~= "checking" and age and age >= RECHECK_SECS then
+        ns.checkPrice(e, true)
+    end
+    if ns.onPriceTick then
+        ns.onPriceTick()
+    end
+end
+C_Timer.NewTicker(1, function()
+    ns.priceTick()
+end)
+
+local BUSY_HOLD = 0.6
+local busyUntil, busyTimer = 0, false
+
+local function endBusySoon()
+    if busyTimer then
+        return
+    end
+    busyTimer = true
+    C_Timer.After(busyUntil - GetTime() + 0.05, function()
+        busyTimer = false
+        if GetTime() < busyUntil then
+            return endBusySoon()
+        end
+        if ns.postRefresh then
+            ns.postRefresh()
+        end
+    end)
+end
+
+local function ahBusy(reason)
+    if reason == "busy" then
+        busyUntil = GetTime() + BUSY_HOLD
+        endBusySoon()
+    end
+    return GetTime() < busyUntil
+end
+
+ns.AH_BUSY = "The auction house is busy (a scan may be running). Try again in a moment."
+ns.AH_POSTING = "Posting... waiting for the auction house to confirm it."
+ns.AH_CHECKING = "Checking the current auction house price..."
+
+local function itemBlock(e)
+    if not atAH() then
+        return "Open the auction house to post this item."
+    end
+    if e.bound then
+        return "This item is soulbound, so it cannot be posted."
+    end
+    if e.damaged then
+        return "Repair first"
+            .. (e.repair and (" (" .. Logic.plainMoney(e.repair) .. ")") or "")
+            .. ": damaged gear can't be posted."
+    end
+    if ns.available(e) <= 0 then
+        return "You asked to keep all of this item, so nothing is above the keep amount."
+    end
+    if not modern() then
+        return "This game version gives this addon no way to post items."
+    end
+end
+
+local function houseBlock()
+    local _, _, reason = GR.CanAct()
+    if posting or reason == "confirming" then
+        return ns.AH_POSTING
+    end
+    if ahBusy(reason) then
+        return ns.AH_BUSY
+    end
+end
+
+local function priceBlock(e)
+    local state, price = ns.priceState(e)
+    price = picked[keyOf(e)] or price
+    if sale[keyOf(e)] and sale[keyOf(e)].price then
+        return nil
+    end
+    if state == "checking" and not price then
+        return ns.AH_CHECKING
+    end
+    if noLivePrice(state) and Logic.listingPrice(ns.historyPrice(e), db().opts) then
+        return nil
+    end
+    if state == "none" then
+        return "Nobody is selling this on the auction house and there is no earlier price, so there is nothing to follow. Click Check to look again."
+    end
+    if (state ~= "ready" and state ~= "checking") or not Logic.listingPrice(price, db().opts) then
+        return "The auction house price has not been checked yet. Click Check."
+    end
+    return nil
+end
+
+function ns.postBlock(e)
+    return itemBlock(e) or houseBlock() or priceBlock(e)
+end
+
 function ns.listingFor(e)
     local own = sale[keyOf(e)]
-    if own and own.price then return own.price end
-    if modern() then
-        local state, price = ns.priceState(e)
-        price = picked[keyOf(e)] or price
-        return state == "ready" and Logic.listingPrice(price, db().opts) or nil
+    if own and own.price then
+        return own.price
     end
-    return Logic.listingPrice(e.ahUnit, db().opts)
+    local state, price = ns.priceState(e)
+    price = picked[keyOf(e)] or price
+    if noLivePrice(state) then
+        return Logic.listingPrice(ns.historyPrice(e), db().opts)
+    end
+    return (state == "ready" or state == "checking") and Logic.listingPrice(price, db().opts) or nil
 end
 
--- One click posts one item. A commodity goes up with all its stacks at once.
 function ns.postOne(e)
-    local why = ns.postBlock(e)
-    if why then print("Going for a Song: " .. why) return false end
+    ns.postFailure = nil
+    local block = ns.postBlock(e)
+    if block then
+        ns.postFailure = block
+        return false
+    end
     local first = (e.stacks and e.stacks[1]) or e
     local info = C_Container.GetContainerItemInfo(first.bag, first.slot)
-    if not (info and info.itemID == e.itemID and not info.isLocked) then return false end
+    if not (info and info.itemID == e.itemID and not info.isLocked) then
+        ns.postFailure = info and info.isLocked and "the item is locked" or "the item is no longer in that bag slot"
+        return false
+    end
     local unit = ns.listingFor(e)
-    local hours = Logic.POST_HOURS[ns.saleHours(e)] or 2
     local posted = ns.saleQty(e)
     ns.lastPartial = posted < ns.available(e)
-    if modern() then
-        local loc = locOf(first)
-        local a = ah()
-        local ok, err = pcall(function()
-            if isCommodity(first) then
-                a.PostCommodity(loc, hours, posted, unit)
-            else
-                a.PostItem(loc, hours, posted, nil, unit * posted)
+    local k = keyOf(first)
+    local result
+    posting = {}
+    local function done(ok, why)
+        local p = posting
+        posting = nil
+        if ok then
+            picked[k], sale[k] = nil, nil
+            local o = db().override
+            if o and o[e.itemID] == "auction" then
+                o[e.itemID] = nil
             end
-        end)
-        if not ok then
-            print("Going for a Song: the game refused to post " .. (e.name or "the item") .. ": " .. tostring(err))
-            return false
+        else
+            ns.postFailure = why
         end
-        fresh[keyOf(first)] = nil
-        picked[keyOf(first)] = nil
-        sale[keyOf(first)] = nil
-    else
-        ClearCursor()
-        C_Container.PickupContainerItem(first.bag, first.slot)
-        ClickAuctionSellItemButton()
-        StartAuction(unit * posted, unit * posted, hours, posted, 1)
-        ClearCursor()
+        if p and p.onDone then
+            p.onDone(ok)
+        else
+            result = ok
+        end
     end
-    print(("Going for a Song: posted %d %s at %s each."):format(posted, e.name or "item", Logic.plainMoney(unit)))
-    return true
-end
-
-function ns.autoAuction(where)
-    local o = db().opts
-    local wanted = (where == "mail" and o.mailOffer) or (where == "auction" and o.postOffer)
-    if wanted and #Logic.auctionItems(ns.entries, db()) > 0 and ns.showQueue then ns.showQueue(where) end
+    local sent, why = GR.Post(first.bag, first.slot, posted, unit, ns.saleHours(e), done)
+    if result ~= nil then
+        return result
+    end
+    if not sent then
+        posting = nil
+        ns.postFailure = why or "the auction house did not take it"
+        return false
+    end
+    return "pending"
 end
 
 function ns.dequeue(e)
-    if ns.lastPartial then ns.lastPartial = false return end
-    if db().queue[e.itemID] ~= "once" and db().queue[e.itemID] ~= true then return end
-    if e.stacks then db().queue[e.itemID] = nil return end
-    for _, o in ipairs(ns.entries) do
-        if o.itemID == e.itemID and not o.gone and (o.bag ~= e.bag or o.slot ~= e.slot) then return end
+    if ns.lastPartial then
+        ns.lastPartial = false
+        return
     end
-    db().queue[e.itemID] = nil
-end
-
--- Auction mails: "Auction successful: Name (3)" carries the gold, "Auction expired: Name (3)" returns the item.
-function ns.scanInbox()
-    if not (GetInboxNumItems and GetInboxHeaderInfo) then return end
-    local d = db()
-    local now = time()
-    local seen = d.auctionSeen
-    local added = false
-    for key, expires in pairs(seen) do
-        if expires < now then seen[key] = nil end
+    local amt = db().queueAmt[e.itemID]
+    if amt and amt.auction then
+        for _, st in ipairs(e.stacks or { e }) do
+            Logic.spendAmt(db(), st, "auction")
+        end
+        return
     end
-    for i = 1, (GetInboxNumItems() or 0) do
-        local _, _, _, subject, money, _, daysLeft = GetInboxHeaderInfo(i)
-        local kind, name, count = Logic.parseAuctionMail(subject)
-        if kind then
-            local key = Logic.mailKey(subject, money, daysLeft, now)
-            if not Logic.seenMail(seen, key) then
-                local arrived = math.floor(now + (daysLeft or 30) * 86400 - 30 * 86400)
-                seen[key] = now + (daysLeft or 30) * 86400 + 3600
-                local received
-                if kind == "sold" then
-                    local ok, invoiceType, _, _, bid, buyout, _, consignment = pcall(GetInboxInvoiceInfo, i)
-                    if ok and invoiceType == "seller" then
-                        local price = (bid and bid > 0) and bid or buyout or 0
-                        received = math.max(0, price - (consignment or 0))
-                    else
-                        received = money or 0
-                    end
-                else
-                    local itemName, itemID, icon = GetInboxItem(i, 1)
-                    known(itemName or name, itemID, icon)
-                end
-                logAuction(kind, name, nil, count, received, arrived)
-                added = true
+    local cur, always = Logic.queueOf(db(), e.itemID)
+    if cur ~= "auction" or always then
+        return
+    end
+    if not e.stacks then
+        for _, o in ipairs(ns.entries) do
+            if o.itemID == e.itemID and (o.bag ~= e.bag or o.slot ~= e.slot) then
+                return
             end
         end
     end
-    if added then
-        d.auctionLog = Logic.pruneLog(d.auctionLog, now, d.opts, "auction")
-        if ns.updateUI then ns.updateUI() end
+    Logic.clearOnce(db(), e.itemID, "auction")
+end
+
+function ns.auctionLog()
+    if record then
+        return record
     end
+    local d = db()
+    local options = { seenBy = "me" }
+    local rows = {}
+    for _, p in ipairs(GR.GetPosts(nil, 0, options) or {}) do
+        rows[#rows + 1] =
+            { t = p.postedAt, from = ns.me, kind = "posted", name = p.itemName, itemID = p.itemId, count = p.quantity }
+    end
+    for _, r in ipairs(GR.GetSales(nil, 0, options) or {}) do
+        local sold = r.outcome == "sold"
+        rows[#rows + 1] = {
+            t = r.endedAt,
+            from = ns.me,
+            kind = r.outcome,
+            name = r.itemName,
+            itemID = r.itemId,
+            count = sold and r.soldQuantity or r.quantity,
+            received = sold and r.amountReceived or nil,
+        }
+    end
+    record = Logic.pruneLog(rows, time(), d.opts, "auction")
+    return record
 end
 
-function ns.vendorPriceFor(name, itemID)
-    local info = itemID or name
-    if not info then return nil end
-    local sell = select(11, C_Item.GetItemInfo(info))
-    return sell
+Logic.auctionRecord = function()
+    return ns.auctionLog()
 end
 
-function ns.auctionStatsFor(e)
-    local _, by = Logic.auctionStats(db().auctionLog)
-    return e.name and by[e.name]
+function ns.failWarn(e)
+    return Logic.losesOnAuction(e, db())
 end
