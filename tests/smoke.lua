@@ -1,4 +1,3 @@
--- Loads every addon file against stubbed WoW globals and walks the bag window and the selling, mail and auction code.
 local fails = 0
 local function check(cond, msg)
     if not cond then
@@ -77,7 +76,6 @@ end
 function Frame.IsShown(self)
     return rawget(self, "shown") and true or false
 end
--- a frame the game makes is shown until hidden, so one never shown or hidden counts as shown here
 function Frame.IsVisible(self)
     if rawget(self, "shown") == false then
         return false
@@ -206,7 +204,6 @@ function InCombatLockdown()
     return inCombat
 end
 UIParent = Frame.new()
--- wide enough that Inventory and the Activity panel open side by side at full size
 UIParent.w, UIParent.h = 2560, 1440
 MerchantFrame = Frame.new()
 MerchantFrame.h = 447
@@ -268,7 +265,6 @@ local function flush()
     end
 end
 
--- bags: [bag][slot] = info + item data
 local bagItems = {
     [0] = {
         { itemID = 1, name = "Linen Cloth", quality = 1, count = 20, price = 13, ah = 15, bound = false },
@@ -490,7 +486,6 @@ GetBuybackItemInfo = function(i)
     return "x", 1, 0, buybackList[i].qty
 end
 
--- Signed, Sealed, Delivered stands in as a recording fake: its own tests cover the send loop itself
 ssd = { open = false, runs = {}, sent = {}, attached = {}, checks = {}, callbacks = {}, imported = false }
 function ssd.fire(event, ...)
     for _, fn in ipairs(ssd.callbacks[event] or {}) do
@@ -619,8 +614,6 @@ SignedSealedDelivered = {
 
 assert(loadfile("tests/ssd_names.lua"))()
 
--- Going Rate stands in as a fake driven by the C_AuctionHouse stubs below: its own tests cover its queue and bait rule.
--- Items are keyed by item ID alone, as Going Rate keys everything but gear.
 gr = { looks = {}, listeners = {}, stored = {}, postLog = {}, sales = {} }
 UnitFullName = function()
     return "Tester", "PvE"
@@ -714,8 +707,6 @@ GoingRate = {
             grNotify()
             return 1
         end,
-        -- stand-in bait rule: a single listing under half the next price that is not yours
-        -- the stored look from before this visit stands until a check finds listings
         GetLatestListings = function(item, options)
             gr.lastBait = options and options.bait
             local id = grID(item)
@@ -837,7 +828,6 @@ TooltipDataProcessor = {
 Enum = Enum or {}
 Enum.TooltipDataType = { Item = 0 }
 Enum.TooltipDataLineType = { SellPrice = 11 }
--- the bank window is built with Inventory, as the Activity panel hosts it, so its bag slots need these from the start
 Enum.BagIndex, Enum.BankType = { CharacterBankTab_1 = 6, Characterbanktab = -5 }, { Character = 0 }
 C_Bank = {
     FetchMaxNumBankTabs = function()
@@ -850,7 +840,6 @@ C_Bank = {
         return false
     end,
 }
--- the game runs Lua 5.1, which has no goto; luajit here would load it and hide the failure
 local tocFiles = {}
 for line in io.lines("GoingForASong.toc") do
     local f = line:match("^([%w_/]+%.lua)%s*$")
@@ -869,7 +858,6 @@ for _, f in ipairs(tocFiles) do
     chunk("GoingForASong", ns)
 end
 
--- a place's list in its Activity tab, opened there as a player would
 local function placeList(key)
     local A = ns.activity
     local view, sec = key:match("^([^:]+):?(.*)$")
@@ -1001,7 +989,6 @@ do
     API.GetRuleset = saved
 end
 
--- the bag window lists every item under its category, the Hearthstone and quest items included
 do
     SlashCmdList.GOINGFORASONG("bags")
     local B = ns.bags
@@ -1024,7 +1011,6 @@ do
     check(B.data[1] and B.data[1].kind ~= "item", "the list starts with a header")
     check(not table.concat(names, ","):find("gfas:set", 1, true), "Gear Sets is not part of All Items")
     local setButton
-    -- the sidebar scrolls, so the set's entry may sit below the fold
     for _ = 1, 10 do
         for _, b in ipairs(B.sideButtons) do
             if b:IsShown() and b.key == "gfas:set:7" then
@@ -1095,7 +1081,6 @@ do
     check(not B.frame:IsShown(), "/gfas bags closes it again")
 end
 
--- open a vendor: gray auto-sell runs (Ruined Pelt)
 fire("MERCHANT_SHOW")
 check(ns.merchantOpen, "merchant open")
 check(used[3] == true, "gray item sold on open")
@@ -1116,7 +1101,6 @@ do
     check(by[5].category == "miscellaneous", "it gets one when Songbook says it has loaded")
 end
 
--- recommendation: Silk Robe and Linen Cloth say vendor at 20%, Smoldering Rune says auction
 local says = {}
 for _, e in ipairs(ns.entries) do
     says[e.name] = ns.recommendation(e)
@@ -1133,18 +1117,15 @@ local function entry(name)
     end
 end
 
--- the Auto-Sell List never takes a gear set item
 check(ns.addAuto(2) == false and ns.db().auto[2] == nil, "gear set not added to auto-sell")
 check(ns.addAuto(1) and ns.db().auto[1] == true, "Linen Cloth added to auto-sell")
 
--- selling never asks for confirmation, even for a gear set item
 do
     local before = #ns.db().sold
     check(ns.sellOne(entry("Light Leather Bracers"), "Click") and #ns.db().sold == before + 1, "the item sold at once")
     flush()
 end
 
--- Linen Cloth sells on the next visit
 fire("MERCHANT_CLOSED")
 used[1] = nil
 fire("MERCHANT_SHOW")
@@ -1157,7 +1138,6 @@ ns.db().auto = {}
 ns.db().opts.grayOn = false
 fire("MERCHANT_SHOW")
 
--- a protected grey in the bags greys out the game's Sell All Junk, and it comes back once the grey is not protected
 do
     local b = Frame.new()
     b.enabled = true
@@ -1199,7 +1179,6 @@ do
     MerchantSellAllJunkButton = nil
 end
 
--- protection for every character, lifted on this one only, as the bag window reads it
 do
     local d = ns.db()
     SaibaSelloutDB.protect[4] = { mode = "all", characters = {} }
@@ -1216,7 +1195,6 @@ do
     check(d.ignore[4] == nil and SaibaSelloutDB.protect[4] == nil, "and it can be lifted for all characters")
 end
 
--- the mailbox: Auction items are mailed in one mail, and the history records them
 fire("MERCHANT_CLOSED")
 SaibaSelloutDB.protect = {}
 used = {}
@@ -1367,7 +1345,6 @@ do
     ns.paintMailPanel()
     check(p.status:GetText() == "Sent.", "with nothing left to send, the panel says Sent.")
 end
--- the auction character gets what is queued for Auction on any other character, to post it
 do
     local B, d = ns.bags, ns.db()
     local qWas = d.queue[1]
@@ -1393,7 +1370,6 @@ do
         end
     end
     check(head, "under a To Alt (to post) header")
-    -- the Send panel shows the first mail's attachments; a click takes one out for this mail only
     ns.mailSkip = 0
     local panelG
     for i = 1, 5 do
@@ -1837,7 +1813,6 @@ do
     ns.db().mailLog = {}
 end
 
--- the auction record is Going Rate's
 do
     local now = time()
     gr.postLog = {
@@ -1903,7 +1878,6 @@ do
     )
 end
 
--- the auction house: modern posting, one listing per click
 local posted, searched = {}, {}
 ItemLocation = {
     CreateFromBagAndSlot = function(_, bag, slot)
@@ -2062,7 +2036,6 @@ do
     gr.confirming = nil
 end
 
--- away from the auction house the price is Going Rate's last look, whatever state the check is in
 do
     local L = entry("Linen Cloth")
     check(ns.ahUnitPrice(L.link, L.itemID) == 15, "an item never checked this visit has Going Rate's stored price")
@@ -2070,7 +2043,6 @@ do
     check(from == "full" and at and math.abs(time() - at - 60) <= 1, "and says where and when it was seen")
 end
 
--- an item (not a commodity) listing's buyout is a price each, both read and posted
 do
     local a = C_AuctionHouse
     local realStatus, realPost = a.GetItemCommodityStatus, a.PostItem
@@ -2101,14 +2073,12 @@ do
         "an item posts its price each, not times the quantity"
     )
     a.GetItemCommodityStatus, a.PostItem = realStatus, realPost
-    -- entries read while the stub said "item" keep that answer
     for _, x in ipairs(ns.entries) do
         x.commodity = nil
     end
     a.GetNumItemSearchResults, a.GetItemSearchResultInfo = nil, nil
 end
 
--- nobody selling: the last price seen is the price to post at
 do
     local e = E()
     local real = C_AuctionHouse.GetNumCommoditySearchResults
@@ -2127,7 +2097,6 @@ do
     C_AuctionHouse.GetNumCommoditySearchResults = real
 end
 
--- keep an amount: only what is above it is posted
 do
     local e = E()
     ns.db().keep[5] = 3
@@ -2135,7 +2104,6 @@ do
     ns.db().keep[5] = 7
     check(ns.postBlock(e) ~= nil, "nothing is posted when everything is kept")
     ns.db().keep[5] = nil
-    -- the keep amount holds for an item queued once or not queued at all, not only for an Always item
     local q = ns.db().queue[5]
     for _, state in ipairs({ "once", "vendor", false }) do
         ns.db().queue[5] = state or nil
@@ -2148,7 +2116,6 @@ end
 
 fire("AUCTION_HOUSE_CLOSED")
 
--- buying an item back marks its sale in the history
 local sale = ns.db().sold[#ns.db().sold]
 buybackList = { { id = sale.itemID, qty = sale.count } }
 fire("MERCHANT_UPDATE")
@@ -2175,7 +2142,6 @@ fire("MERCHANT_SHOW")
 
 check(ns.skinName == "blizzard", "plain look without a skin addon")
 
--- EllesmereUI facade arrives later and restyles
 ns.euiS = {
     GetPanelColor = function()
         return 0.05, 0.05, 0.05, 0.95
@@ -2194,7 +2160,6 @@ ns.Skin.detect()
 check(ns.skinName == "ellesmere", "EllesmereUI look applied")
 check(ns.Skin.style.accent[1] == 0.8, "accent colour taken from EllesmereUI")
 
--- keep an amount at the vendor: only the excess is sold, split off the stack
 do
     local saleCalls, pending = {}, nil
     for k in pairs(used) do
@@ -2235,7 +2200,6 @@ do
     check(sold.itemID == 1 and sold.count == 12 and sold.total == 12 * 13, "the sale is recorded with the part sold")
 end
 
--- the Actions column: queue away from a place, act at it, protect
 do
     fire("MERCHANT_CLOSED")
     local d = ns.db()
@@ -2359,7 +2323,6 @@ do
     ns.toggleBags()
 end
 
--- the footer counts what waits and filters to it
 do
     local d = ns.db()
     d.queue, SaibaSelloutDB.protect = { [5] = "mail" }, {}
@@ -2458,7 +2421,6 @@ do
     ns.toggleBags()
 end
 
--- the pinned views
 do
     local d = ns.db()
     ns.toggleBags()
@@ -2669,7 +2631,6 @@ do
     end
     d.bags.histGroup = nil
     d.bags.area = "gfas:protected"
-    -- the prices below are the stored ones; the live checks made earlier would be newer and win
     gr.looks = {}
     gr.notify()
     fire("AUCTION_HOUSE_SHOW")
@@ -2681,7 +2642,6 @@ do
         "the auction house opens Activity on Auction: Sell and Inventory on its Auction view"
     )
     check(ns.activity.LISTS["auction:Sell"] == nil, "Sell has no list of its own; Inventory's Auction view is the list")
-    -- Inventory's own list is the Sell list now
     local sell = setmetatable({}, {
         __index = function(_, k)
             return k == "data" and B.data or k == "rows" and B.rows or nil
@@ -2776,7 +2736,6 @@ do
         A.GetNumCommoditySearchResults = function()
             return 3
         end
-        -- the cheapest holds most of what is listed, so it is the market, not bait
         A.GetCommoditySearchResultInfo = function(_, i)
             return { unitPrice = out[i], quantity = i == 2 and 5 or 1 }
         end
@@ -2881,7 +2840,6 @@ do
     check(B.postNextE.itemID == wasNext, "a dropped post stays queued")
     check(P.note:GetText():find("Not posted", 1, true) and P.note:IsShown(), "and says so in the price list")
     check(P.noteRows > 0, "which gives up its bottom listings to the note instead of covering them")
-    -- how far a row's bottom sits above the Post button; text without a set height grows as real text would
     local function abovePost(r)
         for _, a in ipairs(rawget(r, "anchors") or {}) do
             if a.point:find("BOTTOM") then
@@ -2901,7 +2859,6 @@ do
     end
     local noteRows = rowsAt()
     check(rawget(P, "status") == nil, "there is no notice line above Post")
-    -- a clock behind the real one, so the hold has long ended when the real clock is put back
     local realAfter, realTime, later, now = C_Timer.After, GetTime, {}, -10
     C_Timer.After = function(_, fn)
         later[#later + 1] = fn
@@ -2987,7 +2944,6 @@ do
     end
     B.onRowClick(other, "LeftButton")
     check(lifted and B.postNextE.itemID ~= pickedID, "left-click picks it up")
-    -- the check asked when it was last up next has given up, so the right-click asks again
     for _, l in pairs(gr.looks) do
         if l.itemID == pickedID then
             l.state = "failed"
@@ -3026,7 +2982,6 @@ do
     d.keep[1] = heldKeep
 end
 
--- the top bar
 do
     local d = ns.db()
     d.auto = {}
@@ -3070,7 +3025,6 @@ do
     ns.toggleBags()
 end
 
--- without EllesmereUI Bags, the game's bag calls open this window
 do
     local eui = EUI_Bags
     EUI_Bags = nil
@@ -3097,7 +3051,6 @@ do
     EUI_Bags, GetTime = eui, clock
 end
 
--- rows carry the game's bag-slot button, never built in combat
 do
     ns.toggleBags()
     local B = ns.bags
@@ -3130,7 +3083,6 @@ do
     ns.toggleBags()
 end
 
--- Shift-click opens the window's Split box in place of the game's popup; Split and Auto Split use empty slots
 do
     ns.toggleBags()
     local B = ns.bags
@@ -3215,7 +3167,6 @@ do
     StackSplitFrame = nil
 end
 
--- holding gear from the character panel: a Drop here window, and rows that cannot swap with it dim
 do
     ns.toggleBags()
     local B = ns.bags
@@ -3235,7 +3186,6 @@ do
             end
         end
     end
-    -- lit here means not faded for the held item (0.35); a protected item's own dim is 0.5
     check(headRow and rawget(headRow.icon, "alpha") > 0.35, "a helm stays lit")
     check(other and (rawget(other.icon, "alpha") or 1) < 1, "the rest dim")
     check(B.dropWin and B.dropWin:IsShown(), "a Drop here window shows")
@@ -3283,7 +3233,6 @@ do
     ns.toggleBags()
 end
 
--- FojjiCore's Alt+click disenchant button is hidden again over a protected row
 do
     ns.toggleBags()
     local B = ns.bags
@@ -3301,7 +3250,6 @@ do
         return "TOPLEFT", self.anchor
     end
     ns.guardQuickDE()
-    -- the stub's hooksecurefunc only records the hook, so the test calls it as the game would
     local function place(owner)
         de.anchor = owner
         hooked.SetAllPoints(de, owner)
@@ -3316,7 +3264,6 @@ do
     ns.toggleBags()
 end
 
--- dragging a value column's left edge resizes it, remembered; a double-click puts it back
 do
     ns.toggleBags()
     local B = ns.bags
@@ -3373,7 +3320,6 @@ do
     ns.toggleBags()
 end
 
--- an item on cooldown shows the swirl on its row icon; the global cooldown does not
 do
     ns.toggleBags()
     local B = ns.bags
@@ -3407,7 +3353,6 @@ do
     ns.toggleBags()
 end
 
--- an item the character cannot use has a red icon, as on the game's own bags
 do
     C_TooltipInfo = {
         GetBagItem = function(bag, slot)
@@ -3456,7 +3401,6 @@ do
     ns.refresh()
 end
 
--- a protected item wears a lock, and at a vendor its clicks are caught
 do
     ns.toggleBags()
     local B = ns.bags
@@ -3543,7 +3487,6 @@ do
     ns.toggleBags()
 end
 
--- at Send Mail a protected item asks first, and a partly protected one sends only what is above its amount
 do
     ns.toggleBags()
     local B = ns.bags
@@ -3587,7 +3530,6 @@ do
             put and put.n == 1 and not ns.protectConfirm:IsShown(),
             "above its amount only the rest goes in, with no box"
         )
-        -- the row still says the old count after part of it went into the mail: the bags decide
         r.rec.e.count = held + 5
         put = nil
         r.guard:GetScript("OnClick")(r.guard, "RightButton")
@@ -3629,7 +3571,6 @@ do
     ns.toggleBags()
 end
 
--- holding an item shows every category, empty ones too, and Reset Category, to drop it on
 do
     local api = Songbook.API
     local realCat = api.GetItemCategory
@@ -3644,7 +3585,6 @@ do
     ns.toggleBags()
     ns.updateBags()
     local B = ns.bags
-    -- the sidebar scrolls, so every entry is gathered from each scroll position; the buttons hold the last one seen
     local function side()
         local out = {}
         B.sideOffset = 0
@@ -3739,7 +3679,6 @@ do
     catListeners[1]()
 end
 
--- a Hearthstone button in the top bar, shown while the window is open, hidden before combat
 do
     local B = ns.bags
     check(B.hearthBtn == nil, "no Hearthstone button is built for a character without one")
@@ -3772,7 +3711,6 @@ do
     C_Item.GetItemCount = nil
 end
 
--- a sidebar parent folds its sub-categories away
 do
     ns.toggleBags()
     local B = ns.bags
@@ -3797,7 +3735,6 @@ do
     ns.toggleBags()
 end
 
--- the bank opens its own window of the bank's items, with no Actions column
 do
     local savedEnum, slots, free = Enum, C_Container.GetContainerNumSlots, C_Container.GetContainerNumFreeSlots
     C_Container.GetContainerNumFreeSlots = function(bag)
@@ -3970,9 +3907,7 @@ do
         check(lines and lines[#lines]:find("^Worth: "), "the debug global explains one slot's Worth")
         check(GoingForASongDebug.worthOf("0", 1) == nil, "and returns nil for anything but bag and slot numbers")
     end
-    -- the Hearthstone is protected and anchored along the divider's chain; a bare texture there breaks the build
     check(rawget(ns.bags.topDivider, "line"), "the top bar divider is a frame, not a texture")
-    -- Syndicator holds the bank as it was last seen
     _G.Syndicator = {
         API = {
             GetAllCharacters = function()
@@ -4038,7 +3973,6 @@ do
     _G.Syndicator = nil
 end
 
--- Switch character shows another character's bags from Syndicator, with nothing to click
 do
     local alt = {
         details = { character = "Altie", className = "MAGE" },
@@ -4100,7 +4034,6 @@ do
     _G.Syndicator = nil
 end
 
--- the guild bank opens its own window: tabs, items with no actions, logs and money
 do
     local gslots = { [1] = { [1] = { id = 1, count = 20 }, [5] = { id = 4, count = 1 } } }
     local stored, picked, popped
@@ -4418,7 +4351,6 @@ do
     ns.updateBags()
     check(not brow:IsShown(), "an empty buyback list leaves no rows")
     buybackList = realBuyback
-    -- a redraw reads the bags again, so the repair list is stubbed; test_logic covers its rules
     local realToRepair = ns.Logic.toRepair
     ns.Logic.toRepair = function(entries, _, _, ageOf)
         for _, e in ipairs(entries) do
@@ -4465,7 +4397,6 @@ do
     fire("MERCHANT_CLOSED")
     ns.updateBags()
     check(not B.buybackPanel:IsShown(), "closing the merchant closes the buyback panel")
-    -- Protect an amount: Protect on a stackable item opens the Protect box
     local realStack = C_Item.GetItemMaxStackSizeByID
     C_Item.GetItemMaxStackSizeByID = function()
         return 20
@@ -4712,7 +4643,6 @@ do
     ns.db().keep[1] = keepWas
 end
 
--- the Protected and Auto-Sell lists show what you are not carrying too
 do
     local B, d = ns.bags, ns.db()
     if not B.frame:IsShown() then
@@ -4763,7 +4693,6 @@ do
     ns.setBagsShown(false)
 end
 
--- the Settings panel writes what it shows, fades a box while the setting above it is off, and applies at once
 do
     local B, o = ns.bags, ns.db().opts
     if not B.frame:IsShown() then
@@ -4940,7 +4869,6 @@ do
     ns.setBagsShown(false)
 end
 
--- Middle-click protects a row's item, and Alt+click queues what is recommended
 do
     local B, d = ns.bags, ns.db()
     if not B.frame:IsShown() then
@@ -4996,7 +4924,6 @@ do
     ns.setBagsShown(false)
 end
 
--- a Mail click on cloth queues it to the one other tailor, marked guessed
 do
     local B, d = ns.bags, ns.db()
     GetProfessions = function()
@@ -5056,7 +4983,6 @@ do
     ns.setBagsShown(false)
 end
 
--- Battle.net friends: suggested as Mail to, with the professions they shared
 do
     local sent = {}
     BNGetNumFriends = function()
@@ -5172,7 +5098,6 @@ do
     SaibaSelloutDB.friendProfessions, SaibaSelloutDB.shareProfessions = {}, nil
 end
 
--- gear that can be disenchanted offers your Enchanter first in Mail to
 do
     local d = ns.db()
     SaibaSelloutDB.profiles.Kaz = ns.Logic.fillProfile({ professions = { [333] = 90 } })
@@ -5569,7 +5494,6 @@ end
 do
     local A, B = ns.activity, ns.bags
     local f = B.frame
-    -- the Activity panel as it is before it is first opened
     ns.db().activity = nil
     A.sync()
     f.GetLeft = function()

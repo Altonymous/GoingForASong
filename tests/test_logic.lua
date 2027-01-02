@@ -31,7 +31,6 @@ end
 local function rec(over, age)
     return L.recommend(item(over), db, age)
 end
--- cut: 100c AH after 5% is 95c, profit -5c, below 20% of 100c
 eq(rec(), "vendor", "AH below vendor says vendor")
 eq(rec({ ahUnit = 150 }), "auction", "good profit says auction")
 eq(rec({ ahUnit = 126 }), "vendor", "just under percent limit says vendor")
@@ -74,12 +73,10 @@ eq(rec({ ahUnit = 119 }), "vendor", "no cut: profit 19 under 20")
 eq(rec({ ahUnit = 121 }), "auction", "no cut: profit 21 over 20")
 db.opts.cutOn = true
 
--- break-even chance: potion 11c vendor, 18c AH: profit 6.1, deposit 2.2 -> 26.5% rounds to 27
 eq(L.needPct(item({ vendorUnit = 11, ahUnit = 18 }), db.opts), 27, "needPct potion")
 eq(L.needPct(item({ vendorUnit = 5000, ahUnit = 5500 }), db.opts), 82, "needPct robe")
 eq(L.needPct(item({ ahUnit = 90 }), db.opts), nil, "needPct nil when AH pays less")
 
--- auto-sell targets: gear set never, grays when enabled
 local list = {
     item({ itemID = 20, quality = 0, category = "junk" }),
     item({ itemID = 21, quality = 1 }),
@@ -102,12 +99,10 @@ eq(
     "a gray moved out of Junk does not"
 )
 
--- ago and colors
 eq(L.ago(30), "just now", "ago now")
 eq(L.ago(8040), "2h 14m ago", "ago hours")
 eq(L.ago(90061), "1d 1h ago", "ago days")
 
--- categories
 local cats = {
     { key = "weapons", name = "Weapons" },
     { key = "armor", name = "Armor" },
@@ -132,7 +127,6 @@ eq(pf.opts.keys, nil, "its keys too")
 eq(pf.lastTab, nil, "and its tab")
 eq(pf.opts.grayOn, false, "other settings stay")
 
--- sold history grouping and pruning
 local sdb = L.fillDefaults({})
 local day = function(t)
     return os.date("%Y-%m-%d", t)
@@ -152,7 +146,6 @@ sdb.opts.keepNum = 2
 sdb.opts.keepUnit = "days"
 eq(L.pruneSold(sdb, now), 1, "prune old")
 
--- buyback marks the newest matching sale and drops it from the totals
 local bdb = L.fillDefaults({})
 L.addSold(bdb, { t = now - 50, session = "A", itemID = 9, count = 5, total = 15, name = "p" })
 L.addSold(bdb, { t = now - 40, session = "A", itemID = 9, count = 5, total = 15, name = "p" })
@@ -166,7 +159,6 @@ end)
 eq(bg[1].count, 1, "bought back item not counted")
 eq(bg[1].total, 15, "bought back total removed")
 
--- auction stats
 do
     local log = {
         { kind = "posted", name = "Kit" },
@@ -367,7 +359,6 @@ do
     eq(rec(14), nil, "and clearing it unprotects")
 end
 
--- the old per-character lists, the all-characters list and its exceptions become one record per item
 do
     local acct = {
         profiles = {
@@ -430,7 +421,6 @@ do
     eq(L.matches("ARMOR", "Medium Armor Kit"), true, "case does not matter")
 end
 
--- what is ready to mail or post
 do
     local d = L.fillDefaults({})
     local auction = item({ itemID = 1, vendorUnit = 100, ahUnit = 400 })
@@ -505,7 +495,6 @@ do
     local function recWith(log, over)
         return L.recommend(item(over or { name = "Widget", ahUnit = 150 }), dbWith(log))
     end
-    -- ahUnit 150: 142.5 after the cut, profit 42.5c against a 20c deposit, so it must sell 32% of the time
     eq(recWith({}), "auction", "no history leaves a good item on auction")
     eq(recWith(logOf(sold(), sold())), "auction", "sales alone never block auction")
     eq(recWith(logOf(expired())), "auction", "one failure alone does not block a profitable item")
@@ -550,7 +539,6 @@ do
     eq(text:find("safer choice", 1, true) ~= nil, true, "explain says why vendor won")
 end
 
--- one queue entry per item, per action, once or every visit
 do
     local d = L.fillDefaults({})
     local function st(id)
@@ -630,7 +618,6 @@ do
     d.queue[16] = nil
 end
 
--- grays sell every visit on their own, and show it
 do
     local d = L.fillDefaults({})
     local gray = { itemID = 20, quality = 0, category = "junk", vendorUnit = 5, count = 1 }
@@ -714,7 +701,6 @@ do
     eq(a[1].itemID, 2, "the Auction queue holds the auction item")
 end
 
--- part of an item queued by amount: each stack row queues its own count
 do
     local d = L.fillProfile({})
     local function stacks()
@@ -833,7 +819,6 @@ do
     eq(d.override[3], nil, "the pass ends with that action")
 end
 
--- who an item is mailed to
 do
     local d = L.fillProfile({})
     eq(type(d.mailFor), "table", "profiles keep mail picks")
@@ -890,7 +875,6 @@ do
     end), 1, "one group for a name however its spaces and suffix are written")
 end
 
--- the Inbox
 do
     local sold = {
         kind = "auction",
@@ -924,7 +908,6 @@ do
     eq(L.attachmentsLeft(herbs), 1, "taken attachments do not count")
 end
 
--- the profession guess for Mail
 do
     local S = L.SKILL
     local db = {

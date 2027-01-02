@@ -1,4 +1,3 @@
--- Signed, Sealed, Delivered's name rule, as its Logic.plain has it: lower case, no "-suffix", no spaces of either kind.
 SignedSealedDelivered = SignedSealedDelivered or { API = {} }
 local API = SignedSealedDelivered.API
 function API.NameKey(name)

@@ -165,7 +165,6 @@ eq(#rows, 6, "nothing empty there to show")
 rows = B.rows({}, tree, nil, nil, { hideEmpty = false })
 eq(rows[1].count, 0, "empty headers shown when asked")
 
--- Gear Sets: a view on top of the categories
 local stree = B.tree(cats, {
     { id = 1, name = "Feral", icon = 5, items = { [10] = true, [11] = true } },
     { id = 2, name = "Fishing", items = { [11] = true } },
@@ -209,7 +208,6 @@ eq(#rows, 3, "one set selected, under Gear Sets")
 eq(rows[1].node.key, "gfas:sets", "Gear Sets on top")
 eq(rows[3].e.name, "Pole", "its item")
 
--- stacks of one item share a row; gear with another link keeps its own
 local merged = B.merge({
     { itemID = 1, link = "a", name = "Potion", count = 3, bag = 0, slot = 2 },
     { itemID = 1, link = "a", name = "Potion", count = 5, bag = 1, slot = 4 },
@@ -233,7 +231,6 @@ do
     eq(open[4].e.slot, 4, "in bag order")
 end
 
--- Quests holds plain quest items of its own as well as its sub-categories
 do
     local q = { it("Letter", "quests"), it("Note", "quest_starters") }
     local qc = B.counts(q, tree)
@@ -245,7 +242,6 @@ do
     eq(qr[4].e.name, "Note", "with its item")
 end
 
--- action buttons
 do
     local robe = { quality = 2, classID = 4, vendorUnit = 50 }
     local en, q, rec = B.actionState(robe, "auction", { rec = "auction", queued = "auction", always = true })
@@ -279,7 +275,6 @@ do
     eq(q2, nil, "only the queued action shows a mark")
 end
 
--- footer counts
 do
     local items = {
         { itemID = 1, count = 2, vendorUnit = 10, ahUnit = 100, quality = 1 },
@@ -316,7 +311,6 @@ do
     eq(B.footMatch("vendor", items[4], ctx[4]), false, "and no other filter does")
 end
 
--- Recent Items and Protected
 do
     local recent = {}
     local last = B.trackRecent(recent, nil, { { itemID = 1, count = 5 }, { itemID = 2, count = 1 } })
@@ -347,7 +341,6 @@ do
     eq(rows[2] and rows[2].e.itemID, 7, "Recent Items shows its items")
 end
 
--- History
 do
     local h = B.history(
         { { t = 30, name = "Rag", count = 2, total = 8 } },
