@@ -104,13 +104,17 @@ function Frame.RegisterEvent(self, e)
     table.insert(events[e], self)
 end
 function Frame.CreateTexture(self)
-    return Frame.new()
+    local t = Frame.new()
+    t.owner = self
+    return t
 end
 function Frame.SetTexture(self, t)
     self.texture = t
 end
 function Frame.CreateFontString(self)
-    return Frame.new()
+    local t = Frame.new()
+    t.owner = self
+    return t
 end
 function Frame.GetParent(self)
     return self.parent
@@ -233,8 +237,18 @@ function geterrorhandler()
     end
 end
 date = os.date
-time = os.time
-GetTime = os.clock
+local smokeNow = os.time({ year = 2027, month = 1, day = 6, hour = 12 })
+time = function(t)
+    if t then
+        return os.time(t)
+    end
+    return smokeNow
+end
+local gameClock = 0
+GetTime = function()
+    gameClock = gameClock + 0.001
+    return gameClock
+end
 
 local tickers = {}
 C_Timer = {
@@ -6405,6 +6419,99 @@ do
     end
     for k in pairs(surface) do
         check(listed[k], "new public name " .. k .. " is listed in tests/public_surface.txt")
+    end
+end
+
+do
+    local function holder(f)
+        return rawget(f, "parent") or rawget(f, "owner")
+    end
+    local function windowOf(f, roots)
+        local depth = 0
+        while f do
+            if roots[f] then
+                return roots[f], depth
+            end
+            f, depth = holder(f), depth + 1
+        end
+    end
+    local function plain(v)
+        if type(v) == "string" then
+            return (v:gsub("%d", "#"):gsub("\n", "/"))
+        end
+        if type(v) == "number" or type(v) == "boolean" or v == nil then
+            return tostring(v)
+        end
+        return type(v)
+    end
+    local function brief(f)
+        if not f then
+            return "-"
+        end
+        return tostring(rawget(f, "kind") or "region") .. ":" .. plain(rawget(f, "text"))
+    end
+    local function describe(f, window, depth)
+        local anchors = {}
+        for _, a in ipairs(rawget(f, "anchors") or {}) do
+            anchors[#anchors + 1] = table.concat({
+                tostring(a.point),
+                type(a.rel) == "table" and brief(a.rel) or tostring(a.rel),
+                tostring(a.relPoint),
+                plain(a.x),
+                plain(a.y),
+            }, ",")
+        end
+        local scripts = {}
+        for k in pairs(rawget(f, "scripts") or {}) do
+            scripts[#scripts + 1] = k
+        end
+        table.sort(scripts)
+        return table.concat({
+            window,
+            depth,
+            tostring(rawget(f, "kind") or "region"),
+            tostring(rawget(f, "template") or ""),
+            tostring(rawget(f, "w")) .. "x" .. tostring(rawget(f, "h")),
+            plain(rawget(f, "text")),
+            plain(rawget(f, "texture")),
+            table.concat(anchors, ";"),
+            table.concat(scripts, ","),
+        }, " | ")
+    end
+    local roots = {}
+    for _, name in ipairs({ "GoingForASongBags", "GoingForASongBank", "GoingForASongGuildBank" }) do
+        if _G[name] then
+            roots[_G[name]] = name
+        end
+    end
+    local lines = {}
+    for _, f in ipairs(frames) do
+        local window, depth = windowOf(f, roots)
+        if window then
+            lines[#lines + 1] = describe(f, window, depth)
+        end
+    end
+    table.sort(lines)
+    local path = "tests/windows_snapshot.txt"
+    if os.getenv("GFAS_WRITE_SNAPSHOT") then
+        local out = io.open(path, "w")
+        out:write(table.concat(lines, "\n"), "\n")
+        out:close()
+    else
+        local want = {}
+        for line in io.lines(path) do
+            want[#want + 1] = line
+        end
+        local shown = 0
+        for i = 1, math.max(#want, #lines) do
+            if want[i] ~= lines[i] and shown < 5 then
+                shown = shown + 1
+                check(
+                    false,
+                    "window snapshot line " .. i .. ": want " .. tostring(want[i]) .. " got " .. tostring(lines[i])
+                )
+            end
+        end
     end
 end
 
