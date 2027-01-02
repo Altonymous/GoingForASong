@@ -85,7 +85,7 @@ end
 
 function Activity.resetLayout()
     local s = Activity.state()
-    s.docked, s.side, s.pos, s.size = true, nil, nil, nil
+    s.docked, s.side, s.pos, s.size, s.sizes = true, nil, nil, nil, nil
     if Activity.frame and Activity.frame:IsShown() then
         Activity.apply()
     end

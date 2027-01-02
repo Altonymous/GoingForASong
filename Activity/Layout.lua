@@ -17,9 +17,18 @@ local function screen(f)
     return UIParent:GetWidth() * ratio, UIParent:GetHeight() * ratio
 end
 
+local function sizeKey(s)
+    if s.view == "auction" and (s.sections.auction or "Buy") == "Sell" then
+        return "auction:Sell", NARROW_W
+    end
+    return s.view or "bank", W
+end
+Activity.sizeKey = sizeKey
+
 local function sizeOf(s)
-    local narrow = s.view == "auction" and (s.sections.auction or "Buy") == "Sell"
-    return narrow and NARROW_W or W, s.size and s.size.h or H
+    local key, minW = sizeKey(s)
+    local saved = s.sizes and s.sizes[key] or {}
+    return math.max(minW, saved.w or minW), saved.h or (s.size and s.size.h) or H
 end
 Activity.sizeOf = sizeOf
 

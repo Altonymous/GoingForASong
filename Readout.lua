@@ -348,6 +348,15 @@ local function job()
     return "", "", "no"
 end
 
+local function savedSizes(s)
+    local out = {}
+    for key, v in pairs(s.sizes or {}) do
+        out[#out + 1] = key .. ":" .. tostring(v.w or "-") .. "x" .. tostring(v.h or "-")
+    end
+    table.sort(out)
+    return table.concat(out, ",")
+end
+
 function Readout.screenLine()
     local A = ns.activity
     local s, f = A.state(), A.frame
@@ -362,6 +371,8 @@ function Readout.screenLine()
         { "width", f and math.floor((f:GetWidth() or 0) + 0.5) or 0 },
         { "height", f and math.floor((f:GetHeight() or 0) + 0.5) or 0 },
         { "placeTabsShown", yes(A.tabs and A.tabs:IsShown()) },
+        { "sizeKey", (A.sizeKey(s)) },
+        { "savedSizes", savedSizes(s) },
         { "job", j },
         { "jobProgress", progress },
         { "jobStop", stop },

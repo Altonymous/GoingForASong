@@ -7993,6 +7993,66 @@ do
     toc:close()
     check(#missing == 0, "every texture the addon names is in the addon: " .. table.concat(missing, ", "))
 end
+do
+    local A, B = ns.activity, ns.bags
+    local s = A.state()
+    local keep = { s.docked, s.side, s.view, s.open, s.sizes, s.sections.auction, B.resizeTo }
+    local f = A.frame
+    local sizer
+    for _, child in ipairs(frames) do
+        if child.parent == f and child.scripts.OnMouseUp and child.scripts.OnDoubleClick then
+            sizer = child
+        end
+    end
+    local resized
+    B.resizeTo = function(w, h)
+        resized = { w = w, h = h }
+    end
+    local function drag(w, h)
+        f.w, f.h, resized = w, h, nil
+        sizer.scripts.OnMouseUp(sizer)
+    end
+    s.docked, s.side, s.view, s.open, s.sizes = false, nil, "bank", true, nil
+    A.sync()
+    drag(800, 650)
+    check(
+        s.sizes.bank.w == 800 and s.sizes.bank.h == 650 and ns.db().activity.sizes.bank.w == 800,
+        "undocked, a dragged size is saved for the place, in the saved variables, so it comes back after a reload"
+    )
+    s.view = "vendor"
+    A.apply()
+    check(f:GetWidth() == 640, "a wide Bank does not make the Vendor wide: the Vendor keeps its own 640 default")
+    s.view = "bank"
+    A.apply()
+    check(f:GetWidth() == 800 and f:GetHeight() == 650, "going back to the Bank restores its size")
+    drag(200, 650)
+    check(s.sizes.bank.w == 640, "640 is the narrowest the Bank goes")
+    s.view, s.sections.auction = "auction", "Sell"
+    drag(200, 600)
+    check(s.sizes["auction:Sell"].w == 300, "Sell keeps its own width, 300 at the narrowest")
+    s.view, s.docked, s.side = "bank", true, "right"
+    drag(900, 500)
+    check(
+        resized and resized.h == 500 and s.sizes.bank.w == 900 and s.sizes.bank.h == 650,
+        "docked beside Inventory, dragging the height resizes Inventory to match; the width stays the place's own"
+    )
+    s.side = "top"
+    drag(1000, 420)
+    check(
+        resized and resized.w == 1000 and s.sizes.bank.w == 900 and s.sizes.bank.h == 420,
+        "docked above or below, dragging the width resizes Inventory to match; the height stays the place's own"
+    )
+    local line = ns.Readout.screenLine()
+    check(
+        line:find("savedSizes=", 1, true) and line:find("sizeKey=bank", 1, true),
+        "the readout reports the size key and the saved sizes"
+    )
+    sizer.scripts.OnDoubleClick(sizer)
+    check(s.sizes.bank == nil, "double-clicking the grip resets the place's size")
+    s.docked, s.side, s.view, s.open, s.sizes, s.sections.auction, B.resizeTo =
+        keep[1], keep[2], keep[3], keep[4], keep[5], keep[6], keep[7]
+    A.sync()
+end
 if os.getenv("GFAS_LIST_SCREENS") then
     print("screens checked: " .. table.concat(SCREEN_RAN, "; "))
 end

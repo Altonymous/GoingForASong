@@ -3,9 +3,7 @@ local Icons = ns.Icons
 local Skin, Dock = ns.Skin, ns.Dock
 local Activity = ns.activity
 local Shared = ns.ActivityShared
-local W, H, MIN_W, MIN_H, MAX_W, MAX_H, TOP_H, BAN_H, LISTS, inv, locked, rect, separate, startPreview, finish, paneFor, keyOf =
-    Shared.W,
-    Shared.H,
+local MIN_W, MIN_H, MAX_W, MAX_H, TOP_H, BAN_H, LISTS, inv, locked, rect, separate, startPreview, finish, paneFor, keyOf =
     Shared.MIN_W,
     Shared.MIN_H,
     Shared.MAX_W,
@@ -159,10 +157,12 @@ local function saveSize(f)
             ns.bags.resizeTo(w, host:GetHeight())
         end
     end
-    local old = s.size or {}
-    s.size = {
-        w = (s.docked and not Dock.beside(s.side)) and (old.w or W) or w,
-        h = (s.docked and Dock.beside(s.side)) and (old.h or H) or h,
+    local key, minW = Activity.sizeKey(s)
+    s.sizes = s.sizes or {}
+    local old = s.sizes[key] or {}
+    s.sizes[key] = {
+        w = (s.docked and not Dock.beside(s.side)) and old.w or math.max(minW, math.floor(w + 0.5)),
+        h = (s.docked and Dock.beside(s.side)) and old.h or math.floor(h + 0.5),
     }
     if not s.docked then
         local r = rect(f)
@@ -184,7 +184,10 @@ local function buildSizer(f)
         saveSize(f)
     end)
     sizer:SetScript("OnDoubleClick", function()
-        Activity.state().size = nil
+        local s = Activity.state()
+        if s.sizes then
+            s.sizes[Activity.sizeKey(s)] = nil
+        end
         Activity.apply()
     end)
 end
