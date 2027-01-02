@@ -10,7 +10,6 @@ GoingForASongActivity | 1 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Frame:nil
 GoingForASongActivity | 1 | region |  | nilx1 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;TOPRIGHT,Frame:nil,TOPRIGHT,0,0 | 
 GoingForASongActivity | 1 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 2 | Button |  | 130x26 | table | nil | LEFT,Frame:nil,LEFT,8,0 | OnClick,OnHide
-GoingForASongActivity | 2 | Button |  | 220x26 | table | nil | TOPLEFT,region:Queue items in Inventory's Auction view; they are posted here when you visit an auctioneer.,BOTTOMLEFT,0,-10 | OnClick
 GoingForASongActivity | 2 | Button |  | 28x28 | table | nil | RIGHT,Button:table,LEFT,-4,0 | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 2 | Button |  | 28x28 | table | nil | RIGHT,Button:table,LEFT,-4,0 | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 2 | Button |  | 28x28 | table | nil | RIGHT,Button:table,LEFT,-4,0 | OnClick,OnEnter,OnLeave
@@ -38,15 +37,16 @@ GoingForASongActivity | 2 | region |  | 1xnil | nil | nil | TOPRIGHT,Frame:nil,T
 GoingForASongActivity | 2 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 2 | region |  | nilx1 | nil | nil | BOTTOMLEFT,nil,nil,nil,nil;BOTTOMRIGHT,nil,nil,nil,nil | 
 GoingForASongActivity | 2 | region |  | nilx1 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;TOPRIGHT,Frame:nil,TOPRIGHT,0,0 | 
-GoingForASongActivity | 2 | region |  | nilxnil | Auction House: Sell | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-12 | 
 GoingForASongActivity | 2 | region |  | nilxnil | Away | nil | LEFT,Frame:table,LEFT,10,0 | 
+GoingForASongActivity | 2 | region |  | nilxnil | Click an item in Inventory, or its auction button, to load it here. | nil | TOPLEFT,region:Nothing Queued For Auction,BOTTOMLEFT,0,-6;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongActivity | 2 | region |  | nilxnil | Last visit: unknown | nil | RIGHT,Frame:table,RIGHT,-10,0 | 
-GoingForASongActivity | 2 | region |  | nilxnil | Queue items in Inventory's Auction view; they are posted here when you visit an auctioneer. | nil | TOPLEFT,region:Auction House: Sell,BOTTOMLEFT,0,-6;RIGHT,Frame:nil,RIGHT,-12,0 | 
+GoingForASongActivity | 2 | region |  | nilxnil | Nothing Queued For Auction | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-12 | 
 GoingForASongActivity | 2 | region |  | nilxnil | Queued to post: happens when you visit an auctioneer. | nil | LEFT,region:Away,RIGHT,10,0 | 
 GoingForASongActivity | 2 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 3 | Button |  | 70x26 | table | nil | LEFT,Button:table,RIGHT,10,0 | OnClick
 GoingForASongActivity | 3 | Button |  | 70x26 | table | nil | LEFT,Button:table,RIGHT,4,0 | OnClick
 GoingForASongActivity | 3 | Button |  | 70x26 | table | nil | LEFT,Button:table,RIGHT,4,0 | OnClick
+GoingForASongActivity | 3 | EditBox |  | 200x24 |  | nil | TOPLEFT,Frame:nil,BOTTOMLEFT,10,-2;RIGHT,Frame:nil,RIGHT,-10,0 | OnEnterPressed,OnEscapePressed,OnTextChanged
 GoingForASongActivity | 3 | Frame |  | 130x102 | nil | nil | TOPLEFT,Button:table,BOTTOMLEFT,0,-1 | 
 GoingForASongActivity | 3 | Frame |  | 168xnil | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,8,-8;BOTTOMLEFT,Frame:nil,BOTTOMLEFT,8,8 | 
 GoingForASongActivity | 3 | Frame |  | 220xnil | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-8;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,-8,8 | 
@@ -60,7 +60,8 @@ GoingForASongActivity | 3 | Frame |  | 300xnil | nil | nil | TOPLEFT,Frame:nil,T
 GoingForASongActivity | 3 | Frame |  | 340x10 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0 | OnShow
 GoingForASongActivity | 3 | Frame |  | 340x10 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0 | OnShow
 GoingForASongActivity | 3 | Frame |  | 340x10 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0 | OnShow
-GoingForASongActivity | 3 | Frame |  | nilx40 | table | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;TOPRIGHT,Frame:nil,TOPRIGHT,0,0 | 
+GoingForASongActivity | 3 | Frame |  | nilx52 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;TOPRIGHT,Frame:nil,TOPRIGHT,0,0 | 
+GoingForASongActivity | 3 | Frame |  | nilxnil | nil | nil | TOPLEFT,EditBox:,BOTTOMLEFT,-10,-6;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,30 | 
 GoingForASongActivity | 3 | Frame |  | nilxnil | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,-0,0 | 
 GoingForASongActivity | 3 | Frame |  | nilxnil | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,-0,0 | 
 GoingForASongActivity | 3 | Frame |  | nilxnil | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,-0,0 | 
@@ -69,15 +70,12 @@ GoingForASongActivity | 3 | Frame |  | nilxnil | nil | nil | TOPLEFT,Frame:nil,T
 GoingForASongActivity | 3 | Frame |  | nilxnil | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,-236,0 | 
 GoingForASongActivity | 3 | Frame |  | nilxnil | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,-236,0 | 
 GoingForASongActivity | 3 | Frame |  | nilxnil | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,184,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,-260,0 | 
-GoingForASongActivity | 3 | Frame |  | nilxnil | nil | nil | TOPLEFT,Frame:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,30 | 
 GoingForASongActivity | 3 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 3 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 3 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 3 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 3 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 3 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
-GoingForASongActivity | 3 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
-GoingForASongActivity | 3 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 3 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 3 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 3 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
@@ -95,8 +93,6 @@ GoingForASongActivity | 3 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:ta
 GoingForASongActivity | 3 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 3 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 3 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
-GoingForASongActivity | 3 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
-GoingForASongActivity | 3 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
 GoingForASongActivity | 3 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
 GoingForASongActivity | 3 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
 GoingForASongActivity | 3 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
@@ -110,9 +106,9 @@ GoingForASongActivity | 3 | region |  | nilxnil |  | nil | CENTER,nil,nil,nil,ni
 GoingForASongActivity | 3 | region |  | nilxnil |  | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 3 | region |  | nilxnil |  | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 3 | region |  | nilxnil | Auction House | nil | LEFT,6,0,nil,nil;RIGHT,-16,0,nil,nil | 
-GoingForASongActivity | 3 | region |  | nilxnil | Open Inventory: Auction view | nil | CENTER,nil,nil,nil,nil | 
-GoingForASongActivity | 3 | region |  | nilxnil | Time left counts down from when each auction was posted. Sold, expired or cancelled shows once its mail is read at a mailbox. | nil | BOTTOMLEFT,Frame:nil,BOTTOMLEFT,10,8;RIGHT,Frame:nil,RIGHT,-10,0 | 
-GoingForASongActivity | 3 | region |  | nilxnil | nil | nil |  | 
+GoingForASongActivity | 3 | region |  | nilxnil | Cancelled items come back by mail. | nil | BOTTOMLEFT,Frame:nil,BOTTOMLEFT,10,8 | 
+GoingForASongActivity | 3 | region |  | nilxnil | No auctions up | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-12 | 
+GoingForASongActivity | 3 | region |  | nilxnil | Post from the Sell tab. | nil | TOPLEFT,region:No auctions up,BOTTOMLEFT,0,-6 | 
 GoingForASongActivity | 3 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 3 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 3 | region |  | nilxnil | nil | nil |  | 
@@ -128,7 +124,6 @@ GoingForASongActivity | 4 | Button |  | 128x20 | table | nil | TOPLEFT,1,-21,nil
 GoingForASongActivity | 4 | Button |  | 128x20 | table | nil | TOPLEFT,1,-41,nil,nil | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 4 | Button |  | 128x20 | table | nil | TOPLEFT,1,-61,nil,nil | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 4 | Button |  | 128x20 | table | nil | TOPLEFT,1,-81,nil,nil | OnClick,OnEnter,OnLeave
-GoingForASongActivity | 4 | Button |  | 150x26 | table | nil | LEFT,Frame:table,LEFT,8,0 | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 4 | Button |  | 168x24 | table | nil | TOPLEFT,Button:table,BOTTOMLEFT,0,-2 | OnClick
 GoingForASongActivity | 4 | Button |  | 168x24 | table | nil | TOPLEFT,Button:table,BOTTOMLEFT,0,-2 | OnClick
 GoingForASongActivity | 4 | Button |  | 168x24 | table | nil | TOPLEFT,Button:table,BOTTOMLEFT,0,-2 | OnClick
@@ -163,6 +158,8 @@ GoingForASongActivity | 4 | Button |  | 256x22 | table | nil | TOPLEFT,Button:ta
 GoingForASongActivity | 4 | Button |  | 256x30 | table | nil | TOPLEFT,12,-154,nil,nil | OnClick
 GoingForASongActivity | 4 | Button |  | 256x36 | table | nil | BOTTOMLEFT,Button:table,TOPLEFT,0,6 | OnClick
 GoingForASongActivity | 4 | Button |  | 272x42 | table | nil | BOTTOMLEFT,Button:table,TOPLEFT,0,6 | OnClick,OnEnter,OnLeave
+GoingForASongActivity | 4 | Button |  | 28x28 | table | nil | RIGHT,Button:table,LEFT,-4,0 | OnClick,OnEnter,OnLeave
+GoingForASongActivity | 4 | Button |  | 28x28 | table | nil | RIGHT,Frame:nil,RIGHT,-10,0 | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 4 | Button |  | 38x38 | nil | nil | TOPLEFT,region:,BOTTOMLEFT,0,-10 | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 4 | Button |  | 38x38 | nil | nil | TOPLEFT,region:,BOTTOMLEFT,0,-52 | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 4 | Button |  | 38x38 | nil | nil | TOPLEFT,region:,BOTTOMLEFT,126,-10 | OnClick,OnEnter,OnLeave
@@ -208,7 +205,7 @@ GoingForASongActivity | 4 | Frame |  | nilx26 | nil | nil | TOPLEFT,nil,nil,nil,
 GoingForASongActivity | 4 | Frame |  | nilx26 | nil | nil | TOPLEFT,nil,nil,nil,nil;TOPRIGHT,nil,nil,nil,nil | 
 GoingForASongActivity | 4 | Frame |  | nilx26 | nil | nil | TOPLEFT,nil,nil,nil,nil;TOPRIGHT,nil,nil,nil,nil | 
 GoingForASongActivity | 4 | Frame |  | nilx26 | nil | nil | TOPLEFT,nil,nil,nil,nil;TOPRIGHT,nil,nil,nil,nil | 
-GoingForASongActivity | 4 | Frame |  | nilx274 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0;TOPLEFT,Frame:nil,TOPLEFT,12,-36 | 
+GoingForASongActivity | 4 | Frame |  | nilx300 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0;TOPLEFT,Frame:nil,TOPLEFT,12,-36 | 
 GoingForASongActivity | 4 | Frame |  | nilx56 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0;TOPLEFT,Frame:nil,TOPLEFT,12,-36 | 
 GoingForASongActivity | 4 | Frame |  | nilxnil | nil | nil | TOPLEFT,Frame:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | OnMouseWheel,OnShow,OnSizeChanged
 GoingForASongActivity | 4 | Frame |  | nilxnil | nil | nil | TOPLEFT,Frame:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | OnMouseWheel,OnShow,OnSizeChanged
@@ -230,6 +227,7 @@ GoingForASongActivity | 4 | region |  | 13x13 | nil | Interface\MoneyFrame\UI-Si
 GoingForASongActivity | 4 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 4 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 4 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
+GoingForASongActivity | 4 | region |  | 1xnil | nil | nil | TOPLEFT,EditBox:,TOPLEFT,0,0;BOTTOMLEFT,EditBox:,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 4 | region |  | 1xnil | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 4 | region |  | 1xnil | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 4 | region |  | 1xnil | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0 | 
@@ -242,6 +240,7 @@ GoingForASongActivity | 4 | region |  | 1xnil | nil | nil | TOPLEFT,Frame:nil,TO
 GoingForASongActivity | 4 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 4 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 4 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
+GoingForASongActivity | 4 | region |  | 1xnil | nil | nil | TOPRIGHT,EditBox:,TOPRIGHT,0,0;BOTTOMRIGHT,EditBox:,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 4 | region |  | 1xnil | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 4 | region |  | 1xnil | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 4 | region |  | 1xnil | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
@@ -263,6 +262,7 @@ GoingForASongActivity | 4 | region |  | 80x20 | table | nil | TOPLEFT,12,-70,nil
 GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
+GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | BOTTOMLEFT,EditBox:,BOTTOMLEFT,0,0;BOTTOMRIGHT,EditBox:,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
@@ -275,6 +275,7 @@ GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Frame:nil
 GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
 GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
 GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
+GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | TOPLEFT,EditBox:,TOPLEFT,0,0;TOPRIGHT,EditBox:,TOPRIGHT,0,0 | 
 GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;TOPRIGHT,Frame:nil,TOPRIGHT,0,0 | 
 GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;TOPRIGHT,Frame:nil,TOPRIGHT,0,0 | 
 GoingForASongActivity | 4 | region |  | nilx1 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;TOPRIGHT,Frame:nil,TOPRIGHT,0,0 | 
@@ -291,17 +292,19 @@ GoingForASongActivity | 4 | region |  | nilxnil |  | nil | TOPLEFT,Button:nil,BO
 GoingForASongActivity | 4 | region |  | nilxnil |  | nil | TOPLEFT,Button:table,BOTTOMLEFT,0,-4;TOPRIGHT,Button:table,BOTTOMRIGHT,0,-4 | 
 GoingForASongActivity | 4 | region |  | nilxnil |  | nil | TOPLEFT,region:,BOTTOMLEFT,0,-8 | 
 GoingForASongActivity | 4 | region |  | nilxnil |  | nil | TOPLEFT,region:nil,RIGHT,10,-2 | 
+GoingForASongActivity | 4 | region |  | nilxnil | # auction up, worth ##s ##c after the cut | nil | TOPLEFT,Frame:nil,TOPLEFT,10,-10 | 
 GoingForASongActivity | 4 | region |  | nilxnil | # found | nil | TOPLEFT,Button:table,BOTTOMLEFT,0,-10;RIGHT,Frame:nil,RIGHT,0,0 | 
 GoingForASongActivity | 4 | region |  | nilxnil | # item | nil | TOPRIGHT,-10,-10,nil,nil | 
-GoingForASongActivity | 4 | region |  | nilxnil | # of # auctions undercut | nil | LEFT,Button:table,RIGHT,12,0 | 
 GoingForASongActivity | 4 | region |  | nilxnil | +|cffffd######g|r |cffc#c#c###s|r |cffc#######c|r | nil | RIGHT,Frame:nil,RIGHT,-14,0;BOTTOM,region:Profit over vendor,BOTTOM,nil,nil | 
 GoingForASongActivity | 4 | region |  | nilxnil | A bid at or over the buyout buys it. If you win, it arrives by mail. | nil | BOTTOMLEFT,Frame:nil,BOTTOMLEFT,10,10;RIGHT,Frame:nil,RIGHT,-10,0 | 
 GoingForASongActivity | 4 | region |  | nilxnil | Auctions | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 4 | region |  | nilxnil | Buy | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 4 | region |  | nilxnil | Buyback | nil | TOPLEFT,10,-10,nil,nil | 
 GoingForASongActivity | 4 | region |  | nilxnil | Categories | nil | TOPLEFT,EditBox:linen,BOTTOMLEFT,0,-10 | 
+GoingForASongActivity | 4 | region |  | nilxnil | Checked #m ago. None undercut. | nil | TOPLEFT,region:# auction up, worth ##s ##c after the cut,BOTTOMLEFT,0,-4 | 
 GoingForASongActivity | 4 | region |  | nilxnil | Deposit | nil | BOTTOMLEFT,Button:table,TOPLEFT,0,12 | 
 GoingForASongActivity | 4 | region |  | nilxnil | Duration | nil | TOPLEFT,142,-74,nil,nil | 
+GoingForASongActivity | 4 | region |  | nilxnil | Filter | nil | LEFT,EditBox:,LEFT,8,0 | 
 GoingForASongActivity | 4 | region |  | nilxnil | Inbox | nil | TOPLEFT,12,-12,nil,nil | 
 GoingForASongActivity | 4 | region |  | nilxnil | Inbox | nil | TOPLEFT,Frame:nil,TOPLEFT,10,-10 | 
 GoingForASongActivity | 4 | region |  | nilxnil | Linen Cloth | nil | TOPLEFT,Frame:nil,TOPLEFT,10,-10;RIGHT,Frame:nil,RIGHT,-10,0 | 
@@ -320,6 +323,7 @@ GoingForASongActivity | 4 | region |  | nilxnil | Send mail | nil | TOPLEFT,12,-
 GoingForASongActivity | 4 | region |  | nilxnil | To | nil | TOPLEFT,region:Send mail,BOTTOMLEFT,0,-14 | 
 GoingForASongActivity | 4 | region |  | nilxnil | You get | nil | BOTTOMLEFT,region:Deposit,TOPLEFT,0,4 | 
 GoingForASongActivity | 4 | region |  | nilxnil | Your mail as last seen, kept across logins. Open All and Take Matching work at a mailbox. | nil | TOPLEFT,Button:table,BOTTOMLEFT,0,-10;RIGHT,Frame:nil,RIGHT,-10,0 | 
+GoingForASongActivity | 4 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 4 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 4 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 4 | region |  | nilxnil | nil | nil |  | 
@@ -382,11 +386,12 @@ GoingForASongActivity | 5 | Button |  | 100x44 | nil | nil | TOPLEFT,Frame:nil,T
 GoingForASongActivity | 5 | Button |  | 100x44 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-84 | OnClick,OnDragStart,OnEnter,OnLeave,OnMouseWheel
 GoingForASongActivity | 5 | Button |  | 100x44 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,-84 | OnClick,OnDragStart,OnEnter,OnLeave,OnMouseWheel
 GoingForASongActivity | 5 | Button |  | 110x22 | table | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-27 | OnClick,OnEnter,OnHide,OnLeave
+GoingForASongActivity | 5 | Button |  | 110x22 | table | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-53 | OnClick,OnEnter,OnHide,OnLeave
 GoingForASongActivity | 5 | Button |  | 16x11 | table | nil | BOTTOMLEFT,EditBox:##,BOTTOMRIGHT,0,0 | OnClick,OnMouseWheel
 GoingForASongActivity | 5 | Button |  | 16x11 | table | nil | TOPLEFT,EditBox:##,TOPRIGHT,0,0 | OnClick,OnMouseWheel
 GoingForASongActivity | 5 | Button |  | 212x20 | table | nil | TOPLEFT,2,-2,nil,nil | OnClick
 GoingForASongActivity | 5 | Button |  | 22x18 | table | nil | BOTTOMRIGHT,-10,3,nil,nil | OnClick,OnEnter,OnLeave
-GoingForASongActivity | 5 | Button |  | 96x22 | table | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-89 | OnClick,OnEnter,OnHide,OnLeave
+GoingForASongActivity | 5 | Button |  | 96x22 | table | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-115 | OnClick,OnEnter,OnHide,OnLeave
 GoingForASongActivity | 5 | Button |  | nilx18 | nil | nil | TOPLEFT,1,-116,nil,nil;RIGHT,Frame:nil,RIGHT,-1,0 | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 5 | Button |  | nilx18 | nil | nil | TOPLEFT,1,-134,nil,nil;RIGHT,Frame:nil,RIGHT,-1,0 | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 5 | Button |  | nilx18 | nil | nil | TOPLEFT,1,-152,nil,nil;RIGHT,Frame:nil,RIGHT,-1,0 | OnClick,OnEnter,OnLeave
@@ -417,13 +422,13 @@ GoingForASongActivity | 5 | EditBox |  | 70x22 | ## | nil | LEFT,nil,nil,nil,nil
 GoingForASongActivity | 5 | Frame |  | 40x22 | nil | nil | LEFT,region:nil,RIGHT,8,0 | OnMouseWheel
 GoingForASongActivity | 5 | Frame |  | 40x22 | nil | nil | LEFT,region:nil,RIGHT,8,0 | OnMouseWheel
 GoingForASongActivity | 5 | Frame |  | 64x22 | nil | nil | LEFT,Frame:nil,LEFT,0,0 | OnMouseWheel
-GoingForASongActivity | 5 | Frame |  | 68x22 | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-141 | OnMouseWheel
 GoingForASongActivity | 5 | Frame |  | 68x22 | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-167 | OnMouseWheel
 GoingForASongActivity | 5 | Frame |  | 68x22 | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-193 | OnMouseWheel
 GoingForASongActivity | 5 | Frame |  | 68x22 | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-219 | OnMouseWheel
 GoingForASongActivity | 5 | Frame |  | 68x22 | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-245 | OnMouseWheel
+GoingForASongActivity | 5 | Frame |  | 68x22 | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-271 | OnMouseWheel
 GoingForASongActivity | 5 | Frame |  | nilx26 | nil | nil | TOPLEFT,nil,nil,nil,nil;TOPRIGHT,nil,nil,nil,nil | 
-GoingForASongActivity | 5 | Frame |  | nilx32 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,16,-54;RIGHT,Frame:nil,RIGHT,0,0 | 
+GoingForASongActivity | 5 | Frame |  | nilx32 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,16,-80;RIGHT,Frame:nil,RIGHT,0,0 | 
 GoingForASongActivity | 5 | Frame |  | nilxnil | nil | nil | TOPLEFT,Frame:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | OnMouseWheel,OnShow,OnSizeChanged
 GoingForASongActivity | 5 | region |  | 102xnil | When | nil | LEFT,Frame:nil,LEFT,-100,0 | 
 GoingForASongActivity | 5 | region |  | 102xnil | When | nil | LEFT,Frame:nil,LEFT,-100,0 | 
@@ -436,6 +441,10 @@ GoingForASongActivity | 5 | region |  | 13x13 | nil | Interface\MoneyFrame\UI-Si
 GoingForASongActivity | 5 | region |  | 13x13 | nil | Interface\MoneyFrame\UI-SilverIcon | RIGHT,-6,0,nil,nil | 
 GoingForASongActivity | 5 | region |  | 142xnil |  | nil | LEFT,Frame:nil,LEFT,-50,0 | 
 GoingForASongActivity | 5 | region |  | 167xnil | Actions | nil | LEFT,Frame:nil,LEFT,-75,0 | 
+GoingForASongActivity | 5 | region |  | 18x18 | nil | Interface\Buttons\UI-SpellbookIcon-NextPage-Up | CENTER,nil,nil,nil,nil | 
+GoingForASongActivity | 5 | region |  | 18x18 | nil | Interface\GossipFrame\VendorGossipIcon | CENTER,nil,nil,nil,nil | 
+GoingForASongActivity | 5 | region |  | 18x18 | nil | Interface\Icons\Spell_ChargePositive | CENTER,nil,nil,nil,nil | 
+GoingForASongActivity | 5 | region |  | 18x18 | nil | Interface\Minimap\Tracking\Mailbox | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | 192xnil | How | nil | LEFT,Frame:nil,LEFT,-300,0 | 
 GoingForASongActivity | 5 | region |  | 192xnil | How | nil | LEFT,Frame:nil,LEFT,-300,0 | 
 GoingForASongActivity | 5 | region |  | 192xnil | How | nil | LEFT,Frame:nil,LEFT,-300,0 | 
@@ -501,6 +510,8 @@ GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPLEFT,Button:nil,T
 GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPLEFT,Button:nil,TOPLEFT,0,0;BOTTOMLEFT,Button:nil,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPLEFT,Button:nil,TOPLEFT,0,0;BOTTOMLEFT,Button:nil,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPLEFT,Button:nil,TOPLEFT,0,0;BOTTOMLEFT,Button:nil,BOTTOMLEFT,0,0 | 
+GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
+GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
@@ -618,6 +629,8 @@ GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:tabl
 GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
+GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
+GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPRIGHT,EditBox:##,TOPRIGHT,0,0;BOTTOMRIGHT,EditBox:##,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPRIGHT,EditBox:##,TOPRIGHT,0,0;BOTTOMRIGHT,EditBox:##,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPRIGHT,EditBox:##,TOPRIGHT,0,0;BOTTOMRIGHT,EditBox:##,BOTTOMRIGHT,0,0 | 
@@ -635,8 +648,11 @@ GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPRIGHT,players:tab
 GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPRIGHT,region:table,TOPRIGHT,0,0;BOTTOMRIGHT,region:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPRIGHT,sold:table,TOPRIGHT,0,0;BOTTOMRIGHT,sold:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 5 | region |  | 1xnil | nil | nil | TOPRIGHT,won:table,TOPRIGHT,0,0;BOTTOMRIGHT,won:table,BOTTOMRIGHT,0,0 | 
+GoingForASongActivity | 5 | region |  | 22x22 | nil | Interface\Icons\INV_Misc_Spyglass_## | CENTER,nil,nil,nil,nil | 
+GoingForASongActivity | 5 | region |  | 22x22 | nil | Interface\Icons\Spell_ChargeNegative | CENTER,nil,nil,nil,nil | 
+GoingForASongActivity | 5 | region |  | 22x22 | nil | Interface\Minimap\Tracking\Auctioneer | RIGHT,region:Post,LEFT,-6,0 | 
 GoingForASongActivity | 5 | region |  | 26x26 | nil | 1 | LEFT,10,0,nil,nil | 
-GoingForASongActivity | 5 | region |  | 300xnil | A low listing is left out as bait when: | nil | TOPLEFT,8,-120,nil,nil | 
+GoingForASongActivity | 5 | region |  | 300xnil | A low listing is left out as bait when: | nil | TOPLEFT,8,-146,nil,nil | 
 GoingForASongActivity | 5 | region |  | 42xnil | # | nil | LEFT,Frame:nil,LEFT,-100,0 | 
 GoingForASongActivity | 5 | region |  | 42xnil | # | nil | LEFT,Frame:nil,LEFT,-311,0 | 
 GoingForASongActivity | 5 | region |  | 42xnil | # | nil | LEFT,Frame:nil,LEFT,-46,0 | 
@@ -664,6 +680,8 @@ GoingForASongActivity | 5 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:ni
 GoingForASongActivity | 5 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:nil,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 5 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:nil,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 5 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:nil,BOTTOMRIGHT,0,0 | 
+GoingForASongActivity | 5 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
+GoingForASongActivity | 5 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 5 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 5 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 5 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
@@ -782,6 +800,8 @@ GoingForASongActivity | 5 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table
 GoingForASongActivity | 5 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
 GoingForASongActivity | 5 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
 GoingForASongActivity | 5 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
+GoingForASongActivity | 5 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
+GoingForASongActivity | 5 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
 GoingForASongActivity | 5 | region |  | nilx1 | nil | nil | TOPLEFT,EditBox:##,TOPLEFT,0,0;TOPRIGHT,EditBox:##,TOPRIGHT,0,0 | 
 GoingForASongActivity | 5 | region |  | nilx1 | nil | nil | TOPLEFT,EditBox:##,TOPLEFT,0,0;TOPRIGHT,EditBox:##,TOPRIGHT,0,0 | 
 GoingForASongActivity | 5 | region |  | nilx1 | nil | nil | TOPLEFT,EditBox:##,TOPLEFT,0,0;TOPRIGHT,EditBox:##,TOPRIGHT,0,0 | 
@@ -815,6 +835,13 @@ GoingForASongActivity | 5 | region |  | nilxnil |  | nil | BOTTOMRIGHT,-2,2,nil,
 GoingForASongActivity | 5 | region |  | nilxnil |  | nil | BOTTOMRIGHT,-2,2,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil |  | nil | BOTTOMRIGHT,-2,2,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil |  | nil | BOTTOMRIGHT,-2,2,nil,nil | 
+GoingForASongActivity | 5 | region |  | nilxnil |  | nil | BOTTOMRIGHT,-2,2,nil,nil | 
+GoingForASongActivity | 5 | region |  | nilxnil |  | nil | CENTER,nil,nil,nil,nil | 
+GoingForASongActivity | 5 | region |  | nilxnil |  | nil | CENTER,nil,nil,nil,nil | 
+GoingForASongActivity | 5 | region |  | nilxnil |  | nil | CENTER,nil,nil,nil,nil | 
+GoingForASongActivity | 5 | region |  | nilxnil |  | nil | CENTER,nil,nil,nil,nil | 
+GoingForASongActivity | 5 | region |  | nilxnil |  | nil | CENTER,nil,nil,nil,nil | 
+GoingForASongActivity | 5 | region |  | nilxnil |  | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | ##h | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | #h | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | #h | nil | CENTER,nil,nil,nil,nil | 
@@ -839,14 +866,14 @@ GoingForASongActivity | 5 | region |  | nilxnil | Auction House | nil | LEFT,6,0
 GoingForASongActivity | 5 | region |  | nilxnil | Auction character | nil | TOPLEFT,8,-6,nil,nil;RIGHT,EditBox:,LEFT,-6,0 | 
 GoingForASongActivity | 5 | region |  | nilxnil | Available | nil | TOPRIGHT,-10,-7,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Bank | nil | LEFT,6,0,nil,nil | 
-GoingForASongActivity | 5 | region |  | nilxnil | Below the next price, percent | nil | TOPLEFT,8,-198,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
-GoingForASongActivity | 5 | region |  | nilxnil | Below the usual price, times | nil | TOPLEFT,8,-172,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
+GoingForASongActivity | 5 | region |  | nilxnil | Below the next price, percent | nil | TOPLEFT,8,-224,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
+GoingForASongActivity | 5 | region |  | nilxnil | Below the usual price, times | nil | TOPLEFT,8,-198,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
 GoingForASongActivity | 5 | region |  | nilxnil | Bid | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Buy | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | COD # | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | COD | nil | CENTER,nil,nil,nil,nil | 
-GoingForASongActivity | 5 | region |  | nilxnil | Check undercuts | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Checking the auction house... | nil | TOPLEFT,0,-38,nil,nil;TOPRIGHT,0,-38,nil,nil | 
+GoingForASongActivity | 5 | region |  | nilxnil | Clicking an item in Inventory | nil | TOPLEFT,8,-32,nil,nil;RIGHT,Button:table,LEFT,-6,0 | 
 GoingForASongActivity | 5 | region |  | nilxnil | Consumables | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Containers | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Disenchanter | nil | TOPLEFT,8,-84,nil,nil;RIGHT,EditBox:,LEFT,-6,0 | 
@@ -863,15 +890,12 @@ GoingForASongActivity | 5 | region |  | nilxnil | Item | nil | LEFT,Frame:nil,LE
 GoingForASongActivity | 5 | region |  | nilxnil | Item | nil | LEFT,Frame:nil,LEFT,10,0 | 
 GoingForASongActivity | 5 | region |  | nilxnil | Item | nil | LEFT,Frame:nil,LEFT,10,0 | 
 GoingForASongActivity | 5 | region |  | nilxnil | Item | nil | LEFT,Frame:nil,LEFT,10,0 | 
-GoingForASongActivity | 5 | region |  | nilxnil | Listings last | nil | TOPLEFT,8,-94,nil,nil;RIGHT,Button:table,LEFT,-6,0 | 
-GoingForASongActivity | 5 | region |  | nilxnil | Listings looked at | nil | TOPLEFT,8,-146,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
+GoingForASongActivity | 5 | region |  | nilxnil | Listings last | nil | TOPLEFT,8,-120,nil,nil;RIGHT,Button:table,LEFT,-6,0 | 
+GoingForASongActivity | 5 | region |  | nilxnil | Listings looked at | nil | TOPLEFT,8,-172,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
 GoingForASongActivity | 5 | region |  | nilxnil | Lowest up | nil | TOPLEFT,10,-6,nil,nil | 
-GoingForASongActivity | 5 | region |  | nilxnil | Mail | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Mail | nil | LEFT,0,0,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Mailbox | nil | LEFT,6,0,nil,nil | 
-GoingForASongActivity | 5 | region |  | nilxnil | Max | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Miscellaneous | nil | CENTER,nil,nil,nil,nil | 
-GoingForASongActivity | 5 | region |  | nilxnil | Nothing for that in the last scan. A full scan adds what it has not seen yet. | nil | TOPLEFT,Frame:nil,TOPLEFT,20,-30;TOPRIGHT,Frame:nil,TOPRIGHT,-20,-30 | 
 GoingForASongActivity | 5 | region |  | nilxnil | Nothing here. | nil | TOPLEFT,Frame:nil,TOPLEFT,20,-30;TOPRIGHT,Frame:nil,TOPRIGHT,-20,-30 | 
 GoingForASongActivity | 5 | region |  | nilxnil | Nothing here. | nil | TOPLEFT,Frame:nil,TOPLEFT,20,-30;TOPRIGHT,Frame:nil,TOPRIGHT,-20,-30 | 
 GoingForASongActivity | 5 | region |  | nilxnil | Nothing here. | nil | TOPLEFT,Frame:nil,TOPLEFT,20,-30;TOPRIGHT,Frame:nil,TOPRIGHT,-20,-30 | 
@@ -879,16 +903,17 @@ GoingForASongActivity | 5 | region |  | nilxnil | Nothing here. | nil | TOPLEFT,
 GoingForASongActivity | 5 | region |  | nilxnil | Nothing here. | nil | TOPLEFT,Frame:nil,TOPLEFT,20,-30;TOPRIGHT,Frame:nil,TOPRIGHT,-20,-30 | 
 GoingForASongActivity | 5 | region |  | nilxnil | Nothing here. | nil | TOPLEFT,Frame:nil,TOPLEFT,20,-30;TOPRIGHT,Frame:nil,TOPRIGHT,-20,-30 | 
 GoingForASongActivity | 5 | region |  | nilxnil | Nothing here. | nil | TOPLEFT,Frame:nil,TOPLEFT,20,-30;TOPRIGHT,Frame:nil,TOPRIGHT,-20,-30 | 
+GoingForASongActivity | 5 | region |  | nilxnil | Nothing listed for that now. | nil | TOPLEFT,Frame:nil,TOPLEFT,20,-30;TOPRIGHT,Frame:nil,TOPRIGHT,-20,-30 | 
 GoingForASongActivity | 5 | region |  | nilxnil | Open All | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Open All | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Players # | nil | CENTER,nil,nil,nil,nil | 
-GoingForASongActivity | 5 | region |  | nilxnil | Post | nil | CENTER,nil,nil,nil,nil | 
+GoingForASongActivity | 5 | region |  | nilxnil | Post | nil | CENTER,nil,nil,nil,nil;CENTER,12,0,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Posting | nil | LEFT,0,0,nil,nil | 
-GoingForASongActivity | 5 | region |  | nilxnil | Price slope, percent | nil | TOPLEFT,8,-224,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
-GoingForASongActivity | 5 | region |  | nilxnil | Price | nil | TOPLEFT,8,-32,nil,nil;RIGHT,Button:table,LEFT,-6,0 | 
+GoingForASongActivity | 5 | region |  | nilxnil | Price slope, percent | nil | TOPLEFT,8,-250,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
+GoingForASongActivity | 5 | region |  | nilxnil | Price | nil | TOPLEFT,8,-58,nil,nil;RIGHT,Button:table,LEFT,-6,0 | 
 GoingForASongActivity | 5 | region |  | nilxnil | Quest Items | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Recipes | nil | CENTER,nil,nil,nil,nil | 
-GoingForASongActivity | 5 | region |  | nilxnil | Repair prices last, minutes | nil | TOPLEFT,8,-250,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
+GoingForASongActivity | 5 | region |  | nilxnil | Repair prices last, minutes | nil | TOPLEFT,8,-276,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
 GoingForASongActivity | 5 | region |  | nilxnil | Sell grey items at a vendor | nil | TOPLEFT,30,-6,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
 GoingForASongActivity | 5 | region |  | nilxnil | Sell queued | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Sell the Auto-Sell List when a vendor opens | nil | TOPLEFT,30,-32,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
@@ -898,16 +923,15 @@ GoingForASongActivity | 5 | region |  | nilxnil | Send | nil | CENTER,nil,nil,ni
 GoingForASongActivity | 5 | region |  | nilxnil | Send | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Share professions with Battle.net friends | nil | TOPLEFT,30,-58,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
 GoingForASongActivity | 5 | region |  | nilxnil | Skip | nil | CENTER,nil,nil,nil,nil | 
-GoingForASongActivity | 5 | region |  | nilxnil | Skip | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Sold # | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Take Matching | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Take Matching: pick a kind above | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Trade Goods | nil | CENTER,nil,nil,nil,nil | 
-GoingForASongActivity | 5 | region |  | nilxnil | Vendor | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Vendor | nil | LEFT,6,0,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Weapons | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | Won # | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 5 | region |  | nilxnil | checking... | nil | RIGHT,Button:table,LEFT,-6,0 | 
+GoingForASongActivity | 5 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 5 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 5 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 5 | region |  | nilxnil | nil | nil |  | 
@@ -1251,6 +1275,7 @@ GoingForASongActivity | 6 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil
 GoingForASongActivity | 6 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
 GoingForASongActivity | 6 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
 GoingForASongActivity | 6 | Frame |  | 110x42 | nil | nil | TOPLEFT,Button:table,BOTTOMLEFT,0,-1 | 
+GoingForASongActivity | 6 | Frame |  | 110x62 | nil | nil | TOPLEFT,Button:table,BOTTOMLEFT,0,-1 | 
 GoingForASongActivity | 6 | Frame |  | 34x34 | nil | nil |  | 
 GoingForASongActivity | 6 | Frame |  | 34x34 | nil | nil |  | 
 GoingForASongActivity | 6 | Frame |  | 34x34 | nil | nil |  | 
@@ -1368,10 +1393,10 @@ GoingForASongActivity | 6 | region |  | 102xnil | Jan ## ##:## | nil | LEFT,Butt
 GoingForASongActivity | 6 | region |  | 102xnil | Jan ## ##:## | nil | LEFT,Button:nil,LEFT,-100,0 | 
 GoingForASongActivity | 6 | region |  | 102xnil | Jan ## ##:## | nil | LEFT,Button:nil,LEFT,-100,0 | 
 GoingForASongActivity | 6 | region |  | 102xnil | Jan ## ##:## | nil | LEFT,Button:nil,LEFT,-100,0 | 
+GoingForASongActivity | 6 | region |  | 102xnil | Time left | nil | LEFT,Frame:nil,LEFT,-140,0 | 
 GoingForASongActivity | 6 | region |  | 102xnil | pay #g #s #c  |cffff#####d left|r | nil | LEFT,Button:nil,LEFT,-186,0 | 
 GoingForASongActivity | 6 | region |  | 102xnil | |cffff#####d left|r | nil | LEFT,Button:nil,LEFT,-186,0 | 
 GoingForASongActivity | 6 | region |  | 102xnil | |cffff#####d left|r | nil | LEFT,Button:nil,LEFT,-186,0 | 
-GoingForASongActivity | 6 | region |  | 122xnil | Time left | nil | LEFT,Frame:nil,LEFT,-340,0 | 
 GoingForASongActivity | 6 | region |  | 13x13 | nil | Interface\AddOns\GoingForASong\media\Bait.png | LEFT,8,0,nil,nil | 
 GoingForASongActivity | 6 | region |  | 13x13 | nil | Interface\AddOns\GoingForASong\media\Bait.png | LEFT,8,0,nil,nil | 
 GoingForASongActivity | 6 | region |  | 13x13 | nil | Interface\AddOns\GoingForASong\media\Bait.png | LEFT,8,0,nil,nil | 
@@ -1825,10 +1850,10 @@ GoingForASongActivity | 6 | region |  | 1xnil |  | nil | LEFT,Button:nil,LEFT,10
 GoingForASongActivity | 6 | region |  | 1xnil |  | nil | LEFT,Button:nil,LEFT,100,0 | 
 GoingForASongActivity | 6 | region |  | 1xnil |  | nil | LEFT,Button:nil,LEFT,100,0 | 
 GoingForASongActivity | 6 | region |  | 1xnil |  | nil | LEFT,Button:nil,LEFT,4,0 | 
-GoingForASongActivity | 6 | region |  | 1xnil |  | nil | LEFT,Frame:nil,LEFT,-486,0 | 
-GoingForASongActivity | 6 | region |  | 1xnil |  | nil | LEFT,Frame:nil,LEFT,-486,0 | 
-GoingForASongActivity | 6 | region |  | 1xnil |  | nil | LEFT,Frame:nil,LEFT,-486,0 | 
-GoingForASongActivity | 6 | region |  | 1xnil |  | nil | LEFT,Frame:nil,LEFT,20,0 | 
+GoingForASongActivity | 6 | region |  | 1xnil |  | nil | LEFT,Frame:nil,LEFT,-280,0 | 
+GoingForASongActivity | 6 | region |  | 1xnil |  | nil | LEFT,Frame:nil,LEFT,-280,0 | 
+GoingForASongActivity | 6 | region |  | 1xnil |  | nil | LEFT,Frame:nil,LEFT,-280,0 | 
+GoingForASongActivity | 6 | region |  | 1xnil |  | nil | LEFT,Frame:nil,LEFT,60,0 | 
 GoingForASongActivity | 6 | region |  | 1xnil | nil | nil |  | 
 GoingForASongActivity | 6 | region |  | 1xnil | nil | nil |  | 
 GoingForASongActivity | 6 | region |  | 1xnil | nil | nil |  | 
@@ -1859,6 +1884,7 @@ GoingForASongActivity | 6 | region |  | 1xnil | nil | nil |  |
 GoingForASongActivity | 6 | region |  | 1xnil | nil | nil |  | 
 GoingForASongActivity | 6 | region |  | 1xnil | nil | nil |  | 
 GoingForASongActivity | 6 | region |  | 1xnil | nil | nil |  | 
+GoingForASongActivity | 6 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 6 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 6 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 6 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
@@ -1869,6 +1895,7 @@ GoingForASongActivity | 6 | region |  | 1xnil | nil | nil | TOPLEFT,EditBox:##,T
 GoingForASongActivity | 6 | region |  | 1xnil | nil | nil | TOPLEFT,EditBox:,TOPLEFT,0,0;BOTTOMLEFT,EditBox:,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 6 | region |  | 1xnil | nil | nil | TOPLEFT,EditBox:,TOPLEFT,0,0;BOTTOMLEFT,EditBox:,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 6 | region |  | 1xnil | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0 | 
+GoingForASongActivity | 6 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 6 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 6 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 6 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
@@ -1900,7 +1927,8 @@ GoingForASongActivity | 6 | region |  | 1xnil | |cffc#c#c##s|r |cffc######c|r | 
 GoingForASongActivity | 6 | region |  | 1xnil | |cffffd#####g|r |cffc#c#c##s|r |cffc######c|r | nil | LEFT,Button:nil,LEFT,-165,0 | 
 GoingForASongActivity | 6 | region |  | 1xnil | |cffffd#####g|r |cffc#c#c##s|r |cffc######c|r | nil | LEFT,Button:nil,LEFT,100,0 | 
 GoingForASongActivity | 6 | region |  | 1xnil | |cffffd####g|r |cffc#c#c###s|r |cffc######c|r | nil | BOTTOMLEFT,Button:nil,LEFT,-165,1 | 
-GoingForASongActivity | 6 | region |  | 222xnil | Undercut | nil | LEFT,Frame:nil,LEFT,-210,0 | 
+GoingForASongActivity | 6 | region |  | 32xnil |  | nil | LEFT,Frame:nil,LEFT,60,0 | 
+GoingForASongActivity | 6 | region |  | 32xnil | Qty | nil | LEFT,Frame:nil,LEFT,-280,0 | 
 GoingForASongActivity | 6 | region |  | 36xnil |  | nil |  | 
 GoingForASongActivity | 6 | region |  | 36xnil |  | nil |  | 
 GoingForASongActivity | 6 | region |  | 36xnil |  | nil |  | 
@@ -2020,7 +2048,6 @@ GoingForASongActivity | 6 | region |  | 42xnil |  | nil | LEFT,Button:nil,LEFT,-
 GoingForASongActivity | 6 | region |  | 42xnil | # | nil | LEFT,Button:nil,LEFT,-311,0 | 
 GoingForASongActivity | 6 | region |  | 42xnil | # | nil | LEFT,Button:nil,LEFT,-46,0 | 
 GoingForASongActivity | 6 | region |  | 42xnil | ## | nil | LEFT,Button:nil,LEFT,-46,0 | 
-GoingForASongActivity | 6 | region |  | 42xnil | Quantity | nil | LEFT,Frame:nil,LEFT,-486,0 | 
 GoingForASongActivity | 6 | region |  | 56xnil |  | nil |  | 
 GoingForASongActivity | 6 | region |  | 56xnil |  | nil |  | 
 GoingForASongActivity | 6 | region |  | 56xnil |  | nil |  | 
@@ -2040,8 +2067,7 @@ GoingForASongActivity | 6 | region |  | 56xnil | ## | nil | LEFT,Button:nil,LEFT
 GoingForASongActivity | 6 | region |  | 56xnil | ## | nil | LEFT,Button:nil,LEFT,-364,0 | 
 GoingForASongActivity | 6 | region |  | 56xnil | ## | nil | LEFT,Button:nil,LEFT,-364,0 | 
 GoingForASongActivity | 6 | region |  | 68xnil |  | nil |  | 
-GoingForASongActivity | 6 | region |  | 68xnil |  | nil | LEFT,Button:nil,LEFT,-72,0 | 
-GoingForASongActivity | 6 | region |  | 72xnil |  | nil | LEFT,Frame:nil,LEFT,20,0 | 
+GoingForASongActivity | 6 | region |  | 68xnil | ## | nil | LEFT,Button:nil,LEFT,-72,0 | 
 GoingForASongActivity | 6 | region |  | 76xnil |  | nil |  | 
 GoingForASongActivity | 6 | region |  | 76xnil |  | nil |  | 
 GoingForASongActivity | 6 | region |  | 76xnil |  | nil |  | 
@@ -2085,6 +2111,7 @@ GoingForASongActivity | 6 | region |  | 82xnil |  | nil |  |
 GoingForASongActivity | 6 | region |  | 82xnil |  | nil |  | 
 GoingForASongActivity | 6 | region |  | 82xnil |  | nil |  | 
 GoingForASongActivity | 6 | region |  | 82xnil |  | nil |  | 
+GoingForASongActivity | 6 | region |  | 82xnil | Undercut | nil | LEFT,Frame:nil,LEFT,-30,0 | 
 GoingForASongActivity | 6 | region |  | 82xnil | |cff####a#-|r | nil | LEFT,Button:nil,LEFT,-165,0 | 
 GoingForASongActivity | 6 | region |  | 82xnil | |cff####a#-|r | nil | LEFT,Button:nil,LEFT,-165,0 | 
 GoingForASongActivity | 6 | region |  | 82xnil | |cff####a#-|r | nil | LEFT,Button:nil,LEFT,-165,0 | 
@@ -2144,15 +2171,14 @@ GoingForASongActivity | 6 | region |  | 88xnil |  | nil |  |
 GoingForASongActivity | 6 | region |  | 88xnil |  | nil |  | 
 GoingForASongActivity | 6 | region |  | 88xnil |  | nil |  | 
 GoingForASongActivity | 6 | region |  | 88xnil |  | nil |  | 
-GoingForASongActivity | 6 | region |  | 88xnil | Price each | nil | LEFT,Frame:nil,LEFT,-436,0 | 
-GoingForASongActivity | 6 | region |  | 88xnil | seen #h #m ago | nil | TOPLEFT,Button:nil,LEFT,4,-1 | 
+GoingForASongActivity | 6 | region |  | 88xnil |  | nil |  | 
 GoingForASongActivity | 6 | region |  | 88xnil | |cffc#######c|r ea | nil | TOPLEFT,Button:nil,LEFT,-261,-1 | 
 GoingForASongActivity | 6 | region |  | 88xnil | |cffc#######c|r ea | nil | TOPLEFT,Button:nil,LEFT,4,-1 | 
 GoingForASongActivity | 6 | region |  | 88xnil | |cffc#######c|r | nil | BOTTOMLEFT,Button:nil,LEFT,4,1 | 
-GoingForASongActivity | 6 | region |  | 88xnil | |cffc#######c|r | nil | BOTTOMLEFT,Button:nil,LEFT,4,1 | 
 GoingForASongActivity | 6 | region |  | 88xnil | |cffc#######c|r | nil | LEFT,Button:nil,LEFT,-261,0 | 
 GoingForASongActivity | 6 | region |  | 88xnil | |cffc#######c|r | nil | LEFT,Button:nil,LEFT,-261,0 | 
 GoingForASongActivity | 6 | region |  | 88xnil | |cffc#######c|r | nil | LEFT,Button:nil,LEFT,-261,0 | 
+GoingForASongActivity | 6 | region |  | 88xnil | |cffc#######c|r | nil | LEFT,Button:nil,LEFT,4,0 | 
 GoingForASongActivity | 6 | region |  | 88xnil | |cffc######c|r ea | nil | TOPLEFT,Button:nil,LEFT,4,-1 | 
 GoingForASongActivity | 6 | region |  | 88xnil | |cffc#c#c###s|r |cffc######c|r | nil | LEFT,Button:nil,LEFT,4,0 | 
 GoingForASongActivity | 6 | region |  | 88xnil | |cffc#c#c###s|r |cffc######c|r | nil | LEFT,Button:nil,LEFT,4,0 | 
@@ -2161,6 +2187,8 @@ GoingForASongActivity | 6 | region |  | 88xnil | |cffc#c#c##s|r |cffc#######c|r 
 GoingForASongActivity | 6 | region |  | 88xnil | |cffc#c#c##s|r |cffc######c|r | nil | BOTTOMLEFT,Button:nil,LEFT,-261,1 | 
 GoingForASongActivity | 6 | region |  | 88xnil | |cffffd####g|r |cffc#c#c###s|r |cffc######c|r | nil | LEFT,Button:nil,LEFT,-261,0 | 
 GoingForASongActivity | 6 | region |  | 88xnil | |cffffd####g|r |cffc#c#c###s|r |cffc######c|r | nil | LEFT,Button:nil,LEFT,4,0 | 
+GoingForASongActivity | 6 | region |  | 92xnil | Price each | nil | LEFT,Frame:nil,LEFT,-240,0 | 
+GoingForASongActivity | 6 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 6 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 6 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 6 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
@@ -2215,6 +2243,7 @@ GoingForASongActivity | 6 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table
 GoingForASongActivity | 6 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
 GoingForASongActivity | 6 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
 GoingForASongActivity | 6 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
+GoingForASongActivity | 6 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
 GoingForASongActivity | 6 | region |  | nilx1 | nil | nil | TOPLEFT,EditBox:##,TOPLEFT,0,0;TOPRIGHT,EditBox:##,TOPRIGHT,0,0 | 
 GoingForASongActivity | 6 | region |  | nilx1 | nil | nil | TOPLEFT,EditBox:,TOPLEFT,0,0;TOPRIGHT,EditBox:,TOPRIGHT,0,0 | 
 GoingForASongActivity | 6 | region |  | nilx1 | nil | nil | TOPLEFT,EditBox:,TOPLEFT,0,0;TOPRIGHT,EditBox:,TOPRIGHT,0,0 | 
@@ -2249,6 +2278,7 @@ GoingForASongActivity | 6 | region |  | nilxnil | - Today  |cff####a##|r | nil |
 GoingForASongActivity | 6 | region |  | nilxnil | - Today  |cff####a##|r | nil | LEFT,Button:nil,LEFT,10,0;RIGHT,Button:nil,RIGHT,-10,0 | 
 GoingForASongActivity | 6 | region |  | nilxnil | - | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 6 | region |  | nilxnil | Crawlersmith | nil | LEFT,6,0,nil,nil | 
+GoingForASongActivity | 6 | region |  | nilxnil | Follows the tab | nil | LEFT,6,0,nil,nil;RIGHT,-16,0,nil,nil | 
 GoingForASongActivity | 6 | region |  | nilxnil | Item | nil | LEFT,Frame:nil,LEFT,10,0 | 
 GoingForASongActivity | 6 | region |  | nilxnil | Nothing here. | nil | TOPLEFT,Frame:nil,TOPLEFT,20,-30;TOPRIGHT,Frame:nil,TOPRIGHT,-20,-30 | 
 GoingForASongActivity | 6 | region |  | nilxnil | Undercut by | nil | TOPLEFT,8,-10,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
@@ -2510,6 +2540,7 @@ GoingForASongActivity | 6 | region |  | nilxnil | nil | nil |  |
 GoingForASongActivity | 6 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 6 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 6 | region |  | nilxnil | nil | nil |  | 
+GoingForASongActivity | 6 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 6 | region |  | nilxnil | nil | nil | LEFT,26,0,nil,nil | 
 GoingForASongActivity | 6 | region |  | nilxnil | nil | nil | LEFT,26,0,nil,nil | 
 GoingForASongActivity | 6 | region |  | nilxnil | nil | nil | LEFT,26,0,nil,nil | 
@@ -2542,6 +2573,7 @@ GoingForASongActivity | 6 | region |  | nilxnil | nil | nil | RIGHT,-10,0,nil,ni
 GoingForASongActivity | 6 | region |  | nilxnil | nil | nil | RIGHT,-10,0,nil,nil | 
 GoingForASongActivity | 6 | region |  | nilxnil | nil | nil | RIGHT,-10,0,nil,nil | 
 GoingForASongActivity | 6 | region |  | nilxnil | nil | nil | RIGHT,-10,0,nil,nil | 
+GoingForASongActivity | 6 | region |  | nilxnil | v | nil | RIGHT,-6,0,nil,nil | 
 GoingForASongActivity | 6 | region |  | nilxnil | v | nil | RIGHT,-6,0,nil,nil | 
 GoingForASongActivity | 6 | region |  | nilxnil | v | nil | RIGHT,-6,0,nil,nil | 
 GoingForASongActivity | 6 | region |  | nilxnil | your character | nil | RIGHT,-6,0,nil,nil | 
@@ -2588,15 +2620,18 @@ GoingForASongActivity | 6 | region |  | nilxnil | |cffffffffSmoldering Rune|r | 
 GoingForASongActivity | 6 | region |  | nilxnil | |cffffffffSmoldering Rune|r | nil | BOTTOMLEFT,Frame:nil,RIGHT,8,1;BOTTOMRIGHT,Button:nil,LEFT,-52,1 | 
 GoingForASongActivity | 6 | region |  | nilxnil | |cffffffff|cffd#d#b#pay up please|r|r | nil | LEFT,Frame:nil,RIGHT,8,0;RIGHT,Button:nil,LEFT,-236,0 | 
 GoingForASongActivity | 7 | Button |  | 108x20 | table | nil | TOPLEFT,1,-1,nil,nil | OnClick,OnEnter,OnLeave
+GoingForASongActivity | 7 | Button |  | 108x20 | table | nil | TOPLEFT,1,-1,nil,nil | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 7 | Button |  | 108x20 | table | nil | TOPLEFT,1,-21,nil,nil | OnClick,OnEnter,OnLeave
+GoingForASongActivity | 7 | Button |  | 108x20 | table | nil | TOPLEFT,1,-21,nil,nil | OnClick,OnEnter,OnLeave
+GoingForASongActivity | 7 | Button |  | 108x20 | table | nil | TOPLEFT,1,-41,nil,nil | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 7 | Button |  | 16x11 | table | nil | BOTTOMLEFT,EditBox:#,BOTTOMRIGHT,0,0 | OnClick,OnMouseWheel
 GoingForASongActivity | 7 | Button |  | 16x11 | table | nil | TOPLEFT,EditBox:#,TOPRIGHT,0,0 | OnClick,OnMouseWheel
+GoingForASongActivity | 7 | Button |  | 28x28 | table | nil | LEFT,Button:nil,LEFT,64,0 | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 7 | Button |  | 30x30 | nil | nil |  | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 7 | Button |  | 30x30 | nil | nil |  | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 7 | Button |  | 30x30 | nil | nil |  | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 7 | Button |  | 30x30 | nil | nil |  | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 7 | Button |  | 30x30 | nil | nil |  | OnClick,OnEnter,OnLeave
-GoingForASongActivity | 7 | Button |  | 72x22 | table | nil | LEFT,Button:nil,LEFT,24,0 | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 7 | Button |  | 94x20 | table | nil | TOPLEFT,1,-1,nil,nil | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 7 | Button |  | 94x20 | table | nil | TOPLEFT,1,-21,nil,nil | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 7 | Button |  | 94x20 | table | nil | TOPLEFT,1,-41,nil,nil | OnClick,OnEnter,OnLeave
@@ -2684,16 +2719,16 @@ GoingForASongActivity | 7 | ItemButton | ContainerFrameItemButtonTemplate | nilx
 GoingForASongActivity | 7 | ItemButton | ContainerFrameItemButtonTemplate | nilxnil | nil | nil |  | OnEnter,OnLeave,OnMouseUp,PostClick
 GoingForASongActivity | 7 | ItemButton | ContainerFrameItemButtonTemplate | nilxnil | nil | nil |  | OnEnter,OnLeave,OnMouseUp,PostClick
 GoingForASongActivity | 7 | ItemButton | ContainerFrameItemButtonTemplate | nilxnil | nil | nil |  | OnEnter,OnLeave,OnMouseUp,PostClick
-GoingForASongActivity | 7 | region |  | 122xnil |  | nil |  | 
-GoingForASongActivity | 7 | region |  | 122xnil | about # hours | nil | LEFT,Button:nil,LEFT,-340,0 | 
+GoingForASongActivity | 7 | region |  | 102xnil |  | nil |  | 
+GoingForASongActivity | 7 | region |  | 102xnil | |cff###c##about # hours|r | nil | LEFT,Button:nil,LEFT,-140,0 | 
 GoingForASongActivity | 7 | region |  | 1xnil |  | nil |  | 
 GoingForASongActivity | 7 | region |  | 1xnil |  | nil |  | 
 GoingForASongActivity | 7 | region |  | 1xnil |  | nil |  | 
 GoingForASongActivity | 7 | region |  | 1xnil |  | nil |  | 
-GoingForASongActivity | 7 | region |  | 1xnil |  | nil | LEFT,Button:nil,LEFT,-486,0 | 
-GoingForASongActivity | 7 | region |  | 1xnil |  | nil | LEFT,Button:nil,LEFT,-486,0 | 
-GoingForASongActivity | 7 | region |  | 1xnil |  | nil | LEFT,Button:nil,LEFT,-486,0 | 
-GoingForASongActivity | 7 | region |  | 1xnil |  | nil | LEFT,Button:nil,LEFT,20,0 | 
+GoingForASongActivity | 7 | region |  | 1xnil |  | nil | LEFT,Button:nil,LEFT,-280,0 | 
+GoingForASongActivity | 7 | region |  | 1xnil |  | nil | LEFT,Button:nil,LEFT,-280,0 | 
+GoingForASongActivity | 7 | region |  | 1xnil |  | nil | LEFT,Button:nil,LEFT,-280,0 | 
+GoingForASongActivity | 7 | region |  | 1xnil |  | nil | LEFT,Button:nil,LEFT,60,0 | 
 GoingForASongActivity | 7 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 7 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 7 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
@@ -2721,6 +2756,7 @@ GoingForASongActivity | 7 | region |  | 1xnil | nil | nil | TOPLEFT,EditBox:##,T
 GoingForASongActivity | 7 | region |  | 1xnil | nil | nil | TOPLEFT,EditBox:#,TOPLEFT,0,0;BOTTOMLEFT,EditBox:#,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 7 | region |  | 1xnil | nil | nil | TOPLEFT,EditBox:#,TOPLEFT,0,0;BOTTOMLEFT,EditBox:#,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 7 | region |  | 1xnil | nil | nil | TOPLEFT,EditBox:#,TOPLEFT,0,0;BOTTOMLEFT,EditBox:#,BOTTOMLEFT,0,0 | 
+GoingForASongActivity | 7 | region |  | 1xnil | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 7 | region |  | 1xnil | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 7 | region |  | 1xnil | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0 | 
 GoingForASongActivity | 7 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
@@ -2752,20 +2788,21 @@ GoingForASongActivity | 7 | region |  | 1xnil | nil | nil | TOPRIGHT,EditBox:#,T
 GoingForASongActivity | 7 | region |  | 1xnil | nil | nil | TOPRIGHT,EditBox:#,TOPRIGHT,0,0;BOTTOMRIGHT,EditBox:#,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 7 | region |  | 1xnil | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 7 | region |  | 1xnil | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
-GoingForASongActivity | 7 | region |  | 222xnil | lowest |cffc#######c|r |cffff#a#a|cffc######c|r under|r | nil | TOPLEFT,Button:nil,LEFT,-210,-1 | 
-GoingForASongActivity | 7 | region |  | 222xnil | |cffff#a#a# listings, ## units below|r | nil | BOTTOMLEFT,Button:nil,LEFT,-210,1 | 
+GoingForASongActivity | 7 | region |  | 1xnil | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
+GoingForASongActivity | 7 | region |  | 32xnil |  | nil |  | 
+GoingForASongActivity | 7 | region |  | 32xnil |  | nil |  | 
+GoingForASongActivity | 7 | region |  | 32xnil |  | nil | LEFT,Button:nil,LEFT,60,0 | 
+GoingForASongActivity | 7 | region |  | 32xnil | ## | nil | LEFT,Button:nil,LEFT,-280,0 | 
 GoingForASongActivity | 7 | region |  | 3xnil | nil | nil | TOPLEFT,nil,nil,nil,nil;BOTTOMLEFT,nil,nil,nil,nil | 
-GoingForASongActivity | 7 | region |  | 42xnil |  | nil |  | 
-GoingForASongActivity | 7 | region |  | 42xnil | ## | nil | LEFT,Button:nil,LEFT,-486,0 | 
 GoingForASongActivity | 7 | region |  | 57x57 | nil | Interface\Buttons\UI-ActionButton-Border | CENTER,Button:nil,CENTER,0,0 | 
 GoingForASongActivity | 7 | region |  | 57x57 | nil | Interface\Buttons\UI-ActionButton-Border | CENTER,Button:nil,CENTER,0,0 | 
 GoingForASongActivity | 7 | region |  | 57x57 | nil | Interface\Buttons\UI-ActionButton-Border | CENTER,Button:nil,CENTER,0,0 | 
 GoingForASongActivity | 7 | region |  | 57x57 | nil | Interface\Buttons\UI-ActionButton-Border | CENTER,Button:nil,CENTER,0,0 | 
 GoingForASongActivity | 7 | region |  | 57x57 | nil | Interface\Buttons\UI-ActionButton-Border | CENTER,Button:nil,CENTER,0,0 | 
-GoingForASongActivity | 7 | region |  | 72xnil |  | nil |  | 
-GoingForASongActivity | 7 | region |  | 72xnil |  | nil | LEFT,Button:nil,LEFT,20,0 | 
-GoingForASongActivity | 7 | region |  | 88xnil |  | nil |  | 
-GoingForASongActivity | 7 | region |  | 88xnil | |cffc#######c|r | nil | LEFT,Button:nil,LEFT,-436,0 | 
+GoingForASongActivity | 7 | region |  | 82xnil |  | nil |  | 
+GoingForASongActivity | 7 | region |  | 82xnil | |TInterface\RaidFrame\ReadyCheck-Ready:##|t | nil | LEFT,Button:nil,LEFT,-30,0 | 
+GoingForASongActivity | 7 | region |  | 92xnil |  | nil |  | 
+GoingForASongActivity | 7 | region |  | 92xnil | ##c | nil | LEFT,Button:nil,LEFT,-240,0 | 
 GoingForASongActivity | 7 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 7 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 7 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
@@ -2795,6 +2832,7 @@ GoingForASongActivity | 7 | region |  | nilx1 | nil | nil | BOTTOMLEFT,EditBox:#
 GoingForASongActivity | 7 | region |  | nilx1 | nil | nil | BOTTOMLEFT,EditBox:#,BOTTOMLEFT,0,0;BOTTOMRIGHT,EditBox:#,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 7 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 7 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
+GoingForASongActivity | 7 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 7 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
 GoingForASongActivity | 7 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
 GoingForASongActivity | 7 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
@@ -2822,6 +2860,7 @@ GoingForASongActivity | 7 | region |  | nilx1 | nil | nil | TOPLEFT,EditBox:##,T
 GoingForASongActivity | 7 | region |  | nilx1 | nil | nil | TOPLEFT,EditBox:#,TOPLEFT,0,0;TOPRIGHT,EditBox:#,TOPRIGHT,0,0 | 
 GoingForASongActivity | 7 | region |  | nilx1 | nil | nil | TOPLEFT,EditBox:#,TOPLEFT,0,0;TOPRIGHT,EditBox:#,TOPRIGHT,0,0 | 
 GoingForASongActivity | 7 | region |  | nilx1 | nil | nil | TOPLEFT,EditBox:#,TOPLEFT,0,0;TOPRIGHT,EditBox:#,TOPRIGHT,0,0 | 
+GoingForASongActivity | 7 | region |  | nilx1 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;TOPRIGHT,Frame:nil,TOPRIGHT,0,0 | 
 GoingForASongActivity | 7 | region |  | nilx1 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;TOPRIGHT,Frame:nil,TOPRIGHT,0,0 | 
 GoingForASongActivity | 7 | region |  | nilx1 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;TOPRIGHT,Frame:nil,TOPRIGHT,0,0 | 
 GoingForASongActivity | 7 | region |  | nilxnil |  | nil | BOTTOMRIGHT,-2,2,nil,nil | 
@@ -3108,6 +3147,7 @@ GoingForASongActivity | 7 | region |  | nilxnil | nil | Interface\Icons\INV_Lett
 GoingForASongActivity | 7 | region |  | nilxnil | nil | Interface\Icons\INV_Letter_## | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
 GoingForASongActivity | 7 | region |  | nilxnil | nil | Interface\Icons\INV_Letter_## | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
 GoingForASongActivity | 7 | region |  | nilxnil | nil | Interface\Icons\INV_Letter_## | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
+GoingForASongActivity | 7 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 7 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 7 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 7 | region |  | nilxnil | nil | nil |  | 
@@ -3879,7 +3919,7 @@ GoingForASongActivity | 7 | region |  | nilxnil | nil | nil | TOPLEFT,2,-2,nil,n
 GoingForASongActivity | 7 | region |  | nilxnil | nil | nil | TOPLEFT,2,-2,nil,nil;BOTTOMRIGHT,-2,2,nil,nil | 
 GoingForASongActivity | 7 | region |  | nilxnil | v | nil | RIGHT,-6,0,nil,nil | 
 GoingForASongActivity | 7 | region |  | nilxnil | |cff#cbcffRemove from queue|r | nil | CENTER,nil,nil,nil,nil | 
-GoingForASongActivity | 7 | region |  | nilxnil | |cffffffffLinen Cloth|r | nil | LEFT,Frame:nil,RIGHT,8,0;RIGHT,Button:nil,LEFT,-492,0 | 
+GoingForASongActivity | 7 | region |  | nilxnil | |cffffffffLinen Cloth|r | nil | LEFT,Frame:nil,RIGHT,8,0;RIGHT,Button:nil,LEFT,-286,0 | 
 GoingForASongActivity | 8 | Button |  | 94x20 | table | nil | TOPLEFT,1,-1,nil,nil | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 8 | Button |  | 94x20 | table | nil | TOPLEFT,1,-21,nil,nil | OnClick,OnEnter,OnLeave
 GoingForASongActivity | 8 | Button |  | 94x20 | table | nil | TOPLEFT,1,-41,nil,nil | OnClick,OnEnter,OnLeave
@@ -3896,6 +3936,7 @@ GoingForASongActivity | 8 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:tabl
 GoingForASongActivity | 8 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 8 | region |  | 1xnil | nil | nil | TOPRIGHT,EditBox:#,TOPRIGHT,0,0;BOTTOMRIGHT,EditBox:#,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 8 | region |  | 1xnil | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
+GoingForASongActivity | 8 | region |  | 22x22 | nil | Interface\Icons\INV_Misc_Bone_HumanSkull_## | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 8 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 8 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongActivity | 8 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
@@ -3907,12 +3948,15 @@ GoingForASongActivity | 8 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table
 GoingForASongActivity | 8 | region |  | nilx1 | nil | nil | TOPLEFT,EditBox:#,TOPLEFT,0,0;TOPRIGHT,EditBox:#,TOPRIGHT,0,0 | 
 GoingForASongActivity | 8 | region |  | nilx1 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;TOPRIGHT,Frame:nil,TOPRIGHT,0,0 | 
 GoingForASongActivity | 8 | region |  | nilxnil |  | nil | BOTTOMRIGHT,-2,2,nil,nil | 
+GoingForASongActivity | 8 | region |  | nilxnil |  | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 8 | region |  | nilxnil | # hours | nil | LEFT,6,0,nil,nil | 
 GoingForASongActivity | 8 | region |  | nilxnil | # hours | nil | LEFT,6,0,nil,nil | 
 GoingForASongActivity | 8 | region |  | nilxnil | ## hours | nil | LEFT,6,0,nil,nil | 
 GoingForASongActivity | 8 | region |  | nilxnil | + | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongActivity | 8 | region |  | nilxnil | - | nil | CENTER,nil,nil,nil,nil | 
-GoingForASongActivity | 8 | region |  | nilxnil | Cancel | nil | CENTER,nil,nil,nil,nil | 
+GoingForASongActivity | 8 | region |  | nilxnil | Always searches | nil | LEFT,6,0,nil,nil | 
+GoingForASongActivity | 8 | region |  | nilxnil | Always sells | nil | LEFT,6,0,nil,nil | 
+GoingForASongActivity | 8 | region |  | nilxnil | Follows the tab | nil | LEFT,6,0,nil,nil | 
 GoingForASongActivity | 8 | region |  | nilxnil | Lowest found | nil | LEFT,6,0,nil,nil | 
 GoingForASongActivity | 8 | region |  | nilxnil | Undercut | nil | LEFT,6,0,nil,nil | 
 GoingForASongActivity | 8 | region |  | nilxnil | nil | 133785 | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
@@ -3921,6 +3965,9 @@ GoingForASongActivity | 8 | region |  | nilxnil | nil | 413587 | TOPLEFT,1,-1,ni
 GoingForASongActivity | 8 | region |  | nilxnil | nil | 463874 | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
 GoingForASongActivity | 8 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\media\Protected.png | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
 GoingForASongActivity | 8 | region |  | nilxnil | nil | Interface\Icons\INV_Letter_## | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
+GoingForASongActivity | 8 | region |  | nilxnil | nil | nil |  | 
+GoingForASongActivity | 8 | region |  | nilxnil | nil | nil |  | 
+GoingForASongActivity | 8 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 8 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 8 | region |  | nilxnil | nil | nil |  | 
 GoingForASongActivity | 8 | region |  | nilxnil | nil | nil |  | 

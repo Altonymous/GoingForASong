@@ -13,28 +13,6 @@ local COIN = {
 local pool = {}
 local button, editBox = Skin.button, Skin.editBox
 
-local function keyHint(action)
-    local key = GetBindingKey and GetBindingKey(action)
-    return key and ("|cff8898a8Key: " .. key .. "|r") or "|cff8898a8Set a key in Key Bindings, Going for a Song.|r"
-end
-
-local function tip(frame, title, body, action)
-    frame:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(title)
-        if body then
-            GameTooltip:AddLine(body, 1, 1, 1, true)
-        end
-        if action then
-            GameTooltip:AddLine(keyHint(action))
-        end
-        GameTooltip:Show()
-    end)
-    frame:SetScript("OnLeave", function()
-        GameTooltip:Hide()
-    end)
-end
-
 local function label(parent, text, size, role)
     local f = Skin.fs(parent, size or 12, role or "dim", "LEFT")
     f:SetText(text)
@@ -80,7 +58,8 @@ local function buildQuantity(p, fieldsY)
         p.qty:ClearFocus()
         ns.postRefresh()
     end)
-    p.max = button(p, "Max", 44, BOX_H)
+    p.max = button(p, "", 44, BOX_H)
+    ns.Icons.texture(p.max, "max", 18):SetPoint("CENTER")
     p.max:SetPoint("LEFT", qtyUp, "RIGHT", 4, 0)
     p.max:SetScript("OnClick", function()
         local e = current()
@@ -90,7 +69,7 @@ local function buildQuantity(p, fieldsY)
             ns.postRefresh()
         end
     end)
-    tip(p.max, "Max", "Post everything above the amount you keep.")
+    ns.Icons.tip(p.max, "max")
     return qtyL
 end
 
@@ -171,28 +150,35 @@ local function buildPrice(p, qtyL, inner)
     p.how:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
 end
 
+local function iconButton(p, key, w, action)
+    local b = button(p, "", w, BOX_H)
+    ns.Icons.texture(b, key, 18):SetPoint("CENTER")
+    ns.Icons.tip(b, key, action)
+    return b
+end
+
 local function buildButtons(p, inner)
     local third = (inner - 12) / 3
-    p.skip = button(p, "Skip", third, BOX_H)
+    p.skip = iconButton(p, "skip", third, "GOINGFORASONG_SKIP")
     p.skip:SetPoint("BOTTOMLEFT", PAD, PAD)
     p.skip:SetScript("OnClick", GoingForASong_Skip)
-    tip(p.skip, "Skip", "Leave this item queued and go to the next.", "GOINGFORASONG_SKIP")
-    p.vendor = button(p, "Vendor", third, BOX_H)
+    p.vendor = iconButton(p, "vendor", third)
     p.vendor:SetPoint("LEFT", p.skip, "RIGHT", 6, 0)
     p.vendor:SetScript("OnClick", function()
         ns.Post.sendTo("vendor")
     end)
-    tip(p.vendor, "Vendor", "Take this item off the auction queue and queue it to sell at the next vendor.")
-    p.mail = button(p, "Mail", third, BOX_H)
+    p.mail = iconButton(p, "mail", third)
     p.mail:SetPoint("LEFT", p.vendor, "RIGHT", 6, 0)
     p.mail:SetScript("OnClick", function()
         ns.Post.sendTo("mail")
     end)
-    tip(p.mail, "Mail", "Take this item off the auction queue and queue it to mail at the next mailbox.")
     p.post = button(p, "Post", inner, 42, 16)
     p.post:SetPoint("BOTTOMLEFT", p.skip, "TOPLEFT", 0, 6)
+    p.post.text:SetPoint("CENTER", 12, 0)
+    ns.Icons.texture(p.post, "post", 22):SetPoint("RIGHT", p.post.text, "LEFT", -6, 0)
     p.post:SetScript("OnClick", GoingForASong_Post)
-    tip(p.post, "Post", "Put this item up at the price and quantity above.", "GOINGFORASONG_POST")
+    ns.Icons.tip(p.post, "post", "GOINGFORASONG_POST")
+    p.post.main = true
 end
 
 local function buildValues(p)
@@ -222,14 +208,11 @@ local function buildListFoot(p, list)
     foot:SetHeight(1)
     p.recheck = button(list, "", 22, 18)
     p.recheck:SetPoint("BOTTOMRIGHT", -10, 3)
-    p.recheck.icon = p.recheck:CreateTexture(nil, "ARTWORK")
-    p.recheck.icon:SetSize(14, 14)
-    p.recheck.icon:SetPoint("CENTER")
-    p.recheck.icon:SetTexture("Interface\\Buttons\\UI-RefreshButton")
+    ns.Icons.texture(p.recheck, "checkAgain", 14):SetPoint("CENTER")
     p.recheck:SetScript("OnClick", function()
         ns.recheckNext()
     end)
-    tip(p.recheck, "Check again", "Ask the auction house for this item's listings now.")
+    ns.Icons.tip(p.recheck, "checkAgain")
     p.age = Skin.fs(list, 11, "dim", "RIGHT")
     p.age:SetPoint("RIGHT", p.recheck, "LEFT", -6, 0)
     p.more = label(list, "", 11)

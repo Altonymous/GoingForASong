@@ -1,5 +1,5 @@
 local _, ns = ...
-local Skin, Logic = ns.Skin, ns.Logic
+local Skin, Logic, Icons = ns.Skin, ns.Logic, ns.Icons
 
 local Auctions = {}
 ns.auctions = Auctions
@@ -40,23 +40,67 @@ function Auctions.timeLeft(a, now)
     return "under an hour"
 end
 
-local function undercutCell(a)
+local function lookOf(a)
     local api = GR()
     local look = api and api.GetLatestListings(a.itemId)
-    if not (look and look.observedAt) then
-        return "|cff8898a8not checked|r"
+    return look and look.observedAt and look or nil
+end
+
+local function undercutCell(a, look)
+    if not look then
+        return "|cff8898a8-|r"
     end
-    local below, units, low = Auctions.undercut(look.tiers, a.unitPrice or 0)
+    local below, _, low = Auctions.undercut(look.tiers, a.unitPrice or 0)
     if below == 0 then
-        return { "|cff78d088lowest|r", "checked " .. Logic.ago(time() - look.observedAt) }
+        return Icons.CHECK
     end
-    local what = below == 1 and "1 listing" or (below .. " listings")
-    if units > 0 then
-        what = what .. ", " .. units .. " units"
+    return Icons.cost((a.unitPrice or 0) - low)
+end
+
+local function lowestLine(a, look)
+    if not look then
+        return "Not checked yet."
     end
+    local _, _, low = Auctions.undercut(look.tiers, a.unitPrice or 0)
+    return "Lowest: " .. Icons.coins(low or a.unitPrice or 0)
+end
+
+local function matches(a)
+    local q = Auctions.filter and Auctions.filter:GetText() or ""
+    if q == "" then
+        return true
+    end
+    return (a.itemName or ""):lower():find(q:lower(), 1, true) ~= nil
+end
+
+local function row(a, here, now)
+    local look = lookOf(a)
+    local below = look and Auctions.undercut(look.tiers, a.unitPrice or 0) or 0
+    local itemID = a.itemId
     return {
-        "|cffff5a5a" .. what .. " below|r",
-        "lowest " .. Logic.money(low) .. " |cffff5a5a" .. Logic.money((a.unitPrice or 0) - low) .. " under|r",
+        kind = "log",
+        itemID = itemID,
+        name = a.itemName or ("item " .. tostring(itemID)),
+        icon = C_Item.GetItemIconByID and C_Item.GetItemIconByID(itemID) or 134400,
+        quality = itemID and select(3, C_Item.GetItemInfo(itemID)) or nil,
+        auction = a,
+        undercut = below > 0,
+        checkedAt = look and look.observedAt,
+        tipLine = lowestLine(a, look),
+        cells = {
+            count = tostring(a.quantity or ""),
+            vendor = Icons.coins(a.unitPrice or 0),
+            ah = "|cff998c73" .. Auctions.timeLeft(a, now) .. "|r",
+            profit = undercutCell(a, look),
+        },
+        button = {
+            icon = "cancel",
+            enabled = here,
+            tip = not here and AT_AH or nil,
+            onClick = function(rec)
+                Auctions.cancel(rec.auction)
+            end,
+        },
     }
 end
 
@@ -64,37 +108,24 @@ function Auctions.rows()
     local api = GR()
     local mine = api and api.GetMyAuctions() or {}
     local here, now = atAH(), time()
-    local out, under = {}, 0
+    local out, under, worth, checked = {}, 0, 0, nil
+    Auctions.nextUndercut = nil
     for _, a in ipairs(mine) do
-        local cell = undercutCell(a)
-        if type(cell) == "table" and cell[1]:find("below") then
-            under = under + 1
+        local r = row(a, here, now)
+        worth = worth + (a.unitPrice or 0) * (a.quantity or 0)
+        if r.checkedAt then
+            checked = math.max(checked or 0, r.checkedAt)
         end
-        local itemID = a.itemId
-        out[#out + 1] = {
-            kind = "log",
-            itemID = itemID,
-            name = a.itemName or ("item " .. tostring(itemID)),
-            icon = C_Item.GetItemIconByID and C_Item.GetItemIconByID(itemID) or 134400,
-            quality = itemID and select(3, C_Item.GetItemInfo(itemID)) or nil,
-            auction = a,
-            cells = {
-                count = tostring(a.quantity or ""),
-                vendor = Logic.money(a.unitPrice or 0),
-                ah = Auctions.timeLeft(a, now),
-                profit = cell,
-            },
-            button = {
-                label = "Cancel",
-                enabled = here,
-                tip = not here and AT_AH or nil,
-                onClick = function(rec)
-                    Auctions.cancel(rec.auction)
-                end,
-            },
-        }
+        if r.undercut then
+            under = under + 1
+            Auctions.nextUndercut = Auctions.nextUndercut or a
+        end
+        if matches(a) then
+            out[#out + 1] = r
+        end
     end
     Auctions.undercutCount, Auctions.total = under, #mine
+    Auctions.worth, Auctions.checkedAt = worth, checked
     Auctions.paint()
     return out
 end
@@ -107,6 +138,10 @@ function Auctions.cancel(a)
         ns.notice(ok and "Cancelled." or (message or "The auction house said no."))
         ns.bags.update()
     end)
+end
+
+function Auctions.cancelNext()
+    Auctions.cancel(Auctions.nextUndercut)
 end
 
 function Auctions.check()
@@ -123,74 +158,117 @@ function Auctions.check()
     if #items > 0 then
         GR().CheckItems(items, { force = true })
     end
-    Auctions.bar.text:SetText(
-        "Checking " .. #items .. (#items == 1 and " item" or " items") .. ": rows fill in as each check ends."
+    Auctions.top.checked:SetText("Checking " .. #items .. (#items == 1 and " item." or " items."))
+end
+
+local function cutOf(worth)
+    return math.floor(worth * 0.95)
+end
+
+local function paintTop(top, total, n)
+    top.head:SetText(
+        total
+            .. (total == 1 and " auction up" or " auctions up")
+            .. ", worth "
+            .. Icons.coins(cutOf(Auctions.worth or 0))
+            .. " after the cut"
+    )
+    local when = Auctions.checkedAt and ("Checked " .. Logic.ago(time() - Auctions.checkedAt) .. ". ")
+        or "Not checked yet. "
+    top.checked:SetText(
+        when .. (n > 0 and ("|cffff9933" .. n .. " of " .. total .. " undercut.|r") or "None undercut.")
     )
 end
 
 function Auctions.paint()
-    local b = Auctions.bar
-    if not b then
+    local top = Auctions.top
+    if not top then
         return
     end
     local here = atAH()
-    b.check.enabled = here
-    b.check:SetAlpha(here and 1 or 0.45)
     local n, total = Auctions.undercutCount or 0, Auctions.total or 0
-    b.text:SetText(total == 0 and "No auctions up." or (n .. " of " .. total .. " auctions undercut"))
-    Auctions.foot:SetShown(not here)
+    local empty = total == 0
+    top:SetShown(not empty)
+    Auctions.list.head:SetShown(not empty)
+    Auctions.filter:SetShown(not empty)
+    Auctions.foot:SetShown(not empty)
+    Auctions.emptyHead:SetShown(empty)
+    Auctions.emptyLine:SetShown(empty)
+    if empty then
+        return
+    end
+    paintTop(top, total, n)
+    Icons.dim(top.check, not here, AT_AH)
+    Icons.dim(top.cancelNext, not here or n == 0, not here and AT_AH or nil)
+    top.cancelNext.count:SetText(n > 0 and tostring(n) or "")
+    top.cancelNext.tipTitle = "Cancel Next Undercut (" .. n .. " Left)"
+end
+
+local function buildTop(pane)
+    local top = CreateFrame("Frame", nil, pane)
+    top:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, 0)
+    top:SetPoint("TOPRIGHT", pane, "TOPRIGHT", 0, 0)
+    top:SetHeight(52)
+    top.head = Skin.fs(top, 15, "text", "LEFT")
+    top.head:SetPoint("TOPLEFT", top, "TOPLEFT", 10, -10)
+    top.checked = Skin.fs(top, 12, "dim", "LEFT")
+    top.checked:SetPoint("TOPLEFT", top.head, "BOTTOMLEFT", 0, -4)
+    top.cancelNext = Icons.button(top, "cancelNextUndercut", { main = true, count = true })
+    top.cancelNext:SetPoint("RIGHT", top, "RIGHT", -10, 0)
+    top.cancelNext:SetScript("OnClick", Auctions.cancelNext)
+    top.check = Icons.button(top, "checkUndercuts")
+    top.check:SetPoint("RIGHT", top.cancelNext, "LEFT", -4, 0)
+    top.check:SetScript("OnClick", Auctions.check)
+    Auctions.top = top
+    return top
+end
+
+local function buildFilter(pane, top)
+    local box = Skin.editBox(pane, 200, 40, 24)
+    box:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 10, -2)
+    box:SetPoint("RIGHT", pane, "RIGHT", -10, 0)
+    box.hint = Skin.fs(box, 12, "dim", "LEFT")
+    box.hint:SetPoint("LEFT", box, "LEFT", 8, 0)
+    box.hint:SetText("Filter")
+    box:SetScript("OnTextChanged", function(self)
+        self.hint:SetShown(self:GetText() == "")
+        ns.bags.update()
+    end)
+    Auctions.filter = box
+    return box
+end
+
+local function buildEmpty(pane)
+    Auctions.emptyHead = Skin.fs(pane, 16, "accent", "LEFT")
+    Auctions.emptyHead:SetPoint("TOPLEFT", pane, "TOPLEFT", 12, -12)
+    Auctions.emptyHead:SetText("No auctions up")
+    Auctions.emptyLine = Skin.fs(pane, 13, "dim", "LEFT")
+    Auctions.emptyLine:SetPoint("TOPLEFT", Auctions.emptyHead, "BOTTOMLEFT", 0, -6)
+    Auctions.emptyLine:SetText("Post from the Sell tab.")
 end
 
 function Auctions.build(pane)
-    if Auctions.bar then
+    if Auctions.top then
         return
     end
-    local bar = CreateFrame("Frame", nil, pane)
-    bar:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, 0)
-    bar:SetPoint("TOPRIGHT", pane, "TOPRIGHT", 0, 0)
-    bar:SetHeight(40)
-    bar.check = Skin.button(bar, "Check undercuts", 150, 26, 13)
-    bar.check:SetPoint("LEFT", bar, "LEFT", 8, 0)
-    bar.check:SetScript("OnClick", function(self)
-        if self.enabled then
-            Auctions.check()
-        end
-    end)
-    bar.check:SetScript("OnEnter", function(self)
-        if self.enabled then
-            return
-        end
-        GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
-        GameTooltip:AddLine("Check undercuts", 1, 1, 1)
-        GameTooltip:AddLine(AT_AH, 0.8, 0.8, 0.8)
-        GameTooltip:Show()
-    end)
-    bar.check:SetScript("OnLeave", function()
-        GameTooltip:Hide()
-    end)
-    bar.text = Skin.fs(bar, 13, "text", "LEFT")
-    bar.text:SetPoint("LEFT", bar.check, "RIGHT", 12, 0)
-    Auctions.bar = bar
-
+    local box = buildFilter(pane, buildTop(pane))
     local holder = CreateFrame("Frame", nil, pane)
-    holder:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, 0)
+    holder:SetPoint("TOPLEFT", box, "BOTTOMLEFT", -10, -6)
     holder:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", 0, 30)
+    Auctions.holder = holder
     local list = ns.PlaceList.new(
         holder,
         "gfas:auctions",
         { count = true, vendor = true, ah = true, profit = true, unqueue = true }
     )
-    list.labels = { count = "Quantity", vendor = "Price each", ah = "Time left", profit = "Undercut", unqueue = "" }
+    list.labels = { count = "Qty", vendor = "Price each", ah = "Time left", profit = "Undercut", unqueue = "" }
     list.source = Auctions.rows
-    list.widths = { ah = 130, profit = 230, unqueue = 80 }
+    list.widths = { count = 40, vendor = 100, ah = 110, profit = 90, unqueue = 40 }
     Auctions.list = list
-
-    local foot = Skin.fs(pane, 11, "dim", "LEFT")
+    local foot = Skin.fs(pane, 12, "dim", "LEFT")
     foot:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 10, 8)
-    foot:SetPoint("RIGHT", pane, "RIGHT", -10, 0)
-    foot:SetText(
-        "Time left counts down from when each auction was posted. Sold, expired or cancelled shows once its mail is read at a mailbox."
-    )
+    foot:SetText("Cancelled items come back by mail.")
     Auctions.foot = foot
+    buildEmpty(pane)
     Auctions.paint()
 end

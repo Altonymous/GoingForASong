@@ -156,6 +156,9 @@ local function logTip(self, rec)
     end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetHyperlink(rec.link or ("item:" .. rec.itemID))
+    if rec.tipLine then
+        GameTooltip:AddLine(rec.tipLine, 1, 1, 1)
+    end
     GameTooltip:Show()
 end
 

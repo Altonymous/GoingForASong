@@ -225,6 +225,7 @@ function ns.postRefresh()
     paintValues(e, price)
     panel.post.text:SetText(busy or "Post")
     panel.post:SetEnabled(block == nil)
+    panel.post.glyph:SetDesaturated(block ~= nil)
     panel.post.text:SetTextColor(unpack(block and Skin.style.dim or Skin.style.accent))
 end
 

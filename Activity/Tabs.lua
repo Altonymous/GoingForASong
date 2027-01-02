@@ -1,5 +1,6 @@
 local _, ns = ...
 local GR = GoingRate.API
+local Skin = ns.Skin
 local Activity = ns.activity
 local Shared = ns.ActivityShared
 local TOP_H, BAN_H, QUEUE_W, LISTS, PLACE, byKey, hosts, panes, keyOf =
@@ -18,7 +19,6 @@ local WAITING = {
     guild = "Your guild bank opens here, at the guild vault or as last seen.",
     ["vendor:Sell"] = "Shows here at a vendor: Repair, Recommended for Vendor and Other Sellable Items.",
     ["vendor:Buyback"] = "Shows here at a vendor: what you sold this visit, to buy back.",
-    ["auction:Sell"] = "Pick an item in Inventory's Auction view to post it here.",
     ["mail:Inbox"] = "Shows here at a mailbox, with Inbox picked in Inventory's sidebar.",
     ["mail:Send"] = "Shows here at a mailbox, with Mail picked in Inventory's sidebar.",
 }
@@ -33,6 +33,13 @@ local AWAY_BANNER = {
     ["vendor:Buyback"] = "Buying back happens at a vendor, for what you sold on that visit.",
     bank = "Queued for the bank: moves when you open the bank.",
     guild = "Your guild bank as last seen: taking happens at a guild vault.",
+}
+
+local HEADLINE = {
+    ["auction:Sell"] = {
+        "Nothing Queued For Auction",
+        "Click an item in Inventory, or its auction button, to load it here.",
+    },
 }
 
 local AT_ONLY = { ["vendor:Buyback"] = true }
@@ -95,22 +102,19 @@ local function paintBanner(f, view, pick, viewAway)
     return top
 end
 
-local function paintBody(f, view, secs, pick, viewAway, top)
+local function paintBody(f, view, secs, pick, top)
     Activity.secRow:SetShown(secs ~= nil)
     Activity.apply()
     Activity.paintScan()
     Activity.body:ClearAllPoints()
     Activity.body:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -(top + 1))
     Activity.body:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
-    Activity.bodyTitle:SetText(view.name .. (pick and (": " .. pick) or ""))
     local key = keyOf(view.key, pick)
-    Activity.bodyNote:SetText(
-        key == "auction:Sell"
-                and viewAway
-                and "Queue items in Inventory's Auction view; they are posted here when you visit an auctioneer."
-            or WAITING[key]
-            or ""
-    )
+    local head = HEADLINE[key]
+    local c = Skin.style[head and "accent" or "text"]
+    Activity.bodyTitle:SetTextColor(c[1], c[2], c[3])
+    Activity.bodyTitle:SetText(head and head[1] or (view.name .. (pick and (": " .. pick) or "")))
+    Activity.bodyNote:SetText(head and head[2] or WAITING[key] or "")
     return key
 end
 
@@ -158,21 +162,6 @@ local function paintPanes(key, pick)
     return filled
 end
 
-local function paintPick(key, filled)
-    local B = ns.bags
-    local picking = key == "auction:Sell"
-        and not filled
-        and B
-        and B.frame
-        and not (B.frame:IsShown() and B.state().area == "gfas:auction")
-    Activity.pickButton:SetShown(picking and true or false)
-    if picking then
-        Activity.pickButton.text:SetText(
-            B.frame:IsShown() and "Show Inventory's Auction view" or "Open Inventory: Auction view"
-        )
-    end
-end
-
 function Activity.paintTabs()
     local s = Activity.state()
     local view = byKey[s.view]
@@ -180,7 +169,7 @@ function Activity.paintTabs()
     local f = Activity.frame
     local viewAway = awayFrom(view.key)
     local top = paintBanner(f, view, pick, viewAway)
-    local key = paintBody(f, view, secs, pick, viewAway, top)
+    local key = paintBody(f, view, secs, pick, top)
     Activity.painting = true
     if f:IsShown() then
         openAway(key)
@@ -189,7 +178,6 @@ function Activity.paintTabs()
     Activity.painting = nil
     Activity.bodyTitle:SetShown(not filled)
     Activity.bodyNote:SetShown(not filled)
-    paintPick(key, filled)
 end
 
 function Activity.paintScan()

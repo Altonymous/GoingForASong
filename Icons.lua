@@ -66,7 +66,11 @@ Icons.LIST = {
         "Repairs the damaged items you have queued to auction. Asks once before paying.",
     },
     buyBack = { I .. "INV_Misc_Bag_09", "Buy Back", "Buys this item back for what the vendor paid you." },
-    checkAgain = { I .. "INV_Misc_Eye_01", "Check Again", "Asks the auction house for this item's listings now." },
+    checkAgain = {
+        "Interface\\Buttons\\UI-RefreshButton",
+        "Check Again",
+        "Asks the auction house for this item's listings now.",
+    },
     skip = { "Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up", "Skip", "Leaves this item queued and loads the next." },
     vendor = {
         "Interface\\GossipFrame\\VendorGossipIcon",
@@ -97,12 +101,16 @@ Icons.LIST = {
         "Uses the game's own window here and hides this panel until you leave.",
     },
     close = { "Interface\\Buttons\\UI-Panel-MinimizeButton-Up", "Close", "Closes this panel." },
+    cancel = { I .. "INV_Misc_Bone_HumanSkull_01", "Cancel", "Cancels this auction. The item comes back by mail." },
     copyLink = { I .. "INV_Misc_Note_06", "Copy Link", "Shows the addon's page link, ready to copy." },
 }
 
 local function bindingText(b)
-    local key = b.bind and GetBindingKey and GetBindingKey(b.bind)
-    return key and ("Key: " .. key) or nil
+    if not b.bind then
+        return nil
+    end
+    local key = GetBindingKey and GetBindingKey(b.bind)
+    return key and ("Key: " .. key) or "Set a key in Key Bindings, Going for a Song."
 end
 
 function Icons.showTip(b)
@@ -135,8 +143,11 @@ function Icons.texture(b, key, size)
     local t = b:CreateTexture(nil, "ARTWORK")
     b.glyph = t
     t:SetSize(size, size)
-    t:SetTexture(Icons.LIST[key][1])
-    t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local path = Icons.LIST[key][1]
+    t:SetTexture(path)
+    if path:find(I, 1, true) == 1 then
+        t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    end
     return t
 end
 
@@ -165,3 +176,17 @@ function Icons.dim(b, off, why)
     end
     b.why = off and why or false
 end
+
+function Icons.coins(n)
+    return ns.coinTexture(n) or ns.Logic.plainMoney(n)
+end
+
+function Icons.gain(n)
+    return "|cff78d088+" .. Icons.coins(math.abs(n)) .. "|r"
+end
+
+function Icons.cost(n)
+    return "|cffe06060-" .. Icons.coins(math.abs(n)) .. "|r"
+end
+
+Icons.CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t"

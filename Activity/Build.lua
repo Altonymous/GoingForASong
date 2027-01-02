@@ -85,19 +85,6 @@ local function buildBody(f)
     Activity.bodyNote = Skin.fs(body, 13, "dim", "LEFT")
     Activity.bodyNote:SetPoint("TOPLEFT", Activity.bodyTitle, "BOTTOMLEFT", 0, -6)
     Activity.bodyNote:SetPoint("RIGHT", body, "RIGHT", -12, 0)
-    local open = Skin.button(body, "Open Inventory: Auction view", 220, 26, 12)
-    open:SetPoint("TOPLEFT", Activity.bodyNote, "BOTTOMLEFT", 0, -10)
-    open:SetScript("OnClick", function()
-        local B = ns.bags
-        B.setShown(true)
-        if B.state().area ~= "gfas:auction" then
-            B.state().area = "gfas:auction"
-            B.offset = 0
-        end
-        B.update()
-    end)
-    open:Hide()
-    Activity.pickButton = open
 end
 
 local function buildLists()

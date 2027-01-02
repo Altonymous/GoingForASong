@@ -1,5 +1,11 @@
 local fails = 0
+local SCREEN_RAN, screenSeen = {}, {}
 local function check(cond, msg)
+    local drawing = type(msg) == "string" and msg:match("^screen: (.-) | ")
+    if drawing and not screenSeen[drawing] then
+        screenSeen[drawing] = true
+        SCREEN_RAN[#SCREEN_RAN + 1] = drawing
+    end
     if not cond then
         fails = fails + 1
         print("FAIL " .. msg)
@@ -2683,9 +2689,10 @@ do
     check(
         d.bags.area == "gfas:auction"
             and ns.activity.state().view == "auction"
-            and ns.activity.state().sections.auction == "Sell",
-        "the auction house opens Activity on Auction: Sell and Inventory on its Auction view"
+            and ns.activity.state().sections.auction == "Buy",
+        "the auction house opens Activity on Auction: Buy and Inventory on its Auction view"
     )
+    ns.activity.state().sections.auction = "Sell"
     check(ns.activity.LISTS["auction:Sell"] == nil, "Sell has no list of its own; Inventory's Auction view is the list")
     local sell = setmetatable({}, {
         __index = function(_, k)
@@ -2999,6 +3006,31 @@ do
     B.onRowClick(other, "RightButton")
     check(B.postNextE.itemID == pickedID, "right-click on a queued row makes it post next")
     check(searched[#searched] == pickedID, "and checks its price")
+    do
+        local api, query = GoingRate.API, nil
+        local searchWas = api.Search
+        api.Search = function(q)
+            query = q
+            return true
+        end
+        ns.activity.state().sections.auction = "Buy"
+        B.onRowClick(other, "RightButton")
+        check(
+            query and query.exactMatch == true and query.text == other.rec.e.name,
+            "on Buy, right-click searches the item by exact name"
+        )
+        ns.db().opts.ahClick = "sell"
+        query = nil
+        B.onRowClick(other, "RightButton")
+        check(
+            query == nil and ns.activity.state().sections.auction == "Sell",
+            "set to Always sells, right-click loads it on Sell from any tab"
+        )
+        ns.db().opts.ahClick = "follow"
+        api.Search = searchWas
+        ns.buy.box:SetText("")
+        ns.buy.exact, ns.buy.searched, ns.buy.results = nil, nil, {}
+    end
     lifted = false
     for _, r in ipairs(sell.rows) do
         if r:IsShown() and r.rec.kind == "item" and r.rec.e.itemID == pickedID then
@@ -5881,17 +5913,54 @@ do
         A.paintTabs()
         B.update()
         local rows = ns.auctions.list.data or {}
+        local ahTop = ns.auctions.top
+        local D = "screen: Auction House: Auctions, Click the Auctions tab | "
+        check(#rows == 1 and rows[1].cells.profit == ns.Icons.cost(3), D .. "undercut is one red amount with a minus")
+        check(rows[1].tipLine == "Lowest: " .. ns.Icons.coins(44), D .. "the lowest price is in the row tooltip")
+        check(rows[1].icon ~= nil and rows[1].cells.vendor == ns.Icons.coins(47), D .. "item icon and coin prices")
+        check(rows[1].button.icon == "cancel" and not rows[1].button.enabled, D .. "Cancel is an icon, greyed away")
         check(
-            #rows == 1
-                and rows[1].cells.profit[1]:find("3 listings, 45 units below")
-                and rows[1].button.label == "Cancel"
-                and not rows[1].button.enabled
-                and ns.auctions.bar.text.text == "1 of 1 auctions undercut"
-                and ns.auctions.bar.check.alpha == 0.45
-                and ns.auctions.list.heads
-                and ns.auctions.list.heads[7]
-                and ns.auctions.list.heads[7].w == 222,
-            "Auction: Auctions lists yours with time left and undercut, Cancel and Check undercuts greyed away"
+            ahTop.head:GetText() == "1 auction up, worth " .. ns.Icons.coins(1786) .. " after the cut"
+                and ahTop.checked:GetText():find("1 of 1 undercut", 1, true),
+            D .. "totals line and checked line"
+        )
+        check(
+            ahTop.cancelNext.main
+                and ahTop.cancelNext.count:GetText() == "1"
+                and ahTop.cancelNext.tipTitle == "Cancel Next Undercut (1 Left)",
+            D .. "Cancel Next Undercut is the main button with how many are left"
+        )
+        check(
+            ahTop.check.alpha == 0.45 and ahTop.check.why == "At the auction house.",
+            D .. "Check Undercuts greyed away"
+        )
+        check(
+            ns.auctions.foot:GetText() == "Cancelled items come back by mail.",
+            D .. "footer says where cancelled items go"
+        )
+        ns.auctions.filter:SetText("zzz")
+        ns.auctions.filter:GetScript("OnTextChanged")(ns.auctions.filter)
+        check(#(ns.auctions.list.data or {}) == 0, D .. "the filter narrows the list")
+        ns.auctions.filter:SetText("")
+        ns.auctions.filter:GetScript("OnTextChanged")(ns.auctions.filter)
+        api.GetLatestListings = function()
+            return { observedAt = time() - 60, tiers = { { unitPrice = 50, quantity = 5, listingCount = 1 } } }
+        end
+        B.update()
+        check(
+            (ns.auctions.list.data or {})[1].cells.profit == ns.Icons.CHECK,
+            D .. "a green check when yours is lowest"
+        )
+        api.GetMyAuctions = function()
+            return {}
+        end
+        B.update()
+        check(
+            ns.auctions.emptyHead:IsShown()
+                and ns.auctions.emptyHead:GetText() == "No auctions up"
+                and ns.auctions.emptyLine:GetText() == "Post from the Sell tab."
+                and not ns.auctions.top:IsShown(),
+            "screen: Auction House: Auctions, The very first time, or with nothing posted | headline and one line"
         )
         api.GetMyAuctions, api.GetLatestListings = was[1], was[2]
         A.state().sections.auction = "Buy"
@@ -6239,11 +6308,11 @@ do
     A.sync()
     A.paintTabs()
     check(
-        A.pickButton:IsShown() and A.pickButton.text:GetText() == "Show Inventory's Auction view",
-        "Sell with nothing picked offers Inventory's Auction view"
+        A.bodyTitle:IsShown()
+            and A.bodyTitle:GetText() == "Nothing Queued For Auction"
+            and A.bodyNote:GetText() == "Click an item in Inventory, or its auction button, to load it here.",
+        "screen: Auction House: Sell, Click the Sell tab with nothing queued | gold headline and one line"
     )
-    A.pickButton:GetScript("OnClick")(A.pickButton)
-    check(st.area == "gfas:auction", "and its button shows it")
     here = nil
     B.update()
     ns.where = whereWas
@@ -6473,6 +6542,14 @@ local function compareSnapshot(path, lines)
     end
 end
 
+if ns.bags.state().area ~= "gfas:protected" then
+    ns.bags.state().area = "gfas:protected"
+    ns.bags.update()
+end
+if ns.bags.viewPick then
+    ns.bags.viewPick:SetValue(ns.bags.state().area)
+end
+
 do
     local function holder(f)
         return rawget(f, "parent") or rawget(f, "owner")
@@ -6536,16 +6613,19 @@ do
         "GoingForASongGuildBank",
         "GoingForASongActivity",
         "GoingForASongActivityButton",
+        "GoingForASongSettingsPanel",
     }) do
         if _G[name] then
             roots[_G[name]] = name
         end
     end
-    local byFile = { inventory = {}, activity = {} }
+    local byFile = { inventory = {}, activity = {}, settings = {} }
     for _, f in ipairs(frames) do
         local window, depth = windowOf(f, roots)
         if window then
-            local lines = window:find("^GoingForASongActivity") and byFile.activity or byFile.inventory
+            local lines = window:find("^GoingForASongActivity") and byFile.activity
+                or window == "GoingForASongSettingsPanel" and byFile.settings
+                or byFile.inventory
             lines[#lines + 1] = describe(f, window, depth)
         end
     end
@@ -6554,9 +6634,9 @@ do
     end
     compareSnapshot("tests/windows_snapshot.txt", byFile.inventory)
     compareSnapshot("tests/activity_snapshot.txt", byFile.activity)
+    compareSnapshot("tests/settings_snapshot.txt", byFile.settings)
 end
 
-local SCREEN_RAN = {}
 local function titleCase(t)
     for word in t:gmatch("%S+") do
         if not word:match("^[%u%d]") then
@@ -6566,7 +6646,6 @@ local function titleCase(t)
     return true
 end
 local function screenRules(name)
-    SCREEN_RAN[#SCREEN_RAN + 1] = name
     local rows = ns.Dump.rows() or {}
     local mains, seen = 0, {}
     for i = 2, #rows do
@@ -6575,9 +6654,9 @@ local function screenRules(name)
             local def = ns.Icons.LIST[key]
             check(
                 def and text == def[2] and flags:find("tip=" .. def[3], 1, true),
-                name .. ": " .. key .. " tooltip matches the icon list"
+                name .. " | " .. key .. " tooltip matches the icon list"
             )
-            check(titleCase(text), name .. ": " .. key .. " tooltip header is in Title Case")
+            check(titleCase(text), name .. " | " .. key .. " tooltip header is in Title Case")
             seen[key] = true
         elseif kind == "button" and key ~= "post" then
             check(
@@ -6617,7 +6696,7 @@ do
     A.show("auction", "Buy")
     local _, seen = screenRules("screen: The window and the panel")
     for _, key in ipairs({ "history", "settings", "gameWindow", "close" }) do
-        check(seen[key], "screen: The window and the panel: header has the " .. key .. " icon")
+        check(seen[key], "screen: The window and the panel | header has the " .. key .. " icon")
     end
     local labels = {}
     for _, c in ipairs(A.PLACES) do
@@ -6625,11 +6704,11 @@ do
     end
     check(
         table.concat(labels, ",") == "Auction House,Mailbox,Vendor,Bank,Guild Bank",
-        "screen: The window and the panel: place pick list offers the places"
+        "screen: The window and the panel | place pick list offers the places"
     )
     check(
         A.placePick.text:GetText() == "Auction House",
-        "screen: The window and the panel: pick list shows the place you are at"
+        "screen: The window and the panel | pick list shows the place you are at"
     )
     local wide = A.frame:GetWidth()
     A.show("auction", "Sell")
@@ -6637,29 +6716,29 @@ do
     A.show("auction", "Auctions")
     check(
         narrow == 318 and wide == 720 and A.frame:GetWidth() == wide,
-        "screen: The window and the panel: narrow on Sell, one wide width elsewhere"
+        "screen: The window and the panel | narrow on Sell, one wide width elsewhere"
     )
     A.show("mail", "Inbox")
-    check(A.frame:GetWidth() == wide, "screen: The window and the panel: the mailbox uses the same wide width")
+    check(A.frame:GetWidth() == wide, "screen: The window and the panel | the mailbox uses the same wide width")
     A.show("auction", "Buy")
     A.historyButton:GetScript("OnClick")(A.historyButton)
     check(
         s.sections.auction == "History" and A.historyButton.lit:IsShown(),
-        "screen: The window and the panel: the clock opens History and lights"
+        "screen: The window and the panel | the clock opens History and lights"
     )
     A.historyButton:GetScript("OnClick")(A.historyButton)
     check(
         s.sections.auction == "Buy" and not A.historyButton.lit:IsShown(),
-        "screen: The window and the panel: a second click goes back to the tab"
+        "screen: The window and the panel | a second click goes back to the tab"
     )
     A.settingsButton:GetScript("OnClick")(A.settingsButton)
     check(
         s.sections.auction == "Settings" and A.settingsButton.lit:IsShown(),
-        "screen: The window and the panel: the gear opens Settings"
+        "screen: The window and the panel | the gear opens Settings"
     )
     A.settingsButton:GetScript("OnClick")(A.settingsButton)
     A.closeButton:GetScript("OnClick")(A.closeButton)
-    check(not A.frame:IsShown() and not s.open, "screen: The window and the panel: the X closes the panel")
+    check(not A.frame:IsShown() and not s.open, "screen: The window and the panel | the X closes the panel")
     local textures = {}
     for key, def in pairs(ns.Icons.LIST) do
         check(
@@ -6668,6 +6747,46 @@ do
         )
         textures[def[1]] = key
     end
+    fire("AUCTION_HOUSE_CLOSED")
+    s.open, s.view, s.sections.auction = openWas, viewWas, secWas
+    ns.setBagsShown(bagsWas)
+    A.sync()
+end
+
+do
+    local A, B = ns.activity, ns.bags
+    local s = A.state()
+    local openWas, viewWas, secWas = s.open, s.view, s.sections.auction
+    local bagsWas = B.frame:IsShown()
+    ns.setBagsShown(true)
+    fire("AUCTION_HOUSE_SHOW")
+    local e = ns.entries[1]
+    local d = ns.db()
+    local queueWas = ns.Logic.queueOf(d, e.itemID)
+    ns.Logic.setQueue(d, e.itemID, "auction")
+    A.show("auction", "Sell")
+    B.update()
+    ns.postRefresh()
+    local D = "screen: Auction House: Sell, Click an item in Inventory while on Sell | "
+    local p = ns.PostPanel and ns.Post.current and ns.Post.current() and A.frame
+    check(p ~= nil, D .. "an item is loaded to post")
+    screenRules("screen: Auction House: Sell, Click an item in Inventory while on Sell")
+    local keys = {}
+    for _, f in ipairs(frames) do
+        if rawget(f, "iconKey") and f:IsVisible() then
+            keys[f.iconKey] = f
+        end
+    end
+    check(
+        keys.skip and keys.vendor and keys.mail and keys.max and keys.checkAgain,
+        D .. "Skip, Vendor, Mail, Max and Check Again are icons"
+    )
+    check(
+        keys.post and keys.post.text:GetText() == "Post" and keys.post.main and keys.post.glyph,
+        D .. "Post keeps its word with the gavel and is the main button"
+    )
+    check(A.frame:GetWidth() == 318, D .. "the panel is narrow on Sell")
+    ns.Logic.setQueue(d, e.itemID, queueWas)
     fire("AUCTION_HOUSE_CLOSED")
     s.open, s.view, s.sections.auction = openWas, viewWas, secWas
     ns.setBagsShown(bagsWas)

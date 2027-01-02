@@ -73,7 +73,29 @@ local function logButtonTip(r, self)
     GameTooltip:Show()
 end
 
+local function logIcon(bags, r, spec, x)
+    bags.extras[r] = bags.extras[r] or {}
+    local b = bags.extras[r].logIcon
+    if not b then
+        b = ns.Icons.button(r, spec.icon)
+        b:SetScript("OnClick", function()
+            local it = r.rec and r.rec.button
+            if it and it.enabled then
+                it.onClick(r.rec)
+            end
+        end)
+        bags.extras[r].logIcon = b
+    end
+    ns.Icons.dim(b, not spec.enabled, spec.tip)
+    b:ClearAllPoints()
+    b:SetPoint("LEFT", r, "LEFT", x + 4, 0)
+    b:Show()
+end
+
 local function logButton(bags, r, spec, w, x)
+    if spec.icon then
+        return logIcon(bags, r, spec, x)
+    end
     local b = Win.extraButton(bags, r, "logBtn", w - 8, function(it)
         if it.button and it.button.enabled then
             it.button.onClick(it)
