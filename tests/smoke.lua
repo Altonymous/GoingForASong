@@ -6191,21 +6191,31 @@ do
         end
     end
     local bp = A.button and (rawget(A.button, "anchors") or {})[1]
+    local sp = (rawget(B.search, "anchors") or {})[1]
     check(
         A.button
             and A.button:IsShown()
+            and A.button:GetParent() == B.search:GetParent()
             and bp
-            and bp.point == "TOPLEFT"
-            and bp.relPoint == "TOPRIGHT"
+            and bp.point == "RIGHT"
+            and bp.rel == B.closeButton
+            and bp.relPoint == "LEFT"
+            and sp
+            and sp.point == "RIGHT"
+            and sp.rel == A.button
             and B.gutter == nil,
-        "the Activity button is a tab outside Inventory's right edge, and the list runs to the edge"
+        "screen: The window and the panel | the Activity button sits in Inventory's title bar beside Close, with the search box to its left"
+    )
+    check(
+        not A.button.active:IsShown(),
+        "screen: The window and the panel | the Activity button is not lit while the panel is closed"
     )
     A.toggle()
     local s = A.state()
     local bp2 = (rawget(A.button, "anchors") or {})[1]
     check(
-        s.open and s.docked and (s.side or "right") == "right" and A.button:IsShown() and bp2 and bp2.rel == A.frame,
-        "docked on the right, the tab rides on the open panel's outer edge"
+        s.open and A.button:IsShown() and A.button.active:IsShown() and bp2 and bp2.rel == B.closeButton,
+        "screen: The window and the panel | opening the panel lights the Activity button, which stays in the title bar"
     )
     local anchor = A.frame.anchors and A.frame.anchors[1]
     check(

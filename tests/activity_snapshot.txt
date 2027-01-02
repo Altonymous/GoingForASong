@@ -5777,11 +5777,7 @@ GoingForASongActivity | 9 | region |  | nilxnil | stack | nil | LEFT,6,0,nil,nil
 GoingForASongActivity | 9 | region |  | nilxnil | weeks | nil | LEFT,6,0,nil,nil | 
 GoingForASongActivity | 9 | region |  | nilxnil | weeks | nil | LEFT,6,0,nil,nil | 
 GoingForASongActivity | 9 | region |  | nilxnil | weeks | nil | LEFT,6,0,nil,nil | 
-GoingForASongActivityButton | 0 | Button |  | 36x36 | nil | nil | TOPLEFT,Frame:nil,TOPRIGHT,1,-48 | OnClick,OnEnter,OnLeave
-GoingForASongActivityButton | 1 | region |  | 1xnil | nil | nil | TOPLEFT,Button:nil,TOPLEFT,0,0;BOTTOMLEFT,Button:nil,BOTTOMLEFT,0,0 | 
-GoingForASongActivityButton | 1 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:nil,TOPRIGHT,0,0;BOTTOMRIGHT,Button:nil,BOTTOMRIGHT,0,0 | 
-GoingForASongActivityButton | 1 | region |  | 24x24 | nil | Interface\AddOns\GoingForASong\Media\icon.png | CENTER,nil,nil,nil,nil | 
-GoingForASongActivityButton | 1 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:nil,BOTTOMRIGHT,0,0 | 
-GoingForASongActivityButton | 1 | region |  | nilx1 | nil | nil | TOPLEFT,Button:nil,TOPLEFT,0,0;TOPRIGHT,Button:nil,TOPRIGHT,0,0 | 
-GoingForASongActivityButton | 1 | region |  | nilxnil | nil | nil |  | 
+GoingForASongActivityButton | 0 | Button |  | 30x30 | nil | nil | RIGHT,Button:nil,LEFT,-10,0 | OnClick,OnEnter,OnLeave
+GoingForASongActivityButton | 1 | region |  | nilxnil | nil | Interface\AddOns\GoingForASong\Media\icon.png | TOPLEFT,1,-1,nil,nil;BOTTOMRIGHT,-1,1,nil,nil | 
+GoingForASongActivityButton | 1 | region |  | nilxnil | nil | Interface\Buttons\CheckButtonHilight |  | 
 GoingForASongActivityButton | 1 | region |  | nilxnil | nil | nil |  | 

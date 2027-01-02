@@ -75,7 +75,6 @@ local function separate()
         s.pos = { left = r.left, top = r.top }
     end
     moveTo(f, s.pos or { left = 40, top = 600 })
-    Activity.placeButton()
 end
 
 local function snapTarget()
@@ -127,7 +126,6 @@ local function finish()
     end
     Activity.moving = nil
     Activity.apply()
-    Activity.placeButton()
 end
 
 function Activity.invDragStart(button)

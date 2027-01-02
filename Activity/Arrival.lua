@@ -24,7 +24,7 @@ function Activity.sync()
     adoptWindows()
     seatAll()
     local s = Activity.state()
-    Activity.placeButton()
+    Activity.button:Show()
     local open = s.open and not visitHidden()
     Activity.button.active:SetShown(open and true or false)
     if open then

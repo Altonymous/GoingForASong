@@ -2,55 +2,33 @@ local _, ns = ...
 local Skin = ns.Skin
 local Activity = ns.activity
 local Shared = ns.ActivityShared
-local TOP_H, BTN, GAME, gameFrame, visitHidden, inv, rect =
-    Shared.TOP_H, Shared.BTN, Shared.GAME, Shared.gameFrame, Shared.visitHidden, Shared.inv, Shared.rect
+local GAME, gameFrame, visitHidden, rect = Shared.GAME, Shared.gameFrame, Shared.visitHidden, Shared.rect
 
 local ICON = "Interface\\AddOns\\GoingForASong\\Media\\icon.png"
-
-function Activity.placeButton()
-    local b, host = Activity.button, inv()
-    if not (b and host) then
-        return
-    end
-    local s = Activity.state()
-    if s.open and s.docked and (s.side or "right") == "right" and Activity.frame then
-        host = Activity.frame
-    end
-    b:ClearAllPoints()
-    local right, screen = host:GetRight(), UIParent:GetRight()
-    local ratio = (host:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
-    local fits = not (right and screen) or right * ratio + (BTN + 2) * ratio <= screen + 1
-    if fits then
-        b:SetPoint("TOPLEFT", host, "TOPRIGHT", 1, -(TOP_H + 4))
-    else
-        b:SetPoint("TOPRIGHT", host, "TOPRIGHT", -4, -(TOP_H + 4))
-    end
-    b:Show()
-end
+local ICON_SIZE = 30
 
 function Activity.buildButton()
-    local host = inv()
-    if Activity.button or not host then
+    local bags = ns.bags
+    local top, close = bags and bags.search and bags.search:GetParent(), bags and bags.closeButton
+    if Activity.button or not (top and close) then
         return
     end
-    local b = CreateFrame("Button", "GoingForASongActivityButton", host)
-    b:SetSize(BTN, BTN)
-    b:SetFrameLevel((host:GetFrameLevel() or 1) + 10)
-    b.bg = Skin.tex(b, "BACKGROUND", "header")
-    b.bg:SetAllPoints()
-    b.active = Skin.tex(b, "BORDER", "tabOn")
+    local b = CreateFrame("Button", "GoingForASongActivityButton", top)
+    b:SetSize(ICON_SIZE, ICON_SIZE)
+    b:SetPoint("RIGHT", close, "LEFT", -10, 0)
+    Skin.framedIcon(b)
+    b.active = b:CreateTexture(nil, "OVERLAY")
+    b.active:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+    b.active:SetBlendMode("ADD")
     b.active:SetAllPoints()
     b.active:Hide()
-    Skin.border(b)
-    b.icon = b:CreateTexture(nil, "OVERLAY")
-    b.icon:SetSize(24, 24)
-    b.icon:SetPoint("CENTER")
     b.icon:SetTexture(ICON)
+    b.icon:SetTexCoord(0, 1, 0, 1)
     b:SetScript("OnClick", function()
         Activity.toggle()
     end)
     b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
         GameTooltip:AddLine("Activity", 1, 1, 1)
         GameTooltip:AddLine("Your bank, vendor, auctions and mail, where you are or as last seen.", 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
@@ -58,7 +36,8 @@ function Activity.buildButton()
     b:SetScript("OnLeave", function()
         GameTooltip:Hide()
     end)
-    b:Hide()
+    bags.search:ClearAllPoints()
+    bags.search:SetPoint("RIGHT", b, "LEFT", -14, 0)
     Activity.button = b
 end
 
