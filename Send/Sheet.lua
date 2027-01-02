@@ -209,6 +209,7 @@ local function buildList(pane, top)
     list.widths = { count = 64, vendor = 220, unqueue = 68 }
     list.source = Send.rows
     Send.list, Send.holder = list, holder
+    pane.need = list.need
 end
 
 function Send.build(pane)

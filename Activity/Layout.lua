@@ -26,9 +26,10 @@ end
 Activity.sizeKey = sizeKey
 
 local function sizeOf(s)
-    local key, minW = sizeKey(s)
+    local key, startW = sizeKey(s)
     local saved = s.sizes and s.sizes[key] or {}
-    return math.max(minW, saved.w or minW), saved.h or (s.size and s.size.h) or H
+    local minW, minH = Activity.minSize()
+    return math.max(minW, saved.w or startW), math.max(minH, saved.h or (s.size and s.size.h) or H)
 end
 Activity.sizeOf = sizeOf
 
@@ -42,6 +43,7 @@ function Activity.apply()
         s.size = { h = 560 }
     end
     local w, h = sizeOf(s)
+    Activity.fitBounds(f)
     f:SetSize(w, h)
     if s.docked and not s.side then
         local r = rect(host)

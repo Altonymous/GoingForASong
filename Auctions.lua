@@ -290,6 +290,7 @@ function Auctions.build(pane)
     }
     list.source = Auctions.rows
     list.widths = { count = 40, vendor = 100, ah = 110, profit = 90, unqueue = 40 }
+    pane.need = list.need
     Auctions.list = list
     local foot = Skin.fs(pane, 12, "dim", "LEFT")
     foot:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 10, 8)

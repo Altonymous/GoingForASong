@@ -156,7 +156,7 @@ function Frame.GetRegions(self)
     return unpack(out)
 end
 function Frame.GetParent(self)
-    return self.parent
+    return rawget(self, "parent") or rawget(self, "owner")
 end
 function Frame.SetEnabled(self, e)
     self.enabled = e
@@ -194,6 +194,18 @@ function Frame.SetPoint(self, point, rel, relPoint, x, y)
     local list = rawget(self, "anchors") or {}
     list[#list + 1] = { point = point, rel = rel, relPoint = relPoint, x = x, y = y }
     self.anchors = list
+end
+function Frame.SetClipsChildren(self, on)
+    self.clips = on
+end
+function Frame.SetResizeBounds(self, ...)
+    self.bounds = { ... }
+end
+function Frame.SetAllPoints(self, to)
+    self.allPoints = to or true
+end
+function Frame.SetFont(self, _, size)
+    self.fontSize = size
 end
 function Frame.SetWordWrap(self, on)
     self.wrap = on
@@ -7950,6 +7962,10 @@ do
             ),
             "the screen line says the tabs show with the panel, which is lit and which side they are on"
         )
+        check(
+            lines[2]:find("; minWidth=%d+; minHeight=%d+;"),
+            "the screen line says the place's minimum width and height"
+        )
         local openTabs = 0
         for _, l in ipairs(openInv) do
             if l:find("action=open", 1, true) then
@@ -7989,10 +8005,10 @@ do
     )
     local wide = A.frame:GetWidth()
     A.show("auction", "Sell")
-    local narrow = A.frame:GetWidth()
+    local narrow, sellMin = A.frame:GetWidth(), A.minSize()
     A.show("auction", "Auctions")
     check(
-        narrow == 300 and wide == 640 and A.frame:GetWidth() == wide,
+        narrow < wide and narrow == math.max(300, sellMin) and wide == 640 and A.frame:GetWidth() == wide,
         "screen: The window and the panel | narrow on Sell, one wide width elsewhere"
     )
     A.show("mail", "Inbox")
@@ -8062,7 +8078,10 @@ do
         keys.post and keys.post.text:GetText() == "Post" and keys.post.main and keys.post.glyph,
         D .. "Post keeps its word with the gavel and is the main button"
     )
-    check(A.frame:GetWidth() == 300, D .. "the panel is narrow on Sell")
+    check(
+        A.frame:GetWidth() == math.max(300, (A.minSize())),
+        D .. "the panel is narrow on Sell, as narrow as its top row allows"
+    )
     ns.Logic.setQueue(d, e.itemID, queueWas)
     fire("AUCTION_HOUSE_CLOSED")
     s.open, s.view, s.sections.auction = openWas, viewWas, secWas
@@ -8246,10 +8265,16 @@ do
     A.apply()
     check(f:GetWidth() == 800 and f:GetHeight() == 650, "going back to the Bank restores its size")
     drag(200, 650)
-    check(s.sizes.bank.w == 640, "640 is the narrowest the Bank goes")
+    check(
+        s.sizes.bank.w == ns.bags.frame.minW + 2,
+        "the narrowest the Bank goes is what the hosted bank window needs, inside the panel's border"
+    )
     s.view, s.sections.auction = "auction", "Sell"
     drag(200, 600)
-    check(s.sizes["auction:Sell"].w == 300, "Sell keeps its own width, 300 at the narrowest")
+    check(
+        s.sizes["auction:Sell"].w == math.max(300, (A.minSize())),
+        "Sell keeps its own width, no narrower than its top row needs"
+    )
     s.view, s.docked, s.side = "bank", true, "right"
     drag(900, 500)
     check(
@@ -8361,6 +8386,138 @@ do
         "a gain is a green plus and green amount, a cost a red minus and red amount"
     )
     s.view, s.open, s.sections.auction = keep[1], keep[2], keep[3]
+    A.sync()
+end
+do
+    local Layout = dofile("tests/layout.lua")
+    local A = ns.activity
+    local s = A.state()
+    local keep = { s.open, s.view, s.docked, s.sizes, s.sections.auction, s.sections.mail, s.sections.vendor }
+    local function nameOf(r)
+        local bits = {}
+        local p = r
+        for _ = 1, 4 do
+            if not p or p == A.frame then
+                break
+            end
+            local text = rawget(p, "text")
+            bits[#bits + 1] = (rawget(p, "objType") or rawget(p, "kind") or "Frame")
+                .. (type(text) == "string" and ("'" .. text:sub(1, 24) .. "'") or "")
+            p = Frame.GetParent(p)
+        end
+        return table.concat(bits, " in ")
+    end
+    local getW, getH, getSW = Frame.GetWidth, Frame.GetHeight, Frame.GetStringWidth
+    local function measured(L)
+        Frame.GetWidth = function(self)
+            local rc = not rawget(self, "w") and L.rect(self)
+            return rawget(self, "w") or (rc and rc.right - rc.left) or 100
+        end
+        Frame.GetHeight = function(self)
+            local rc = not rawget(self, "h") and L.rect(self)
+            return rawget(self, "h") or (rc and rc.bottom - rc.top) or 400
+        end
+    end
+    local function paintAt(w, h)
+        for _ = 1, 2 do
+            measured(Layout.new(A.frame, { left = 0, top = 0, right = w, bottom = h }))
+            A.paintTabs()
+            for _, t in ipairs(ns.bags.targets or {}) do
+                ns.bags.drawInto(t)
+            end
+            for _, r in ipairs(Layout.shownUnder(frames, A.frame)) do
+                local sized = r.scripts and rawget(r, "scripts").OnSizeChanged
+                if sized then
+                    sized(r, r:GetWidth(), r:GetHeight())
+                end
+            end
+        end
+        Frame.GetWidth, Frame.GetHeight = getW, getH
+        return Layout.new(A.frame, { left = 0, top = 0, right = w, bottom = h })
+    end
+    local function topItems()
+        local list = {}
+        for _, b in ipairs(A.secTabs) do
+            list[#list + 1] = b
+        end
+        for _, b in ipairs({
+            A.closeButton,
+            A.settingsButton,
+            A.historyButton,
+            A.gameButton,
+            A.scanButton,
+            A.awaySlot.tag,
+            A.banner.tag,
+            A.banner.text,
+            A.banner.when,
+            A.banner.close,
+        }) do
+            list[#list + 1] = b
+        end
+        return list
+    end
+    local function checkPlace(view, tab)
+        local where = view .. (tab and (" " .. tab) or "")
+        s.open, s.view, s.docked, s.sizes = true, view, false, {}
+        if tab then
+            s.sections[view] = tab
+        end
+        s.sizes[(A.sizeKey(s))] = { w = 1, h = 1 }
+        A.sync()
+        local w, h = A.frame:GetWidth(), A.frame:GetHeight()
+        local minW, minH = A.minSize()
+        check(w == minW and h == minH, "layout: " .. where .. " | a saved size below the minimum is raised to it")
+        local L = paintAt(w, h)
+        local shown, outside = {}, {}
+        for _, r in ipairs(Layout.shownUnder(frames, A.frame)) do
+            shown[r] = true
+            local rc = L.rect(r)
+            if rc and (rc.left < -0.5 or rc.right > w + 0.5 or rc.top < -0.5 or rc.bottom > h + 0.5) then
+                outside[#outside + 1] = nameOf(r)
+            end
+        end
+        check(
+            #outside == 0,
+            "layout: " .. where .. " | at its minimum size nothing reaches past the panel: " .. (outside[1] or "")
+        )
+        local top, hits = topItems(), {}
+        for i = 1, #top do
+            for j = i + 1, #top do
+                local ra = shown[top[i]] and L.rect(top[i])
+                local rb = shown[top[j]] and L.rect(top[j])
+                if ra and rb and Layout.overlap(ra, rb) then
+                    hits[#hits + 1] = nameOf(top[i]) .. " / " .. nameOf(top[j])
+                end
+            end
+        end
+        check(#hits == 0, "layout: " .. where .. " | nothing in the top row or banner overlaps: " .. (hits[1] or ""))
+    end
+    Frame.GetStringWidth = Layout.textWidth
+    for _, v in ipairs(A.VIEWS) do
+        for _, t in ipairs(v.sections or { false }) do
+            checkPlace(v.key, t or nil)
+        end
+    end
+    Frame.GetStringWidth = getSW
+    check(rawget(A.frame, "clips") == true, "layout: the Activity panel clips what it holds to its own edges")
+    local bounds = rawget(A.frame, "bounds")
+    local minW, minH = A.minSize()
+    check(
+        bounds and bounds[1] == minW and bounds[2] == minH,
+        "layout: the resize grip stops at the place's minimum size"
+    )
+    local dd
+    for _, f in ipairs(frames) do
+        if rawget(f, "menu") and rawget(f, "choices") then
+            dd = f
+        end
+    end
+    check(
+        dd and rawget(dd.menu, "parent") == UIParent,
+        "layout: dropdown menus open outside the panel so its clipping never cuts them"
+    )
+    s.open, s.view, s.docked, s.sizes = keep[1], keep[2], keep[3], keep[4]
+    s.sections.auction, s.sections.mail, s.sections.vendor = keep[5], keep[6], keep[7]
     A.sync()
 end
 if os.getenv("GFAS_LIST_SCREENS") then

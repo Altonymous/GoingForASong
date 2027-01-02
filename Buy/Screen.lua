@@ -28,7 +28,7 @@ local function buildBox(top)
     local l = Skin.fs(top, 12, "text", "LEFT")
     l:SetPoint("LEFT", c, "RIGHT", 2, 0)
     l:SetText("Exact Name")
-    Buy.exactTick = c
+    Buy.exactTick, Buy.exactLabel = c, l
 end
 
 local function saveMenu(top)
@@ -180,6 +180,10 @@ function Buy.build(pane)
     local filters = Buy.buildFilters(pane, top)
     buildBody(pane, filters)
     Buy.buildStart(pane, top)
+    pane.need = function()
+        local _, _, _, inset = top:GetPoint(1)
+        return math.max(Buy.list.need(), ns.ActivityShared.span(Buy.exactLabel, top) + 2 * inset)
+    end
     Buy.showStart()
     Buy.paintPanel()
 end

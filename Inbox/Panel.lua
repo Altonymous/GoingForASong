@@ -47,6 +47,7 @@ local function buildList(pane, box)
         return Inbox.rows(Inbox.filter:GetText() or "")
     end
     Inbox.list, Inbox.holder = list, holder
+    pane.need = list.need
 end
 
 local function showLink()
@@ -60,11 +61,11 @@ end
 local function buildEmpty(pane)
     local e = CreateFrame("Frame", nil, pane)
     e:SetAllPoints(pane)
-    e.head = fs(e, 16, "accent", e, -10)
+    e.head = fs(e, 16, "accent", e, -10, "shorten")
     e.head.headline = true
     e.head:SetText("Inbox is empty")
-    e.took = fs(e, 12, "text", e.head, -6)
-    e.line = fs(e, 12, "dim", e.took, -6)
+    e.took = fs(e, 12, "text", e.head, -6, "wrap")
+    e.line = fs(e, 12, "dim", e.took, -6, "wrap")
     e.author = fs(e, 12, "dim", e.line, -16)
     e.author:SetText(AUTHOR)
     e.copyLink = Icons.button(e, "copyLink")

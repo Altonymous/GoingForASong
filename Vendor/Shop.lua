@@ -163,6 +163,7 @@ local function buildSale(pane)
     list.widths = { profit = 110, unqueue = 40 }
     list.source = Shop.rows
     Shop.list, Shop.holder = list, holder
+    pane.need = list.need
 end
 
 function Shop.build(pane)

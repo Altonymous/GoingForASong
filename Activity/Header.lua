@@ -126,6 +126,9 @@ local function buildIcons(top)
     for _, b in ipairs({ close, game, gear, clock, scan }) do
         b.tipSide = "below"
     end
+    for _, b in ipairs({ close, gear, clock }) do
+        b:Show()
+    end
 end
 
 local function buildAwaySlot(top)

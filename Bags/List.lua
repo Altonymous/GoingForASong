@@ -52,6 +52,17 @@ local function headTip(t, c, fs, text)
     hit:SetAllPoints(fs)
 end
 
+function Api.columnsNeed(bags, t)
+    local outer = bags.drawTarget
+    bags.drawTarget = t
+    local w = ITEM_H + S.COL_MIN
+    for _, col in ipairs(bags.COLS) do
+        w = w + Win.colShown(bags, col)
+    end
+    bags.drawTarget = outer
+    return w
+end
+
 function Api.drawInto(bags, t)
     local outer = bags.drawTarget
     bags.drawTarget = t

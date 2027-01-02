@@ -28,6 +28,10 @@ local function seat(h)
     h.seated = true
     local pane = paneFor(h.key)
     if h.win then
+        pane.need = function()
+            local f = h.win.frame
+            return f.minW, f.minH - (h.win.merged and h.win.titleTop:GetHeight() or 0)
+        end
         h.win.hostIn(pane)
         return Activity.mergeTitle(h.win, pane)
     end

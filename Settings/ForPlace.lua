@@ -8,7 +8,7 @@ local DIM = "|cff8898a8"
 function ns.settingsClearRow(parent, row, y)
     local wipe = ns.historyWipe[row.clear]
     local b = Icons.button(parent, "clearHistory")
-    b:SetPoint("TOPLEFT", 6, y - 1)
+    b:SetPoint("TOPLEFT", parent, "TOPLEFT", 6, y - 1)
     local l = Skin.fs(parent, 12, "text", "LEFT")
     l:SetPoint("LEFT", b, "RIGHT", 6, 0)
     l:SetText(row.label)
@@ -55,6 +55,7 @@ local function layout(view)
         y = y - L.HEAD
         sec.body:ClearAllPoints()
         sec.body:SetPoint("TOPLEFT", view.frame, "TOPLEFT", L.PAD, y)
+        sec.body:SetPoint("RIGHT", view.frame, "RIGHT", -L.PAD, 0)
         sec.body:SetShown(open)
         if sec.summary then
             sec.summary:SetShown(not open)
@@ -99,7 +100,8 @@ end
 function ns.settingsInto(parent, place)
     local holder = CreateFrame("Frame", nil, parent)
     holder:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-    holder:SetSize(L.W, 10)
+    holder:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+    holder:SetHeight(10)
     local view = { frame = holder, sections = {} }
     for _, sec in ipairs(ns.SETTINGS) do
         if sec.place == place then
@@ -120,6 +122,16 @@ function ns.settingsInto(parent, place)
         end
     end
     holder:SetScript("OnShow", view.paint)
+    parent.need = function()
+        local w = 0
+        for _, sec in ipairs(view.sections) do
+            for _, it in ipairs(sec.widgets) do
+                local inset = it.box and select(4, it.box:GetPoint(1)) or 0
+                w = math.max(w, L.rowNeed(it.w) + inset)
+            end
+        end
+        return 2 * L.PAD + w, holder:GetHeight()
+    end
     ns.placeSettings = ns.placeSettings or {}
     ns.placeSettings[#ns.placeSettings + 1] = view
     return view

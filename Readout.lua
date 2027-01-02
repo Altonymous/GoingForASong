@@ -369,6 +369,7 @@ function Readout.screenLine()
     local j, progress, stop = job()
     local tab = s.sections[s.view] or TAB[s.view] or ""
     local tabsShown, lit, side, tucked = tabsFields(A.tabs)
+    local minW, minH = A.minSize()
     return Readout.line("screen", {
         { "place", shown and (PLACE[s.view] or "None") or "None" },
         { "tab", tab },
@@ -376,6 +377,8 @@ function Readout.screenLine()
         { "panelShown", yes(shown) },
         { "width", f and math.floor((f:GetWidth() or 0) + 0.5) or 0 },
         { "height", f and math.floor((f:GetHeight() or 0) + 0.5) or 0 },
+        { "minWidth", minW },
+        { "minHeight", minH },
         { "placeTabsShown", tabsShown },
         { "placeTabLit", lit },
         { "placeTabsSide", side },

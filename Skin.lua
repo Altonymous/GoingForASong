@@ -323,6 +323,7 @@ function Skin.window(f, minW, minH, maxW, maxH)
     f:SetMovable(true)
     f:SetResizable(true)
     f:SetClampedToScreen(true)
+    f.minW, f.minH = minW, minH
     if f.SetResizeBounds then
         f:SetResizeBounds(minW, minH, maxW, maxH)
     elseif f.SetMinResize then

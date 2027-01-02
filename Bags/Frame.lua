@@ -5,6 +5,7 @@ local Skin = ns.Skin
 local MIN_W, MIN_H, MAX_W, MAX_H = 640, 360, 1800, 1200
 local TOP_H, FOOT_H = ns.BagShared.TOP_H, ns.BagShared.FOOT_H
 local EMPTY_HEAD, EMPTY_LINE = "Nothing to show", "Nothing in this view matches. Pick All Items or clear the search."
+local EMPTY_W = 360
 
 local function dragStart(bags, f, button)
     if Win.state(bags).locked or bags.hosted then
@@ -71,7 +72,10 @@ local function itemList(bags, main, head)
     bags.empty = Skin.emptyState(list, EMPTY_HEAD, EMPTY_LINE)
     bags.empty:ClearAllPoints()
     bags.empty:SetPoint("CENTER")
-    bags.empty:SetWidth(360)
+    bags.empty:SetWidth(EMPTY_W)
+    list:SetScript("OnSizeChanged", function(_, w)
+        bags.empty:SetWidth(math.min(EMPTY_W, math.max(1, (w or EMPTY_W) - 24)))
+    end)
     bags.empty.head:SetJustifyH("CENTER")
     bags.empty.line:SetJustifyH("CENTER")
 end

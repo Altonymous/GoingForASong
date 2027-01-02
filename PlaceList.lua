@@ -44,6 +44,9 @@ function PlaceList.new(pane, area, cols, right, left)
         end
     end)
     ns.bags.addTarget(t)
+    function t.need()
+        return t.left + ns.bags.columnsNeed(t) + (t.right or 0)
+    end
     return t
 end
 
@@ -57,9 +60,13 @@ function PlaceList.setRight(t, right)
     t.frame:SetPoint("BOTTOMRIGHT", t.frame:GetParent(), "BOTTOMRIGHT", -(right or 0), 0)
 end
 
-function PlaceList.text(parent, size, role, anchor, y)
+function PlaceList.text(parent, size, role, anchor, y, fit)
     local t = Skin.fs(parent, size, role, "LEFT")
     t:SetPoint("TOPLEFT", anchor, anchor == parent and "TOPLEFT" or "BOTTOMLEFT", anchor == parent and 10 or 0, y)
+    if fit then
+        t:SetPoint("RIGHT", parent, "RIGHT", -10, 0)
+        t:SetWordWrap(fit == "wrap")
+    end
     return t
 end
 
@@ -69,13 +76,13 @@ function PlaceList.top(pane, height, sums)
     top:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, 0)
     top:SetPoint("RIGHT", pane, "RIGHT")
     top:SetHeight(height)
-    top.head = fs(top, 16, "accent", top, -10)
+    top.head = fs(top, 16, "accent", top, -10, "shorten")
     top.head.headline = true
-    top.line = fs(top, 12, "text", top.head, -6)
+    top.line = fs(top, 12, "text", top.head, -6, "wrap")
     top.sums = {}
     local prev = top.line
     for i = 1, sums do
-        top.sums[i] = fs(top, 12, "dim", prev, i == 1 and -8 or -3)
+        top.sums[i] = fs(top, 12, "dim", prev, i == 1 and -8 or -3, "shorten")
         prev = top.sums[i]
     end
     return top

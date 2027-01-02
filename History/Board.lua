@@ -109,6 +109,8 @@ local function buildTop(h, pane)
     for i = 1, h.cfg.sums do
         top.sums[i] = Skin.fs(top, 12, i == 1 and "text" or "dim", "LEFT")
         top.sums[i]:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, i == 1 and -12 or -4)
+        top.sums[i]:SetPoint("RIGHT", top, "RIGHT", -10, 0)
+        top.sums[i]:SetWordWrap(false)
         prev = top.sums[i]
     end
     h.top = top
@@ -131,6 +133,9 @@ local function build(h, pane)
     list.labels, list.widths = h.cfg.labels, h.cfg.widths
     list.source = h.rows
     h.list, h.holder = list, holder
+    pane.need = function()
+        return math.max(ns.ActivityShared.span(h.periodPick, h.top) + 10, list.need())
+    end
     h.paint()
 end
 

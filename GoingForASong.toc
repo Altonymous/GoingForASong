@@ -67,6 +67,7 @@ Activity/Layout.lua
 Activity/Hosts.lua
 Activity/Tabs.lua
 Activity/Header.lua
+Activity/Fit.lua
 Activity/Build.lua
 Activity/Button.lua
 Activity/Arrival.lua
