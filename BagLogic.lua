@@ -1077,6 +1077,52 @@ local HOW = {
 BagLogic.EVENT_HOW = HOW
 local PLACE_WORDS = { vendor = "vendor", auction = "auction house", mail = "mailbox mail" }
 
+local function vendorEvent(source, key, at, eventType, r, money, part)
+    return {
+        source = source,
+        sourceKey = key,
+        part = part,
+        observedAt = at,
+        eventType = eventType,
+        place = "vendor",
+        itemId = r.itemID,
+        itemLink = r.link,
+        itemName = r.name,
+        quantity = r.count or 1,
+        money = money,
+    }
+end
+
+local function mailItemEvent(m, j, a, eventType, place, money, counterparty)
+    return {
+        source = "receivedMail",
+        sourceKey = m.receivedMailId,
+        part = j,
+        observedAt = a.takenAt,
+        eventType = eventType,
+        place = place,
+        itemId = a.itemId,
+        itemLink = a.itemLink,
+        quantity = a.quantity or 1,
+        money = money,
+        counterparty = counterparty,
+    }
+end
+
+local function mailMoneyEvent(m, eventType, place, counterparty)
+    return {
+        source = "receivedMail",
+        sourceKey = m.receivedMailId,
+        part = "money",
+        observedAt = m.moneyTakenAt,
+        eventType = eventType,
+        place = place,
+        quantity = 0,
+        money = m.moneyCopper,
+        counterparty = counterparty,
+    }
+end
+
 function BagLogic.historyEvents(src)
     local out = {}
     local function add(e)
@@ -1087,47 +1133,14 @@ function BagLogic.historyEvents(src)
     end
     for i, r in ipairs(src.sold or {}) do
         local key = tostring(r.t) .. ":" .. tostring(r.itemID) .. ":" .. i
-        add({
-            source = "vendorSale",
-            sourceKey = key,
-            observedAt = r.t,
-            eventType = "vendorSold",
-            place = "vendor",
-            itemId = r.itemID,
-            itemLink = r.link,
-            itemName = r.name,
-            quantity = r.count or 1,
-            money = r.total or 0,
-        })
+        add(vendorEvent("vendorSale", key, r.t, "vendorSold", r, r.total or 0))
         if r.back then
-            add({
-                source = "vendorSale",
-                sourceKey = key,
-                part = 2,
-                observedAt = r.back,
-                eventType = "vendorBoughtBack",
-                place = "vendor",
-                itemId = r.itemID,
-                itemLink = r.link,
-                itemName = r.name,
-                quantity = r.count or 1,
-                money = -(r.total or 0),
-            })
+            add(vendorEvent("vendorSale", key, r.back, "vendorBoughtBack", r, -(r.total or 0), 2))
         end
     end
     for i, r in ipairs(src.bought or {}) do
-        add({
-            source = "vendorPurchase",
-            sourceKey = tostring(r.t) .. ":" .. tostring(r.itemID) .. ":" .. i,
-            observedAt = r.t,
-            eventType = "vendorBought",
-            place = "vendor",
-            itemId = r.itemID,
-            itemLink = r.link,
-            itemName = r.name,
-            quantity = r.count or 1,
-            money = -(r.total or 0),
-        })
+        local key = tostring(r.t) .. ":" .. tostring(r.itemID) .. ":" .. i
+        add(vendorEvent("vendorPurchase", key, r.t, "vendorBought", r, -(r.total or 0)))
     end
     for _, p in ipairs(src.posts or {}) do
         add({
@@ -1236,33 +1249,13 @@ function BagLogic.historyEvents(src)
             end
             for j, a in ipairs(m.attachments or {}) do
                 if a.takenAt then
-                    add({
-                        source = "receivedMail",
-                        sourceKey = m.receivedMailId,
-                        part = j,
-                        observedAt = a.takenAt,
-                        eventType = "auctionWon",
-                        place = "auction",
-                        itemId = a.itemId,
-                        itemLink = a.itemLink,
-                        quantity = a.quantity or 1,
-                        money = j == 1 and paid > 0 and -paid or 0,
-                        counterparty = m.auction.invoice and m.auction.invoice.otherPlayerName or nil,
-                    })
+                    local seller = m.auction.invoice and m.auction.invoice.otherPlayerName or nil
+                    add(mailItemEvent(m, j, a, "auctionWon", "auction", j == 1 and paid > 0 and -paid or 0, seller))
                 end
             end
         elseif m.auction and m.auction.kind == "outbid" then
             if m.moneyTakenAt and (m.moneyCopper or 0) > 0 then
-                add({
-                    source = "receivedMail",
-                    sourceKey = m.receivedMailId,
-                    part = "money",
-                    observedAt = m.moneyTakenAt,
-                    eventType = "auctionOutbid",
-                    place = "auction",
-                    quantity = 0,
-                    money = m.moneyCopper,
-                })
+                add(mailMoneyEvent(m, "auctionOutbid", "auction"))
             end
         end
         if not m.auction then
@@ -1287,33 +1280,11 @@ function BagLogic.historyEvents(src)
             end
             for j, a in ipairs(m.attachments or {}) do
                 if a.takenAt then
-                    add({
-                        source = "receivedMail",
-                        sourceKey = m.receivedMailId,
-                        part = j,
-                        observedAt = a.takenAt,
-                        eventType = "mailTaken",
-                        place = "mail",
-                        itemId = a.itemId,
-                        itemLink = a.itemLink,
-                        quantity = a.quantity or 1,
-                        money = 0,
-                        counterparty = m.senderName,
-                    })
+                    add(mailItemEvent(m, j, a, "mailTaken", "mail", 0, m.senderName))
                 end
             end
             if m.moneyTakenAt and (m.moneyCopper or 0) > 0 then
-                add({
-                    source = "receivedMail",
-                    sourceKey = m.receivedMailId,
-                    part = "money",
-                    observedAt = m.moneyTakenAt,
-                    eventType = "mailTaken",
-                    place = "mail",
-                    quantity = 0,
-                    money = m.moneyCopper,
-                    counterparty = m.senderName,
-                })
+                add(mailMoneyEvent(m, "mailTaken", "mail", m.senderName))
             end
         end
     end
