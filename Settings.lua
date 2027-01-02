@@ -314,18 +314,18 @@ local function panel()
         end
         for i, sec in ipairs(SECTIONS) do
             local open = p.open == i
-            if sec.place then goto continue end
-            sec.head:ClearAllPoints()
-            sec.head:SetPoint("TOPLEFT", p, "TOPLEFT", PAD, y)
-            sec.head:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
-            sec.head.text:SetText((open and "v  " or ">  ") .. sec.title)
-            y = y - HEAD
-            sec.body:ClearAllPoints()
-            sec.body:SetPoint("TOPLEFT", p, "TOPLEFT", PAD, y)
-            sec.body:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
-            sec.body:SetShown(open)
-            if open then y = y - sec.body:GetHeight() - 4 end
-            ::continue::
+            if not sec.place then
+                sec.head:ClearAllPoints()
+                sec.head:SetPoint("TOPLEFT", p, "TOPLEFT", PAD, y)
+                sec.head:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
+                sec.head.text:SetText((open and "v  " or ">  ") .. sec.title)
+                y = y - HEAD
+                sec.body:ClearAllPoints()
+                sec.body:SetPoint("TOPLEFT", p, "TOPLEFT", PAD, y)
+                sec.body:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)
+                sec.body:SetShown(open)
+                if open then y = y - sec.body:GetHeight() - 4 end
+            end
         end
     end
     function p.paint()
