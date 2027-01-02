@@ -3,6 +3,7 @@
 ## Notes: Side panel at vendors, mailboxes and the auction house: sell, mail or post items, with advice on which is better and a history of each.
 ## Author: Altonymous
 ## Version: 2.0
+## X-Curse-Project-ID: 1854239
 ## IconTexture: Interface\AddOns\GoingForASong\Media\icon.png
 ## Category: Auctions
 ## Category-deDE: Auktionen
