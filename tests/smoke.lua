@@ -85,6 +85,8 @@ inCombat = false
 function GetInventoryItemTexture() return 133 end
 function InCombatLockdown() return inCombat end
 UIParent = Frame.new()
+-- wide enough that Inventory and the Activity panel open side by side at full size
+UIParent.w, UIParent.h = 2560, 1440
 MerchantFrame = Frame.new(); MerchantFrame.h = 447
 local tipLines = {}
 GameTooltip = setmetatable({}, { __index = function() return function() end end })
@@ -416,10 +418,26 @@ TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) tipHooks[kind] 
 Enum = Enum or {}
 Enum.TooltipDataType = { Item = 0 }
 Enum.TooltipDataLineType = { SellPrice = 11 }
+-- the bank window is built with Inventory, as the Activity panel hosts it, so its bag slots need these from the start
+Enum.BagIndex, Enum.BankType = { CharacterBankTab_1 = 6, Characterbanktab = -5 }, { Character = 0 }
+C_Bank = { FetchMaxNumBankTabs = function() return 4 end, FetchPurchasedBankTabData = function() return { {}, {} } end,
+    CanPurchaseBankTab = function() return false end }
 for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "SidePanel.lua", "Bags.lua", "Dock.lua", "Activity.lua", "PlaceList.lua", "Buy.lua", "Auctions.lua", "History.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua", "Crafting.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
+end
+
+-- a place's list in its Activity tab, opened there as a player would
+local function placeList(key)
+    local A = ns.activity
+    local view, sec = key:match("^([^:]+):?(.*)$")
+    local s = A.state()
+    s.view, s.open = view, true
+    if sec ~= "" then s.sections[view] = sec end
+    A.sync()
+    ns.updateBags()
+    return A.LISTS[key].t
 end
 
 local function fire(event, arg)
@@ -656,13 +674,11 @@ ns.refresh()
 ns.updateBags()
 do
     local B = ns.bags
-    check(B.state().area == "gfas:inbox", "the mailbox opens the Inbox view, even with nothing waiting")
-    B.state().area = "gfas:mail"
-    ns.updateBags()
+    local send = placeList("mail:Send")
     local g = B.mailGroups and B.mailGroups[1]
     check(g and g.name == "Kyun" and g.items[1].row.itemID == 5, "queued mail is grouped under who gets it")
     local head = false
-    for _, rec in ipairs(B.data) do if rec.kind == "parent" and rec.node.name == "To Kyun" then head = true end end
+    for _, rec in ipairs(send.data) do if rec.kind == "parent" and rec.node.name == "To Kyun" then head = true end end
     check(head, "with a To Kyun header")
     local p = ns.mailPanel
     check(p and p:IsShown() and p.to:GetText() == "Kyun", "the Send panel fills in who it goes to")
@@ -752,12 +768,12 @@ do
     check(ns.postCharacter() == nil, "on the auction character itself nothing is mailed to post")
     d.opts.mailTo = "Alt"
     d.queue[1] = "once"
-    ns.updateBags()
+    local send = placeList("mail:Send")
     local g
     for _, x in ipairs(B.mailGroups) do if x.forPost then g = x end end
     check(g and g.name == "Alt" and g.items[1].row.itemID == 1, "what is queued for Auction is grouped for the auction character")
     local head = false
-    for _, rec in ipairs(B.data) do if rec.kind == "parent" and rec.node.name == "To Alt (to post)" then head = true end end
+    for _, rec in ipairs(send.data) do if rec.kind == "parent" and rec.node.name == "To Alt (to post)" then head = true end end
     check(head, "under a To Alt (to post) header")
     -- the Send panel shows the first mail's attachments; a click takes one out for this mail only
     ns.mailSkip = 0
@@ -774,7 +790,7 @@ do
     ns.paintMailPanel()
     check(rawget(sp.slots[1], "item") == nil and d.queue[1] == "once", "clicking a slot takes it out of this mail, and it stays queued")
     local extraRow
-    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.itemID == 1 and not r.rec.stack then extraRow = r end end
+    for _, r in ipairs(send.rows) do if r:IsShown() and r.rec and r.rec.e and r.rec.e.itemID == 1 and not r.rec.stack then extraRow = r end end
     extraRow:GetScript("OnClick")(extraRow, "RightButton")
     ns.paintMailPanel()
     check(rawget(sp.slots[1], "item") and sp.slots[1].item.itemID == 1, "right-clicking a row in Mail puts it in the mail being filled")
@@ -794,20 +810,6 @@ do
     check(rawget(ns.mailPick.search, "numeric") == false, "the Mail to search takes letters")
     ns.mailPick:Hide()
     d.queue[1], d.opts.mailTo = qWas, ""
-    local before = B.state().areaBefore
-    check(B.state().area == "gfas:mail", "still on the Mail view")
-    fire("MAIL_CLOSED")
-    check(B.state().area == (before or nil) and B.state().areaBefore == nil, "closing the mailbox from Mail goes back to the view before it")
-    d.opts.mailOffer = false
-
-    fire("MAIL_SHOW")
-    check(B.state().area ~= "gfas:mail" and B.state().area ~= "gfas:inbox", "with Open the Mail view off, the mailbox leaves the view alone")
-    fire("MAIL_CLOSED")
-    d.opts.mailOffer = true
-    fire("MAIL_SHOW")
-    check(B.state().area == "gfas:inbox", "and on again it opens the Inbox")
-    B.state().area = "gfas:mail"
-    ns.updateBags()
 end
 do
     local B = ns.bags
@@ -833,13 +835,15 @@ do
     fire("MAIL_SHOW")
     ssd.fire("InboxChanged")
     ns.updateBags()
-    check(B.state().area == "gfas:inbox", "the mailbox opens on the Inbox, not the Mail view last used there")
+    check(ns.activity.state().view == "mail" and ns.activity.state().sections.mail == "Inbox",
+        "the mailbox opens Activity on the Inbox, not the Send tab last used there")
+    local inboxList = placeList("mail:Inbox")
     local heads = {}
-    for _, rec in ipairs(B.data) do if rec.kind == "parent" then heads[#heads + 1] = rec.node.name end end
+    for _, rec in ipairs(inboxList.data) do if rec.kind == "parent" then heads[#heads + 1] = rec.node.name end end
     check(table.concat(heads, ",") == "Auctions sold,From players,COD,From the game", "mail is grouped by kind")
     local kindOfName = {}
     local under
-    for _, rec in ipairs(B.data) do
+    for _, rec in ipairs(inboxList.data) do
         if rec.kind == "parent" then under = rec.node.name elseif rec.mail then kindOfName[rec.mail.senderName] = under end
     end
     check(kindOfName["Crawler Christ"] == "From players" and kindOfName["Customer Support"] == "From the game",
@@ -873,7 +877,7 @@ do
     ssd.collectRefuse, p.lastWhy = nil, nil
     took = {}
     local codRow
-    for _, rec in ipairs(B.data) do if rec.mail and rec.mail.receivedMailId == 3 then codRow = rec end end
+    for _, rec in ipairs(inboxList.data) do if rec.mail and rec.mail.receivedMailId == 3 then codRow = rec end end
     local asked
     local realShow = StaticPopup_Show
     StaticPopup_Show = function(which, text) asked = which .. ":" .. text end
@@ -883,7 +887,7 @@ do
     check(asked == nil and #took == 0 and ns.inboxOpen[3], "clicking a mail opens it, taking nothing")
     ns.updateBags()
     local letter, att
-    for _, rec in ipairs(B.data) do
+    for _, rec in ipairs(inboxList.data) do
         if rec.mail and rec.mail.receivedMailId == 3 and rec.letter then letter = rec end
         if rec.mail and rec.mail.receivedMailId == 3 and rec.attachment then att = rec end
     end
@@ -905,7 +909,7 @@ do
         "right-click offers Take, Reply, Return and Delete")
     menu:Hide()
     local auctionRow
-    for _, rec in ipairs(B.data) do if rec.mail and rec.mail.receivedMailId == 1 and not rec.letter then auctionRow = rec end end
+    for _, rec in ipairs(inboxList.data) do if rec.mail and rec.mail.receivedMailId == 1 and not rec.letter then auctionRow = rec end end
     local replyOn
     local realEnabled = menu.reply.SetEnabled
     menu.reply.SetEnabled = function(self, on) replyOn = on end
@@ -919,13 +923,12 @@ do
     check(table.concat(took, ",") == "item2", "Take on one mail takes what it holds, by hand")
     menu.mail = ssd.inbox[4]
     menu.reply:GetScript("OnClick")(menu.reply)
-    check(B.state().area == "gfas:mail" and ns.mailReply == "Bob", "Reply opens the Mail view for the sender")
+    check(ns.activity.state().sections.mail == "Send" and ns.mailReply == "Bob", "Reply opens the Send tab for the sender")
     ns.updateBags()
     local mp = ns.mailPanel
     check(mp and mp.to:GetText() == "Bob" and mp.why:GetText():match("^Reply to Bob"), "with their name filled in")
     check(rawget(mp.to, "numeric") == false, "the To box takes letters, not only numbers")
     ns.mailReply = nil
-    B.state().area = "gfas:inbox"
     local d = ns.db()
     ns.applyGameMail()
     check(MailFrame:IsShown() and rawget(MailFrame, "alpha") == 0, "the game's mail window is made invisible, still open for the library")
@@ -985,7 +988,8 @@ end
 -- the auction record is Going Rate's
 do
     local now = time()
-    gr.postLog = { { itemId = 4, itemName = "Silk Robe", quantity = 1, postedAt = now - 200 } }
+    gr.postLog = { { itemId = 4, itemName = "Silk Robe", quantity = 1, postedAt = now - 200,
+        outcome = "sold", endedAt = now - 100, soldQuantity = 1, amountReceived = 5225 } }
     gr.sales = { { itemId = 4, itemName = "Silk Robe", quantity = 1, soldQuantity = 1, amountReceived = 5225, outcome = "sold", endedAt = now - 100 },
         { itemId = 4, itemName = "Silk Robe", quantity = 1, outcome = "expired", endedAt = now - 60 } }
     gr.notify()
@@ -1395,8 +1399,8 @@ do
     check(d.bags.selected == nil, "and a second click clears the filter")
     local fkey = filter.key
     filter:GetScript("OnClick")(filter)
-    local allItems = B.sideButtons[1]
-    local recentBtn = B.sideButtons[2]
+    local allItems = B.viewPick.items[1]
+    local recentBtn = B.viewPick.items[2]
     recentBtn:GetScript("OnClick")(recentBtn)
     check(d.bags.area == "gfas:recent" and d.bags.selected == nil, "switching views clears the filter by default")
     d.opts.keepFilter = true
@@ -1466,7 +1470,9 @@ do
     d.bags.area = "gfas:history"
     ns.updateBags()
     check(B.data[1] and B.data[1].kind == "parent" and B.data[1].node.name == "Today", "History groups by day, today first")
-    check(#d.sold > 0 and B.data[2] and B.data[2].kind == "log" and B.data[2].how == "Sold", "History lists what was sold")
+    local soldRow
+    for _, rec in ipairs(B.data) do if rec.how == "Sold to vendor" then soldRow = rec end end
+    check(#d.sold > 0 and soldRow, "History lists what was sold")
     local tools = B.histTools
     check(tools:IsShown() and tools.group.text:GetText() == "Group: Day", "History shows its Group button over Actions")
     tools.group:GetScript("OnClick")(tools.group, "LeftButton")
@@ -1486,8 +1492,8 @@ do
     B.query = "auction"
     ns.updateBags()
     local allAuction = #B.data > 0
-    for _, rec in ipairs(B.data) do if not rec.how:find("auction", 1, true) then allAuction = false end end
-    check(allAuction, "the History search matches how an item left, such as who it was mailed to")
+    for _, rec in ipairs(B.data) do if rec.kind == "log" and rec.event.place ~= "auction" then allAuction = false end end
+    check(allAuction, "the History search matches where an item went, such as the auction house")
     B.query = ""
     ns.updateBags()
     check(B.headButtons[#B.headButtons].label:GetText() == "Item", "and its header reads Item")
@@ -1511,23 +1517,21 @@ do
     gr.notify()
     fire("AUCTION_HOUSE_SHOW")
     ns.updateBags()
-    local keys = {}
-    for i = 1, 8 do keys[i] = rawget(B.sideButtons[i], "key") or "all" end
-    check(d.bags.area == "gfas:auction" and table.concat(keys, ",") == "all,gfas:recent,gfas:protected,gfas:autosell,gfas:scan,gfas:auction,gfas:vendor,gfas:history",
-        "the auction house opens Auction, listed above History")
+    check(d.bags.area == "gfas:protected" and ns.activity.state().view == "auction" and ns.activity.state().sections.auction == "Sell",
+        "the auction house opens Activity on Auction: Sell, leaving Inventory's view alone")
+    local sell = placeList("auction:Sell")
     local bound = false
-    for _, rec in ipairs(B.data) do if rec.kind == "item" and rec.e.bound then bound = true end end
+    for _, rec in ipairs(sell.data) do if rec.kind == "item" and rec.e.bound then bound = true end end
     check(not bound, "Auction leaves out bound items")
     local sellable = {}
-    for _, rec in ipairs(B.data) do if rec.kind == "item" and not rec.stack then sellable[#sellable + 1] = rec.e end end
+    for _, rec in ipairs(sell.data) do if rec.kind == "item" and not rec.stack then sellable[#sellable + 1] = rec.e end end
     check(#sellable >= 2, "something to queue")
-    check(B.strip:IsShown() and B.strip.sub:GetText():find("nothing queued", 1, true), "the Queued strip sits under the headers, saying how to add")
     local secs = {}
-    for _, rec in ipairs(B.data) do if rec.section then secs[#secs + 1] = rec.node.name end end
+    for _, rec in ipairs(sell.data) do if rec.section then secs[#secs + 1] = rec.node.name end end
     check(secs[#secs] == "Other Auctionable Items" or secs[#secs] == "Recommended for Auction", "unqueued items sit in their own sections, with headers")
     local function recommendedIDs()
         local ids, inRec = {}, false
-        for _, rec in ipairs(B.data) do
+        for _, rec in ipairs(sell.data) do
             if rec.section then inRec = rec.node.name == "Recommended for Auction"
             elseif inRec and rec.kind == "item" and not rec.stack then ids[rec.e.itemID] = rec.e.count end
         end
@@ -1548,7 +1552,7 @@ do
     ns.Logic.setQueue(d, sellable[1].itemID, "auction")
     ns.Logic.setQueue(d, sellable[2].itemID, "auction")
     ns.updateBags()
-    check(#B.postQueue == 2 and B.strip.sub:GetText() == "1 of 2", "two queued: posting 1 of 2")
+    check(#B.postQueue == 2 and B.postNextE == B.postQueue[1], "two queued: posting the first")
     check(searched[#searched] == B.postNextE.itemID, "the item posting next gets its price checked")
     local before = #searched
     ns.updateBags()
@@ -1682,7 +1686,7 @@ do
     GoingForASong_Post()
     fire("AUCTION_HOUSE_AUCTION_CREATED")
     check(#posted == postedBefore + 2 and B.postNextE and B.postNextE.itemID ~= wasNext, "Post posts it and moves on to the next")
-    check(B.strip.sub:GetText() == "2 of 2", "the strip counts it")
+    check(B.posted == 1, "and counts it")
     B.done = {}
     B.posted = 0
     ns.Logic.setQueue(d, wasNext, "auction")
@@ -1699,17 +1703,14 @@ do
         ns.Logic.setQueue(d, id, "auction")
         ns.updateBags()
     end
-    local first = B.data[1]
-    check(first and first.kind ~= "item" and not first.section, "the queue's rows start under the strip with their category")
+    local first = sell.data[1]
+    check(first and first.kind ~= "item", "the queue's rows start with a header")
     local lit
-    for _, r in ipairs(B.rows) do if r:IsShown() and r.next:IsShown() then lit = r end end
+    for _, r in ipairs(sell.rows) do if r:IsShown() and r.next:IsShown() then lit = r end end
     check(lit and lit.rec.e == B.postNextE, "the item posting next is lit")
     local other
-    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec.kind == "item" and r.rec.e.itemID ~= B.postNextE.itemID and r.rec.inSection == "gfas:sec:queued" then other = other or r end end
+    for _, r in ipairs(sell.rows) do if r:IsShown() and r.rec.kind == "item" and r.rec.e.itemID ~= B.postNextE.itemID and r.rec.inSection == "gfas:sec:queued" then other = other or r end end
     check(other and other.rec.pick and not other.slot:IsShown(), "an Auction row takes its clicks from its bag slot")
-    local shownActs = {}
-    for _, b in ipairs(other.acts) do if b:IsShown() then shownActs[#shownActs + 1] = b.key end end
-    check(table.concat(shownActs, ",") == "auction,vendor,mail,bank,protect", "an Auction row shows every action")
     local pickedID = other.rec.e.itemID
     local lifted
     local realPickup = C_Container.PickupContainerItem
@@ -1720,34 +1721,25 @@ do
     for _, l in pairs(gr.looks) do if l.itemID == pickedID then l.state = "failed" end end
     gr.notify()
     B.onRowClick(other, "RightButton")
-    check(B.postNextE.itemID == pickedID and B.strip.sub:GetText() == "2 of 2", "right-click on a queued row makes it post next")
+    check(B.postNextE.itemID == pickedID, "right-click on a queued row makes it post next")
     check(searched[#searched] == pickedID, "and checks its price")
     lifted = false
-    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec.kind == "item" and r.rec.e.itemID == pickedID then r.scripts.OnDragStart(r) end end
+    for _, r in ipairs(sell.rows) do if r:IsShown() and r.rec.kind == "item" and r.rec.e.itemID == pickedID then r.scripts.OnDragStart(r) end end
     C_Container.PickupContainerItem = realPickup
     check(lifted, "and dragging it still picks it up")
     B.chosenNext = nil
     ns.updateBags()
     local was = B.postNextE
     B.skipNext()
-    check(B.postNextE.itemID ~= was.itemID and B.strip.sub:GetText() == "2 of 2", "Skip moves on to the next")
+    check(B.postNextE.itemID ~= was.itemID, "Skip moves on to the next")
     local tagged
-    for _, r in ipairs(B.rows) do if r:IsShown() and r.rec.e and r.rec.e.itemID == was.itemID then tagged = r.name:GetText():find("skipped", 1, true) end end
+    for _, r in ipairs(sell.rows) do if r:IsShown() and r.rec.e and r.rec.e.itemID == was.itemID then tagged = r.name:GetText():find("skipped", 1, true) end end
     check(tagged, "a skipped item says so")
-    B.strip:GetScript("OnClick")(B.strip)
-    local queuedShown = false
-    for _, rec in ipairs(B.data) do if rec.kind == "item" and rec.e.itemID == was.itemID then queuedShown = true end end
-    check(d.bags.collapsed["gfas:sec:queued"] and not queuedShown, "clicking the strip folds the queue")
-    B.strip:GetScript("OnClick")(B.strip)
     ns.Logic.setQueue(d, sellable[1].itemID, nil)
     ns.Logic.setQueue(d, sellable[2].itemID, nil)
     fire("AUCTION_HOUSE_CLOSED")
     ns.updateBags()
-    check(not B.strip:IsShown(), "the strip goes with the auction house")
-    check(d.bags.area == "gfas:protected" and rawget(B.sideButtons[6], "key") == "gfas:auction", "closing it goes back, and Auction stays in the sidebar")
     d.bags.area = nil
-    check(rawget(B.sideButtons[2], "key") == "gfas:recent" and B.sideButtons[8].rule:IsShown(), "Recent Items, Protected and History sit under All Items, above a rule")
-    check(rawget(B.sideButtons[9], "isHeading") and B.sideButtons[9].label:GetText() == "Categories", "Categories heads the part below the rule")
     ns.toggleBags()
     d.keep[1] = heldKeep
 end
@@ -2234,14 +2226,6 @@ do
     check(unpinned == 42 and filed == nil, "and so does a drop on Reset Category")
     api.RemoveItemCategory = nil
     filed = nil
-    B.sideOffset = 0
-    B.drawSide()
-    local allBtn
-    for _, b in ipairs(B.sideButtons) do
-        if b:IsShown() and rawget(b, "isArea") and not rawget(b, "key") then allBtn = b end
-    end
-    allBtn:GetScript("OnClick")(allBtn)
-    check(filed == nil, "a view such as All Items takes no drops")
     print = p0
     GetCursorInfo, ClearCursor, api.SetItemCategory = realCursor, realClear, nil
     ns.toggleBags()
@@ -2351,28 +2335,9 @@ do
         local B = ns.bags
         if not B.frame:IsShown() then ns.toggleBags() end
         B.update()
-        local h = B.makeRoomHandle
-        check(h and h:IsShown(), "away from every spot the bags have a Make room handle on the right")
-        local function settle(panel) local step = panel:GetScript("OnUpdate"); if step then step(panel, 1) end end
-        local a = h.anchors and h.anchors[1]
-        check(a and a.rel == B.frame and a.relPoint == "TOPRIGHT" and a.x > 0, "the Make room button sits just outside the window's right edge")
-        check(h.bg and h.icon and h:GetWidth() == h:GetHeight() and h:GetWidth() >= 28, "as a square box with a background and the addon's icon")
-        check(type(h.label) ~= "table" and type(h.text) ~= "table", "with no text on it")
-        local handleTip = {}
-        local addTip = GameTooltip.AddLine
-        GameTooltip.AddLine = function(_, line) handleTip[#handleTip + 1] = line end
-        h:GetScript("OnEnter")(h)
-        GameTooltip.AddLine = addTip
-        check(handleTip[1] == "Make room" and handleTip[2] and handleTip[2]:find("cheapest", 1, true),
-            "pointing at it gives its title and one sentence")
-        check(h.glow:IsShown(), "and lights its border")
-        h:GetScript("OnLeave")(h)
-        check(not h.glow:IsShown() and not h.active:IsShown(), "closed, the button is not pressed")
-        h:GetScript("OnClick")(h)
+        B.state().area = "gfas:cheapest"
+        B.update()
         local p = B.makeRoomPanel
-        settle(p)
-        check(h:IsShown() and h.active:IsShown(), "open, the button stays and shows pressed")
-        check(p.title:GetText() == "Make room" and p.headIcon and p.close, "the panel's header has the icon, Make room and a close")
         local shown, set = 0, false
         for _, r in ipairs(p and p.rows or {}) do
             if r:IsShown() then
@@ -2380,12 +2345,7 @@ do
                 if r.e.itemID == 2 then set = true end
             end
         end
-        check(p and p:IsShown() and p:GetWidth() > 100 and shown > 0, "it slides out a list of stacks")
-        p.close:GetScript("OnClick")(p.close)
-        settle(p)
-        check(not p:IsShown() and not h.active:IsShown() and h:IsShown(), "the close in its header folds it back to the button")
-        h:GetScript("OnClick")(h)
-        settle(p)
+        check(p and p:IsShown() and p.lent and shown > 0, "Cheapest lists the stacks to destroy first over the item list")
         check(not set, "leaving out gear in an equipment set")
         local feral = bagItems[0][2].set
         bagItems[0][2].set = nil
@@ -2414,9 +2374,9 @@ do
         p.backBtn:GetScript("OnClick")(p.backBtn)
         B.scrollMakeRoom(50)
         check((B.makeRoomOffset or 0) >= 0, "scrolling past the end stops at the last row")
-        h:GetScript("OnClick")(h)
-        settle(p)
-        check(not p:IsShown(), "a second click slides it back in")
+        B.state().area = nil
+        B.update()
+        check(not p:IsShown(), "and leaving the view puts the list away")
     end
     do
         local before = GoingForASongDebug.bagToggles()
@@ -2432,7 +2392,6 @@ do
         check(lines and lines[#lines]:find("^Worth: "), "the debug global explains one slot's Worth")
         check(GoingForASongDebug.worthOf("0", 1) == nil, "and returns nil for anything but bag and slot numbers")
     end
-    check(ns.bags.bankBtn, "the bags window has a Bank icon")
     -- the Hearthstone is protected and anchored along the divider's chain; a bare texture there breaks the build
     check(rawget(ns.bags.topDivider, "line"), "the top bar divider is a frame, not a texture")
     -- Syndicator holds the bank as it was last seen
@@ -2625,12 +2584,11 @@ do
     d.bags.area, d.bags.selected = nil, nil
     fire("MERCHANT_SHOW")
     ns.updateBags()
-    local keys = {}
-    for i = 1, 8 do keys[i] = rawget(B.sideButtons[i], "key") or "all" end
-    check(d.bags.area == "gfas:vendor" and table.concat(keys, ",") == "all,gfas:recent,gfas:protected,gfas:autosell,gfas:scan,gfas:auction,gfas:vendor,gfas:history",
-        "a merchant opens the Vendor view, listed with the views above History")
+    check(d.bags.area == nil and ns.activity.state().view == "vendor" and ns.activity.state().sections.vendor == "Sell",
+        "a merchant opens Activity on Vendor: Sell, leaving Inventory's view alone")
+    local vsell = placeList("vendor:Sell")
     local secs = {}
-    for _, rec in ipairs(B.data) do if rec.section then secs[#secs + 1] = rec.node.name end end
+    for _, rec in ipairs(vsell.data) do if rec.section then secs[#secs + 1] = rec.node.name end end
     local last = secs[#secs]
     check(last == "Other Sellable Items" or last == "Recommended for Vendor", "Vendor sorts what a vendor buys into its sections")
     local target
@@ -2643,7 +2601,6 @@ do
     local panel, brow = B.buybackPanel, B.buybackRows and B.buybackRows[1]
     check(panel and panel:IsShown() and brow and brow:IsShown() and brow.sale and brow.sale.itemID == target.itemID,
         "the merchant's buyback list sits in a panel beside the window")
-    check(not (B.data[1] and B.data[1].node and B.data[1].node.name == "Buyback"), "and no longer in the Vendor view")
     local bought
     local realBuy = BuybackItem
     BuybackItem = function(i) bought = i end
@@ -2686,7 +2643,7 @@ do
     ns.ahAge = function() return 60 end
     ns.updateBags()
     local function hasSection(name)
-        for _, rec in ipairs(B.data) do if rec.section and rec.node.name == name then return true end end
+        for _, rec in ipairs(vsell.data) do if rec.section and rec.node.name == name then return true end end
     end
     check(#B.repairFresh == 1 and hasSection("Repair for Auction"), "queued gear worth repairing gets its own section")
     local shown = #popups
@@ -2701,8 +2658,7 @@ do
     CanMerchantRepair = nil
     fire("MERCHANT_CLOSED")
     ns.updateBags()
-    check(d.bags.area == nil, "closing the merchant goes back to the view you had")
-    check(not B.buybackPanel:IsShown(), "and closes the buyback panel")
+    check(not B.buybackPanel:IsShown(), "closing the merchant closes the buyback panel")
     -- Protect an amount: Protect on a stackable item opens the Protect box
     local realStack = C_Item.GetItemMaxStackSizeByID
     C_Item.GetItemMaxStackSizeByID = function() return 20 end
@@ -3381,26 +3337,20 @@ end
 do
     local A, B = ns.activity, ns.bags
     local f = B.frame
-    check(A and not A.enabled() and not (A.button and A.button:IsShown()), "with the new design off, Inventory has no Activity button")
-    local gutterWas = B.gutter or 0
+    -- the Activity panel as it is before it is first opened
+    ns.db().activity = nil
+    A.sync()
     f.GetLeft = function() return 100 end
     f.GetTop = function() return 700 end
     f.w, f.h = 1020, 600
     local screenWas = { UIParent.w, UIParent.h }
     UIParent.w, UIParent.h = 2560, 1440
-    A.setEnabled(true)
     do
         local shownWas, whereWas = f:IsShown(), ns.where
         ns.where = function() return nil end
-        A.setEnabled(false)
         f:Show()
         B.update()
-        local h = B.makeRoomHandle
-        check(h and h:IsShown(), "with the new design off, away from every place, the Make room button shows outside Inventory")
-        A.setEnabled(true)
-        check(not h:IsShown(), "turning the new design on hides the Make room button at once, with no reload")
-        B.update()
-        check(not h:IsShown() and A.button:IsShown(), "and it stays hidden on every repaint, leaving only the Activity button")
+        check(A.button:IsShown() and not (B.makeRoomHandle and B.makeRoomHandle:IsShown()), "away from every place, Inventory has only the Activity button")
         local auto = A.LISTS["vendor:Auto-Sell"].t
         A.state().open, A.state().view, A.state().sections.vendor = true, "vendor", "Auto-Sell"
         A.sync()
@@ -3431,7 +3381,7 @@ do
         ns.where = whereWas
         if not shownWas then f:Hide() end
     end
-    check(A.button and A.button:IsShown() and B.gutter == A.GUTTER, "turned on, the Activity button shows on Inventory's right edge in its own strip")
+    check(A.button and A.button:IsShown() and B.gutter == A.GUTTER, "the Activity button shows on Inventory's right edge in its own strip")
     A.toggle()
     local s = A.state()
     local anchor = A.frame.anchors and A.frame.anchors[1]
@@ -3580,7 +3530,7 @@ do
             heads[sc.title] = sc.head:IsShown()
             for _, it in ipairs(sc.widgets) do if it.w.button then reset = it.w.button end end
         end
-        check(heads.Selling == false and heads.Posting == false and heads.Mail == false and heads.Window ~= false and reset and reset:IsShown() ~= false,
+        check(heads.Selling == false and heads.Posting == false and heads.Mail == false and heads.Window ~= false and reset,
             "the cog keeps Inventory, window and general settings, and gains Reset window layout")
         local st = A.state()
         st.docked, st.side, st.size = false, "left", { w = 900, h = 700 }
@@ -3634,13 +3584,6 @@ do
         B.paintBuyback()
         B.update()
         check(not s2.open and not A.frame:IsShown(), "leaving the vendor closes the panel it opened")
-        A.setEnabled(false)
-        local a1 = bb.anchors and bb.anchors[1]
-        check(bb.parent == f and a1 and a1.point == "TOPLEFT" and a1.rel == f and a1.relPoint == "TOPRIGHT"
-            and bank.parent == UIParent and not ns.bank.hosted,
-            "turned off, each goes back where it was")
-        A.setEnabled(true)
-        check(bb.parent.parent == A.body and ns.bank.hosted, "and back in when turned on again")
         ns.where = whereWas
         if not shownWas then f:Hide() end
     end
@@ -3668,11 +3611,6 @@ do
         check(B.foldAll.chev.dir ~= dir, "one arrow folds or unfolds every category with sub-categories")
         B.foldAll.scripts.OnClick(B.foldAll)
     end
-    B.state().area = "gfas:cheapest"
-    A.setEnabled(false)
-    check(not A.button:IsShown() and (B.gutter or 0) == gutterWas, "turned off, the button and its strip go")
-    check(B.bankBtn:IsShown() and B.guildBtn:IsShown() and not B.historyBtn:IsShown() and B.state().area == nil and not (B.viewPick and B.viewPick:IsShown()),
-        "and Inventory is as it was, off a view that only the new design has")
     do
         local st = B.state()
         local keep = { size = st.size, rail = st.rail, hidden = st.hiddenCols, opened = st.newDesignOpened }
@@ -3680,13 +3618,12 @@ do
         UIParent.w = 1365
         ns.db().activity = nil
         A.applied = nil
-        A.setEnabled(true)
+        A.sync()
         A.toggle()
         check(st.size and st.size.w == 600 and st.size.h == 560 and st.rail and st.hiddenCols.tags and st.hiddenCols.profit and not st.hiddenCols.vendor,
             "the first time on a screen too narrow for both at full size, Inventory opens compact with the sidebar as a rail")
         check(A.state().size and A.state().size.w == 720 and A.state().size.h == 560, "and the Activity panel beside it at 720 x 560")
         A.toggle()
-        A.setEnabled(false)
         st.size, st.rail, st.hiddenCols, st.newDesignOpened = keep.size, keep.rail, keep.hidden, keep.opened
         B.compactOpen = nil
         UIParent.w = 2560

@@ -139,8 +139,6 @@ if hasActs then COLS[#COLS + 1] = { "unqueue", "", 150, true } end
 
 local function db() return ns.db() end
 -- the new design's Inventory, behind the same switch as the Activity panel
-local function newDesign() return hasActs and ns.activity ~= nil and ns.activity.enabled() end
-bags.newDesign = newDesign
 local sideArea
 local VIEW_LIST = { [false] = true, ["gfas:recent"] = true, ["gfas:protected"] = true, ["gfas:cheapest"] = true }
 -- until the places move into the Activity panel, each place's area stays in the sidebar while you are there
@@ -1679,10 +1677,10 @@ function bags.drawSide()
         chev:SetPoint("TOPRIGHT", side, "TOPRIGHT", -8, -4)
     end
     bags.sideTitle:SetShown(not rail)
-    local picker = newDesign() and not rail
+    local picker = hasActs and not rail
     -- with the View pick list, its four views leave the rows; the rail keeps them as icons
     function sideArea(key)
-        if not newDesign() then return true end
+        if not hasActs then return true end
         -- the places are the Activity panel's now, so Inventory stays the bag list there
         if PLACE_AREA[key] then return false end
         return not picker and VIEW_LIST[key or false] or false
@@ -2338,9 +2336,7 @@ local function pinnedViews(entries)
             items = BagLogic.idSet(state().recent or {}) },
         protectedView,
     }
-    if newDesign() then
-        views[#views + 1] = { key = "gfas:cheapest", name = "Cheapest", icon = "Interface\\Icons\\INV_Misc_Coin_02", items = {}, noCount = true }
-    end
+    views[#views + 1] = { key = "gfas:cheapest", name = "Cheapest", icon = "Interface\\Icons\\INV_Misc_Coin_02", items = {}, noCount = true }
     for _, v in ipairs({
         { key = "gfas:autosell", name = "Auto-Sell", icon = 133784, items = autoSold },
         { key = "gfas:scan", name = "Needs a Scan", icon = "Interface\\Icons\\INV_Misc_Spyglass_03", items = needScan },
@@ -2500,28 +2496,7 @@ function bags.mailFree(row)
     return math.max(0, (row.count or 1) - (Logic.partProtect(db(), row.itemID) or 0))
 end
 
--- Opening the auction house or a merchant takes the window to its view, and closing it goes back to where you were.
-local function placeArea(key, open)
-    if not hasActs or newDesign() then return end
-    local s = state()
-    if open then
-        if s.area ~= key then s.areaBefore = s.area or false end
-        s.area = key
-        if not db().opts.keepFilter then s.selected = nil end
-    elseif s.area == key then
-        s.area = s.areaBefore or nil
-        s.areaBefore = nil
-        if not db().opts.keepFilter then s.selected = nil end
-    end
-    bags.offset = 0
-end
-
-function bags.auctionArea(open)
-    if not open then bags.skipped, bags.posted, bags.chosenNext, bags.done = {}, 0, nil, {} end
-    placeArea("gfas:auction", open)
-end
-
-function bags.vendorArea(open) placeArea("gfas:vendor", open) end
+function bags.auctionClosed() bags.skipped, bags.posted, bags.chosenNext, bags.done = {}, 0, nil, {} end
 
 function bags.ruleClick(rec, row)
     local d = db()
@@ -2534,14 +2509,6 @@ function bags.ruleClick(rec, row)
         Logic.setAuto(d, rec.itemID, false)
     end
     bags.update()
-end
-
--- Inbox and Mail are one mailbox visit, which starts on the Inbox whatever view was last used there; closing it
--- from either goes back to where you were before
-function bags.mailArea(open)
-    if not open and state().area == "gfas:mail" then state().area = "gfas:inbox" end
-    if open and db().opts.mailOffer == false then return end
-    placeArea("gfas:inbox", open)
 end
 
 function bags.state() return state() end
@@ -2823,7 +2790,7 @@ end
 
 -- the new design's Cheapest view is Make room's list laid over the item list, as a View of Inventory
 local function cheapestOn()
-    return newDesign() and state().area == "gfas:cheapest" and not bags.offline and not bags.viewing and bags.frame and bags.frame:IsShown()
+    return hasActs and state().area == "gfas:cheapest" and not bags.offline and not bags.viewing and bags.frame and bags.frame:IsShown()
 end
 local function lendPanel(p, lend)
     if lend then
@@ -2851,7 +2818,7 @@ local function lendPanel(p, lend)
 end
 function bags.paintMakeRoom()
     local cheap = cheapestOn()
-    local on = cheap or (makeRoomOn() and not newDesign())
+    local on = cheap
     if not on then
         if bags.makeRoomPanel then lendPanel(bags.makeRoomPanel, false); bags.makeRoomPanel.side.hide() end
         return
@@ -2977,7 +2944,7 @@ function bags.update()
     if hasActs and ns.watchNext then ns.watchNext(ns.where() == "auction" and bags.postNextE or nil) end
     if s.area == "gfas:inbox" then
         bags.data = ns.inboxRows(query)
-    elseif s.area == "gfas:history" and newDesign() then
+    elseif s.area == "gfas:history" and hasActs then
         bags.data = bags.eventHistory(nil, query)
     elseif LOG_VIEWS[s.area] then
         local d = db()
@@ -3754,13 +3721,13 @@ function bags.hostIn(pane)
 end
 
 local SMALL_W = 1860
--- The new design's Inventory parts, turned on or off together. The first time on a screen too narrow for both panels
--- at full size, Inventory opens compact: 600 x 560, the sidebar as a rail, only Item, Vendor, Auction and Actions.
-function bags.applyNewDesign(on, gutter)
+-- Inventory beside the Activity panel. The first time on a screen too narrow for both panels at full size,
+-- Inventory opens compact: 600 x 560, the sidebar as a rail, only Item, Vendor, Auction and Actions.
+function bags.applyLayout(gutter)
     local f = bags.frame
     if not (hasActs and f) then return end
     local s = state()
-    if on and not s.newDesignOpened then
+    if not s.newDesignOpened then
         s.newDesignOpened = true
         local ratio = (UIParent:GetEffectiveScale() or 1) / (f:GetEffectiveScale() or 1)
         if not s.size and UIParent:GetWidth() * ratio < SMALL_W then
@@ -3771,16 +3738,14 @@ function bags.applyNewDesign(on, gutter)
             bags.compactOpen = true
         end
     end
-    if not on and s.area == "gfas:cheapest" then s.area = nil end
-    if on and PLACE_AREA[s.area or ""] then s.area, s.areaBefore = s.areaBefore or nil, nil end
-    if bags.topBarNewDesign then bags.topBarNewDesign(on) end
+    if PLACE_AREA[s.area or ""] then s.area, s.areaBefore = s.areaBefore or nil, nil end
+    if bags.topBarNewDesign then bags.topBarNewDesign(true) end
     if bags.historyBtn then
-        bags.historyBtn:SetShown(on)
+        bags.historyBtn:Show()
         bags.lockBtn:ClearAllPoints()
-        if on then bags.lockBtn:SetPoint("RIGHT", bags.historyBtn, "LEFT", -8, 0)
-        else bags.lockBtn:SetPoint("RIGHT", bags.footFrame, "RIGHT", -24, 0) end
+        bags.lockBtn:SetPoint("RIGHT", bags.historyBtn, "LEFT", -8, 0)
     end
-    bags.setGutter(on and gutter or 0)
+    bags.setGutter(gutter)
     bags.update()
 end
 

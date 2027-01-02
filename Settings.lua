@@ -93,7 +93,7 @@ local SECTIONS = {
         { check = "bagsHideEmpty", label = "Hide empty categories" },
         { check = "keepFilter", label = "Keep the category filter between views" },
         { check = "linkPreview", label = "Ctrl+Shift+click opens the chat box first" },
-        { button = "Reset window layout", newDesign = true, tip = "Docks the Activity panel beside Inventory again, at its first size.",
+        { button = "Reset window layout", tip = "Docks the Activity panel beside Inventory again, at its first size.",
             onClick = function() if ns.activity then ns.activity.resetLayout() end end },
     } },
 }
@@ -310,18 +310,14 @@ local function panel()
     -- one section open at a time keeps the panel within the bag window's height
     function p.layout()
         local y = -PAD - 30
-        local newDesign = ns.activity and ns.activity.enabled()
-        for i, sec in ipairs(SECTIONS) do
-            local moved = newDesign and sec.place
-            sec.head:SetShown(not moved)
-            if moved then sec.body:Hide() end
-            for _, it in ipairs(sec.widgets) do
-                if it.row.newDesign and it.w.button then it.w.button:SetShown(newDesign and true or false) end
-            end
+        -- a place's settings live in its Activity view's Settings tab
+        for _, sec in ipairs(SECTIONS) do
+            sec.head:SetShown(not sec.place)
+            if sec.place then sec.body:Hide() end
         end
         for i, sec in ipairs(SECTIONS) do
-            local open = p.open == i and not (newDesign and sec.place)
-            if newDesign and sec.place then goto continue end
+            local open = p.open == i
+            if sec.place then goto continue end
             sec.head:ClearAllPoints()
             sec.head:SetPoint("TOPLEFT", p, "TOPLEFT", PAD, y)
             sec.head:SetPoint("RIGHT", p, "RIGHT", -PAD, 0)

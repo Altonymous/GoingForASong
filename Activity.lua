@@ -2,7 +2,6 @@ local _, ns = ...
 local Skin, Dock, Logic = ns.Skin, ns.Dock, ns.Logic
 
 -- The Activity panel: one panel with a tab per view, docked beside Inventory or separated.
--- It is the new design's shell and stays off until the newDesign setting is on, so today's windows are untouched.
 local Activity = {}
 ns.activity = Activity
 
@@ -78,7 +77,6 @@ local byKey = {}
 for _, v in ipairs(Activity.VIEWS) do byKey[v.key] = v end
 
 local function db() return ns.db() end
-function Activity.enabled() return db().opts.newDesign == true end
 
 function Activity.state()
     local d = db()
@@ -224,7 +222,7 @@ end
 
 -- Inventory's title, called from the bag window: returns false when Inventory should not move.
 function Activity.invDragStart(button)
-    if not (Activity.enabled() and Activity.frame and Activity.frame:IsShown()) then return button ~= "RightButton" end
+    if not (Activity.frame and Activity.frame:IsShown()) then return button ~= "RightButton" end
     local s = Activity.state()
     if s.docked and button ~= "RightButton" then return true end
     if s.docked then separate() end
@@ -329,7 +327,7 @@ function Activity.adopt(frame, view, section, win)
             shownChanged(h)
         end
     end
-    if Activity.frame and Activity.enabled() then seat(h, true) end
+    if Activity.frame then seat(h, true) end
 end
 
 local function adoptWindows()
@@ -667,10 +665,10 @@ function Activity.buildButton()
 end
 
 function Activity.sync()
-    local on = Activity.enabled() and inv() ~= nil
-    if ns.bags and ns.bags.applyNewDesign and Activity.applied ~= on then
-        Activity.applied = on
-        ns.bags.applyNewDesign(on, Activity.GUTTER)
+    local on = inv() ~= nil
+    if on and not Activity.applied and ns.bags and ns.bags.applyLayout then
+        Activity.applied = true
+        ns.bags.applyLayout(Activity.GUTTER)
     end
     if not on then
         seatAll(false)
@@ -696,7 +694,7 @@ end
 
 -- Inventory redraws on every arrival and leaving, so this is where the panel follows you to a place and back
 function Activity.onUpdate()
-    if not (Activity.enabled() and Activity.frame) then return end
+    if not Activity.frame then return end
     local here = ns.where()
     if here == Activity.lastPlace then return end
     Activity.lastPlace = here
@@ -720,14 +718,16 @@ function Activity.resetLayout()
     if Activity.frame and Activity.frame:IsShown() then Activity.apply() end
 end
 
-function Activity.toggle()
+function Activity.show(view, section)
     local s = Activity.state()
-    s.open, Activity.autoOpened = not s.open, nil
+    s.view, s.open = view, true
+    if section then s.sections[view] = section end
     Activity.sync()
 end
 
-function Activity.setEnabled(on)
-    db().opts.newDesign = on and true or nil
+function Activity.toggle()
+    local s = Activity.state()
+    s.open, Activity.autoOpened = not s.open, nil
     Activity.sync()
 end
 
@@ -735,7 +735,7 @@ function Activity.debug()
     local s = Activity.state()
     local f = Activity.frame
     local r = f and rect(f)
-    local parts = { "enabled=" .. tostring(Activity.enabled()), "open=" .. tostring(s.open and true or false),
+    local parts = { "open=" .. tostring(s.open and true or false),
         "docked=" .. tostring(s.docked), "side=" .. tostring(s.side), "view=" .. tostring(s.view),
         "section=" .. tostring(s.sections[s.view]), "shown=" .. tostring(f and f:IsShown() or false),
         "inventoryView=" .. tostring(ns.bags and ns.bags.state and ns.bags.state().area or "all") }

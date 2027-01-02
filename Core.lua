@@ -758,14 +758,8 @@ local function refreshSoon()
     end)
 end
 
-SignedSealedDelivered.API.RegisterCallback("MailboxOpened", function()
-    if ns.bags and ns.bags.mailArea then ns.bags.mailArea(true) end
-    refreshSoon()
-end)
-SignedSealedDelivered.API.RegisterCallback("MailboxClosed", function()
-    if ns.bags and ns.bags.mailArea then ns.bags.mailArea(false) end
-    refreshSoon()
-end)
+SignedSealedDelivered.API.RegisterCallback("MailboxOpened", refreshSoon)
+SignedSealedDelivered.API.RegisterCallback("MailboxClosed", refreshSoon)
 
 local function categoriesChanged()
     refreshSoon()
@@ -794,7 +788,6 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
     elseif event == "MERCHANT_SHOW" then
         ns.merchantOpen, ns.openedAt.vendor = true, GetTime()
         snapshotBuyback()
-        ns.bags.vendorArea(true)
         C_Timer.After(0.3, function()
             if not ns.merchantOpen then return end
             ns.autoSell()
@@ -803,15 +796,13 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
     elseif event == "MERCHANT_CLOSED" then
         ns.merchantOpen = false
         if StaticPopup_Hide then StaticPopup_Hide("GOINGFORASONG_REPAIR") end
-        ns.bags.vendorArea(false)
         refreshSoon()
     elseif event == "AUCTION_HOUSE_SHOW" then
         ns.ahOpen, ns.openedAt.auction = true, GetTime()
-        ns.bags.auctionArea(true)
         refreshSoon()
     elseif event == "AUCTION_HOUSE_CLOSED" then
         ns.ahOpen = false
-        ns.bags.auctionArea(false)
+        ns.bags.auctionClosed()
         refreshSoon()
     elseif event == "BANKFRAME_OPENED" then
         ns.bankOpen, ns.openedAt.bank = true, GetTime()
@@ -861,9 +852,6 @@ SlashCmdList.GOINGFORASONG = function(input)
         o.linkPreview = not o.linkPreview
         print("|cff66ccffGoing for a Song:|r Ctrl+Shift+click " .. (o.linkPreview
             and "opens the chat box with the link, to check before sending." or "sends the link at once."))
-    elseif (input or ""):match("^%s*newdesign") then
-        ns.activity.setEnabled(not ns.activity.enabled())
-        print("|cff66ccffGoing for a Song:|r new design " .. (ns.activity.enabled() and "on: the Activity button is on Inventory's right edge." or "off."))
     elseif (input or ""):match("^%s*debug%s+activity") then ns.activity.debug()
     elseif (input or ""):match("^%s*debug%s+gameguild") then ns.guildGameOnly()
     elseif (input or ""):match("^%s*debug%s+guild") then ns.debugGuild()

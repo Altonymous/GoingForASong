@@ -213,7 +213,7 @@ end
 
 function ns.paintMailPanel()
     local bags = ns.bags
-    local show = bags.frame and bags.frame:IsShown() and ns.where() == "mail" and bags.state and (bags.newDesign() or bags.state().area == "gfas:mail")
+    local show = bags.frame and bags.frame:IsShown() and ns.where() == "mail"
     if not show then
         if ns.mailPanel then ns.mailPanel:Hide() end
         return
@@ -315,7 +315,7 @@ function ns.replyTo(name)
     if not name or name == "" then return end
     ns.mailReply, ns.mailSkip = name, 0
     if ns.mailPanel then ns.mailPanel.group = nil end
-    ns.bags.state().area = "gfas:mail"
+    if ns.activity then ns.activity.show("mail", "Send") end
     ns.refresh()
 end
 
