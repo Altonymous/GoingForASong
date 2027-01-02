@@ -3,6 +3,7 @@
 ## Notes: Stop guessing what your loot is worth. Tells you whether to vendor it, mail it or auction it, then does it in a click.
 ## Author: Saiba_Samurai
 ## Version: 2.0
+## X-Curse-Project-ID: 1854239
 ## IconTexture: Interface\AddOns\GoingForASong\Media\icon.png
 ## Category: Inventory
 ## Category-deDE: Inventar
