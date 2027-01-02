@@ -69,6 +69,8 @@ local function optionDefaults()
     return {
         grayOn = true,
         autoOnOpen = true,
+        vendorRefillOnOpen = false,
+        vendorRefillLimit = 10,
         keepForever = true,
         keepNum = 30,
         keepUnit = "days",

@@ -24,26 +24,14 @@ Activity.VIEWS = {
     {
         key = "vendor",
         name = "Vendor",
-        tabs = { "Sell", "Auto-Sell", "Buyback" },
-        sections = { "Sell", "Auto-Sell", "Buyback", "History", "Settings" },
+        tabs = { "Buy", "Buyback" },
+        sections = { "Buy", "Buyback", "History", "Settings" },
     },
     { key = "bank", name = "Bank" },
     { key = "guild", name = "Guild Bank" },
 }
 
-local LISTS = {
-    ["vendor:Sell"] = {
-        area = "gfas:vendor",
-        at = "vendor",
-        cols = { count = true, vendor = true, profit = true, actions = true },
-        away = {
-            cols = { count = true, vendor = true, unqueue = true },
-            action = "Sell queued",
-            note = "Queue from Inventory or remove here. Repair works at a vendor. Auto-Sell can be changed anywhere.",
-        },
-    },
-    ["vendor:Auto-Sell"] = { area = "gfas:autosell", cols = { count = true, vendor = true } },
-}
+local LISTS = {}
 
 local PLACE = { bank = "bank", vendor = "vendor", auction = "auction", mail = "mail" }
 
@@ -58,7 +46,7 @@ for view, place in pairs({ vendor = "vendor", auction = "auction" }) do
 end
 Activity.LISTS = LISTS
 local ARRIVE =
-    { vendor = { "vendor", "Sell" }, auction = { "auction", "Buy" }, mail = { "mail", "Inbox" }, bank = { "bank" } }
+    { vendor = { "vendor", "Buy" }, auction = { "auction", "Buy" }, mail = { "mail", "Inbox" }, bank = { "bank" } }
 
 local GAME = {
     mail = { frame = "MailFrame", opt = "hideGameMail" },

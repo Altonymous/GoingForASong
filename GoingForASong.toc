@@ -58,7 +58,6 @@ Bags/List.lua
 Bags/HistoryView.lua
 Bags/Foot.lua
 Bags/Views.lua
-Bags/Buyback.lua
 Bags/MakeRoom.lua
 Bags/Refresh.lua
 Bags/Search.lua
@@ -110,6 +109,9 @@ Inbox.lua
 Inbox/Panel.lua
 MailLog/Book.lua
 MailLog/Page.lua
+Vendor/Stock.lua
+Vendor/Shop.lua
+Vendor/Returns.lua
 SettingsList.lua
 Settings.lua
 Auction.lua

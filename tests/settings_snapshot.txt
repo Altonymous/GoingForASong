@@ -15,7 +15,7 @@ GoingForASongSettingsPanel | 1 | Frame |  | nilx180 | nil | nil | TOPLEFT,Frame:
 GoingForASongSettingsPanel | 1 | Frame |  | nilx206 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-66;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongSettingsPanel | 1 | Frame |  | nilx30 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,12,-138;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongSettingsPanel | 1 | Frame |  | nilx300 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | 
-GoingForASongSettingsPanel | 1 | Frame |  | nilx56 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | 
+GoingForASongSettingsPanel | 1 | Frame |  | nilx82 | nil | nil | LEFT,Frame:nil,LEFT,12,0;RIGHT,Frame:nil,RIGHT,-12,0 | 
 GoingForASongSettingsPanel | 1 | region |  | 1xnil | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,0,0;BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0 | 
 GoingForASongSettingsPanel | 1 | region |  | 1xnil | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
 GoingForASongSettingsPanel | 1 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Frame:nil,BOTTOMLEFT,0,0;BOTTOMRIGHT,Frame:nil,BOTTOMRIGHT,0,0 | 
@@ -57,6 +57,7 @@ GoingForASongSettingsPanel | 2 | Frame |  | 68x22 | nil | nil | TOPRIGHT,Frame:n
 GoingForASongSettingsPanel | 2 | Frame |  | 68x22 | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-219 | OnMouseWheel
 GoingForASongSettingsPanel | 2 | Frame |  | 68x22 | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-245 | OnMouseWheel
 GoingForASongSettingsPanel | 2 | Frame |  | 68x22 | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-271 | OnMouseWheel
+GoingForASongSettingsPanel | 2 | Frame |  | 68x22 | nil | nil | TOPRIGHT,Frame:nil,TOPRIGHT,-8,-53 | OnMouseWheel
 GoingForASongSettingsPanel | 2 | Frame |  | nilx32 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,16,-168;RIGHT,Frame:nil,RIGHT,0,0 | 
 GoingForASongSettingsPanel | 2 | Frame |  | nilx32 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,16,-28;RIGHT,Frame:nil,RIGHT,0,0 | 
 GoingForASongSettingsPanel | 2 | Frame |  | nilx32 | nil | nil | TOPLEFT,Frame:nil,TOPLEFT,16,-54;RIGHT,Frame:nil,RIGHT,0,0 | 
@@ -96,6 +97,7 @@ GoingForASongSettingsPanel | 2 | region |  | nilxnil | Listings looked at | nil 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | More than vendor by | nil | TOPLEFT,8,-32,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Price slope, percent | nil | TOPLEFT,8,-250,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Price | nil | TOPLEFT,8,-58,nil,nil;RIGHT,Button:table,LEFT,-6,0 | 
+GoingForASongSettingsPanel | 2 | region |  | nilxnil | Refill On Opening spends at most, gold | nil | TOPLEFT,8,-58,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Repair prices last, minutes | nil | TOPLEFT,8,-276,nil,nil;RIGHT,Frame:nil,LEFT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Say Scan when the price is old | nil | TOPLEFT,30,-146,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
 GoingForASongSettingsPanel | 2 | region |  | nilxnil | Sell grey items at a vendor | nil | TOPLEFT,30,-6,nil,nil;RIGHT,Frame:nil,RIGHT,-6,0 | 
@@ -116,8 +118,10 @@ GoingForASongSettingsPanel | 3 | Button |  | 16x11 | table | nil | BOTTOMLEFT,Ed
 GoingForASongSettingsPanel | 3 | Button |  | 16x11 | table | nil | BOTTOMLEFT,EditBox:##,BOTTOMRIGHT,0,0 | OnClick,OnMouseWheel
 GoingForASongSettingsPanel | 3 | Button |  | 16x11 | table | nil | BOTTOMLEFT,EditBox:##,BOTTOMRIGHT,0,0 | OnClick,OnMouseWheel
 GoingForASongSettingsPanel | 3 | Button |  | 16x11 | table | nil | BOTTOMLEFT,EditBox:##,BOTTOMRIGHT,0,0 | OnClick,OnMouseWheel
+GoingForASongSettingsPanel | 3 | Button |  | 16x11 | table | nil | BOTTOMLEFT,EditBox:##,BOTTOMRIGHT,0,0 | OnClick,OnMouseWheel
 GoingForASongSettingsPanel | 3 | Button |  | 16x11 | table | nil | BOTTOMLEFT,EditBox:#,BOTTOMRIGHT,0,0 | OnClick,OnMouseWheel
 GoingForASongSettingsPanel | 3 | Button |  | 16x11 | table | nil | BOTTOMLEFT,EditBox:#,BOTTOMRIGHT,0,0 | OnClick,OnMouseWheel
+GoingForASongSettingsPanel | 3 | Button |  | 16x11 | table | nil | TOPLEFT,EditBox:##,TOPRIGHT,0,0 | OnClick,OnMouseWheel
 GoingForASongSettingsPanel | 3 | Button |  | 16x11 | table | nil | TOPLEFT,EditBox:##,TOPRIGHT,0,0 | OnClick,OnMouseWheel
 GoingForASongSettingsPanel | 3 | Button |  | 16x11 | table | nil | TOPLEFT,EditBox:##,TOPRIGHT,0,0 | OnClick,OnMouseWheel
 GoingForASongSettingsPanel | 3 | Button |  | 16x11 | table | nil | TOPLEFT,EditBox:##,TOPRIGHT,0,0 | OnClick,OnMouseWheel
@@ -132,6 +136,7 @@ GoingForASongSettingsPanel | 3 | Button |  | 96x22 | table | nil | TOPRIGHT,Fram
 GoingForASongSettingsPanel | 3 | CheckButton | UICheckButtonTemplate | 24x24 | nil | nil | TOPLEFT,4,-4,nil,nil | OnClick,OnEnter,OnLeave
 GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
 GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | # | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
+GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
 GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
 GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
 GoingForASongSettingsPanel | 3 | EditBox |  | 52x22 | ## | nil | LEFT,nil,nil,nil,nil | OnEditFocusLost,OnEnterPressed,OnEscapePressed,OnMouseWheel,OnTextChanged
@@ -284,6 +289,9 @@ GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPLEFT,Button:
 GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
+GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
+GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0 | 
+GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPLEFT,EditBox:##,TOPLEFT,0,0;BOTTOMLEFT,EditBox:##,BOTTOMLEFT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPLEFT,EditBox:##,TOPLEFT,0,0;BOTTOMLEFT,EditBox:##,BOTTOMLEFT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPLEFT,EditBox:##,TOPLEFT,0,0;BOTTOMLEFT,EditBox:##,BOTTOMLEFT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPLEFT,EditBox:##,TOPLEFT,0,0;BOTTOMLEFT,EditBox:##,BOTTOMLEFT,0,0 | 
@@ -313,6 +321,9 @@ GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPRIGHT,Button
 GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
+GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
+GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPRIGHT,Button:table,TOPRIGHT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
+GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPRIGHT,EditBox:##,TOPRIGHT,0,0;BOTTOMRIGHT,EditBox:##,BOTTOMRIGHT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPRIGHT,EditBox:##,TOPRIGHT,0,0;BOTTOMRIGHT,EditBox:##,BOTTOMRIGHT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPRIGHT,EditBox:##,TOPRIGHT,0,0;BOTTOMRIGHT,EditBox:##,BOTTOMRIGHT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | 1xnil | nil | nil | TOPRIGHT,EditBox:##,TOPRIGHT,0,0;BOTTOMRIGHT,EditBox:##,BOTTOMRIGHT,0,0 | 
@@ -342,6 +353,9 @@ GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Butt
 GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
+GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
+GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | BOTTOMLEFT,Button:table,BOTTOMLEFT,0,0;BOTTOMRIGHT,Button:table,BOTTOMRIGHT,0,0 | 
+GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | BOTTOMLEFT,EditBox:##,BOTTOMLEFT,0,0;BOTTOMRIGHT,EditBox:##,BOTTOMRIGHT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | BOTTOMLEFT,EditBox:##,BOTTOMLEFT,0,0;BOTTOMRIGHT,EditBox:##,BOTTOMRIGHT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | BOTTOMLEFT,EditBox:##,BOTTOMLEFT,0,0;BOTTOMRIGHT,EditBox:##,BOTTOMRIGHT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | BOTTOMLEFT,EditBox:##,BOTTOMLEFT,0,0;BOTTOMRIGHT,EditBox:##,BOTTOMRIGHT,0,0 | 
@@ -371,6 +385,9 @@ GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | TOPLEFT,Button:
 GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
+GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
+GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | TOPLEFT,Button:table,TOPLEFT,0,0;TOPRIGHT,Button:table,TOPRIGHT,0,0 | 
+GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | TOPLEFT,EditBox:##,TOPLEFT,0,0;TOPRIGHT,EditBox:##,TOPRIGHT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | TOPLEFT,EditBox:##,TOPLEFT,0,0;TOPRIGHT,EditBox:##,TOPRIGHT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | TOPLEFT,EditBox:##,TOPLEFT,0,0;TOPRIGHT,EditBox:##,TOPRIGHT,0,0 | 
 GoingForASongSettingsPanel | 4 | region |  | nilx1 | nil | nil | TOPLEFT,EditBox:##,TOPLEFT,0,0;TOPRIGHT,EditBox:##,TOPRIGHT,0,0 | 
@@ -389,6 +406,8 @@ GoingForASongSettingsPanel | 4 | region |  | nilxnil | + | nil | CENTER,nil,nil,
 GoingForASongSettingsPanel | 4 | region |  | nilxnil | + | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongSettingsPanel | 4 | region |  | nilxnil | + | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongSettingsPanel | 4 | region |  | nilxnil | + | nil | CENTER,nil,nil,nil,nil | 
+GoingForASongSettingsPanel | 4 | region |  | nilxnil | + | nil | CENTER,nil,nil,nil,nil | 
+GoingForASongSettingsPanel | 4 | region |  | nilxnil | - | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongSettingsPanel | 4 | region |  | nilxnil | - | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongSettingsPanel | 4 | region |  | nilxnil | - | nil | CENTER,nil,nil,nil,nil | 
 GoingForASongSettingsPanel | 4 | region |  | nilxnil | - | nil | CENTER,nil,nil,nil,nil | 
@@ -400,6 +419,9 @@ GoingForASongSettingsPanel | 4 | region |  | nilxnil | days | nil | LEFT,6,0,nil
 GoingForASongSettingsPanel | 4 | region |  | nilxnil | days | nil | LEFT,6,0,nil,nil;RIGHT,-16,0,nil,nil | 
 GoingForASongSettingsPanel | 4 | region |  | nilxnil | days | nil | LEFT,6,0,nil,nil;RIGHT,-16,0,nil,nil | 
 GoingForASongSettingsPanel | 4 | region |  | nilxnil | item | nil | LEFT,6,0,nil,nil;RIGHT,-16,0,nil,nil | 
+GoingForASongSettingsPanel | 4 | region |  | nilxnil | nil | nil |  | 
+GoingForASongSettingsPanel | 4 | region |  | nilxnil | nil | nil |  | 
+GoingForASongSettingsPanel | 4 | region |  | nilxnil | nil | nil |  | 
 GoingForASongSettingsPanel | 4 | region |  | nilxnil | nil | nil |  | 
 GoingForASongSettingsPanel | 4 | region |  | nilxnil | nil | nil |  | 
 GoingForASongSettingsPanel | 4 | region |  | nilxnil | nil | nil |  | 

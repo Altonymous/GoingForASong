@@ -991,19 +991,6 @@ for _, f in ipairs(tocFiles) do
     chunk("GoingForASong", ns)
 end
 
-local function placeList(key)
-    local A = ns.activity
-    local view, sec = key:match("^([^:]+):?(.*)$")
-    local s = A.state()
-    s.view, s.open = view, true
-    if sec ~= "" then
-        s.sections[view] = sec
-    end
-    A.sync()
-    ns.updateBags()
-    return A.LISTS[key].t
-end
-
 local function fire(event, arg)
     local shows = { MERCHANT_SHOW = "MerchantFrame", MAIL_SHOW = "MailFrame", AUCTION_HOUSE_SHOW = "AuctionHouseFrame" }
     local hides =
@@ -4758,52 +4745,222 @@ end
 
 do
     local d, B = ns.db(), ns.bags
+    local Shop, V, R, A = ns.vendorShop, ns.VendorStock, ns.vendorReturns, ns.activity
     ns.setBagsShown(true)
     d.bags.area, d.bags.selected = nil, nil
+    local goods = {
+        { id = 201, name = "Sacred Candle", price = 1000, stack = 1, left = -1 },
+        { id = 202, name = "Ice Cold Milk", price = 200, stack = 1, left = -1 },
+        { id = 203, name = "Recipe: Smoked Bear Meat", price = 12500, stack = 1, left = 1 },
+    }
+    local merchant = goods
+    local carried = { [201] = 6, [202] = 18 }
+    local bought = {}
+    local merchantWas = {
+        C_MerchantFrame.GetItemInfo,
+        GetMerchantItemID,
+        GetMerchantNumItems,
+        GetMerchantItemLink,
+        BuyMerchantItem,
+        C_Item.GetItemCount,
+    }
+    GetMerchantNumItems = function()
+        return #merchant
+    end
+    GetMerchantItemID = function(i)
+        return merchant[i] and merchant[i].id
+    end
+    GetMerchantItemLink = function(i)
+        return "|Hitem:" .. merchant[i].id .. "|h[" .. merchant[i].name .. "]|h"
+    end
+    C_MerchantFrame.GetItemInfo = function(i)
+        local g = merchant[i]
+        return g and { name = g.name, texture = 100 + i, price = g.price, stackCount = g.stack, numAvailable = g.left }
+    end
+    BuyMerchantItem = function(i, n)
+        bought[#bought + 1] = merchant[i].id .. "x" .. n
+    end
+    C_Item.GetItemCount = function(id)
+        return carried[id] or 0
+    end
     fire("MERCHANT_SHOW")
     ns.updateBags()
     check(
-        d.bags.area == nil and ns.activity.state().view == "vendor" and ns.activity.state().sections.vendor == "Sell",
-        "a merchant opens Activity on Vendor: Sell, leaving Inventory's view alone"
+        d.bags.area == nil and A.state().view == "vendor" and A.state().sections.vendor == "Buy",
+        "a merchant opens Activity on Vendor: Buy, leaving Inventory's view alone"
     )
-    local vsell = placeList("vendor:Sell")
-    local secs = {}
-    for _, rec in ipairs(vsell.data) do
-        if rec.section then
-            secs[#secs + 1] = rec.node.name
+    local F = "screen: Vendor, "
+    local D3 = F .. "A vendor that sells nothing you have pinned and cannot repair | "
+    check(not Shop.pins:IsShown() and not Shop.strip:IsShown(), D3 .. "no Pinned block and no repair strip")
+    local data = Shop.list.data or {}
+    check(#data == 3 and data[3].tag:find("1 left", 1, true), D3 .. "For sale lists every item, with stock left")
+    check(data[1].buttons[1].icon == "pin", D3 .. "with a pin on every row")
+    check(Shop.sale.count:GetText() == "3", D3 .. "and how many the vendor sells")
+    do
+        local _, seen = screenRules(D3 .. "rules")
+        check(
+            seen.screen.place == "Vendor" and seen.screen.tab == "Buy" and seen.screen.state == "forSale",
+            D3 .. "readout says Vendor, Buy, for sale"
+        )
+    end
+    check(
+        #A.secTabs >= 2 and A.secTabs[1].name == "Buy" and A.secTabs[2].name == "Buyback",
+        "Vendor's tabs are Buy and Buyback"
+    )
+
+    data[1].buttons[1].onClick(data[1])
+    data[2].buttons[1].onClick(data[2])
+    V.setKeep(201, 20)
+    V.setKeep(202, 20)
+    ns.updateBags()
+    local D1 = F .. "Open a vendor: queued items and junk sell at once, and Buy shows | "
+    local rows = Shop.pins.rows
+    check(
+        Shop.pins:IsShown() and rows[1]:IsShown() and rows[2]:IsShown() and not rows[3]:IsShown(),
+        D1 .. "pinned items sit at the top"
+    )
+    check(
+        rows[1].have:GetText() == "6" and rows[1].keep:GetText() == "20" and rows[1].buyBox:GetText() == "14",
+        D1 .. "Have, Keep On Hand, and Buy filled with the gap"
+    )
+    check(rows[1].cost:GetText() == ns.Icons.coins(14000), D1 .. "with what it costs")
+    check(
+        Shop.pins.sum:GetText() == "2 to refill, " .. ns.Icons.coins(14400),
+        D1 .. "the header says how many need it and the cost"
+    )
+    check(Shop.pins.refill.main, D1 .. "Refill is the main button")
+    check(Shop.list.data[1].buttons[1].icon == "unpin", D1 .. "a pinned item's sale row offers Unpin")
+    local realToRepair, realAge = ns.Logic.toRepair, ns.ahAge
+    local gear
+    for _, e in ipairs(ns.entries) do
+        if not gear and (e.vendorUnit or 0) > 0 and not e.bound and d.ignore[e.itemID] == nil then
+            gear = e
         end
     end
-    local last = secs[#secs]
+    ns.Logic.toRepair = function()
+        gear.repair = 10
+        return { gear }, {}
+    end
+    CanMerchantRepair = function()
+        return true
+    end
+    ns.updateBags()
     check(
-        last == "Other Sellable Items" or last == "Recommended for Vendor",
-        "Vendor sorts what a vendor buys into its sections"
+        Shop.strip:IsShown() and Shop.strip.text:GetText():find("1 auction item needs repair", 1, true),
+        D1 .. "a repair strip shows damaged auction items"
     )
+    local shown = #popups
+    Shop.strip.repair:GetScript("OnClick")(Shop.strip.repair)
+    check(
+        popups[#popups] == "GOINGFORASONG_REPAIR" and #popups == shown + 1,
+        D1 .. "its hammer asks once before paying"
+    )
+    Shop.strip:GetScript("OnClick")(Shop.strip)
+    check(Shop.strip.items:GetText():find(gear.name, 1, true), D1 .. "the arrow unfolds the items")
+    do
+        local _, seen = screenRules(D1 .. "rules")
+        check(
+            seen.screen.state == "pinned" and seen.refill and seen.refillOnOpening and seen.repair,
+            D1 .. "readout has Refill, the switch and the hammer"
+        )
+    end
+    Shop.repairOpen = nil
+    ns.Logic.toRepair, CanMerchantRepair = realToRepair, nil
+    rows[2].buyBox:SetText("3")
+    rows[2].buyBox:GetScript("OnTextChanged")(rows[2].buyBox, true)
+    rows[2].cart:GetScript("OnClick")(rows[2].cart)
+    check(bought[#bought] == "202x3", "the cart buys the Buy amount")
+    V.setKeep(202, 0)
+    ns.updateBags()
+    check(rows[2].buyBox:GetText() == "1", "with Keep On Hand at 0, Buy starts at 1")
+    V.setKeep(202, 20)
+    Shop.pins.refill:GetScript("OnClick")(Shop.pins.refill)
+    check(
+        bought[#bought - 1] == "201x14" and bought[#bought] == "202x2",
+        "Refill buys every pinned item up to Keep On Hand"
+    )
+
+    local D2 = F .. "With Refill On Opening switched on: the pinned items are already bought | "
+    Shop.pins.auto:GetScript("OnClick")(Shop.pins.auto)
+    check(d.opts.vendorRefillOnOpen and Shop.pins.auto.lit:IsShown(), D2 .. "the switch is lit when on")
+    fire("MERCHANT_CLOSED")
+    bought = {}
+    d.opts.vendorRefillLimit = 2
+    fire("MERCHANT_SHOW")
+    ns.updateBags()
+    check(
+        #bought == 2 and Shop.pins.sum:GetText() == "refilled " .. ns.Icons.cost(14400),
+        D2 .. "the refill happens by itself and the header shows what it spent"
+    )
+    do
+        local _, seen = screenRules(D2 .. "rules")
+        check(seen.screen.state == "refilled", D2 .. "readout says refilled")
+    end
+    fire("MERCHANT_CLOSED")
+    bought = {}
+    d.opts.vendorRefillLimit = 0
+    fire("MERCHANT_SHOW")
+    ns.updateBags()
+    check(
+        #bought == 0 and Shop.pins.sum:GetText():find("Refill skipped", 1, true),
+        "over the limit it buys nothing and says so"
+    )
+    d.opts.vendorRefillOnOpen, d.opts.vendorRefillLimit = false, 10
+
+    merchant = { goods[3] }
+    ns.updateBags()
+    check(not Shop.pins:IsShown(), "Pinned hides when this vendor sells none of them")
+    merchant = goods
+
+    local D5 = F .. "Buyback with nothing sold this visit | "
+    local realBuyback = buybackList
+    buybackList = {}
+    A.state().sections.vendor = "Buyback"
+    A.sync()
+    ns.updateBags()
+    check(R.top.head:GetText() == "Nothing sold this visit" and not R.holder:IsShown(), D5 .. "says nothing was sold")
+    check(R.top.line:GetText() == "Items you sell here show up to buy back.", D5 .. "and what shows here")
+    do
+        local _, seen = screenRules(D5 .. "rules")
+        check(seen.screen.tab == "Buyback" and seen.screen.state == "empty", D5 .. "readout says Buyback, empty")
+    end
     local target
     for _, e in ipairs(ns.entries) do
         if not target and (e.vendorUnit or 0) > 0 and not e.bound and d.ignore[e.itemID] == nil then
             target = e
         end
     end
-    local realBuyback = buybackList
     buybackList = { { id = target.itemID, qty = 1 } }
+    local D4 = F .. "Click Buyback: what was sold this visit | "
     ns.updateBags()
-    local panel, brow = B.buybackPanel, B.buybackRows and B.buybackRows[1]
+    data = R.list.data or {}
+    check(R.top.head:GetText():find("^Sold 1 item for "), D4 .. "the top says how many sold and for what")
     check(
-        panel and panel:IsShown() and brow and brow:IsShown() and brow.sale and brow.sale.itemID == target.itemID,
-        "the merchant's buyback list sits in a panel beside the window"
+        data[1] and data[1].itemID == target.itemID and data[1].buttons[1].icon == "buyBack",
+        D4 .. "each row has Buy Back"
     )
-    local bought
+    do
+        local _, seen = screenRules(D4 .. "rules")
+        check(seen.screen.state == "sold" and seen.buyBack, D4 .. "readout says sold, with Buy Back")
+    end
+    local back
     local realBuy = BuybackItem
     BuybackItem = function(i)
-        bought = i
+        back = i
     end
-    brow:GetScript("OnClick")(brow, "LeftButton")
+    data[1].buttons[1].onClick(data[1])
     BuybackItem = realBuy
-    check(bought == 1, "clicking a buyback row buys it back")
+    check(back == 1, "Buy Back buys it back, with no question")
+    local brow
+    for _, r in ipairs(R.list.rows or {}) do
+        if r:IsShown() and r.rec and r.rec.buyback then
+            brow = r
+        end
+    end
     ctrlDown, shiftDown = true, true
-    brow:GetScript("OnClick")(brow, "LeftButton")
+    B.onRowClick(brow, "LeftButton")
     ctrlDown, shiftDown = false, false
-    check(chatOpened == brow.sale.link and chatKind == "SAY", "Ctrl+Shift+click sends the item's link to chat")
+    check(chatOpened == data[1].link and chatKind == "SAY", "Ctrl+Shift+click sends the item's link to chat")
     local inserted
     local chatBox = {
         SetAttribute = function() end,
@@ -4818,63 +4975,23 @@ do
     SlashCmdList.GOINGFORASONG("preview")
     chatOpened = nil
     ctrlDown, shiftDown = true, true
-    brow:GetScript("OnClick")(brow, "LeftButton")
+    B.onRowClick(brow, "LeftButton")
     ctrlDown, shiftDown = false, false
     SlashCmdList.GOINGFORASONG("preview")
     check(
-        inserted == brow.sale.link and chatOpened == nil and not d.opts.linkPreview,
+        inserted == data[1].link and chatOpened == nil and not d.opts.linkPreview,
         "/gfas preview puts the link in the chat box instead of sending it"
     )
-    buybackList = {}
-    ns.updateBags()
-    check(not brow:IsShown(), "an empty buyback list leaves no rows")
     buybackList = realBuyback
-    local realToRepair = ns.Logic.toRepair
-    ns.Logic.toRepair = function(entries, _, _, ageOf)
-        for _, e in ipairs(entries) do
-            if e.itemID == target.itemID then
-                e.repair = 10
-                if ageOf(e) <= 900 then
-                    return { e }, {}
-                end
-                return {}, { e }
-            end
-        end
-        return {}, {}
-    end
-    CanMerchantRepair = function()
-        return true
-    end
-    local realAge = ns.ahAge
-    ns.ahAge = function()
-        return 60
-    end
-    ns.updateBags()
-    local function hasSection(name)
-        for _, rec in ipairs(vsell.data) do
-            if rec.section and rec.node.name == name then
-                return true
-            end
-        end
-    end
-    check(#B.repairFresh == 1 and hasSection("Repair for Auction"), "queued gear worth repairing gets its own section")
-    local shown = #popups
-    ns.offerRepairs()
-    check(popups[#popups] == "GOINGFORASONG_REPAIR" and #popups == shown + 1, "its Repair button asks before spending")
-    ns.ahAge = function()
-        return 16 * 60
-    end
-    ns.updateBags()
-    check(
-        #B.repairFresh == 0 and B.repairStale[ns.BagLogic.stackKey(target)] and hasSection("Repair for Auction"),
-        "an old price leaves it out of the button and says so"
-    )
+    V.pin(201, false)
+    V.pin(202, false)
     ns.ahAge = realAge
-    ns.Logic.toRepair = realToRepair
-    CanMerchantRepair = nil
     fire("MERCHANT_CLOSED")
     ns.updateBags()
-    check(not B.buybackPanel:IsShown(), "closing the merchant closes the buyback panel")
+    check(not Shop.pins:IsShown() and Shop.away:IsShown(), "closing the merchant leaves only the away note")
+    C_MerchantFrame.GetItemInfo, GetMerchantItemID, GetMerchantNumItems, GetMerchantItemLink, BuyMerchantItem, C_Item.GetItemCount =
+        unpack(merchantWas)
+    A.state().sections.vendor = "Buy"
     local realStack = C_Item.GetItemMaxStackSizeByID
     C_Item.GetItemMaxStackSizeByID = function()
         return 20
@@ -5999,39 +6116,13 @@ do
         f:Show()
         B.update()
         check(A.button:IsShown(), "away from every place, Inventory has the Activity button")
-        local auto = A.LISTS["vendor:Auto-Sell"].t
-        A.state().open, A.state().view, A.state().sections.vendor = true, "vendor", "Auto-Sell"
+        A.state().open, A.state().view, A.state().sections.vendor = true, "vendor", "Buy"
         A.sync()
-        B.update()
-        check(
-            auto.frame:IsVisible() and auto.data ~= nil and not A.banner:IsShown(),
-            "away, the Auto-Sell list still shows, with no Away banner since it changes anywhere"
-        )
-        local vs = A.LISTS["vendor:Sell"]
-        local d = ns.db()
-        local e1 = ns.entries and ns.entries[1]
-        d.queue[e1.itemID] = "vendor"
-        A.state().sections.vendor = "Sell"
         A.paintTabs()
         B.update()
-        local queued
-        for _, rec in ipairs(vs.t.data or {}) do
-            if rec.kind == "item" and rec.e.itemID == e1.itemID then
-                queued = true
-            end
-        end
         check(
-            vs.t.away
-                and queued
-                and vs.t.cols.unqueue
-                and not vs.t.cols.actions
-                and A.banner:IsShown()
-                and A.banner.text.text:find("^Queued to sell")
-                and A.awayEdge:IsShown()
-                and vs.queue:IsShown()
-                and vs.queue.action.alpha == 0.45
-                and not A.gameButton:IsShown(),
-            "away, Vendor: Sell is its queue: an Away banner and blue frame, Remove from queue, and Sell queued greyed"
+            A.banner:IsShown() and A.banner.text.text:find("^Pinned items") and ns.vendorShop.away:IsShown(),
+            "away, Vendor: Buy says buying happens at a vendor, under an Away banner"
         )
         local sec
         for _, b in ipairs(A.secTabs) do
@@ -6040,8 +6131,16 @@ do
             end
         end
         check(sec and sec.alpha == 0.45, "the Buyback tab is greyed away, as it only works at a vendor")
+        local d = ns.db()
+        local e1 = ns.entries and ns.entries[1]
+        d.queue[e1.itemID] = "vendor"
+        B.update()
+        check(
+            B.footCounts.vendor and B.footCounts.vendor.queued > 0,
+            "away, Inventory still counts what is queued to sell"
+        )
         B.unqueue({ e = e1 }, "gfas:vendor")
-        check(d.queue[e1.itemID] == nil, "Remove from queue takes it off")
+        check(d.queue[e1.itemID] == nil and not d.auto[e1.itemID], "Remove from queue takes it off, and off Auto-Sell")
 
         A.state().open = false
         A.sync()
@@ -6727,47 +6826,25 @@ do
             return "vendor"
         end
         B.update()
-        local bb = B.buybackPanel
         local s2 = A.state()
-        local sell = A.LISTS["vendor:Sell"].t
         check(
             s2.open
                 and A.autoOpened
                 and A.frame:IsShown()
                 and s2.view == "vendor"
-                and s2.sections.vendor == "Sell"
-                and sell.frame:IsVisible()
+                and s2.sections.vendor == "Buy"
                 and not A.bodyTitle:IsShown()
                 and not B.sideButtons[1].name:find("Vendor"),
-            "arriving at a vendor opens the Activity panel on Vendor: Sell, its list drawn there, and Inventory stays the bag list"
-        )
-        check(
-            sell.data and #sell.data > 0 and sell.rows[1] and sell.rows[1].target == sell,
-            "the Sell list is drawn with Inventory's own rows"
-        )
-        check(
-            bb and bb:IsShown() and bb.parent.parent == A.body and not bb.parent:IsShown(),
-            "today's Buyback panel waits in the Buyback tab"
-        )
-        local first
-        for _, r in ipairs(sell.rows) do
-            if r:IsShown() and r.rec and r.rec.kind == "item" then
-                first = first or r
-            end
-        end
-        check(
-            first and first.acts[1]:IsShown() and sell.heads and sell.heads[#sell.heads - 1].text == "Actions",
-            "its rows keep the Actions buttons, under the same column titles"
+            "arriving at a vendor opens the Activity panel on Vendor: Buy, and Inventory stays the bag list"
         )
         s2.sections.vendor = "Buyback"
         A.paintTabs()
-        check(bb.parent:IsShown() and not A.bodyTitle:IsShown(), "and shows there when that tab is picked")
-        B.paintBuyback()
+        check(ns.vendorReturns.top:IsVisible() and not A.bodyTitle:IsShown(), "Buyback shows when that tab is picked")
+        B.update()
         check(s2.sections.vendor == "Buyback", "a repaint at the vendor keeps the section picked")
         ns.where = function()
             return nil
         end
-        B.paintBuyback()
         B.update()
         check(not s2.open and not A.frame:IsShown(), "leaving the vendor closes the panel it opened")
         ns.where = whereWas
@@ -7244,7 +7321,7 @@ do
             "readout reads signed copper from money text"
         )
         check(
-            R.placesLine():find("^places: AuctionHouse=built; Mailbox=built; Vendor=notBuilt", 1)
+            R.placesLine():find("^places: AuctionHouse=built; Mailbox=built; Vendor=built; Bank=notBuilt", 1)
                 and R.placesLine():find("Frame=built", 1, true),
             "the places line says which places are built"
         )

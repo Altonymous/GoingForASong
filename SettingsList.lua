@@ -10,6 +10,12 @@ local SECTIONS = {
         rows = {
             { check = "grayOn", label = "Sell grey items at a vendor" },
             { check = "autoOnOpen", label = "Sell the Auto-Sell List when a vendor opens" },
+            {
+                label = "Refill On Opening spends at most, gold",
+                num = "vendorRefillLimit",
+                max = 100000,
+                tip = "Each visit, Refill On Opening buys only when the whole refill costs this much or less. Over it, nothing is bought.",
+            },
         },
     },
     {

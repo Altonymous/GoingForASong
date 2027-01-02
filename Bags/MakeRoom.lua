@@ -3,6 +3,20 @@ local Win, Api = ns.BagWin, ns.BagApi
 local Logic, BagLogic, Skin = ns.Logic, ns.BagLogic, ns.Skin
 local S = ns.BagShared
 local BB_PAD, BB_ROW = S.BB_PAD, S.BB_ROW
+
+function Win.iconRow(p, top, right)
+    local r = CreateFrame("Button", nil, p)
+    r:SetHeight(BB_ROW)
+    r:SetPoint("TOPLEFT", p, "TOPLEFT", 0, top)
+    r:SetPoint("RIGHT", p, "RIGHT", right, 0)
+    local hl = r:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.08)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(26, 26)
+    r.icon:SetPoint("LEFT", BB_PAD, 0)
+    return r
+end
 local qualityHex = Win.qualityHex
 
 local MR_HEAD, MR_FOOT = 34, 34

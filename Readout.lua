@@ -9,7 +9,7 @@ Readout.DESIGN = "1798879138-6a8b"
 Readout.PLACES = {
     { "AuctionHouse", "built" },
     { "Mailbox", "built" },
-    { "Vendor", "notBuilt" },
+    { "Vendor", "built" },
     { "Bank", "notBuilt" },
     { "GuildBank", "notBuilt" },
     { "History", "notBuilt" },

@@ -6,7 +6,6 @@ GoingForASongActivity
 GoingForASongActivityButton
 GoingForASongBags
 GoingForASongBank
-GoingForASongBuybackPanel
 GoingForASongCheapestPanel
 GoingForASongDebug
 GoingForASongDebug.bagToggles

@@ -104,12 +104,14 @@ function ON.MERCHANT_SHOW()
             return
         end
         ns.autoSell()
+        ns.VendorStock.onOpen()
         ns.refresh()
     end)
 end
 
 function ON.MERCHANT_CLOSED()
     ns.merchantOpen = false
+    ns.VendorStock.onClose()
     if StaticPopup_Hide then
         StaticPopup_Hide("GOINGFORASONG_REPAIR")
     end

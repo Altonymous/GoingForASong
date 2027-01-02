@@ -17,7 +17,6 @@ local TOP_H, BAN_H, QUEUE_W, LISTS, PLACE, byKey, hosts, panes, keyOf =
 local WAITING = {
     bank = "Your bank opens here, at a banker or as last seen.",
     guild = "Your guild bank opens here, at the guild vault or as last seen.",
-    ["vendor:Sell"] = "Shows here at a vendor: Repair, Recommended for Vendor and Other Sellable Items.",
     ["vendor:Buyback"] = "Shows here at a vendor: what you sold this visit, to buy back.",
     ["mail:Inbox"] = "Shows here at a mailbox, with Inbox picked in Inventory's sidebar.",
     ["mail:Send"] = "Shows here at a mailbox, with Mail picked in Inventory's sidebar.",
@@ -29,7 +28,7 @@ local AWAY_BANNER = {
     ["auction:Auctions"] = "Your auctions as last read: cancelling happens at an auctioneer.",
     ["mail:Send"] = "Queued to mail: happens when you visit a mailbox.",
     ["mail:Inbox"] = "Your mail as last seen: collecting happens at a mailbox.",
-    ["vendor:Sell"] = "Queued to sell: happens when you visit a vendor.",
+    ["vendor:Buy"] = "Pinned items and the vendor's goods: buying happens at a vendor.",
     ["vendor:Buyback"] = "Buying back happens at a vendor, for what you sold on that visit.",
     bank = "Queued for the bank: moves when you open the bank.",
     guild = "Your guild bank as last seen: taking happens at a guild vault.",
@@ -48,6 +47,8 @@ local PANELS = {
     ["mail:Inbox"] = true,
     ["mail:Send"] = true,
     ["mail:History"] = true,
+    ["vendor:Buy"] = true,
+    ["vendor:Buyback"] = true,
 }
 local AT_ONLY = { ["vendor:Buyback"] = true }
 local function awayFrom(view)

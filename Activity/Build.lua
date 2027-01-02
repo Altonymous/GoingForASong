@@ -111,6 +111,8 @@ local function buildLists()
     ns.inbox.build(paneFor("mail:Inbox"))
     ns.send.build(paneFor("mail:Send"))
     ns.mailPage.build(paneFor("mail:History"))
+    ns.vendorShop.build(paneFor("vendor:Buy"))
+    ns.vendorReturns.build(paneFor("vendor:Buyback"))
 end
 
 local function buildBanner(f)

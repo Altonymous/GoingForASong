@@ -60,6 +60,7 @@ Icons.LIST = {
     post = { "Interface\\Minimap\\Tracking\\Auctioneer", "Post", "Puts this item up at the price and quantity above." },
     max = { I .. "Spell_ChargePositive", "Max", "Sets the quantity to everything above the amount you keep." },
     pin = { I .. "INV_Misc_Rune_04", "Pin", "Keeps this item at the top at every vendor that sells it." },
+    buyFromVendor = { I .. "INV_Misc_Coin_17", "Buy From Vendor", "Buys the Buy amount of this item from the vendor." },
     unpin = { I .. "INV_Misc_Rune_05", "Unpin", "Takes this item out of Pinned." },
     refill = { I .. "INV_Misc_Bag_10", "Refill", "Buys every pinned item up to its Keep On Hand amount." },
     refillOnOpening = {

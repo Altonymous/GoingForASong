@@ -180,7 +180,6 @@ local function drawAll(bags, allEntries)
         ns.postPanelInit()
         ns.postRefresh()
     end
-    bags.paintBuyback()
     bags.paintMakeRoom()
     paintHistoryButton(bags)
     if ns.paintMailPanel then
@@ -191,6 +190,10 @@ local function drawAll(bags, allEntries)
     end
     if ns.mailPage then
         ns.mailPage.paint()
+    end
+    if ns.vendorShop then
+        ns.vendorShop.paint()
+        ns.vendorReturns.paint()
     end
 end
 
