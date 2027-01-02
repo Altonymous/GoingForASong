@@ -779,7 +779,8 @@ end
 -- eventId is source | sourceKey | part, so one stored record can never give the same event twice.
 local HOW = { vendorSold = "Sold to vendor", vendorBoughtBack = "Bought back", auctionPosted = "Posted",
     auctionSold = "Sold at auction", auctionExpired = "Expired", auctionCancelled = "Cancelled", auctionBought = "Bought",
-    mailSent = "Mailed to", mailTaken = "Taken from" }
+    mailSent = "Mailed to", mailTaken = "Taken from", auctionWon = "Won at auction", auctionOutbid = "Outbid, refunded",
+    codPaid = "Paid COD to" }
 BagLogic.EVENT_HOW = HOW
 local PLACE_WORDS = { vendor = "vendor", auction = "auction house", mail = "mailbox mail" }
 
@@ -832,7 +833,32 @@ function BagLogic.historyEvents(src)
     end
     -- an auction house mail's gold is the sale Going Rate already gives, so only other mail counts as taken
     for _, m in ipairs(src.received or {}) do
+        local won = m.auction and m.auction.kind == "won"
+        if won then
+            local paid = m.auction.invoice and m.auction.invoice.bidCopper or 0
+            for j, a in ipairs(m.attachments or {}) do
+                if a.takenAt then
+                    add({ source = "receivedMail", sourceKey = m.receivedMailId, part = j, observedAt = a.takenAt, eventType = "auctionWon",
+                        place = "auction", itemId = a.itemId, itemLink = a.itemLink, quantity = a.quantity or 1,
+                        money = j == 1 and -paid or 0, counterparty = m.auction.invoice and m.auction.invoice.otherPlayerName or nil })
+                end
+            end
+        elseif m.auction and m.auction.kind == "outbid" then
+            if m.moneyTakenAt and (m.moneyCopper or 0) > 0 then
+                add({ source = "receivedMail", sourceKey = m.receivedMailId, part = "money", observedAt = m.moneyTakenAt,
+                    eventType = "auctionOutbid", place = "auction", quantity = 0, money = m.moneyCopper })
+            end
+        end
         if not m.auction then
+            -- a COD is paid once, when the first of its items is taken
+            local firstTaken
+            for _, a in ipairs(m.attachments or {}) do
+                if a.takenAt and (not firstTaken or a.takenAt < firstTaken) then firstTaken = a.takenAt end
+            end
+            if firstTaken and (m.codCopper or 0) > 0 then
+                add({ source = "receivedMail", sourceKey = m.receivedMailId, part = "cod", observedAt = firstTaken, eventType = "codPaid",
+                    place = "mail", quantity = 0, money = -m.codCopper, counterparty = m.senderName })
+            end
             for j, a in ipairs(m.attachments or {}) do
                 if a.takenAt then
                     add({ source = "receivedMail", sourceKey = m.receivedMailId, part = j, observedAt = a.takenAt, eventType = "mailTaken",

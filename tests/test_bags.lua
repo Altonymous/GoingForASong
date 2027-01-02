@@ -471,5 +471,17 @@ do
     for _, r in ipairs(rows) do if r.name == "Gold" and r.gold == -5000 then gold = r end end
     eq(gold and gold.how .. ":" .. tostring(gold.count), "Mailed to Crawlersmith:nil", "gold alone is a line of its own")
 end
+do
+    local ev = B.historyEvents({ me = "Me-PvP", received = {
+        { receivedMailId = 8, auction = { kind = "won", invoice = { bidCopper = 700, otherPlayerName = "Tidepods" } },
+            attachments = { { itemId = 9, quantity = 3, takenAt = 400 } } },
+        { receivedMailId = 9, auction = { kind = "outbid" }, moneyCopper = 650, moneyTakenAt = 410 },
+        { receivedMailId = 10, senderName = "Tidepods", codCopper = 10000,
+            attachments = { { itemId = 5, quantity = 1, takenAt = 430 }, { itemId = 5, quantity = 1, takenAt = 420 } } } } })
+    local got = {}
+    for _, e in ipairs(ev) do got[#got + 1] = e.eventType .. ":" .. e.money .. ":" .. e.observedAt end
+    eq(table.concat(got, ","), "mailTaken:0:430,mailTaken:0:420,codPaid:-10000:420,auctionOutbid:650:410,auctionWon:-700:400",
+        "a won auction pays its bid, an outbid refund comes back, and a COD is paid once, when its first item is taken")
+end
 if fails == 0 then print("ok") else
 print(fails .. " failures") os.exit(1) end

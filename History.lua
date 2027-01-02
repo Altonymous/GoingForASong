@@ -1,7 +1,7 @@
 local _, ns = ...
 local BagLogic = ns.BagLogic
 
--- The new design's History: every event read from where it is stored, each time History is drawn.
+-- History: every event read from where it is stored, each time History is drawn.
 local SSD = SignedSealedDelivered.API
 
 local function mine(fullName)
