@@ -2611,14 +2611,9 @@ function bags.paintBuyback()
     p:Show()
 end
 
--- Away from every activity spot, Make room slides out from a handle on the bag window's right edge, where the
--- Buyback panel sits at a vendor: the bag stacks to destroy first, top row first. Only plain bags, since destroying
--- from the reagent bag or a profession bag frees none of the room you need.
-local MR_W, MR_HEAD, MR_FOOT = 300, 34, 34
-
-local function makeRoomOn()
-    return hasActs and not bags.offline and not bags.viewing and ns.where() == nil and bags.frame and bags.frame:IsShown()
-end
+-- The Cheapest view: the bag stacks to destroy first, top row first, laid over the item list. Only plain bags, since
+-- destroying from the reagent bag or a profession bag frees none of the room you need.
+local MR_HEAD, MR_FOOT = 34, 34
 
 local function plainStacks()
     local plain = {}
@@ -2715,8 +2710,8 @@ local function makeRoomRow(p, i)
     end)
     r.act:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(r.e and "Leave this item out of Make room on this character. It is not protected."
-            or "Show this item in Make room again.", 1, 1, 1, true)
+        GameTooltip:AddLine(r.e and "Leave this item out of Cheapest on this character. It is not protected."
+            or "Show this item in Cheapest again.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
     r.act:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2726,12 +2721,20 @@ end
 
 local function makeRoomPanel()
     if bags.makeRoomPanel then return bags.makeRoomPanel end
-    local sp = ns.SidePanel.new({ host = bags.frame, width = MR_W, title = "Make room",
-        tip = "Show what to destroy first, cheapest stack on top.",
-        buttonName = "GoingForASongMakeRoomHandle", panelName = "GoingForASongMakeRoomPanel",
-        onToggle = function(open) bags.makeRoomOpen = open; bags.paintMakeRoom() end })
-    local p = sp.panel
-    p.side = sp
+    local p = CreateFrame("Frame", "GoingForASongCheapestPanel", bags.frame)
+    p:SetAllPoints(bags.main)
+    p:SetFrameLevel((bags.main:GetFrameLevel() or 1) + 10)
+    p:SetClipsChildren(true)
+    p:EnableMouse(true)
+    p:Hide()
+    Skin.tex(p, "BACKGROUND", "bg"):SetAllPoints()
+    Skin.border(p)
+    p.title = Skin.fs(p, 13, "text", "LEFT")
+    p.title:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -8)
+    local rule = Skin.tex(p, "BORDER", "border")
+    rule:SetPoint("TOPLEFT", 1, -30)
+    rule:SetPoint("TOPRIGHT", -1, -30)
+    rule:SetHeight(1)
     p:EnableMouseWheel(true)
     p:SetScript("OnMouseWheel", function(_, delta) bags.scrollMakeRoom(-delta) end)
     p.count = Skin.fs(p, 12, "dim", "RIGHT")
@@ -2778,59 +2781,22 @@ local function makeRoomPanel()
     return p
 end
 
-local function makeRoomHandle()
-    if not bags.makeRoomHandle then bags.makeRoomHandle = makeRoomPanel().side.button end
-    return bags.makeRoomHandle
-end
-
 function bags.scrollMakeRoom(step)
     bags.makeRoomOffset = (bags.makeRoomOffset or 0) + step
     bags.paintMakeRoom()
 end
 
--- the new design's Cheapest view is Make room's list laid over the item list, as a View of Inventory
 local function cheapestOn()
     return hasActs and state().area == "gfas:cheapest" and not bags.offline and not bags.viewing and bags.frame and bags.frame:IsShown()
 end
-local function lendPanel(p, lend)
-    if lend then
-        p.side.button:Hide()
-        p:SetScript("OnUpdate", nil)
-        p:ClearAllPoints()
-        p:SetAllPoints(bags.main)
-        p:SetFrameLevel((bags.main:GetFrameLevel() or 1) + 10)
-        p.close:Hide()
-        -- as a View it wears Inventory's list header, so the side panel's icon stays with the side panel
-        p.headIcon:Hide()
-        p.title:ClearAllPoints()
-        p.title:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -8)
-        p:Show()
-        p.lent = true
-    elseif p.lent then
-        p.lent = nil
-        p.close:Show()
-        p.headIcon:Show()
-        p.title:ClearAllPoints()
-        p.title:SetPoint("LEFT", p.headIcon, "RIGHT", 6, 0)
-        p.side.anchor()
-        p.side.hide()
-    end
-end
 function bags.paintMakeRoom()
-    local cheap = cheapestOn()
-    local on = cheap
-    if not on then
-        if bags.makeRoomPanel then lendPanel(bags.makeRoomPanel, false); bags.makeRoomPanel.side.hide() end
+    if not cheapestOn() then
+        if bags.makeRoomPanel then bags.makeRoomPanel:Hide() end
         return
     end
     local p = makeRoomPanel()
-    lendPanel(p, cheap)
-    if not cheap then
-        makeRoomHandle()
-        p.side.sync(bags.makeRoomOpen)
-        if not bags.makeRoomOpen then return end
-    end
-    local here = cheap and "Cheapest" or "Make room"
+    p:Show()
+    local here = "Cheapest"
     local showIgnored = bags.makeRoomIgnored
     local list = showIgnored and ignoredList() or makeRoomList()
     local ignoredCount = 0
@@ -2881,11 +2847,6 @@ function bags.paintMakeRoom()
     p.ignoredBtn.text:SetText("Ignored (" .. ignoredCount .. ")")
     p.ignoredBtn:SetShown(not showIgnored)
     p.backBtn:SetShown(showIgnored and true or false)
-end
-
-function bags.toggleMakeRoom()
-    bags.makeRoomOpen = not bags.makeRoomOpen
-    bags.paintMakeRoom()
 end
 
 function bags.update()
@@ -3679,7 +3640,7 @@ if kind == "bags" then
         return { count = toggles.count, lastAt = toggles.lastAt, lastResult = toggles.lastResult, lastInCombat = toggles.lastInCombat }
     end
 
-    -- How Make room values the stack in one bag slot, line by line, for checking the numbers against the game.
+    -- How Cheapest values the stack in one bag slot, line by line, for checking the numbers against the game.
     function GoingForASongDebug.worthOf(bag, slot)
         if type(bag) ~= "number" or type(slot) ~= "number" then return nil end
         local e = ns.readSlot(bag, slot)

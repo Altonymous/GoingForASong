@@ -422,7 +422,7 @@ Enum.TooltipDataLineType = { SellPrice = 11 }
 Enum.BagIndex, Enum.BankType = { CharacterBankTab_1 = 6, Characterbanktab = -5 }, { Character = 0 }
 C_Bank = { FetchMaxNumBankTabs = function() return 4 end, FetchPurchasedBankTabData = function() return { {}, {} } end,
     CanPurchaseBankTab = function() return false end }
-for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "SidePanel.lua", "Bags.lua", "Dock.lua", "Activity.lua", "PlaceList.lua", "Buy.lua", "Auctions.lua", "History.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua", "Crafting.lua" }) do
+for _, f in ipairs({ "Logic.lua", "BagLogic.lua", "Core.lua", "Skin.lua", "Bags.lua", "Dock.lua", "Activity.lua", "PlaceList.lua", "Buy.lua", "Auctions.lua", "History.lua", "TopBar.lua", "Drop.lua", "Split.lua", "Protect.lua", "Takeover.lua", "Bank.lua", "Chars.lua", "Guild.lua", "Mail.lua", "MailPick.lua", "MailSend.lua", "Inbox.lua", "Settings.lua", "Auction.lua", "Post.lua", "Minimap.lua", "Tooltip.lua", "Crafting.lua" }) do
     local chunk, err = loadfile(f)
     assert(chunk, err)
     chunk("GoingForASong", ns)
@@ -2345,7 +2345,7 @@ do
                 if r.e.itemID == 2 then set = true end
             end
         end
-        check(p and p:IsShown() and p.lent and shown > 0, "Cheapest lists the stacks to destroy first over the item list")
+        check(p and p:IsShown() and shown > 0, "Cheapest lists the stacks to destroy first over the item list")
         check(not set, "leaving out gear in an equipment set")
         local feral = bagItems[0][2].set
         bagItems[0][2].set = nil
@@ -3350,7 +3350,7 @@ do
         ns.where = function() return nil end
         f:Show()
         B.update()
-        check(A.button:IsShown() and not (B.makeRoomHandle and B.makeRoomHandle:IsShown()), "away from every place, Inventory has only the Activity button")
+        check(A.button:IsShown(), "away from every place, Inventory has the Activity button")
         local auto = A.LISTS["vendor:Auto-Sell"].t
         A.state().open, A.state().view, A.state().sections.vendor = true, "vendor", "Auto-Sell"
         A.sync()
@@ -3600,10 +3600,10 @@ do
         "the top bar loses Bank and Guild Bank, and the footer gains History")
     for _, it in ipairs(B.viewPick.items) do if it.text.text == "Cheapest" then it.scripts.OnClick(it) end end
     local mr = B.makeRoomPanel
-    check(B.state().area == "gfas:cheapest" and mr and rawget(mr, "lent") and mr:IsShown() and mr.title.text == "Cheapest" and not mr.side.button:IsShown() and not mr.headIcon:IsShown(),
-        "Cheapest is a View: the destroy-first list fills the item list, with no side button")
+    check(B.state().area == "gfas:cheapest" and mr and mr:IsShown() and mr.title.text == "Cheapest" and mr.parent == B.frame,
+        "Cheapest is a View: the destroy-first list fills the item list")
     B.historyBtn.scripts.OnClick(B.historyBtn)
-    check(B.state().area == "gfas:history" and B.historyBtn.on:IsShown() and not rawget(mr, "lent"), "the footer's History opens History and Cheapest gives its list back")
+    check(B.state().area == "gfas:history" and B.historyBtn.on:IsShown() and not mr:IsShown(), "the footer's History opens History and Cheapest gives its list back")
     B.historyBtn.scripts.OnClick(B.historyBtn)
     if B.foldAll and B.foldAll:IsShown() then
         local dir = B.foldAll.chev.dir

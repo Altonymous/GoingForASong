@@ -23,7 +23,6 @@ Logic.lua
 BagLogic.lua
 Core.lua
 Skin.lua
-SidePanel.lua
 Bags.lua
 Dock.lua
 Activity.lua
