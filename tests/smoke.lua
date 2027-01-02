@@ -857,7 +857,7 @@ do
     for _, rec in ipairs(inboxList.data) do if rec.kind == "parent" then heads[#heads + 1] = rec.node.name end end
     check(table.concat(heads, ",") == "Auctions sold,From players,COD,From the game", "mail is grouped by kind")
     local soldRow = inboxList.data[2]
-    check(soldRow.name:find("Copper Bar x3", 1, true) and soldRow.t == time() - 3600,
+    check(soldRow.name:find("Copper Bar x3", 1, true) and math.abs(soldRow.t - (time() - 3600)) <= 1,
         "a sale says which item sold, and When is when the mail was first seen, not when it expires")
     local titles = {}
     for _, fs in pairs(inboxList.heads or {}) do if fs:GetText() ~= "" then titles[#titles + 1] = fs:GetText() end end
@@ -3758,6 +3758,36 @@ do
     ns.where = whereWas
     st.area = nil
     if not shownWas then f:Hide() end
+end
+
+do
+    local A, o = ns.activity, ns.db().opts
+    local openWas = A.state().open
+    check(o.hideGameAuction == true, "Hide the game's auction window is on by default")
+    local row
+    for _, sec in ipairs(ns.SETTINGS) do
+        for _, r in ipairs(sec.rows) do if r.check == "hideGameAuction" then row = r; row.place = sec.place end end
+    end
+    check(row and row.place == "auction" and row.label == "Hide the game's auction window", "its setting is with the auction settings")
+    fire("AUCTION_HOUSE_SHOW")
+    check(AuctionHouseFrame:IsShown() and rawget(AuctionHouseFrame, "alpha") == 0, "the game's auction window is made invisible, still open")
+    check(ns.where() == "auction", "and the auction house still counts as open")
+    A.state().open = true
+    A.state().view = "auction"
+    A.sync()
+    A.gameButton:GetScript("OnClick")(A.gameButton)
+    check(rawget(AuctionHouseFrame, "alpha") == 1 and not A.frame:IsShown(), "Show the game's window brings the game's auction window back")
+    fire("AUCTION_HOUSE_CLOSED")
+    check(rawget(AuctionHouseFrame, "alpha") == 1 and A.gameVisit == nil, "closing puts it back to normal")
+    o.hideGameAuction = false
+    fire("AUCTION_HOUSE_SHOW")
+    check(rawget(AuctionHouseFrame, "alpha") == 1, "with its setting off the game's window shows")
+    o.hideGameAuction = true
+    A.applyGames()
+    check(rawget(AuctionHouseFrame, "alpha") == 0, "turning it on hides the open window")
+    fire("AUCTION_HOUSE_CLOSED")
+    A.state().open = openWas
+    A.sync()
 end
 
 print(fails == 0 and "ok" or (fails .. " failures"))

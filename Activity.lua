@@ -72,7 +72,8 @@ local ARRIVE = { vendor = { "vendor", "Sell" }, auction = { "auction", "Sell" },
 
 -- The game's own windows are only made invisible: the game counts the place as open while its frame is shown,
 -- and hiding it would run its OnHide, which ends the visit.
-local GAME = { mail = { frame = "MailFrame", opt = "hideGameMail" } }
+local GAME = { mail = { frame = "MailFrame", opt = "hideGameMail" },
+    auction = { frame = "AuctionHouseFrame", opt = "hideGameAuction" } }
 Activity.GAME = GAME
 
 function Activity.gameHidden(place)
@@ -90,7 +91,11 @@ local function gameFrame(place)
     if not g.hooked and f.HookScript then
         g.hooked = true
         f:HookScript("OnShow", function() C_Timer.After(0, function() Activity.applyGame(place) end) end)
-        f:HookScript("OnHide", function() f:SetAlpha(1); f:SetScale(1) end)
+        f:HookScript("OnHide", function()
+            f:SetAlpha(1)
+            f:SetScale(1)
+            if Activity.gameVisit == place then Activity.gameVisit = nil end
+        end)
     end
     return f
 end
@@ -762,10 +767,10 @@ end
 function Activity.onUpdate()
     if not Activity.frame then return end
     local here = ns.where()
+    if Activity.gameVisit and Activity.gameVisit ~= here then Activity.gameVisit = nil end
     if here == Activity.lastPlace then return end
     local was = Activity.lastPlace
     Activity.lastPlace = here
-    if Activity.gameVisit and Activity.gameVisit ~= here then Activity.gameVisit = nil end
     if here then Activity.applyGame(here) end
     local s = Activity.state()
     local go = here and ARRIVE[here]

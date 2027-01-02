@@ -33,6 +33,8 @@ local SECTIONS = {
         } },
     } },
     { title = "Posting", place = "auction", rows = {
+        { check = "hideGameAuction", label = "Hide the game's auction window",
+            tip = "The auction house is used from the Activity panel's Auction tab. Turn off to see the game's own window too." },
         { label = "Price", choice = { key = "postRule", wide = true, { "lowest", "Lowest found" }, { "undercut", "Undercut" } } },
         { box = function(o) return o.postRule == "undercut" end, rows = {
             { label = "Undercut by", num = "postUndercutNum", min = 1, max = 999,

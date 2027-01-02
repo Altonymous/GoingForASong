@@ -70,7 +70,7 @@ function Logic.profileDefaults()
             keepForever = true, keepNum = 30, keepUnit = "days",
             limitMode = "percent", limitPercent = 20, limitCopper = 200,
             basis = "item", cutOn = true, safety = false, staleOn = true, staleNum = 3, staleUnit = "days",
-            mailTo = "", hideGameMail = true,
+            mailTo = "", hideGameMail = true, hideGameAuction = true,
             postRule = "undercut", postUndercutNum = 1, postUndercutUnit = "copper", postHours = 8,
             mailHistForever = true, mailHistNum = 90, mailHistUnit = "days",
             auctionHistForever = true, auctionHistNum = 90, auctionHistUnit = "days", auctionProfit = "received",

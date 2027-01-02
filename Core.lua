@@ -825,6 +825,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
         refreshSoon()
     elseif event == "AUCTION_HOUSE_SHOW" then
         ns.ahOpen, ns.openedAt.auction = true, GetTime()
+        C_Timer.After(0, function() if ns.activity then ns.activity.applyGame("auction") end end)
         refreshSoon()
     elseif event == "AUCTION_HOUSE_CLOSED" then
         ns.ahOpen = false
